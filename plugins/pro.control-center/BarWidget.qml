@@ -1,5 +1,7 @@
 import QtQuick
 import Quickshell.Io
+import Quickshell.Services.Mpris
+import Quickshell.Services.UPower
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -17,6 +19,65 @@ BarWidget {
   property real brightnessLevel: 0.80
   property string activeProfile: "balanced"
 
+  // Live radio drawer state
+  property string expandedDrawer: ""
+  property bool wifiEnabled: true
+  property string wifiSsid: ""
+  property bool btEnabled: false
+  property string btDevice: ""
+
+  // Optional mock payload used by offscreen verification screenshots
+  property var previewMedia: null
+
+  // Live UPower battery properties
+  readonly property var batteryDev: UPower.displayDevice
+  readonly property bool batteryPresent: !!(batteryDev && batteryDev.isPresent)
+  readonly property int batteryPercent: batteryPresent
+    ? Math.max(0, Math.min(100, Math.round((batteryDev.percentage || 0) * 100)))
+    : 0
+  readonly property bool batteryCharging: !!(batteryDev && (
+    batteryDev.state === UPowerDeviceState.Charging ||
+    batteryDev.state === UPowerDeviceState.PendingCharge
+  ))
+  readonly property bool batteryFull: !!(batteryDev && batteryDev.state === UPowerDeviceState.FullyCharged)
+
+  readonly property string batteryGlyph: {
+    if (batteryCharging) return "\u{F0084}"
+    if (batteryFull || batteryPercent >= 95) return "\u{F0079}"
+    if (batteryPercent >= 75) return "\u{F0081}"
+    if (batteryPercent >= 50) return "\u{F007F}"
+    if (batteryPercent >= 25) return "\u{F007C}"
+    return "\u{F007A}"
+  }
+
+  // Live MPRIS player selection (prefers an actively playing player)
+  readonly property var activePlayer: {
+    var players = Mpris.players ? Mpris.players.values : []
+    if (!players || players.length === 0) return null
+    var firstWithTrack = null
+    for (var i = 0; i < players.length; i++) {
+      var p = players[i]
+      if (!p) continue
+      if (p.isPlaying) return p
+      if (!firstWithTrack && p.trackTitle) firstWithTrack = p
+    }
+    return firstWithTrack || players[0] || null
+  }
+
+  readonly property bool hasMedia: !!(previewMedia || (activePlayer && (activePlayer.trackTitle || activePlayer.isPlaying)))
+  readonly property string mediaTitle: previewMedia
+    ? String(previewMedia.title || "")
+    : (activePlayer ? String(activePlayer.trackTitle || "") : "")
+  readonly property string mediaArtist: previewMedia
+    ? String(previewMedia.artist || "")
+    : (activePlayer ? String(activePlayer.trackArtist || "") : "")
+  readonly property string mediaArtUrl: previewMedia
+    ? String(previewMedia.artUrl || "")
+    : (activePlayer ? String(activePlayer.trackArtUrl || "") : "")
+  readonly property bool mediaPlaying: previewMedia
+    ? !!previewMedia.isPlaying
+    : !!(activePlayer && activePlayer.isPlaying)
+
   function close() {
     popupOpen = false
   }
@@ -30,12 +91,17 @@ BarWidget {
     runCmd("omarchy-shell shell toggle " + Util.shellQuote(panelId))
   }
 
+  function toggleDrawer(name) {
+    expandedDrawer = (expandedDrawer === name) ? "" : name
+  }
+
   function refreshStatus() {
     if (!statusProc.running) statusProc.running = true
   }
 
   onPopupOpenChanged: {
     if (popupOpen) refreshStatus()
+    else expandedDrawer = ""
   }
 
   Process {
@@ -45,8 +111,12 @@ BarWidget {
       "printf 'nl=%s\\n' \"$(omarchy toggle nightlight --status 2>/dev/null || echo off)\"; " +
       "printf 'sa=%s\\n' \"$(omarchy toggle idle status 2>/dev/null || echo allow-idle)\"; " +
       "printf 'vol=%s\\n' \"$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || echo 'Volume: 0.65')\"; " +
-      "printf 'bri=%s\\n' \"$(omarchy brightness display 2>/dev/null | tr -dc '0-9' | head -c 3 || echo 80)\"; " +
-      "printf 'prf=%s\\n' \"$(powerprofilesctl get 2>/dev/null || echo balanced)\""
+      "printf 'bri=%s\\n' \"$(omarchy brightness display 2>/dev/null | tr -dc '0-9' | head -c 3 || true)\"; " +
+      "printf 'prf=%s\\n' \"$(powerprofilesctl get 2>/dev/null || true)\"; " +
+      "printf 'wifie=%s\\n' \"$(nmcli -t -f WIFI g 2>/dev/null | head -n1 || true)\"; " +
+      "printf 'wifis=%s\\n' \"$(nmcli -t -f active,ssid dev wifi 2>/dev/null | awk -F: '$1==\"yes\"{print $2; exit}' || true)\"; " +
+      "printf 'bte=%s\\n' \"$(bluetoothctl show 2>/dev/null | awk '/Powered:/{print $2; exit}' || true)\"; " +
+      "printf 'btd=%s\\n' \"$(bluetoothctl devices Connected 2>/dev/null | head -n1 | cut -d' ' -f3- || true)\""
     ]
     stdout: StdioCollector { id: statusOut }
     onExited: {
@@ -71,6 +141,18 @@ BarWidget {
         } else if (line.indexOf("prf=") === 0) {
           var p = line.slice(4).trim()
           if (p) root.activeProfile = p
+        } else if (line.indexOf("wifie=") === 0) {
+          var we = line.slice(6).trim()
+          if (we) root.wifiEnabled = /enabled|yes|on/i.test(we)
+        } else if (line.indexOf("wifis=") === 0) {
+          var ws = line.slice(6).trim()
+          if (ws) root.wifiSsid = ws
+        } else if (line.indexOf("bte=") === 0) {
+          var be = line.slice(4).trim()
+          if (be) root.btEnabled = /yes|on|true|enabled/i.test(be)
+        } else if (line.indexOf("btd=") === 0) {
+          var bd = line.slice(4).trim()
+          if (bd) root.btDevice = bd
         }
       }
     }
@@ -88,11 +170,14 @@ BarWidget {
     id: tile
     required property string glyph
     required property string labelText
+    property string subText: ""
     property bool tileActive: false
+    property bool expandable: false
+    property bool expanded: false
     signal toggled()
 
-    width: Math.floor(((parent ? parent.width : Style.space(288)) - Style.space(8)) / 2)
-    height: Style.space(48)
+    width: Math.floor(((parent ? parent.width : Style.space(296)) - Style.space(8)) / 2)
+    height: Style.space(50)
     radius: Math.max(Style.space(8), Math.min(Style.cornerRadius, Style.space(12)))
     color: tile.tileActive
       ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, tileMouse.containsMouse ? 0.30 : 0.22)
@@ -100,9 +185,11 @@ BarWidget {
           ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
           : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.06))
     border.width: 1
-    border.color: tile.tileActive
-      ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.55)
-      : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
+    border.color: tile.expanded
+      ? Commons.Color.accent
+      : (tile.tileActive
+          ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.55)
+          : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12))
 
     Behavior on color {
       ColorAnimation { duration: Style.duration(130); easing.type: Easing.OutCubic }
@@ -115,7 +202,7 @@ BarWidget {
     Row {
       anchors.fill: parent
       anchors.leftMargin: Style.space(10)
-      anchors.rightMargin: Style.space(10)
+      anchors.rightMargin: Style.space(8)
       spacing: Style.space(8)
 
       Rectangle {
@@ -139,16 +226,42 @@ BarWidget {
         }
       }
 
-      Text {
+      Column {
         anchors.verticalCenter: parent.verticalCenter
-        width: parent.width - Style.space(36)
+        width: parent.width - Style.space(36) - (tile.expandable ? Style.space(14) : 0)
+        spacing: 0
+
+        Text {
+          width: parent.width
+          textFormat: Text.PlainText
+          text: tile.labelText
+          color: Commons.Color.popups.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.bodySmall
+          font.bold: tile.tileActive
+          elide: Text.ElideRight
+        }
+
+        Text {
+          visible: tile.subText !== ""
+          width: parent.width
+          textFormat: Text.PlainText
+          text: tile.subText
+          color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.65)
+          font.family: Style.font.family
+          font.pixelSize: Math.max(9, Style.font.caption - 1)
+          elide: Text.ElideRight
+        }
+      }
+
+      Text {
+        visible: tile.expandable
+        anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
-        text: tile.labelText
-        color: Commons.Color.popups.text
+        text: tile.expanded ? "\u{F0143}" : "\u{F0140}"
+        color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.58)
         font.family: Style.font.family
-        font.pixelSize: Style.font.bodySmall
-        font.bold: tile.tileActive
-        elide: Text.ElideRight
+        font.pixelSize: Style.font.caption
       }
     }
 
@@ -158,6 +271,46 @@ BarWidget {
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
       onClicked: tile.toggled()
+    }
+  }
+
+  component MediaButton: Rectangle {
+    id: mb
+    required property string glyph
+    property bool primary: false
+    signal clicked()
+
+    width: primary ? Style.space(30) : Style.space(26)
+    height: width
+    radius: width / 2
+    color: mb.primary
+      ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, mbMouse.containsMouse ? 0.38 : 0.24)
+      : (mbMouse.containsMouse
+          ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.16)
+          : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08))
+    border.width: mb.primary ? 1 : 0
+    border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
+    scale: mbMouse.pressed ? 0.90 : 1.0
+
+    Behavior on scale {
+      NumberAnimation { duration: Style.duration(110); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+    }
+
+    Text {
+      anchors.centerIn: parent
+      textFormat: Text.PlainText
+      text: mb.glyph
+      color: mb.primary ? Commons.Color.accent : Commons.Color.popups.text
+      font.family: Style.font.family
+      font.pixelSize: mb.primary ? Style.font.body : Style.font.bodySmall
+    }
+
+    MouseArea {
+      id: mbMouse
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onClicked: mb.clicked()
     }
   }
 
@@ -171,7 +324,7 @@ BarWidget {
     signal userChanged(real nextValue)
     signal muteToggled()
 
-    width: parent ? parent.width : Style.space(288)
+    width: parent ? parent.width : Style.space(296)
     spacing: Style.space(4)
 
     Row {
@@ -294,27 +447,51 @@ BarWidget {
       visible: !root.vertical
 
       Text {
+        anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
-        text: "\u{F05A9}"
-        color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
+        text: root.wifiEnabled ? "\u{F05A9}" : "\u{F05AA}"
+        color: root.wifiEnabled
+          ? (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
+          : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.45)
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
       }
       Text {
+        anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
         text: root.audioMuted ? "\u{F0581}" : "\u{F057E}"
         color: root.audioMuted ? Commons.Color.urgent : (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
       }
-      Text {
-        textFormat: Text.PlainText
-        text: "\u{F0079}"
-        color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
-        font.family: Style.font.family
-        font.pixelSize: Style.font.bodySmall
+      Row {
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Style.space(2)
+        visible: root.batteryPresent
+
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: root.batteryGlyph
+          color: (!root.batteryCharging && root.batteryPercent <= 15)
+            ? Commons.Color.urgent
+            : (root.batteryCharging ? Commons.Color.accent : (root.bar ? root.bar.barForeground : Commons.Color.bar.text))
+          font.family: Style.font.family
+          font.pixelSize: Style.font.bodySmall
+        }
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: Commons.I18n.formatNumber(root.batteryPercent, 0) + "%"
+          color: (!root.batteryCharging && root.batteryPercent <= 15)
+            ? Commons.Color.urgent
+            : (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+        }
       }
       Text {
+        anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
         text: "\u{F062E}"
         color: Commons.Color.accent
@@ -350,7 +527,7 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(316))
+    contentWidth: popup.fittedContentWidth(Style.space(324))
     contentHeight: popup.fittedContentHeight(contentCol.implicitHeight)
 
     Column {
@@ -358,14 +535,178 @@ BarWidget {
       width: parent.width
       spacing: Style.space(10)
 
-      // Header
-      Text {
-        textFormat: Text.PlainText
-        text: strings.t("cc.title")
-        color: Commons.Color.popups.text
-        font.family: Style.font.family
-        font.pixelSize: Style.font.subtitle
-        font.bold: true
+      // Header with live battery pill badge
+      Item {
+        width: parent.width
+        height: Style.space(26)
+
+        Text {
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: strings.t("cc.title")
+          color: Commons.Color.popups.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.subtitle
+          font.bold: true
+        }
+
+        Rectangle {
+          visible: root.batteryPresent
+          anchors.right: parent.right
+          anchors.verticalCenter: parent.verticalCenter
+          width: battBadgeRow.implicitWidth + Style.space(14)
+          height: Style.space(22)
+          radius: height / 2
+          color: root.batteryCharging
+            ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.20)
+            : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08)
+          border.width: 1
+          border.color: root.batteryCharging
+            ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
+            : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14)
+
+          Row {
+            id: battBadgeRow
+            anchors.centerIn: parent
+            spacing: Style.space(4)
+
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              textFormat: Text.PlainText
+              text: root.batteryGlyph
+              color: root.batteryCharging
+                ? Commons.Color.accent
+                : (root.batteryPercent <= 15 ? Commons.Color.urgent : Commons.Color.popups.text)
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+            }
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              textFormat: Text.PlainText
+              text: root.batteryCharging
+                ? Commons.I18n.formatNumber(root.batteryPercent, 0) + "% \u2022 " + strings.t("cc.batteryCharging")
+                : Commons.I18n.formatNumber(root.batteryPercent, 0) + "%"
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+              font.bold: true
+            }
+          }
+        }
+      }
+
+      // Live MPRIS Now Playing card
+      Rectangle {
+        visible: root.hasMedia
+        width: parent.width
+        implicitHeight: Style.space(60)
+        radius: Math.max(Style.space(8), Math.min(Style.cornerRadius, Style.space(12)))
+        color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.06)
+        border.width: 1
+        border.color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
+
+        Row {
+          anchors.fill: parent
+          anchors.margins: Style.space(9)
+          spacing: Style.space(10)
+
+          // Album art with fallback music glyph
+          Rectangle {
+            width: Style.space(42)
+            height: Style.space(42)
+            radius: Style.space(8)
+            anchors.verticalCenter: parent.verticalCenter
+            color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18)
+            clip: true
+
+            Text {
+              anchors.centerIn: parent
+              visible: artImg.status !== Image.Ready
+              textFormat: Text.PlainText
+              text: "\u{F075A}"
+              color: Commons.Color.accent
+              font.family: Style.font.family
+              font.pixelSize: Style.font.title
+            }
+
+            Image {
+              id: artImg
+              anchors.fill: parent
+              source: root.mediaArtUrl
+              fillMode: Image.PreserveAspectCrop
+              asynchronous: true
+              smooth: true
+              visible: source !== "" && status === Image.Ready
+            }
+          }
+
+          // Title / Artist
+          Column {
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - Style.space(42) - Style.space(96) - Style.space(20)
+            spacing: Style.space(1)
+
+            Text {
+              width: parent.width
+              textFormat: Text.PlainText
+              text: root.mediaTitle || strings.t("cc.title")
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.bodySmall
+              font.bold: true
+              elide: Text.ElideRight
+            }
+
+            Text {
+              width: parent.width
+              textFormat: Text.PlainText
+              text: root.mediaArtist || strings.t("cc.unknownArtist")
+              color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.65)
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+              elide: Text.ElideRight
+            }
+          }
+
+          // Transport buttons
+          Row {
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Style.space(5)
+
+            MediaButton {
+              glyph: "\u{F04AE}"
+              onClicked: {
+                if (root.activePlayer && typeof root.activePlayer.previous === "function") {
+                  root.activePlayer.previous()
+                }
+              }
+            }
+
+            MediaButton {
+              primary: true
+              glyph: root.mediaPlaying ? "\u{F03E4}" : "\u{F040A}"
+              onClicked: {
+                if (root.activePlayer && typeof root.activePlayer.togglePlaying === "function") {
+                  root.activePlayer.togglePlaying()
+                } else if (root.previewMedia) {
+                  var copy = Object.assign({}, root.previewMedia)
+                  copy.isPlaying = !copy.isPlaying
+                  root.previewMedia = copy
+                }
+              }
+            }
+
+            MediaButton {
+              glyph: "\u{F04AD}"
+              onClicked: {
+                if (root.activePlayer && typeof root.activePlayer.next === "function") {
+                  root.activePlayer.next()
+                }
+              }
+            }
+          }
+        }
       }
 
       // 2x3 Quick Toggle Tile Grid
@@ -375,17 +716,23 @@ BarWidget {
         spacing: Style.space(8)
 
         QuickTile {
-          glyph: "\u{F05A9}"
+          glyph: root.wifiEnabled ? "\u{F05A9}" : "\u{F05AA}"
           labelText: strings.t("cc.wifi")
-          tileActive: true
-          onToggled: root.openPanel("omarchy.network")
+          subText: root.wifiEnabled ? (root.wifiSsid || strings.t("cc.wifiOn")) : strings.t("cc.wifiOff")
+          tileActive: root.wifiEnabled
+          expandable: true
+          expanded: root.expandedDrawer === "wifi"
+          onToggled: root.toggleDrawer("wifi")
         }
 
         QuickTile {
-          glyph: "\u{F00AF}"
+          glyph: root.btEnabled ? "\u{F00AF}" : "\u{F00B2}"
           labelText: strings.t("cc.bluetooth")
-          tileActive: false
-          onToggled: root.openPanel("omarchy.bluetooth")
+          subText: root.btEnabled ? (root.btDevice || strings.t("cc.btOn")) : strings.t("cc.btOff")
+          tileActive: root.btEnabled
+          expandable: true
+          expanded: root.expandedDrawer === "bluetooth"
+          onToggled: root.toggleDrawer("bluetooth")
         }
 
         QuickTile {
@@ -423,6 +770,123 @@ BarWidget {
           labelText: strings.t("cc.layout")
           tileActive: false
           onToggled: root.runCmd("omarchy-hyprland-workspace-layout-toggle")
+        }
+      }
+
+      // Inline expandable Wi-Fi / Bluetooth Quick Drawer
+      Rectangle {
+        id: drawerCard
+        readonly property bool isWifi: root.expandedDrawer === "wifi"
+        readonly property bool isBt: root.expandedDrawer === "bluetooth"
+        visible: isWifi || isBt
+        width: parent.width
+        implicitHeight: visible ? drawerCol.implicitHeight + Style.space(18) : 0
+        opacity: visible ? 1 : 0
+        radius: Math.max(Style.space(8), Math.min(Style.cornerRadius, Style.space(12)))
+        color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.08)
+        border.width: 1
+        border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.30)
+        clip: true
+
+        Behavior on opacity {
+          NumberAnimation { duration: Style.duration(150); easing.type: Easing.OutCubic }
+        }
+
+        Column {
+          id: drawerCol
+          anchors.fill: parent
+          anchors.margins: Style.space(9)
+          spacing: Style.space(8)
+
+          Item {
+            width: parent.width
+            height: Style.space(24)
+
+            Text {
+              anchors.left: parent.left
+              anchors.verticalCenter: parent.verticalCenter
+              width: parent.width - toggleRadioBtn.width - Style.space(8)
+              textFormat: Text.PlainText
+              text: drawerCard.isWifi
+                ? ("\u{F05A9}  " + (root.wifiEnabled ? (root.wifiSsid || strings.t("cc.wifiNotConnected")) : strings.t("cc.wifiOffLabel")))
+                : ("\u{F00AF}  " + (root.btEnabled ? (root.btDevice || strings.t("cc.btReady")) : strings.t("cc.btOffLabel")))
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.bodySmall
+              font.bold: true
+              elide: Text.ElideRight
+            }
+
+            Rectangle {
+              id: toggleRadioBtn
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              width: toggleRadioLbl.implicitWidth + Style.space(16)
+              height: Style.space(22)
+              radius: height / 2
+              color: (drawerCard.isWifi ? root.wifiEnabled : root.btEnabled)
+                ? Commons.Color.accent
+                : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14)
+
+              Text {
+                id: toggleRadioLbl
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: (drawerCard.isWifi ? root.wifiEnabled : root.btEnabled) ? strings.t("cc.turnOff") : strings.t("cc.turnOn")
+                color: (drawerCard.isWifi ? root.wifiEnabled : root.btEnabled)
+                  ? (Commons.Color.accent.hslLightness > 0.55 ? "#11131a" : "#ffffff")
+                  : Commons.Color.popups.text
+                font.family: Style.font.family
+                font.pixelSize: Style.font.caption
+                font.bold: true
+              }
+
+              MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                  if (drawerCard.isWifi) {
+                    var nextWifi = !root.wifiEnabled
+                    root.wifiEnabled = nextWifi
+                    if (!nextWifi) root.wifiSsid = ""
+                    root.runCmd("nmcli radio wifi " + (nextWifi ? "on" : "off"))
+                  } else {
+                    var nextBt = !root.btEnabled
+                    root.btEnabled = nextBt
+                    if (!nextBt) root.btDevice = ""
+                    root.runCmd("bluetoothctl power " + (nextBt ? "on" : "off"))
+                  }
+                }
+              }
+            }
+          }
+
+          Rectangle {
+            width: parent.width
+            height: Style.space(26)
+            radius: Style.space(6)
+            color: fullPanelMouse.containsMouse
+              ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14)
+              : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08)
+
+            Text {
+              anchors.centerIn: parent
+              textFormat: Text.PlainText
+              text: strings.t("cc.openFullPanel") + " \u2192"
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+              font.bold: true
+            }
+
+            MouseArea {
+              id: fullPanelMouse
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: root.openPanel(drawerCard.isWifi ? "omarchy.network" : "omarchy.bluetooth")
+            }
+          }
         }
       }
 

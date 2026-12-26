@@ -44,5 +44,10 @@
       "prosettings"
     ]
   },
-  "plugins": []
+  "disabledPlugins": [
+    "omarchy.osd"
+  ],
+  "plugins": [
+    { "id": "pro.osd" }
+  ]
 }

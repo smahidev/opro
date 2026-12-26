@@ -4,5 +4,10 @@
   "tb.files": "Files",
   "tb.browser": "Browser",
   "tb.terminal": "Terminal",
-  "tb.settings": "Pro Settings"
+  "tb.settings": "Pro Settings",
+  "tb.ctxFocus": "Focus Window",
+  "tb.ctxMinimize": "Minimize",
+  "tb.ctxMaximize": "Maximize / Restore",
+  "tb.ctxToggleFloat": "Toggle Float / Tile",
+  "tb.ctxClose": "Close Window"
 }
