@@ -171,8 +171,9 @@ private slots:
 
     void backendReadsStateAndThemes() {
         QTemporaryDir dir;
-        QVERIFY(QDir(dir.path()).mkpath("config/themes/pro-glass-dark"));
+        QVERIFY(QDir(dir.path()).mkpath("config/themes/pro-glass-dark/backgrounds"));
         QVERIFY(QDir(dir.path()).mkpath("config/themes/pro-glass-light"));
+        QVERIFY(QDir(dir.path()).mkpath("hypr"));
         QVERIFY(QDir(dir.path()).mkpath("state/current"));
         QVERIFY(write(dir.path() + "/config/pro-preset", "macos\n"));
         QVERIFY(write(dir.path() + "/state/current/theme.name", "pro-glass-light\n"));
@@ -183,10 +184,12 @@ private slots:
             "idle": { "screensaver": 180, "lock": 600 }
         })"));
         QVERIFY(write(dir.path() + "/config/themes/pro-glass-dark/colors.toml", "mode = \"dark\"\naccent = \"#5e9eff\"\nbackground = \"#11131a\"\nforeground = \"#eef2f9\"\n"));
+        QVERIFY(write(dir.path() + "/config/themes/pro-glass-dark/backgrounds/1-waves.webp", "img"));
         QVERIFY(write(dir.path() + "/config/themes/pro-glass-light/colors.toml", "mode = \"light\"\naccent = \"#1d63eb\"\nbackground = \"#f5f7fb\"\nforeground = \"#1a1f2c\"\n"));
 
         Backend::Paths paths{
             dir.path() + "/config",
+            dir.path() + "/hypr",
             dir.path() + "/state",
             dir.path() + "/config/themes",
             dir.path() + "/stock-themes",
@@ -205,11 +208,43 @@ private slots:
         QCOMPARE(backend.dockVisibility(), QString("always"));
         QCOMPARE(backend.idleLockSeconds(), 600);
 
+        backend.setTheme("pro-glass-dark");
+        QCOMPARE(backend.availableWallpapers().size(), 1);
+
         backend.applyPreset("windows");
         QCOMPARE(backend.activePreset(), QString("windows"));
         QCOMPARE(backend.barPosition(), QString("bottom"));
         QCOMPARE(backend.dockVisibility(), QString("off"));
         QVERIFY(calls.contains("omarchy-pro-preset apply windows"));
+
+        // Verify effects write valid Hyprland Lua without tap-to-click.
+        backend.setAnimationPreset("snappy");
+        backend.setCornerRadius(14);
+        backend.setBlur(true, 8);
+        backend.setTouchpad(true, 0.7);
+        QFile luaFile(dir.path() + "/hypr/omarchy-pro-effects.lua");
+        QVERIFY(luaFile.open(QIODevice::ReadOnly));
+        const QString lua = QString::fromUtf8(luaFile.readAll());
+        QVERIFY(lua.contains("rounding = 14"));
+        QVERIFY(lua.contains("size = 8"));
+        QVERIFY(lua.contains("natural_scroll = true"));
+        QVERIFY(lua.contains("scroll_factor = 0.70"));
+        QVERIFY(!lua.contains("tap-to-click"));
+        QVERIFY(!lua.contains("tap_to_click"));
+
+        backend.setVolume(42);
+        QVERIFY(calls.contains("wpctl set-volume @DEFAULT_AUDIO_SINK@ 42%"));
+        backend.toggleMute();
+        QVERIFY(calls.contains("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"));
+        backend.setBrightness(75);
+        QVERIFY(calls.contains("omarchy brightness display --no-osd 75%"));
+
+        backend.setDefaultBrowser("firefox");
+        QVERIFY(calls.contains("omarchy default browser firefox"));
+        backend.setDefaultTerminal("ghostty");
+        QVERIFY(calls.contains("omarchy default terminal ghostty"));
+        backend.setDefaultEditor("zed");
+        QVERIFY(calls.contains("omarchy default editor zed"));
 
         backend.setIdleTimeouts(240, 900);
         QCOMPARE(backend.idleScreensaverSeconds(), 240);
@@ -219,6 +254,9 @@ private slots:
 
         backend.setPowerProfile("performance");
         QVERIFY(calls.contains("omarchy powerprofiles set autodetect performance"));
+
+        backend.runDoctor();
+        QVERIFY(backend.doctorOutput().contains("ok"));
 
         // Verify failure reporting bubbles to errorMessage.
         Backend failing(paths, [](const QString &, const QStringList &, const QString &, std::function<void(bool, const QString &)> done) {
@@ -425,6 +463,7 @@ private slots:
         Theme theme(dir.path());
         Backend::Paths paths{
             dir.path() + "/config",
+            dir.path() + "/hypr",
             dir.path() + "/state",
             dir.path() + "/config/themes",
             dir.path() + "/stock-themes",
@@ -453,10 +492,10 @@ private slots:
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
 
-        // Walk all 7 sidebar sections via number keys.
+        // Walk all 8 sidebar sections via number keys.
         auto *pages = item(window->contentItem(), "pages");
         QVERIFY(pages);
-        for (int i = 0; i < 7; ++i) {
+        for (int i = 0; i < 8; ++i) {
             QTest::keyClick(window, Qt::Key_1 + i);
             QTRY_COMPARE(pages->property("currentIndex").toInt(), i);
         }

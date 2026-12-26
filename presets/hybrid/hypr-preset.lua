@@ -1,4 +1,4 @@
--- omarchy-pro: Hybrid preset (top glassy bar + auto-hide dock + Win/Mac ergonomics)
+-- omarchy-pro: Hybrid preset (top glassy bar + auto-hide dock + fluid animations + Win/Mac ergonomics)
 -- Loaded safely via pcall(require, "hypr.omarchy-pro") from ~/.config/hypr/hyprland.lua.
 
 hl.config({
@@ -13,12 +13,12 @@ hl.config({
 
   decoration = {
     rounding = 12,
-    active_opacity = 0.98,
-    inactive_opacity = 0.94,
+    active_opacity = 0.97,
+    inactive_opacity = 0.92,
 
     shadow = {
       enabled = true,
-      range = 18,
+      range = 20,
       render_power = 3,
     },
 
@@ -26,8 +26,19 @@ hl.config({
       enabled = true,
       size = 6,
       passes = 3,
-      vibrancy = 0.2,
+      new_optimizations = true,
+      xray = false,
+      contrast = 1.0,
+      brightness = 0.85,
+      noise = 0.015,
+      vibrancy = 0.35,
+      vibrancy_darkness = 0.30,
+      popups = true,
     },
+  },
+
+  animations = {
+    enabled = true,
   },
 
   input = {
@@ -35,6 +46,32 @@ hl.config({
       natural_scroll = true,
     },
   },
+})
+
+-- Fluid macOS/Windows-inspired motion curves
+hl.curve("proSpring", { type = "bezier", points = { { 0.16, 1 }, { 0.3, 1 } } })
+hl.curve("proSmooth", { type = "bezier", points = { { 0.22, 1 }, { 0.36, 1 } } })
+hl.curve("proExit", { type = "bezier", points = { { 0.4, 0 }, { 1, 1 } } })
+
+hl.animation({ leaf = "global", enabled = true, speed = 5, bezier = "proSmooth" })
+hl.animation({ leaf = "border", enabled = true, speed = 3.5, bezier = "proSmooth" })
+hl.animation({ leaf = "windows", enabled = true, speed = 3.2, bezier = "proSpring" })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 3.0, bezier = "proSpring", style = "popin 90%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.8, bezier = "proExit", style = "popin 92%" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 3.2, bezier = "proSpring" })
+hl.animation({ leaf = "fadeIn", enabled = true, speed = 2.0, bezier = "proSmooth" })
+hl.animation({ leaf = "fadeOut", enabled = true, speed = 1.5, bezier = "proExit" })
+hl.animation({ leaf = "fadeSwitch", enabled = true, speed = 2.2, bezier = "proSmooth" })
+hl.animation({ leaf = "layers", enabled = true, speed = 2.8, bezier = "proSpring" })
+hl.animation({ leaf = "layersIn", enabled = true, speed = 2.6, bezier = "proSpring", style = "fade" })
+hl.animation({ leaf = "layersOut", enabled = true, speed = 1.6, bezier = "proExit", style = "fade" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 3.0, bezier = "proSmooth", style = "slide" })
+
+-- Frosted glass blur behind Omarchy shell surfaces
+hl.layer_rule({
+  match = { namespace = "^(omarchy-bar|omarchy-dock|omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-polkit|omarchy-reminders|omarchy-clipboard|omarchy-emojis|omarchy-image-selector|omarchy-keyboard-panel|omarchy-network-qr)$" },
+  blur = true,
+  ignore_alpha = 0.25,
 })
 
 -- Familiar Windows & macOS shortcuts (using o.rebind where overriding defaults)
@@ -45,3 +82,6 @@ o.rebind("SUPER + L", "Lock screen", "omarchy-system-lock")
 o.rebind("SUPER + ALT + L", "Cycle workspace layout", "omarchy-hyprland-workspace-layout-toggle")
 o.rebind("SUPER + SHIFT + S", "Screenshot region", "omarchy capture screenshot")
 o.bind("CTRL + SHIFT + ESCAPE", "System monitor", { tui = "btop", focus = true })
+
+-- Optional user tweaks written by Pro Settings -> Effects & Motion
+pcall(require, "hypr.omarchy-pro-effects")

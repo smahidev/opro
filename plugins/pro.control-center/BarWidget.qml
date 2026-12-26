@@ -13,6 +13,7 @@ BarWidget {
   property bool stayAwakeOn: false
   property bool dndOn: false
   property real volumeLevel: 0.65
+  property bool audioMuted: false
   property real brightnessLevel: 0.80
   property string activeProfile: "balanced"
 
@@ -43,7 +44,7 @@ BarWidget {
       "bash", "-c",
       "printf 'nl=%s\\n' \"$(omarchy toggle nightlight --status 2>/dev/null || echo off)\"; " +
       "printf 'sa=%s\\n' \"$(omarchy toggle idle status 2>/dev/null || echo allow-idle)\"; " +
-      "printf 'vol=%s\\n' \"$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | awk '{print $2}' || echo 0.65)\"; " +
+      "printf 'vol=%s\\n' \"$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || echo 'Volume: 0.65')\"; " +
       "printf 'bri=%s\\n' \"$(omarchy brightness display 2>/dev/null | tr -dc '0-9' | head -c 3 || echo 80)\"; " +
       "printf 'prf=%s\\n' \"$(powerprofilesctl get 2>/dev/null || echo balanced)\""
     ]
@@ -57,8 +58,13 @@ BarWidget {
         } else if (line.indexOf("sa=") === 0) {
           root.stayAwakeOn = /stay|awake|on|disabled/i.test(line.slice(3))
         } else if (line.indexOf("vol=") === 0) {
-          var v = parseFloat(line.slice(4))
-          if (!isNaN(v)) root.volumeLevel = Math.max(0, Math.min(1, v))
+          var vLine = line.slice(4)
+          root.audioMuted = /MUTED/i.test(vLine)
+          var m = vLine.match(/([0-9]*\.?[0-9]+)/)
+          if (m) {
+            var v = parseFloat(m[1])
+            if (!isNaN(v)) root.volumeLevel = Math.max(0, Math.min(1, v))
+          }
         } else if (line.indexOf("bri=") === 0) {
           var b = parseInt(line.slice(4), 10)
           if (!isNaN(b) && b >= 0 && b <= 100) root.brightnessLevel = b / 100
@@ -100,6 +106,10 @@ BarWidget {
 
     Behavior on color {
       ColorAnimation { duration: Style.duration(130); easing.type: Easing.OutCubic }
+    }
+    scale: tileMouse.pressed ? 0.96 : 1.0
+    Behavior on scale {
+      NumberAnimation { duration: Style.duration(120); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
     }
 
     Row {
@@ -156,29 +166,66 @@ BarWidget {
     required property string titleText
     required property string glyph
     property real value: 0.5
+    property bool muted: false
+    property bool showMuteButton: false
     signal userChanged(real nextValue)
+    signal muteToggled()
 
     width: parent ? parent.width : Style.space(288)
     spacing: Style.space(4)
 
     Row {
       width: parent.width
+      spacing: Style.space(6)
 
       Text {
-        width: parent.width - pctText.implicitWidth
+        width: parent.width - pctText.implicitWidth - (sliderRoot.showMuteButton ? muteBtn.width + Style.space(12) : Style.space(6))
+        anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
         text: sliderRoot.glyph + "  " + sliderRoot.titleText
         color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.85)
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
         font.bold: true
+        elide: Text.ElideRight
+      }
+
+      Rectangle {
+        id: muteBtn
+        visible: sliderRoot.showMuteButton
+        width: Style.space(20)
+        height: Style.space(18)
+        radius: Style.space(5)
+        color: sliderRoot.muted
+          ? Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.25)
+          : (muteMouse.containsMouse ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14) : "transparent")
+
+        Text {
+          anchors.centerIn: parent
+          textFormat: Text.PlainText
+          text: sliderRoot.muted ? "\u{F0581}" : "\u{F057E}"
+          color: sliderRoot.muted ? Commons.Color.urgent : Commons.Color.popups.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+        }
+
+        MouseArea {
+          id: muteMouse
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: sliderRoot.muteToggled()
+        }
       }
 
       Text {
         id: pctText
+        anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
-        text: Commons.I18n.formatNumber(Math.round(sliderRoot.value * 100), 0) + "%"
-        color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.65)
+        text: sliderRoot.muted ? strings.t("cc.muted") : Commons.I18n.formatNumber(Math.round(sliderRoot.value * 100), 0) + "%"
+        color: sliderRoot.muted
+          ? Commons.Color.urgent
+          : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.65)
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
       }
@@ -195,7 +242,11 @@ BarWidget {
         width: Math.max(height, parent.width * Math.max(0, Math.min(1, sliderRoot.value)))
         height: parent.height
         radius: height / 2
-        color: Commons.Color.accent
+        color: sliderRoot.muted ? Commons.Color.urgent : Commons.Color.accent
+        opacity: sliderRoot.muted ? 0.45 : 1.0
+        Behavior on width {
+          NumberAnimation { duration: Style.duration(90); easing.type: Easing.OutCubic }
+        }
       }
 
       MouseArea {
@@ -244,8 +295,8 @@ BarWidget {
       }
       Text {
         textFormat: Text.PlainText
-        text: "\u{F057E}"
-        color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
+        text: root.audioMuted ? "\u{F0581}" : "\u{F057E}"
+        color: root.audioMuted ? Commons.Color.urgent : (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
       }
@@ -385,9 +436,16 @@ BarWidget {
 
           ProSlider {
             titleText: strings.t("cc.volume")
-            glyph: "\u{F057E}"
+            glyph: root.audioMuted ? "\u{F0581}" : "\u{F057E}"
             value: root.volumeLevel
+            muted: root.audioMuted
+            showMuteButton: true
+            onMuteToggled: {
+              root.audioMuted = !root.audioMuted
+              root.runCmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
+            }
             onUserChanged: function(v) {
+              root.audioMuted = false
               var pct = Math.round(v * 100)
               root.runCmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ " + String(pct) + "%")
             }

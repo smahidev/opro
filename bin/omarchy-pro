@@ -1,0 +1,132 @@
+#!/bin/bash
+# Unified CLI for omarchy-pro: status, preset, theme, settings, doctor, uninstall.
+
+set -euo pipefail
+
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy"
+HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+LOCAL_BIN="${HOME}/.local/bin"
+LOCAL_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-pro"
+
+usage() {
+  cat <<USAGE
+Usage: omarchy-pro <command> [args...]
+
+Commands:
+  status                        Show active preset, theme, bar, dock, and app status
+  preset <hybrid|macos|windows> Switch desktop layout preset
+  theme <slug>                  Switch theme (e.g. pro-glass-dark, pro-minimal-light)
+  settings                      Launch the standalone Pro Settings app
+  doctor                        Validate plugins, shell.json, binaries, and Hyprland config
+  uninstall [--yes] [--restore-backup]
+                                Cleanly remove omarchy-pro from anywhere
+USAGE
+}
+
+cmd_status() {
+  echo "=== omarchy-pro status ==="
+  if [[ -x "$LOCAL_BIN/omarchy-pro-preset" ]]; then
+    "$LOCAL_BIN/omarchy-pro-preset" status
+  else
+    echo "preset: not installed"
+  fi
+
+  if [[ -f "$HYPR_DIR/omarchy-pro-effects.json" ]] && command -v jq >/dev/null 2>&1; then
+    local anim blur rad
+    anim="$(jq -r '.animationPreset // "fluid"' "$HYPR_DIR/omarchy-pro-effects.json")"
+    blur="$(jq -r 'if .blurEnabled == false then "off" else "on (\(.blurStrength // 6))" end' "$HYPR_DIR/omarchy-pro-effects.json")"
+    rad="$(jq -r '.cornerRadius // 12' "$HYPR_DIR/omarchy-pro-effects.json")"
+    echo "effects: animations=$anim blur=$blur rounding=${rad}px"
+  else
+    echo "effects: preset defaults"
+  fi
+
+  if command -v prosettings >/dev/null 2>&1 || [[ -x "$LOCAL_BIN/prosettings" ]]; then
+    echo "prosettings: installed"
+  else
+    echo "prosettings: not built"
+  fi
+}
+
+cmd_doctor() {
+  local ok=0
+  local fail=0
+
+  pass() { echo "[OK]   $*"; ok=$((ok + 1)); }
+  err()  { echo "[FAIL] $*"; fail=$((fail + 1)); }
+
+  echo "=== omarchy-pro doctor ==="
+
+  for bin in omarchy-pro omarchy-pro-preset; do
+    if [[ -x "$LOCAL_BIN/$bin" ]] || command -v "$bin" >/dev/null 2>&1; then
+      pass "binary $bin"
+    else
+      err "missing binary $bin"
+    fi
+  done
+
+  if [[ -x "$LOCAL_BIN/prosettings" ]] || command -v prosettings >/dev/null 2>&1; then
+    pass "binary prosettings"
+  else
+    echo "[WARN] prosettings not built (run install.sh without --no-build)"
+  fi
+
+  if [[ -f "$CONFIG_DIR/shell.json" ]] && jq empty "$CONFIG_DIR/shell.json" >/dev/null 2>&1; then
+    pass "shell.json is valid JSON"
+  else
+    err "shell.json missing or invalid JSON"
+  fi
+
+  for id in pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center; do
+    if [[ -d "$CONFIG_DIR/plugins/$id" ]]; then
+      if command -v omarchy >/dev/null 2>&1 && omarchy plugin validate "$CONFIG_DIR/plugins/$id" >/dev/null 2>&1; then
+        pass "plugin $id"
+      else
+        err "plugin $id failed validation"
+      fi
+    else
+      err "plugin $id missing"
+    fi
+  done
+
+  if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+    local errs
+    if errs="$(hyprctl configerrors 2>/dev/null)"; then
+      if [[ -z "$(printf '%s' "$errs" | tr -d '[:space:]')" ]]; then
+        pass "hyprland config has no errors"
+      else
+        err "hyprland config errors: $errs"
+      fi
+    else
+      echo "[INFO] hyprland socket unreachable in this shell (skipped live configerrors check)"
+    fi
+  else
+    echo "[INFO] hyprland not active in this shell (skipped live configerrors check)"
+  fi
+
+  echo "Summary: $ok passed, $fail failed"
+  [[ $fail -eq 0 ]]
+}
+
+case "${1:-status}" in
+  status) shift || true; cmd_status "$@" ;;
+  preset) shift || true; exec "$LOCAL_BIN/omarchy-pro-preset" apply "$@" ;;
+  theme) shift || true; exec omarchy theme set "$@" ;;
+  settings) shift || true; exec "${LOCAL_BIN}/prosettings" "$@" ;;
+  doctor) shift || true; cmd_doctor "$@" ;;
+  uninstall)
+    shift || true
+    if [[ -x "$LOCAL_SHARE/uninstall.sh" ]]; then
+      exec "$LOCAL_SHARE/uninstall.sh" "$@"
+    else
+      echo "omarchy-pro: uninstall.sh not found in $LOCAL_SHARE" >&2
+      exit 1
+    fi
+    ;;
+  -h|--help|help) usage ;;
+  *)
+    echo "omarchy-pro: unknown command '$1'" >&2
+    usage >&2
+    exit 1
+    ;;
+esac

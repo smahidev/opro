@@ -40,6 +40,10 @@ BarWidget {
     Behavior on color {
       ColorAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
     }
+    scale: btnMouse.pressed ? 0.90 : 1.0
+    Behavior on scale {
+      NumberAnimation { duration: Style.duration(110); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+    }
 
     Text {
       anchors.centerIn: parent

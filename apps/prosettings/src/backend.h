@@ -8,13 +8,28 @@
 #include <functional>
 
 // Owns Pro Settings state and delegates every desktop mutation asynchronously
-// to Omarchy CLI tools and atomic shell.json writes (never waitForFinished).
+// to Omarchy CLI tools and atomic config writes (never waitForFinished).
 class Backend : public QObject {
     Q_OBJECT
 
     Q_PROPERTY(QString activePreset READ activePreset NOTIFY stateChanged)
     Q_PROPERTY(QString activeTheme READ activeTheme NOTIFY stateChanged)
     Q_PROPERTY(QVariantList availableThemes READ availableThemes NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList availableWallpapers READ availableWallpapers NOTIFY stateChanged)
+
+    // Effects & Motion (persisted to omarchy-pro-effects.json + omarchy-pro-effects.lua)
+    Q_PROPERTY(QString animationPreset READ animationPreset NOTIFY stateChanged)
+    Q_PROPERTY(bool blurEnabled READ blurEnabled NOTIFY stateChanged)
+    Q_PROPERTY(int blurStrength READ blurStrength NOTIFY stateChanged)
+    Q_PROPERTY(bool shadowEnabled READ shadowEnabled NOTIFY stateChanged)
+    Q_PROPERTY(int cornerRadius READ cornerRadius NOTIFY stateChanged)
+    Q_PROPERTY(int windowGaps READ windowGaps NOTIFY stateChanged)
+    Q_PROPERTY(double activeOpacity READ activeOpacity NOTIFY stateChanged)
+    Q_PROPERTY(double inactiveOpacity READ inactiveOpacity NOTIFY stateChanged)
+
+    // Touchpad / Input
+    Q_PROPERTY(bool naturalScroll READ naturalScroll NOTIFY stateChanged)
+    Q_PROPERTY(double scrollFactor READ scrollFactor NOTIFY stateChanged)
 
     Q_PROPERTY(QString barPosition READ barPosition NOTIFY stateChanged)
     Q_PROPERTY(QString barBackground READ barBackground NOTIFY stateChanged)
@@ -30,6 +45,11 @@ class Backend : public QObject {
     Q_PROPERTY(bool animationsEnabled READ animationsEnabled NOTIFY stateChanged)
     Q_PROPERTY(int textSize READ textSize NOTIFY stateChanged)
 
+    // Live Audio & Brightness
+    Q_PROPERTY(int volumePercent READ volumePercent NOTIFY stateChanged)
+    Q_PROPERTY(bool audioMuted READ audioMuted NOTIFY stateChanged)
+    Q_PROPERTY(int brightnessPercent READ brightnessPercent NOTIFY stateChanged)
+
     Q_PROPERTY(bool nightLightEnabled READ nightLightEnabled NOTIFY stateChanged)
     Q_PROPERTY(bool stayAwakeEnabled READ stayAwakeEnabled NOTIFY stateChanged)
     Q_PROPERTY(QString powerProfile READ powerProfile NOTIFY stateChanged)
@@ -41,6 +61,7 @@ class Backend : public QObject {
     Q_PROPERTY(QString defaultTerminal READ defaultTerminal NOTIFY stateChanged)
     Q_PROPERTY(QString defaultEditor READ defaultEditor NOTIFY stateChanged)
     Q_PROPERTY(QString omarchyVersion READ omarchyVersion NOTIFY stateChanged)
+    Q_PROPERTY(QString doctorOutput READ doctorOutput NOTIFY stateChanged)
 
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusChanged)
@@ -49,6 +70,7 @@ class Backend : public QObject {
 public:
     struct Paths {
         QString configDir;
+        QString hyprDir;
         QString stateDir;
         QString userThemesDir;
         QString stockThemesDir;
@@ -66,6 +88,19 @@ public:
     QString activePreset() const { return m_activePreset; }
     QString activeTheme() const { return m_activeTheme; }
     QVariantList availableThemes() const { return m_availableThemes; }
+    QVariantList availableWallpapers() const { return m_availableWallpapers; }
+
+    QString animationPreset() const { return m_animationPreset; }
+    bool blurEnabled() const { return m_blurEnabled; }
+    int blurStrength() const { return m_blurStrength; }
+    bool shadowEnabled() const { return m_shadowEnabled; }
+    int cornerRadius() const { return m_cornerRadius; }
+    int windowGaps() const { return m_windowGaps; }
+    double activeOpacity() const { return m_activeOpacity; }
+    double inactiveOpacity() const { return m_inactiveOpacity; }
+
+    bool naturalScroll() const { return m_naturalScroll; }
+    double scrollFactor() const { return m_scrollFactor; }
 
     QString barPosition() const { return m_barPosition; }
     QString barBackground() const { return m_barBackground; }
@@ -81,6 +116,10 @@ public:
     bool animationsEnabled() const { return m_animationsEnabled; }
     int textSize() const { return m_textSize; }
 
+    int volumePercent() const { return m_volumePercent; }
+    bool audioMuted() const { return m_audioMuted; }
+    int brightnessPercent() const { return m_brightnessPercent; }
+
     bool nightLightEnabled() const { return m_nightLightEnabled; }
     bool stayAwakeEnabled() const { return m_stayAwakeEnabled; }
     QString powerProfile() const { return m_powerProfile; }
@@ -92,6 +131,7 @@ public:
     QString defaultTerminal() const { return m_defaultTerminal; }
     QString defaultEditor() const { return m_defaultEditor; }
     QString omarchyVersion() const { return m_omarchyVersion; }
+    QString doctorOutput() const { return m_doctorOutput; }
 
     bool busy() const { return m_busy; }
     QString statusMessage() const { return m_statusMessage; }
@@ -100,6 +140,18 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void applyPreset(const QString &preset);
     Q_INVOKABLE void setTheme(const QString &slug);
+    Q_INVOKABLE void setWallpaper(const QString &path);
+    Q_INVOKABLE void nextWallpaper();
+
+    Q_INVOKABLE void setAnimationPreset(const QString &preset);
+    Q_INVOKABLE void setBlur(bool enabled, int strength);
+    Q_INVOKABLE void setShadowEnabled(bool enabled);
+    Q_INVOKABLE void setCornerRadius(int px);
+    Q_INVOKABLE void setWindowGaps(int px);
+    Q_INVOKABLE void setOpacities(double active, double inactive);
+    Q_INVOKABLE void setTouchpad(bool naturalScroll, double scrollFactor);
+    Q_INVOKABLE void resetEffects();
+
     Q_INVOKABLE void setBarPosition(const QString &pos);
     Q_INVOKABLE void setBarBackground(const QString &bg);
     Q_INVOKABLE void setActiveBar(const QString &id);
@@ -111,12 +163,23 @@ public:
     Q_INVOKABLE void setWorkspaceLayout(const QString &layout);
     Q_INVOKABLE void toggleAnimations();
     Q_INVOKABLE void setTextSize(int size);
+
+    Q_INVOKABLE void setVolume(int percent);
+    Q_INVOKABLE void toggleMute();
+    Q_INVOKABLE void setBrightness(int percent);
+
     Q_INVOKABLE void toggleNightLight();
     Q_INVOKABLE void toggleStayAwake();
     Q_INVOKABLE void setPowerProfile(const QString &profile);
     Q_INVOKABLE void setIdleTimeouts(int screensaverSec, int lockSec);
+
+    Q_INVOKABLE void setDefaultBrowser(const QString &name);
+    Q_INVOKABLE void setDefaultTerminal(const QString &name);
+    Q_INVOKABLE void setDefaultEditor(const QString &name);
+
     Q_INVOKABLE void openPanel(const QString &panelId);
     Q_INVOKABLE void runSystemUpdate();
+    Q_INVOKABLE void runDoctor();
     Q_INVOKABLE void resetToOmarchyDefaults();
     Q_INVOKABLE void clearFeedback();
 
@@ -130,7 +193,11 @@ signals:
 
 private:
     void loadLocalState();
+    void loadEffectsState();
+    bool saveEffectsAndReload(const QString &label);
+    QString generateEffectsLua() const;
     void scanThemes();
+    void scanWallpapers();
     bool updateShellJson(const std::function<void(QJsonObject &)> &mutator, QString *errorOut);
     void runCommand(const QString &program, const QStringList &args, const QString &label,
                     std::function<void(bool, const QString &)> after = {});
@@ -147,6 +214,19 @@ private:
     QString m_activePreset = "hybrid";
     QString m_activeTheme = "pro-glass-dark";
     QVariantList m_availableThemes;
+    QVariantList m_availableWallpapers;
+
+    QString m_animationPreset = "fluid";
+    bool m_blurEnabled = true;
+    int m_blurStrength = 6;
+    bool m_shadowEnabled = true;
+    int m_cornerRadius = 12;
+    int m_windowGaps = 6;
+    double m_activeOpacity = 0.97;
+    double m_inactiveOpacity = 0.92;
+
+    bool m_naturalScroll = true;
+    double m_scrollFactor = 0.4;
 
     QString m_barPosition = "top";
     QString m_barBackground = "glassy";
@@ -162,6 +242,10 @@ private:
     bool m_animationsEnabled = true;
     int m_textSize = 12;
 
+    int m_volumePercent = 65;
+    bool m_audioMuted = false;
+    int m_brightnessPercent = 80;
+
     bool m_nightLightEnabled = false;
     bool m_stayAwakeEnabled = false;
     QString m_powerProfile = "balanced";
@@ -169,10 +253,11 @@ private:
     int m_idleLockSeconds = 600;
 
     QVariantList m_monitors;
-    QString m_defaultBrowser = "omarchy-browser";
+    QString m_defaultBrowser = "chromium";
     QString m_defaultTerminal = "foot";
     QString m_defaultEditor = "plain";
     QString m_omarchyVersion = "4.6";
+    QString m_doctorOutput;
 
     bool m_busy = false;
     QString m_statusMessage;

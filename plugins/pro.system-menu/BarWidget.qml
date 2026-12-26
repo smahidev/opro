@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -8,6 +10,18 @@ BarWidget {
   moduleName: "pro.system-menu"
 
   property bool popupOpen: false
+  property string activePreset: "hybrid"
+
+  FileView {
+    path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/omarchy/pro-preset"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      var val = String(text() || "").trim().toLowerCase()
+      if (val === "hybrid" || val === "macos" || val === "windows") root.activePreset = val
+    }
+  }
 
   function close() {
     popupOpen = false
@@ -45,6 +59,10 @@ BarWidget {
 
     Behavior on color {
       ColorAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
+    }
+    scale: rowMouse.pressed ? 0.97 : 1.0
+    Behavior on scale {
+      NumberAnimation { duration: Style.duration(120); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
     }
 
     Row {
@@ -100,22 +118,31 @@ BarWidget {
     id: chip
     required property string labelText
     required property string presetId
+    readonly property bool selected: root.activePreset === presetId
     width: Math.floor(((parent ? parent.width : Style.space(220)) - Style.space(8)) / 3)
     height: Style.space(28)
     radius: Math.max(Style.space(6), Math.min(Style.cornerRadius, Style.space(8)))
-    color: chipMouse.containsMouse
-      ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.22)
-      : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.06)
+    color: chip.selected
+      ? Commons.Color.accent
+      : (chipMouse.containsMouse
+          ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.22)
+          : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.06))
     border.width: 1
-    border.color: chipMouse.containsMouse
-      ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.50)
+    border.color: chip.selected || chipMouse.containsMouse
+      ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.55)
       : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.10)
+    scale: chipMouse.pressed ? 0.96 : 1.0
+    Behavior on scale {
+      NumberAnimation { duration: Style.duration(110); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+    }
 
     Text {
       anchors.centerIn: parent
       textFormat: Text.PlainText
       text: chip.labelText
-      color: Commons.Color.popups.text
+      color: chip.selected
+        ? (Commons.Color.accent.hslLightness > 0.55 ? "#11131a" : "#ffffff")
+        : Commons.Color.popups.text
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
       font.bold: true
@@ -127,7 +154,10 @@ BarWidget {
       anchors.fill: parent
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
-      onClicked: root.runAndClose("omarchy-pro-preset apply " + Util.shellQuote(chip.presetId))
+      onClicked: {
+        root.activePreset = chip.presetId
+        root.runAndClose("omarchy-pro-preset apply " + Util.shellQuote(chip.presetId))
+      }
     }
   }
 
@@ -225,6 +255,63 @@ BarWidget {
         PresetChip {
           labelText: strings.t("menu.presetWindows")
           presetId: "windows"
+        }
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        text: strings.t("menu.appearance")
+        color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.58)
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+        font.bold: true
+        leftPadding: Style.space(10)
+        topPadding: Style.space(4)
+        bottomPadding: Style.space(2)
+      }
+
+      Row {
+        width: parent.width
+        spacing: Style.space(4)
+
+        Repeater {
+          model: [
+            { label: strings.t("menu.dark"), theme: "pro-glass-dark" },
+            { label: strings.t("menu.light"), theme: "pro-glass-light" }
+          ]
+          delegate: Rectangle {
+            required property var modelData
+            width: Math.floor((contentCol.width - Style.space(4)) / 2)
+            height: Style.space(28)
+            radius: Math.max(Style.space(6), Math.min(Style.cornerRadius, Style.space(8)))
+            color: apMouse.containsMouse
+              ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.22)
+              : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.06)
+            border.width: 1
+            border.color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
+            scale: apMouse.pressed ? 0.96 : 1.0
+            Behavior on scale {
+              NumberAnimation { duration: Style.duration(110); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+            }
+
+            Text {
+              anchors.centerIn: parent
+              textFormat: Text.PlainText
+              text: parent.modelData.label
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+              font.bold: true
+            }
+
+            MouseArea {
+              id: apMouse
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: root.runAndClose("omarchy theme set " + Util.shellQuote(parent.modelData.theme))
+            }
+          }
         }
       }
 

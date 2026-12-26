@@ -88,6 +88,10 @@ BarWidget {
         Behavior on color {
           ColorAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic }
         }
+        scale: pillMouse.pressed ? 0.92 : 1.0
+        Behavior on scale {
+          NumberAnimation { duration: Style.duration(110); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+        }
 
         Text {
           anchors.centerIn: parent
@@ -123,6 +127,10 @@ BarWidget {
       color: addMouse.containsMouse
         ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
         : "transparent"
+      scale: addMouse.pressed ? 0.92 : 1.0
+      Behavior on scale {
+        NumberAnimation { duration: Style.duration(110); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+      }
 
       Text {
         anchors.centerIn: parent
@@ -157,6 +165,10 @@ BarWidget {
         : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.08)
       border.width: 1
       border.color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
+      scale: layoutMouse.pressed ? 0.94 : 1.0
+      Behavior on scale {
+        NumberAnimation { duration: Style.duration(110); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+      }
 
       Text {
         id: layoutLabel

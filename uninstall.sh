@@ -9,12 +9,14 @@ HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
 LOCAL_BIN="${HOME}/.local/bin"
 LOCAL_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-pro"
 ASSUME_YES=false
+RESTORE_BACKUP=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --yes|-y) ASSUME_YES=true; shift ;;
+    --restore-backup) RESTORE_BACKUP=true; shift ;;
     -h|--help)
-      echo "Usage: ./uninstall.sh [--yes]"
+      echo "Usage: ./uninstall.sh [--yes] [--restore-backup]"
       exit 0
       ;;
     *) echo "uninstall.sh: unknown option '$1'" >&2; exit 1 ;;
@@ -22,7 +24,8 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ "$ASSUME_YES" != true ]]; then
-  echo "This will remove omarchy-pro plugins, themes, preset CLI, hypr override, and Pro Settings app."
+  echo "This will remove omarchy-pro plugins, themes, preset CLI, hypr overrides, and Pro Settings app."
+  [[ "$RESTORE_BACKUP" == true ]] && echo "The most recent config backups (*.bak.*) will also be restored."
   read -r -p "Continue? [y/N] " reply
   [[ "$reply" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
 fi
@@ -42,18 +45,34 @@ if [[ -f "$CONFIG_DIR/themed/shell.toml.tpl" ]] && grep -q "Omarchy Pro global s
   rm -f "$CONFIG_DIR/themed/shell.toml.tpl"
 fi
 
-# 4. Remove preset state, CLI, and shared presets.
+# 4. Remove preset state, CLI tools, and shared data.
 rm -f "$CONFIG_DIR/pro-preset"
-rm -f "$LOCAL_BIN/omarchy-pro-preset"
+rm -f "$LOCAL_BIN/omarchy-pro-preset" "$LOCAL_BIN/omarchy-pro"
 rm -rf "$LOCAL_SHARE"
 
-# 5. Remove hypr/omarchy-pro.lua and guarded require line from hyprland.lua.
-rm -f "$HYPR_DIR/omarchy-pro.lua"
+# 5. Remove hypr overrides and guarded require line from hyprland.lua.
+rm -f "$HYPR_DIR/omarchy-pro.lua" "$HYPR_DIR/omarchy-pro-effects.lua" "$HYPR_DIR/omarchy-pro-effects.json"
 if [[ -f "$HYPR_DIR/hyprland.lua" ]]; then
   sed -i '/-- omarchy-pro overrides/d;/pcall(require, "hypr\.omarchy-pro")/d' "$HYPR_DIR/hyprland.lua"
 fi
 
-# 6. Remove prosettings installed files if present.
+# 6. Restore pre-install backups (falling back to latest *.bak.*) when requested.
+if [[ "$RESTORE_BACKUP" == true ]]; then
+  for file in "$CONFIG_DIR/shell.json" "$CONFIG_DIR/extensions/omarchy-menu.jsonc" "$HYPR_DIR/hyprland.lua"; do
+    if [[ -f "${file}.pre-omarchy-pro" ]]; then
+      cp "${file}.pre-omarchy-pro" "$file"
+      echo "Restored pre-install backup: $file"
+    else
+      latest="$(ls -1t "${file}.bak."* 2>/dev/null | head -n 1 || true)"
+      if [[ -n "$latest" && -f "$latest" ]]; then
+        cp "$latest" "$file"
+        echo "Restored backup: $file <- $(basename "$latest")"
+      fi
+    fi
+  done
+fi
+
+# 7. Remove prosettings installed files if present.
 if [[ -f "$REPO_DIR/apps/prosettings/build/install_manifest.txt" ]]; then
   while IFS= read -r installed_path; do
     [[ -n "$installed_path" ]] && rm -f "$installed_path"
@@ -63,7 +82,7 @@ rm -f "$HOME/.local/bin/prosettings" \
       "$HOME/.local/share/applications/prosettings.desktop" \
       "$HOME/.local/share/icons/hicolor/scalable/apps/prosettings.svg"
 
-# 7. Restore Omarchy's default bar/shell if running inside a desktop session.
+# 8. Restore Omarchy's default bar/shell if running inside a desktop session.
 if command -v omarchy >/dev/null 2>&1 && pgrep -x quickshell >/dev/null 2>&1; then
   omarchy bar reset >/dev/null 2>&1 || true
   omarchy refresh shell >/dev/null 2>&1 || true

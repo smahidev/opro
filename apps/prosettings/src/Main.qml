@@ -5,10 +5,10 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
-    width: 1040
-    height: 700
-    minimumWidth: 760
-    minimumHeight: 520
+    width: 1080
+    height: 740
+    minimumWidth: 800
+    minimumHeight: 540
     visible: true
     title: qsTr("Pro Settings")
     color: theme.background
@@ -32,10 +32,11 @@ ApplicationWindow {
     readonly property var navItems: [
         { title: qsTr("Desktop & Presets"), icon: "\u25eb" },
         { title: qsTr("Appearance & Themes"), icon: "\u25d0" },
+        { title: qsTr("Effects & Motion"), icon: "\u2728" },
         { title: qsTr("Bar & Dock"), icon: "\u25ac" },
-        { title: qsTr("Displays & Light"), icon: "\u25a2" },
+        { title: qsTr("Displays & Audio"), icon: "\u25a2" },
         { title: qsTr("Network & Power"), icon: "\u26a1" },
-        { title: qsTr("Shortcuts & Apps"), icon: "\u2328" },
+        { title: qsTr("Input & Shortcuts"), icon: "\u2328" },
         { title: qsTr("System & Reset"), icon: "\u2699" }
     ]
 
@@ -46,8 +47,9 @@ ApplicationWindow {
     Shortcut { sequence: "5"; enabled: !win.typing; onActivated: win.currentSection = 4 }
     Shortcut { sequence: "6"; enabled: !win.typing; onActivated: win.currentSection = 5 }
     Shortcut { sequence: "7"; enabled: !win.typing; onActivated: win.currentSection = 6 }
+    Shortcut { sequence: "8"; enabled: !win.typing; onActivated: win.currentSection = 7 }
     Shortcut { sequence: "Up"; enabled: !win.typing; onActivated: win.currentSection = Math.max(0, win.currentSection - 1) }
-    Shortcut { sequence: "Down"; enabled: !win.typing; onActivated: win.currentSection = Math.min(6, win.currentSection + 1) }
+    Shortcut { sequence: "Down"; enabled: !win.typing; onActivated: win.currentSection = Math.min(7, win.currentSection + 1) }
     Shortcut { sequence: "R"; enabled: !win.typing; onActivated: backend.refresh() }
     Shortcut { sequence: "?"; enabled: !win.typing; onActivated: helpDialog.open() }
     Shortcut { sequence: "Q"; enabled: !win.typing; onActivated: Qt.quit() }
@@ -87,7 +89,7 @@ ApplicationWindow {
         }
         background: Rectangle {
             implicitHeight: 34
-            implicitWidth: 88
+            implicitWidth: 84
             radius: win.smallRadius > 0 ? Math.max(6, win.smallRadius) : 6
             color: choiceBtn.activeChoice
                 ? theme.accent
@@ -108,6 +110,13 @@ ApplicationWindow {
             verticalAlignment: Text.AlignVCenter
             font.pixelSize: 13
             font.bold: true
+            elide: Text.ElideRight
+        }
+        background: Rectangle {
+            implicitHeight: 36
+            implicitWidth: 140
+            radius: win.smallRadius > 0 ? Math.max(6, win.smallRadius) : 6
+            color: pBtn.down ? Qt.darker(theme.accent, 1.12) : (pBtn.hovered ? Qt.lighter(theme.accent, 1.08) : theme.accent)
         }
     }
 
@@ -127,7 +136,7 @@ ApplicationWindow {
 
                 // Left Navigation Sidebar
                 Rectangle {
-                    Layout.preferredWidth: 240
+                    Layout.preferredWidth: 244
                     Layout.fillHeight: true
                     color: win.sidebarColor
 
@@ -144,7 +153,6 @@ ApplicationWindow {
                         anchors.margins: 14
                         spacing: 10
 
-                        // Brand header
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 4
@@ -249,7 +257,7 @@ ApplicationWindow {
                     }
                 }
 
-                // Right Content Area
+                // Right Content Pages
                 StackLayout {
                     id: pages
                     objectName: "pages"
@@ -270,12 +278,7 @@ ApplicationWindow {
                                 width: parent.width
                                 spacing: 18
 
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: qsTr("Desktop & Presets")
-                                    font.pixelSize: 24
-                                    font.bold: true
-                                }
+                                Label { Layout.fillWidth: true; text: qsTr("Desktop & Presets"); font.pixelSize: 24; font.bold: true }
                                 Label {
                                     Layout.fillWidth: true
                                     text: qsTr("Switch your entire bar, dock, and shortcut layout in one click — familiar for Windows and macOS users.")
@@ -314,7 +317,6 @@ ApplicationWindow {
                                                 anchors.margins: 16
                                                 spacing: 8
 
-                                                // Mini layout preview schematic
                                                 Rectangle {
                                                     Layout.fillWidth: true
                                                     Layout.preferredHeight: 42
@@ -353,21 +355,8 @@ ApplicationWindow {
                                                     }
                                                 }
 
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: modelData.title
-                                                    font.pixelSize: 15
-                                                    font.bold: true
-                                                    color: theme.foreground
-                                                }
-
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: modelData.desc
-                                                    font.pixelSize: 11
-                                                    wrapMode: Text.Wrap
-                                                    color: win.mutedText
-                                                }
+                                                Label { Layout.fillWidth: true; text: modelData.title; font.pixelSize: 15; font.bold: true }
+                                                Label { Layout.fillWidth: true; text: modelData.desc; font.pixelSize: 11; wrapMode: Text.Wrap; color: win.mutedText }
                                             }
 
                                             MouseArea {
@@ -380,12 +369,7 @@ ApplicationWindow {
                                 }
 
                                 SectionCard {
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Default Workspace Behavior")
-                                        font.pixelSize: 15
-                                        font.bold: true
-                                    }
+                                    Label { Layout.fillWidth: true; text: qsTr("Default Workspace Behavior"); font.pixelSize: 15; font.bold: true }
                                     Label {
                                         Layout.fillWidth: true
                                         text: qsTr("Choose Floating for traditional overlapping windows or Tiling for automatic side-by-side layout.")
@@ -396,22 +380,9 @@ ApplicationWindow {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         spacing: 8
-
-                                        ChoiceButton {
-                                            text: qsTr("Floating")
-                                            activeChoice: backend.workspaceLayout === "floating"
-                                            onClicked: backend.setWorkspaceLayout("floating")
-                                        }
-                                        ChoiceButton {
-                                            text: qsTr("Tiling")
-                                            activeChoice: backend.workspaceLayout === "dwindle"
-                                            onClicked: backend.setWorkspaceLayout("dwindle")
-                                        }
-                                        ChoiceButton {
-                                            text: qsTr("Scrolling")
-                                            activeChoice: backend.workspaceLayout === "scrolling"
-                                            onClicked: backend.setWorkspaceLayout("scrolling")
-                                        }
+                                        ChoiceButton { text: qsTr("Floating"); activeChoice: backend.workspaceLayout === "floating"; onClicked: backend.setWorkspaceLayout("floating") }
+                                        ChoiceButton { text: qsTr("Tiling"); activeChoice: backend.workspaceLayout === "dwindle"; onClicked: backend.setWorkspaceLayout("dwindle") }
+                                        ChoiceButton { text: qsTr("Scrolling"); activeChoice: backend.workspaceLayout === "scrolling"; onClicked: backend.setWorkspaceLayout("scrolling") }
                                         Item { Layout.fillWidth: true }
                                     }
                                 }
@@ -421,7 +392,7 @@ ApplicationWindow {
                         }
                     }
 
-                    // 1: Appearance & Themes
+                    // 1: Appearance & Themes + Wallpapers
                     Item {
                         Flickable {
                             anchors.fill: parent
@@ -434,12 +405,7 @@ ApplicationWindow {
                                 width: parent.width
                                 spacing: 18
 
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: qsTr("Appearance & Themes")
-                                    font.pixelSize: 24
-                                    font.bold: true
-                                }
+                                Label { Layout.fillWidth: true; text: qsTr("Appearance & Themes"); font.pixelSize: 24; font.bold: true }
                                 Label {
                                     Layout.fillWidth: true
                                     text: qsTr("Choose between Frosted Glass and Minimal Pro aesthetics in Dark or Light mode.")
@@ -472,33 +438,13 @@ ApplicationWindow {
                                                 anchors.margins: 12
                                                 spacing: 10
 
-                                                Rectangle {
-                                                    Layout.preferredWidth: 28
-                                                    Layout.preferredHeight: 28
-                                                    radius: 14
-                                                    color: modelData.accent
-                                                }
+                                                Rectangle { Layout.preferredWidth: 28; Layout.preferredHeight: 28; radius: 14; color: modelData.accent }
 
                                                 ColumnLayout {
                                                     Layout.fillWidth: true
                                                     spacing: 2
-
-                                                    Label {
-                                                        Layout.fillWidth: true
-                                                        text: modelData.name
-                                                        color: modelData.foreground
-                                                        font.pixelSize: 13
-                                                        font.bold: true
-                                                        elide: Text.ElideRight
-                                                    }
-
-                                                    Label {
-                                                        Layout.fillWidth: true
-                                                        text: modelData.mode === "light" ? qsTr("Light") : qsTr("Dark")
-                                                        color: modelData.foreground
-                                                        opacity: 0.72
-                                                        font.pixelSize: 11
-                                                    }
+                                                    Label { Layout.fillWidth: true; text: modelData.name; color: modelData.foreground; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight }
+                                                    Label { Layout.fillWidth: true; text: modelData.mode === "light" ? qsTr("Light") : qsTr("Dark"); color: modelData.foreground; opacity: 0.72; font.pixelSize: 11 }
                                                 }
                                             }
 
@@ -512,66 +458,77 @@ ApplicationWindow {
                                 }
 
                                 SectionCard {
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Label { Layout.fillWidth: true; text: qsTr("Wallpapers"); font.pixelSize: 15; font.bold: true }
+                                        ChoiceButton { text: qsTr("Next Wallpaper"); onClicked: backend.nextWallpaper() }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+                                        visible: backend.availableWallpapers.length > 0
+
+                                        Repeater {
+                                            model: backend.availableWallpapers.slice(0, 4)
+
+                                            delegate: Rectangle {
+                                                required property var modelData
+                                                Layout.fillWidth: true
+                                                Layout.preferredHeight: 92
+                                                radius: 8
+                                                clip: true
+                                                color: win.sidebarColor
+                                                border.width: 1
+                                                border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.22)
+
+                                                Image {
+                                                    anchors.fill: parent
+                                                    source: "file://" + modelData.path
+                                                    fillMode: Image.PreserveAspectCrop
+                                                    asynchronous: true
+                                                    sourceSize.width: 320
+                                                    sourceSize.height: 180
+                                                }
+
+                                                Rectangle {
+                                                    anchors.left: parent.left
+                                                    anchors.right: parent.right
+                                                    anchors.bottom: parent.bottom
+                                                    height: 24
+                                                    color: Qt.rgba(0, 0, 0, 0.55)
+                                                    Label {
+                                                        anchors.centerIn: parent
+                                                        text: modelData.name
+                                                        color: "#ffffff"
+                                                        font.pixelSize: 11
+                                                        elide: Text.ElideRight
+                                                    }
+                                                }
+
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: backend.setWallpaper(modelData.path)
+                                                }
+                                            }
+                                        }
+                                    }
+
                                     Label {
                                         Layout.fillWidth: true
-                                        text: qsTr("Window Style & Motion")
-                                        font.pixelSize: 15
-                                        font.bold: true
+                                        visible: backend.availableWallpapers.length === 0
+                                        text: qsTr("No wallpapers found in the active theme folder.")
+                                        color: win.mutedText
+                                        font.pixelSize: 12
                                     }
+                                }
 
+                                SectionCard {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         spacing: 8
-                                        Label {
-                                            Layout.preferredWidth: 130
-                                            text: qsTr("Corners")
-                                            color: win.mutedText
-                                        }
-                                        ChoiceButton { text: qsTr("Rounded"); activeChoice: backend.windowCorners === "rounded"; onClicked: backend.setWindowCorners("rounded") }
-                                        ChoiceButton { text: qsTr("Sharp"); activeChoice: backend.windowCorners === "sharp"; onClicked: backend.setWindowCorners("sharp") }
-                                        ChoiceButton { text: qsTr("Theme"); activeChoice: backend.windowCorners === "theme"; onClicked: backend.setWindowCorners("theme") }
-                                        Item { Layout.fillWidth: true }
-                                    }
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        Label {
-                                            Layout.preferredWidth: 130
-                                            text: qsTr("Transparency")
-                                            color: win.mutedText
-                                        }
-                                        ChoiceButton { text: qsTr("Glassy"); activeChoice: backend.windowTransparency === "glassy"; onClicked: backend.setWindowTransparency("glassy") }
-                                        ChoiceButton { text: qsTr("Transparent"); activeChoice: backend.windowTransparency === "transparent"; onClicked: backend.setWindowTransparency("transparent") }
-                                        ChoiceButton { text: qsTr("Opaque"); activeChoice: backend.windowTransparency === "opaque"; onClicked: backend.setWindowTransparency("opaque") }
-                                        Item { Layout.fillWidth: true }
-                                    }
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        Label {
-                                            Layout.preferredWidth: 130
-                                            text: qsTr("Animations")
-                                            color: win.mutedText
-                                        }
-                                        Switch {
-                                            checked: backend.animationsEnabled
-                                            text: backend.animationsEnabled ? qsTr("Enabled") : qsTr("Disabled")
-                                            Material.roundedScale: theme.radius
-                                            onToggled: backend.toggleAnimations()
-                                        }
-                                        Item { Layout.fillWidth: true }
-                                    }
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        Label {
-                                            Layout.preferredWidth: 130
-                                            text: qsTr("Text Size (%1 px)").arg(backend.textSize)
-                                            color: win.mutedText
-                                        }
+                                        Label { Layout.preferredWidth: 140; text: qsTr("Text Size (%1 px)").arg(backend.textSize); color: win.mutedText }
                                         Slider {
                                             Layout.fillWidth: true
                                             from: 9
@@ -588,7 +545,7 @@ ApplicationWindow {
                         }
                     }
 
-                    // 2: Bar & Dock
+                    // 2: Effects & Motion
                     Item {
                         Flickable {
                             anchors.fill: parent
@@ -601,28 +558,169 @@ ApplicationWindow {
                                 width: parent.width
                                 spacing: 18
 
+                                Label { Layout.fillWidth: true; text: qsTr("Effects & Motion"); font.pixelSize: 24; font.bold: true }
                                 Label {
                                     Layout.fillWidth: true
-                                    text: qsTr("Bar & Dock")
-                                    font.pixelSize: 24
-                                    font.bold: true
+                                    text: qsTr("Tune animations, frosted glass blur, corner rounding, spacing, and window translucency live.")
+                                    wrapMode: Text.Wrap
+                                    color: win.mutedText
                                 }
 
                                 SectionCard {
-                                    Label { Layout.fillWidth: true; text: qsTr("Status Bar"); font.pixelSize: 15; font.bold: true }
+                                    Label { Layout.fillWidth: true; text: qsTr("Animation Feel"); font.pixelSize: 15; font.bold: true }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        ChoiceButton { text: qsTr("Snappy"); activeChoice: backend.animationPreset === "snappy"; onClicked: backend.setAnimationPreset("snappy") }
+                                        ChoiceButton { text: qsTr("Fluid"); activeChoice: backend.animationPreset === "fluid"; onClicked: backend.setAnimationPreset("fluid") }
+                                        ChoiceButton { text: qsTr("Relaxed"); activeChoice: backend.animationPreset === "relaxed"; onClicked: backend.setAnimationPreset("relaxed") }
+                                        ChoiceButton { text: qsTr("Off"); activeChoice: backend.animationPreset === "off"; onClicked: backend.setAnimationPreset("off") }
+                                        Item { Layout.fillWidth: true }
+                                    }
+                                }
+
+                                SectionCard {
+                                    Label { Layout.fillWidth: true; text: qsTr("Glass & Depth"); font.pixelSize: 15; font.bold: true }
 
                                     RowLayout {
                                         Layout.fillWidth: true
                                         spacing: 8
-                                        Label { Layout.preferredWidth: 130; text: qsTr("Engine"); color: win.mutedText }
-                                        ChoiceButton { text: qsTr("Pro Bar"); activeChoice: backend.activeBarId === "pro.bar"; onClicked: backend.setActiveBar("pro.bar") }
-                                        ChoiceButton { text: qsTr("Stock Omarchy"); activeChoice: backend.activeBarId === "omarchy.bar"; onClicked: backend.setActiveBar("omarchy.bar") }
+                                        Label { Layout.preferredWidth: 160; text: qsTr("Frosted Glass Blur"); color: win.mutedText }
+                                        Switch {
+                                            checked: backend.blurEnabled
+                                            text: backend.blurEnabled ? qsTr("Enabled") : qsTr("Disabled")
+                                            Material.roundedScale: theme.radius
+                                            onToggled: backend.setBlur(checked, backend.blurStrength)
+                                        }
                                         Item { Layout.fillWidth: true }
                                     }
 
                                     RowLayout {
                                         Layout.fillWidth: true
                                         spacing: 8
+                                        Label { Layout.preferredWidth: 160; text: qsTr("Blur Strength (%1)").arg(backend.blurStrength); color: win.mutedText }
+                                        Slider {
+                                            Layout.fillWidth: true
+                                            from: 2
+                                            to: 12
+                                            stepSize: 1
+                                            enabled: backend.blurEnabled
+                                            value: backend.blurStrength
+                                            onMoved: backend.setBlur(backend.blurEnabled, Math.round(value))
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label { Layout.preferredWidth: 160; text: qsTr("Drop Shadows"); color: win.mutedText }
+                                        Switch {
+                                            checked: backend.shadowEnabled
+                                            text: backend.shadowEnabled ? qsTr("Enabled") : qsTr("Disabled")
+                                            Material.roundedScale: theme.radius
+                                            onToggled: backend.setShadowEnabled(checked)
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                    }
+                                }
+
+                                SectionCard {
+                                    Label { Layout.fillWidth: true; text: qsTr("Geometry & Opacity"); font.pixelSize: 15; font.bold: true }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label { Layout.preferredWidth: 160; text: qsTr("Corner Radius (%1 px)").arg(backend.cornerRadius); color: win.mutedText }
+                                        Slider {
+                                            Layout.fillWidth: true
+                                            from: 0
+                                            to: 20
+                                            stepSize: 1
+                                            value: backend.cornerRadius
+                                            onMoved: backend.setCornerRadius(Math.round(value))
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label { Layout.preferredWidth: 160; text: qsTr("Window Gaps (%1 px)").arg(backend.windowGaps); color: win.mutedText }
+                                        Slider {
+                                            Layout.fillWidth: true
+                                            from: 0
+                                            to: 20
+                                            stepSize: 1
+                                            value: backend.windowGaps
+                                            onMoved: backend.setWindowGaps(Math.round(value))
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label { Layout.preferredWidth: 160; text: qsTr("Active Opacity (%1%)").arg(Math.round(backend.activeOpacity * 100)); color: win.mutedText }
+                                        Slider {
+                                            Layout.fillWidth: true
+                                            from: 0.75
+                                            to: 1.0
+                                            stepSize: 0.01
+                                            value: backend.activeOpacity
+                                            onMoved: backend.setOpacities(value, backend.inactiveOpacity)
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label { Layout.preferredWidth: 160; text: qsTr("Inactive Opacity (%1%)").arg(Math.round(backend.inactiveOpacity * 100)); color: win.mutedText }
+                                        Slider {
+                                            Layout.fillWidth: true
+                                            from: 0.70
+                                            to: 1.0
+                                            stepSize: 0.01
+                                            value: backend.inactiveOpacity
+                                            onMoved: backend.setOpacities(backend.activeOpacity, value)
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Item { Layout.fillWidth: true }
+                                        ChoiceButton { text: qsTr("Reset Effects"); onClicked: backend.resetEffects() }
+                                    }
+                                }
+
+                                Item { Layout.fillHeight: true }
+                            }
+                        }
+                    }
+
+                    // 3: Bar & Dock
+                    Item {
+                        Flickable {
+                            anchors.fill: parent
+                            anchors.margins: 24
+                            contentHeight: col3.implicitHeight
+                            clip: true
+
+                            ColumnLayout {
+                                id: col3
+                                width: parent.width
+                                spacing: 18
+
+                                Label { Layout.fillWidth: true; text: qsTr("Bar & Dock"); font.pixelSize: 24; font.bold: true }
+
+                                SectionCard {
+                                    Label { Layout.fillWidth: true; text: qsTr("Status Bar"); font.pixelSize: 15; font.bold: true }
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 8
+                                        Label { Layout.preferredWidth: 130; text: qsTr("Engine"); color: win.mutedText }
+                                        ChoiceButton { text: qsTr("Pro Bar"); activeChoice: backend.activeBarId === "pro.bar"; onClicked: backend.setActiveBar("pro.bar") }
+                                        ChoiceButton { text: qsTr("Stock Omarchy"); activeChoice: backend.activeBarId === "omarchy.bar"; onClicked: backend.setActiveBar("omarchy.bar") }
+                                        Item { Layout.fillWidth: true }
+                                    }
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 8
                                         Label { Layout.preferredWidth: 130; text: qsTr("Position"); color: win.mutedText }
                                         ChoiceButton { text: qsTr("Top"); activeChoice: backend.barPosition === "top"; onClicked: backend.setBarPosition("top") }
                                         ChoiceButton { text: qsTr("Bottom"); activeChoice: backend.barPosition === "bottom"; onClicked: backend.setBarPosition("bottom") }
@@ -630,10 +728,8 @@ ApplicationWindow {
                                         ChoiceButton { text: qsTr("Right"); activeChoice: backend.barPosition === "right"; onClicked: backend.setBarPosition("right") }
                                         Item { Layout.fillWidth: true }
                                     }
-
                                     RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
+                                        Layout.fillWidth: true; spacing: 8
                                         Label { Layout.preferredWidth: 130; text: qsTr("Background"); color: win.mutedText }
                                         ChoiceButton { text: qsTr("Glassy"); activeChoice: backend.barBackground === "glassy"; onClicked: backend.setBarBackground("glassy") }
                                         ChoiceButton { text: qsTr("Opaque"); activeChoice: backend.barBackground === "opaque"; onClicked: backend.setBarBackground("opaque") }
@@ -644,10 +740,8 @@ ApplicationWindow {
 
                                 SectionCard {
                                     Label { Layout.fillWidth: true; text: qsTr("App Dock"); font.pixelSize: 15; font.bold: true }
-
                                     RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
+                                        Layout.fillWidth: true; spacing: 8
                                         Label { Layout.preferredWidth: 130; text: qsTr("Visibility"); color: win.mutedText }
                                         ChoiceButton { text: qsTr("Auto"); activeChoice: backend.dockVisibility === "first-app"; onClicked: backend.setDockVisibility("first-app") }
                                         ChoiceButton { text: qsTr("Always"); activeChoice: backend.dockVisibility === "always"; onClicked: backend.setDockVisibility("always") }
@@ -655,10 +749,8 @@ ApplicationWindow {
                                         ChoiceButton { text: qsTr("Off"); activeChoice: backend.dockVisibility === "off"; onClicked: backend.setDockVisibility("off") }
                                         Item { Layout.fillWidth: true }
                                     }
-
                                     RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
+                                        Layout.fillWidth: true; spacing: 8
                                         Label { Layout.preferredWidth: 130; text: qsTr("Position"); color: win.mutedText }
                                         ChoiceButton { text: qsTr("Bottom"); activeChoice: backend.dockPosition === "bottom"; onClicked: backend.setDockPosition("bottom") }
                                         ChoiceButton { text: qsTr("Left"); activeChoice: backend.dockPosition === "left"; onClicked: backend.setDockPosition("left") }
@@ -666,10 +758,8 @@ ApplicationWindow {
                                         ChoiceButton { text: qsTr("Top"); activeChoice: backend.dockPosition === "top"; onClicked: backend.setDockPosition("top") }
                                         Item { Layout.fillWidth: true }
                                     }
-
                                     RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
+                                        Layout.fillWidth: true; spacing: 8
                                         Label { Layout.preferredWidth: 130; text: qsTr("Shelf"); color: win.mutedText }
                                         ChoiceButton { text: qsTr("Glassy"); activeChoice: backend.dockBackground === "glassy"; onClicked: backend.setDockBackground("glassy") }
                                         ChoiceButton { text: qsTr("Auto"); activeChoice: backend.dockBackground === "auto"; onClicked: backend.setDockBackground("auto") }
@@ -683,20 +773,52 @@ ApplicationWindow {
                         }
                     }
 
-                    // 3: Displays & Night Light
+                    // 4: Displays & Audio
                     Item {
                         Flickable {
                             anchors.fill: parent
                             anchors.margins: 24
-                            contentHeight: col3.implicitHeight
+                            contentHeight: col4.implicitHeight
                             clip: true
 
                             ColumnLayout {
-                                id: col3
+                                id: col4
                                 width: parent.width
                                 spacing: 18
 
-                                Label { Layout.fillWidth: true; text: qsTr("Displays & Light"); font.pixelSize: 24; font.bold: true }
+                                Label { Layout.fillWidth: true; text: qsTr("Displays & Audio"); font.pixelSize: 24; font.bold: true }
+
+                                SectionCard {
+                                    Label { Layout.fillWidth: true; text: qsTr("Sound & Brightness"); font.pixelSize: 15; font.bold: true }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 8
+                                        Label { Layout.preferredWidth: 150; text: backend.audioMuted ? qsTr("Volume (Muted)") : qsTr("Volume (%1%)").arg(backend.volumePercent); color: win.mutedText }
+                                        Slider {
+                                            Layout.fillWidth: true
+                                            from: 0; to: 100; stepSize: 1
+                                            value: backend.volumePercent
+                                            onMoved: backend.setVolume(Math.round(value))
+                                        }
+                                        ChoiceButton {
+                                            text: backend.audioMuted ? qsTr("Unmute") : qsTr("Mute")
+                                            activeChoice: backend.audioMuted
+                                            onClicked: backend.toggleMute()
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 8
+                                        Label { Layout.preferredWidth: 150; text: qsTr("Brightness (%1%)").arg(backend.brightnessPercent); color: win.mutedText }
+                                        Slider {
+                                            Layout.fillWidth: true
+                                            from: 5; to: 100; stepSize: 1
+                                            value: backend.brightnessPercent
+                                            onMoved: backend.setBrightness(Math.round(value))
+                                        }
+                                        ChoiceButton { text: qsTr("Audio Panel"); onClicked: backend.openPanel("omarchy.audio") }
+                                    }
+                                }
 
                                 SectionCard {
                                     Label { Layout.fillWidth: true; text: qsTr("Connected Displays"); font.pixelSize: 15; font.bold: true }
@@ -727,10 +849,7 @@ ApplicationWindow {
                                         color: win.mutedText
                                     }
 
-                                    PrimaryButton {
-                                        text: qsTr("Open Monitor Panel")
-                                        onClicked: backend.openPanel("omarchy.monitor")
-                                    }
+                                    PrimaryButton { text: qsTr("Open Monitor Panel"); onClicked: backend.openPanel("omarchy.monitor") }
                                 }
 
                                 SectionCard {
@@ -748,16 +867,16 @@ ApplicationWindow {
                         }
                     }
 
-                    // 4: Network & Power
+                    // 5: Network & Power
                     Item {
                         Flickable {
                             anchors.fill: parent
                             anchors.margins: 24
-                            contentHeight: col4.implicitHeight
+                            contentHeight: col5.implicitHeight
                             clip: true
 
                             ColumnLayout {
-                                id: col4
+                                id: col5
                                 width: parent.width
                                 spacing: 18
 
@@ -766,8 +885,7 @@ ApplicationWindow {
                                 SectionCard {
                                     Label { Layout.fillWidth: true; text: qsTr("Power Mode"); font.pixelSize: 15; font.bold: true }
                                     RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
+                                        Layout.fillWidth: true; spacing: 8
                                         ChoiceButton { text: qsTr("Power Saver"); activeChoice: backend.powerProfile === "power-saver"; onClicked: backend.setPowerProfile("power-saver") }
                                         ChoiceButton { text: qsTr("Balanced"); activeChoice: backend.powerProfile === "balanced"; onClicked: backend.setPowerProfile("balanced") }
                                         ChoiceButton { text: qsTr("Performance"); activeChoice: backend.powerProfile === "performance"; onClicked: backend.setPowerProfile("performance") }
@@ -785,8 +903,16 @@ ApplicationWindow {
                                 SectionCard {
                                     Label { Layout.fillWidth: true; text: qsTr("Idle & Lock Timeouts"); font.pixelSize: 15; font.bold: true }
                                     RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
+                                        Layout.fillWidth: true; spacing: 8
+                                        Label { Layout.preferredWidth: 130; text: qsTr("Screensaver"); color: win.mutedText }
+                                        ChoiceButton { text: qsTr("2 min"); activeChoice: backend.idleScreensaverSeconds === 120; onClicked: backend.setIdleTimeouts(120, backend.idleLockSeconds) }
+                                        ChoiceButton { text: qsTr("5 min"); activeChoice: backend.idleScreensaverSeconds === 300; onClicked: backend.setIdleTimeouts(300, backend.idleLockSeconds) }
+                                        ChoiceButton { text: qsTr("10 min"); activeChoice: backend.idleScreensaverSeconds === 600; onClicked: backend.setIdleTimeouts(600, backend.idleLockSeconds) }
+                                        ChoiceButton { text: qsTr("Off"); activeChoice: backend.idleScreensaverSeconds === 0; onClicked: backend.setIdleTimeouts(0, backend.idleLockSeconds) }
+                                        Item { Layout.fillWidth: true }
+                                    }
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 8
                                         Label { Layout.preferredWidth: 130; text: qsTr("Lock after"); color: win.mutedText }
                                         ChoiceButton { text: qsTr("5 min"); activeChoice: backend.idleLockSeconds === 300; onClicked: backend.setIdleTimeouts(backend.idleScreensaverSeconds, 300) }
                                         ChoiceButton { text: qsTr("10 min"); activeChoice: backend.idleLockSeconds === 600; onClicked: backend.setIdleTimeouts(backend.idleScreensaverSeconds, 600) }
@@ -799,11 +925,10 @@ ApplicationWindow {
                                 SectionCard {
                                     Label { Layout.fillWidth: true; text: qsTr("Quick Panels"); font.pixelSize: 15; font.bold: true }
                                     RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
+                                        Layout.fillWidth: true; spacing: 8
                                         ChoiceButton { text: qsTr("Wi-Fi & Network"); onClicked: backend.openPanel("omarchy.network") }
                                         ChoiceButton { text: qsTr("Bluetooth"); onClicked: backend.openPanel("omarchy.bluetooth") }
-                                        ChoiceButton { text: qsTr("Sound & Audio"); onClicked: backend.openPanel("omarchy.audio") }
+                                        ChoiceButton { text: qsTr("Battery & Power"); onClicked: backend.openPanel("omarchy.power") }
                                         Item { Layout.fillWidth: true }
                                     }
                                 }
@@ -813,14 +938,64 @@ ApplicationWindow {
                         }
                     }
 
-                    // 5: Shortcuts & Default Apps
+                    // 6: Input, Default Apps & Shortcuts
                     Item {
                         ColumnLayout {
                             anchors.fill: parent
                             anchors.margins: 24
                             spacing: 14
 
-                            Label { Layout.fillWidth: true; text: qsTr("Shortcuts & Apps"); font.pixelSize: 24; font.bold: true }
+                            Label { Layout.fillWidth: true; text: qsTr("Input & Shortcuts"); font.pixelSize: 24; font.bold: true }
+
+                            SectionCard {
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 12
+                                    Label { Layout.preferredWidth: 140; text: qsTr("Touchpad"); color: win.mutedText }
+                                    Switch {
+                                        checked: backend.naturalScroll
+                                        text: qsTr("Natural Scrolling")
+                                        Material.roundedScale: theme.radius
+                                        onToggled: backend.setTouchpad(checked, backend.scrollFactor)
+                                    }
+                                    Label { text: qsTr("Speed %1x").arg(backend.scrollFactor.toFixed(1)); color: win.mutedText }
+                                    Slider {
+                                        Layout.fillWidth: true
+                                        from: 0.2; to: 1.5; stepSize: 0.1
+                                        value: backend.scrollFactor
+                                        onMoved: backend.setTouchpad(backend.naturalScroll, value)
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 8
+                                    Label { Layout.preferredWidth: 140; text: qsTr("Browser"); color: win.mutedText }
+                                    ChoiceButton { text: "Chromium"; activeChoice: backend.defaultBrowser === "chromium"; onClicked: backend.setDefaultBrowser("chromium") }
+                                    ChoiceButton { text: "Chrome"; activeChoice: backend.defaultBrowser === "chrome"; onClicked: backend.setDefaultBrowser("chrome") }
+                                    ChoiceButton { text: "Firefox"; activeChoice: backend.defaultBrowser === "firefox"; onClicked: backend.setDefaultBrowser("firefox") }
+                                    ChoiceButton { text: "Brave"; activeChoice: backend.defaultBrowser === "brave"; onClicked: backend.setDefaultBrowser("brave") }
+                                    Item { Layout.fillWidth: true }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 8
+                                    Label { Layout.preferredWidth: 140; text: qsTr("Terminal"); color: win.mutedText }
+                                    ChoiceButton { text: "Foot"; activeChoice: backend.defaultTerminal === "foot"; onClicked: backend.setDefaultTerminal("foot") }
+                                    ChoiceButton { text: "Ghostty"; activeChoice: backend.defaultTerminal === "ghostty"; onClicked: backend.setDefaultTerminal("ghostty") }
+                                    ChoiceButton { text: "Kitty"; activeChoice: backend.defaultTerminal === "kitty"; onClicked: backend.setDefaultTerminal("kitty") }
+                                    ChoiceButton { text: "Alacritty"; activeChoice: backend.defaultTerminal === "alacritty"; onClicked: backend.setDefaultTerminal("alacritty") }
+                                    Item { Layout.fillWidth: true }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 8
+                                    Label { Layout.preferredWidth: 140; text: qsTr("Editor"); color: win.mutedText }
+                                    ChoiceButton { text: "Plain"; activeChoice: backend.defaultEditor === "plain"; onClicked: backend.setDefaultEditor("plain") }
+                                    ChoiceButton { text: "VS Code"; activeChoice: backend.defaultEditor === "code"; onClicked: backend.setDefaultEditor("code") }
+                                    ChoiceButton { text: "Zed"; activeChoice: backend.defaultEditor === "zed"; onClicked: backend.setDefaultEditor("zed") }
+                                    ChoiceButton { text: "Neovim"; activeChoice: backend.defaultEditor === "nvim"; onClicked: backend.setDefaultEditor("nvim") }
+                                    Item { Layout.fillWidth: true }
+                                }
+                            }
 
                             TextField {
                                 id: shortcutFilter
@@ -854,7 +1029,7 @@ ApplicationWindow {
                                 delegate: Rectangle {
                                     required property var modelData
                                     width: ListView.view.width
-                                    height: 44
+                                    height: 42
                                     radius: 8
                                     color: win.surfaceColor
                                     border.width: 1
@@ -864,25 +1039,13 @@ ApplicationWindow {
                                         anchors.fill: parent
                                         anchors.leftMargin: 14
                                         anchors.rightMargin: 14
-
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: modelData.action
-                                            elide: Text.ElideRight
-                                        }
-
+                                        Label { Layout.fillWidth: true; text: modelData.action; elide: Text.ElideRight }
                                         Rectangle {
                                             implicitWidth: keyLbl.implicitWidth + 16
                                             implicitHeight: 24
                                             radius: 6
                                             color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
-                                            Label {
-                                                id: keyLbl
-                                                anchors.centerIn: parent
-                                                text: modelData.keys
-                                                font.pixelSize: 11
-                                                font.bold: true
-                                            }
+                                            Label { id: keyLbl; anchors.centerIn: parent; text: modelData.keys; font.pixelSize: 11; font.bold: true }
                                         }
                                     }
                                 }
@@ -890,16 +1053,16 @@ ApplicationWindow {
                         }
                     }
 
-                    // 6: System & Reset
+                    // 7: System & Reset + Doctor
                     Item {
                         Flickable {
                             anchors.fill: parent
                             anchors.margins: 24
-                            contentHeight: col6.implicitHeight
+                            contentHeight: col7.implicitHeight
                             clip: true
 
                             ColumnLayout {
-                                id: col6
+                                id: col7
                                 width: parent.width
                                 spacing: 18
 
@@ -911,9 +1074,24 @@ ApplicationWindow {
                                     Label { Layout.fillWidth: true; text: qsTr("Active preset: %1").arg(backend.activePreset); color: win.mutedText }
                                     Label { Layout.fillWidth: true; text: qsTr("Active theme: %1").arg(backend.activeTheme); color: win.mutedText }
 
-                                    PrimaryButton {
-                                        text: qsTr("Run System Update")
-                                        onClicked: backend.runSystemUpdate()
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 10
+                                        PrimaryButton { text: qsTr("Run System Update"); onClicked: backend.runSystemUpdate() }
+                                        ChoiceButton { text: qsTr("Run Health Check"); onClicked: backend.runDoctor() }
+                                        Item { Layout.fillWidth: true }
+                                    }
+                                }
+
+                                SectionCard {
+                                    visible: backend.doctorOutput !== ""
+                                    Label { Layout.fillWidth: true; text: qsTr("Health Check Output"); font.pixelSize: 15; font.bold: true }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: backend.doctorOutput
+                                        wrapMode: Text.Wrap
+                                        font.family: "monospace"
+                                        font.pixelSize: 12
+                                        color: theme.foreground
                                     }
                                 }
 
@@ -925,10 +1103,7 @@ ApplicationWindow {
                                         wrapMode: Text.Wrap
                                         color: win.mutedText
                                     }
-                                    ChoiceButton {
-                                        text: qsTr("Reset to Defaults")
-                                        onClicked: resetDialog.open()
-                                    }
+                                    ChoiceButton { text: qsTr("Reset to Defaults"); onClicked: resetDialog.open() }
                                 }
 
                                 Item { Layout.fillHeight: true }
@@ -941,7 +1116,7 @@ ApplicationWindow {
             // Bottom feedback bar
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 32
+                Layout.preferredHeight: 34
                 color: win.sidebarColor
                 visible: backend.busy || backend.statusMessage !== "" || backend.errorMessage !== ""
 
@@ -985,7 +1160,6 @@ ApplicationWindow {
         }
     }
 
-    // Shortcuts Help Dialog
     Dialog {
         id: helpDialog
         objectName: "helpDialog"
@@ -1010,8 +1184,7 @@ ApplicationWindow {
                 id: helpCol
                 anchors.fill: parent
                 spacing: 8
-
-                Label { Layout.fillWidth: true; text: qsTr("1 – 7: Switch settings section") }
+                Label { Layout.fillWidth: true; text: qsTr("1 – 8: Switch settings section") }
                 Label { Layout.fillWidth: true; text: qsTr("Up / Down: Navigate sidebar") }
                 Label { Layout.fillWidth: true; text: qsTr("R: Refresh desktop state") }
                 Label { Layout.fillWidth: true; text: qsTr("?: Show this help dialog") }
@@ -1020,7 +1193,6 @@ ApplicationWindow {
         }
     }
 
-    // Reset Confirmation Dialog
     Dialog {
         id: resetDialog
         objectName: "resetDialog"

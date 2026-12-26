@@ -362,6 +362,22 @@ Item {
           border.width: root.transparent ? 0 : 1
           border.color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.glassy ? 0.18 : 0.10)
 
+          Behavior on color {
+            ColorAnimation { duration: Style.duration(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+          }
+
+          // Subtle top-edge inner glass sheen for frosted depth.
+          Rectangle {
+            visible: root.glassy && !root.transparent
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: root.pillRadius > 0 ? root.pillRadius : 1
+            anchors.rightMargin: root.pillRadius > 0 ? root.pillRadius : 1
+            height: 1
+            color: Qt.rgba(1, 1, 1, 0.12)
+          }
+
           // Mount only the active orientation so widgets (and IPC handlers) never double-instantiate.
           Loader {
             anchors.fill: parent
