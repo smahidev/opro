@@ -31,6 +31,8 @@
   "pl.cmdSettingsSub": "Open desktop, theme, effects, and display settings",
   "pl.cmdMenuTitle": "Omarchy Menu",
   "pl.cmdMenuSub": "Open the full system command menu",
+  "pl.cmdOverviewTitle": "Mission Control Overview",
+  "pl.cmdOverviewSub": "View all workspaces and live window cards",
   "pl.cmdPresetHybridTitle": "Preset: Hybrid",
   "pl.cmdPresetHybridSub": "Top floating glassy bar with auto-hide dock",
   "pl.cmdPresetMacosTitle": "Preset: macOS",

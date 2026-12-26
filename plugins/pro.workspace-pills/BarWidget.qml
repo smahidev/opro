@@ -51,6 +51,15 @@ BarWidget {
     Hyprland.dispatch("workspace " + String(Math.max(1, Math.min(10, id))))
   }
 
+  function openOverview() {
+    if (!root.bar) return
+    if (root.bar.shell && typeof root.bar.shell.toggle === "function"
+        && root.bar.shell.toggle("pro.overview", "{}")) {
+      return
+    }
+    root.bar.run("omarchy-shell shell toggle pro.overview")
+  }
+
   implicitWidth: root.vertical ? root.barSize : (isMacos ? macRow.implicitWidth : (isWindows ? winRow.implicitWidth : hybridRow.implicitWidth))
   implicitHeight: root.vertical ? col.implicitHeight : root.barSize
 
@@ -93,6 +102,36 @@ BarWidget {
           cursorShape: Qt.PointingHandCursor
           onClicked: root.focusWorkspace(macDot.modelData)
         }
+      }
+    }
+
+    Rectangle {
+      id: macOvBtn
+      anchors.verticalCenter: parent.verticalCenter
+      width: Style.space(20)
+      height: Style.space(18)
+      radius: Style.space(5)
+      color: macOvMouse.containsMouse
+        ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
+        : "transparent"
+
+      Text {
+        anchors.centerIn: parent
+        textFormat: Text.PlainText
+        text: "\u{F056F}"
+        color: Commons.Color.accent
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+      }
+
+      MouseArea {
+        id: macOvMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(macOvBtn, strings.t("ws.overview"))
+        onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(macOvBtn)
+        onClicked: root.openOverview()
       }
     }
   }
@@ -143,7 +182,9 @@ BarWidget {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.focusWorkspace(root.activeId < 5 ? root.activeId + 1 : 1)
+        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(taskViewBtn, strings.t("ws.overview"))
+        onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(taskViewBtn)
+        onClicked: root.openOverview()
       }
     }
 
@@ -311,6 +352,38 @@ BarWidget {
           if (root.bar) root.bar.run("omarchy-hyprland-workspace-layout-toggle")
           root.layoutMode = root.layoutMode === "floating" ? "dwindle" : "floating"
         }
+      }
+    }
+
+    Rectangle {
+      id: hybridOvBtn
+      anchors.verticalCenter: parent.verticalCenter
+      width: Style.space(22)
+      height: Style.space(20)
+      radius: height / 2
+      color: hybridOvMouse.containsMouse
+        ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.22)
+        : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.08)
+      border.width: 1
+      border.color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
+
+      Text {
+        anchors.centerIn: parent
+        textFormat: Text.PlainText
+        text: "\u{F056F}"
+        color: Commons.Color.accent
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+      }
+
+      MouseArea {
+        id: hybridOvMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(hybridOvBtn, strings.t("ws.overview"))
+        onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(hybridOvBtn)
+        onClicked: root.openOverview()
       }
     }
   }

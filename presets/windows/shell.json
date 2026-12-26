@@ -46,6 +46,8 @@
   ],
   "plugins": [
     { "id": "pro.osd" },
-    { "id": "pro.launcher" }
+    { "id": "pro.launcher" },
+    { "id": "pro.switcher" },
+    { "id": "pro.overview" }
   ]
 }

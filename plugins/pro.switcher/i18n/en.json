@@ -1,0 +1,11 @@
+{
+  "sw.title": "Switch Window",
+  "sw.workspace": "WS %1",
+  "sw.minimized": "Minimized",
+  "sw.active": "Active",
+  "sw.empty": "No open windows",
+  "sw.hintCycle": "Cycle",
+  "sw.hintSelect": "Focus",
+  "sw.hintClose": "Close",
+  "sw.hintCancel": "Cancel"
+}

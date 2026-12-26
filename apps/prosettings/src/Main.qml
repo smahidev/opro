@@ -1357,11 +1357,12 @@ ApplicationWindow {
                                     model: [
                                         { keys: "Super + Space", action: qsTr("Open Pro Launcher (Apps, Windows, Commands, Math)") },
                                         { keys: "Super + Alt + Space", action: qsTr("Open Omarchy System Menu") },
+                                        { keys: "Alt + Tab", action: qsTr("Live Window Switcher Carousel") },
+                                        { keys: "Super + Tab", action: qsTr("Mission Control / Workspace Overview") },
                                         { keys: "Super + I / Super + ,", action: qsTr("Open Pro Settings") },
                                         { keys: "Super + E", action: qsTr("Open File Manager") },
                                         { keys: "Super + L", action: qsTr("Lock Screen") },
                                         { keys: "Super + Shift + S", action: qsTr("Take Region Screenshot") },
-                                        { keys: "Alt + Tab", action: qsTr("Switch Between Open Windows") },
                                         { keys: "Super + M", action: qsTr("Minimize Active Window to Dock") },
                                         { keys: "Super + Q / Super + W", action: qsTr("Close Active Window") },
                                         { keys: "Super + T", action: qsTr("Toggle Floating / Tiling on Window") },

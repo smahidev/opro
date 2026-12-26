@@ -1,0 +1,21 @@
+{
+  "ov.title": "Mission Control",
+  "ov.allWorkspaces": "All",
+  "ov.desktopLabel": "Desktop %1",
+  "ov.newWorkspace": "New",
+  "ov.searchPlaceholder": "Filter windows…",
+  "ov.windowCount": "%1 open",
+  "ov.emptyTitle": "This workspace is clear",
+  "ov.emptySub": "Open Pro Launcher or switch to another desktop",
+  "ov.openLauncher": "Open Pro Launcher",
+  "ov.active": "Active",
+  "ov.workspaceTag": "WS %1",
+  "ov.movePrev": "Move to previous desktop",
+  "ov.moveNext": "Move to next desktop",
+  "ov.hintNav": "Navigate",
+  "ov.hintFocus": "Focus",
+  "ov.hintDesktop": "Desktop",
+  "ov.hintMove": "Move WS",
+  "ov.hintClose": "Close",
+  "ov.hintDone": "Done"
+}

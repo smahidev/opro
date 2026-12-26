@@ -2,6 +2,13 @@
 
 All notable changes to **omarchy-pro** are documented in this file.
 
+## [1.1.0] - 2026-12-26
+
+### Added
+- **Live Visual `Alt+Tab` Carousel (`pro.switcher`)**: Frosted-glass window switcher overlay with real-time Wayland window thumbnails (`ScreencopyView` with crisp app-icon fallback cards), MRU focus ordering, workspace badges, hover/key `Q` close action, and hold-`Alt`-release selection.
+- **Mission Control Overview (`pro.overview`, `Super + Tab`)**: Full-screen frosted workspace overview with desktop pills (`All`, `Desktop 1–N`, `+ New`), live search filter, grid navigation, move-window-between-workspaces controls (`[` / `]`), quick close, and bar Overview buttons across all 3 presets.
+- **Unified Shortcut & Launcher Integration**: Rebound `Alt+Tab` / `Alt+Shift+Tab` to `pro.switcher`, `Super+Tab` to `pro.overview`, added `omarchy-switcher` / `omarchy-overview` blur rules, added `Mission Control Overview` command in `pro.launcher`, updated `prosettings` (v1.1.0), CLI `doctor` (15 checks), uninstaller, and CI.
+
 ## [1.0.0] - 2026-12-26
 
 ### Added

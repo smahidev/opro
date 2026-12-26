@@ -38,7 +38,7 @@ jobs:
           print(f"Verified {len(plugins)} plugin manifests.")
           PY
 
-      - name: Unit test LauncherModel.js
+      - name: Unit test LauncherModel, SwitcherModel & OverviewModel
         run: |
           node -e '
             const assert = require("assert");
@@ -57,7 +57,25 @@ jobs:
             assert.strictEqual(w.items.length, 1);
             const web = M.buildResults({ query: "? rust", category: "all", apps, windows: [], commands: [], recentIds: [] });
             assert.strictEqual(web.items[0].kind, "web");
-            console.log("LauncherModel tests passed.");
+
+            const S = require("./plugins/pro.switcher/SwitcherModel.js");
+            const sw = S.orderWindows([
+              { address: "a", title: "Alpha", active: false },
+              { address: "b", title: "Beta", active: true },
+              { address: "c", title: "Gamma", active: false }
+            ], ["c", "a"]);
+            assert.deepStrictEqual(sw.map(x => x.address), ["b", "c", "a"]);
+            assert.strictEqual(S.initialIndex(3, 1), 1);
+            assert.strictEqual(S.initialIndex(3, -1), 2);
+            assert.strictEqual(S.stepIndex(2, 3, 1), 0);
+            assert.strictEqual(S.stepIndex(0, 3, -1), 2);
+
+            const O = require("./plugins/pro.overview/OverviewModel.js");
+            const ws = O.buildWorkspaces([{ id: 1 }, { id: 6 }], [{ title: "W1", workspaceId: 1 }, { title: "W6", workspaceId: 6 }], 6);
+            assert.strictEqual(ws.nextFreeId, 2);
+            assert.strictEqual(O.filterWindows([{ title: "Term", workspaceId: 2, appId: "ghostty" }, { title: "Web", workspaceId: 1, appId: "chromium" }], 2, "ghost").length, 1);
+            assert.strictEqual(O.computeColumns(5, 1200, 288, 14), 4);
+            console.log("All plugin JS model tests passed.");
           '
 
   build-and-test-prosettings:

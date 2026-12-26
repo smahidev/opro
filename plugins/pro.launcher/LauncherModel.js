@@ -381,6 +381,16 @@ function builtinCommands(tFn) {
       command: "omarchy-shell shell toggle omarchy.menu"
     },
     {
+      id: "cmd:overview",
+      title: tr("pl.cmdOverviewTitle", "Mission Control Overview"),
+      subtitle: tr("pl.cmdOverviewSub", "View all workspaces and live window cards"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F056F}",
+      keywords: "mission control overview workspaces expose task view",
+      command: "omarchy-shell shell toggle pro.overview"
+    },
+    {
       id: "cmd:preset-hybrid",
       title: tr("pl.cmdPresetHybridTitle", "Preset: Hybrid"),
       subtitle: tr("pl.cmdPresetHybridSub", "Top floating glassy bar with auto-hide dock"),

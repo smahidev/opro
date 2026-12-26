@@ -31,7 +31,7 @@ if [[ "$ASSUME_YES" != true ]]; then
 fi
 
 # 1. Remove pro.* plugins.
-for id in pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd pro.launcher; do
+for id in pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd pro.launcher pro.switcher pro.overview; do
   rm -rf "$CONFIG_DIR/plugins/$id"
 done
 
