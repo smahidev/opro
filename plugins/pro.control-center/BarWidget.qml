@@ -91,6 +91,16 @@ BarWidget {
     runCmd("omarchy-shell shell toggle " + Util.shellQuote(panelId))
   }
 
+  function toggleDrawerOverlay() {
+    popupOpen = false
+    if (!root.bar) return
+    if (root.bar.shell && typeof root.bar.shell.toggle === "function"
+        && root.bar.shell.toggle("pro.drawer", "{}")) {
+      return
+    }
+    root.bar.run("omarchy-shell shell toggle pro.drawer")
+  }
+
   function toggleDrawer(name) {
     expandedDrawer = (expandedDrawer === name) ? "" : name
   }
@@ -158,8 +168,8 @@ BarWidget {
     }
   }
 
-  implicitWidth: triggerPill.implicitWidth
-  implicitHeight: triggerPill.implicitHeight
+  implicitWidth: root.vertical ? root.barSize : barCluster.implicitWidth
+  implicitHeight: root.vertical ? Style.space(66) : barCluster.implicitHeight
 
   Translations {
     id: strings
@@ -420,104 +430,150 @@ BarWidget {
   readonly property bool isMacos: styleMode === "macos"
   readonly property bool isWindows: styleMode === "windows"
 
-  // Preset-aware status cluster in the bar.
-  Rectangle {
-    id: triggerPill
+  // Preset-aware status cluster + Notification Drawer bell button in the bar.
+  Grid {
+    id: barCluster
     anchors.centerIn: parent
-    implicitWidth: root.vertical ? root.barSize : pillRow.implicitWidth + (root.isMacos ? Style.space(10) : Style.space(16))
-    implicitHeight: root.vertical ? Style.space(32) : (root.isWindows ? Style.space(34) : (root.isMacos ? Style.space(24) : Math.max(Style.space(24), root.barSize - Style.space(8))))
-    radius: root.isWindows ? Style.space(6) : height / 2
-    color: {
-      if (root.popupOpen) return Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.24)
-      if (root.isMacos) return pillMouse.containsMouse ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.12) : "transparent"
-      if (root.isWindows) return pillMouse.containsMouse ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14) : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.06)
-      return pillMouse.containsMouse
-        ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
-        : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.08)
-    }
-    border.width: root.isMacos ? 0 : 1
-    border.color: root.popupOpen
-      ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
-      : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.isWindows ? 0.10 : 0.12)
+    columns: root.vertical ? 1 : 2
+    spacing: Style.space(5)
 
-    Row {
-      id: pillRow
-      anchors.centerIn: parent
-      spacing: Style.space(6)
-      visible: !root.vertical
+    Rectangle {
+      id: triggerPill
+      implicitWidth: root.vertical ? root.barSize : pillRow.implicitWidth + (root.isMacos ? Style.space(10) : Style.space(16))
+      implicitHeight: root.vertical ? Style.space(32) : (root.isWindows ? Style.space(34) : (root.isMacos ? Style.space(24) : Math.max(Style.space(24), root.barSize - Style.space(8))))
+      width: implicitWidth
+      height: implicitHeight
+      radius: root.isWindows ? Style.space(6) : height / 2
+      color: {
+        if (root.popupOpen) return Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.24)
+        if (root.isMacos) return pillMouse.containsMouse ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.12) : "transparent"
+        if (root.isWindows) return pillMouse.containsMouse ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14) : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.06)
+        return pillMouse.containsMouse
+          ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
+          : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.08)
+      }
+      border.width: root.isMacos ? 0 : 1
+      border.color: root.popupOpen
+        ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
+        : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.isWindows ? 0.10 : 0.12)
 
-      Text {
-        anchors.verticalCenter: parent.verticalCenter
-        textFormat: Text.PlainText
-        text: root.wifiEnabled ? "\u{F05A9}" : "\u{F05AA}"
-        color: root.wifiEnabled
-          ? (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
-          : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.45)
-        font.family: Style.font.family
-        font.pixelSize: Style.font.bodySmall
-      }
-      Text {
-        anchors.verticalCenter: parent.verticalCenter
-        textFormat: Text.PlainText
-        text: root.audioMuted ? "\u{F0581}" : "\u{F057E}"
-        color: root.audioMuted ? Commons.Color.urgent : (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
-        font.family: Style.font.family
-        font.pixelSize: Style.font.bodySmall
-      }
       Row {
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: Style.space(2)
-        visible: root.batteryPresent
+        id: pillRow
+        anchors.centerIn: parent
+        spacing: Style.space(6)
+        visible: !root.vertical
 
         Text {
           anchors.verticalCenter: parent.verticalCenter
           textFormat: Text.PlainText
-          text: root.batteryGlyph
-          color: (!root.batteryCharging && root.batteryPercent <= 15)
-            ? Commons.Color.urgent
-            : (root.batteryCharging ? Commons.Color.accent : (root.bar ? root.bar.barForeground : Commons.Color.bar.text))
+          text: root.wifiEnabled ? "\u{F05A9}" : "\u{F05AA}"
+          color: root.wifiEnabled
+            ? (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
+            : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.45)
           font.family: Style.font.family
           font.pixelSize: Style.font.bodySmall
         }
         Text {
           anchors.verticalCenter: parent.verticalCenter
           textFormat: Text.PlainText
-          text: Commons.I18n.formatNumber(root.batteryPercent, 0) + "%"
-          color: (!root.batteryCharging && root.batteryPercent <= 15)
-            ? Commons.Color.urgent
-            : (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
+          text: root.audioMuted ? "\u{F0581}" : "\u{F057E}"
+          color: root.audioMuted ? Commons.Color.urgent : (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
           font.family: Style.font.family
-          font.pixelSize: Style.font.caption
+          font.pixelSize: Style.font.bodySmall
+        }
+        Row {
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: Style.space(2)
+          visible: root.batteryPresent
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: root.batteryGlyph
+            color: (!root.batteryCharging && root.batteryPercent <= 15)
+              ? Commons.Color.urgent
+              : (root.batteryCharging ? Commons.Color.accent : (root.bar ? root.bar.barForeground : Commons.Color.bar.text))
+            font.family: Style.font.family
+            font.pixelSize: Style.font.bodySmall
+          }
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: Commons.I18n.formatNumber(root.batteryPercent, 0) + "%"
+            color: (!root.batteryCharging && root.batteryPercent <= 15)
+              ? Commons.Color.urgent
+              : (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+        }
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: "\u{F062E}"
+          color: Commons.Color.accent
+          font.family: Style.font.family
+          font.pixelSize: Style.font.bodySmall
         }
       }
+
       Text {
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.centerIn: parent
+        visible: root.vertical
         textFormat: Text.PlainText
         text: "\u{F062E}"
-        color: Commons.Color.accent
+        color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+      }
+
+      MouseArea {
+        id: pillMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(triggerPill, strings.t("cc.tooltip"))
+        onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(triggerPill)
+        onClicked: root.popupOpen = !root.popupOpen
+      }
+    }
+
+    // Bell Notification & Widgets Drawer button
+    Rectangle {
+      id: drawerBtn
+      implicitWidth: root.vertical ? root.barSize : (root.isWindows ? Style.space(32) : (root.isMacos ? Style.space(24) : Math.max(Style.space(24), root.barSize - Style.space(8))))
+      implicitHeight: root.vertical ? Style.space(28) : (root.isWindows ? Style.space(34) : (root.isMacos ? Style.space(24) : Math.max(Style.space(24), root.barSize - Style.space(8))))
+      width: implicitWidth
+      height: implicitHeight
+      radius: root.isWindows ? Style.space(6) : height / 2
+      color: {
+        if (root.isMacos) return drawerMouse.containsMouse ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.12) : "transparent"
+        if (root.isWindows) return drawerMouse.containsMouse ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14) : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.06)
+        return drawerMouse.containsMouse
+          ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
+          : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.08)
+      }
+      border.width: root.isMacos ? 0 : 1
+      border.color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.isWindows ? 0.10 : 0.12)
+
+      Text {
+        anchors.centerIn: parent
+        textFormat: Text.PlainText
+        text: root.dndOn ? "\u{F009B}" : "\u{F009A}"
+        color: root.dndOn ? Commons.Color.accent : (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
       }
-    }
 
-    Text {
-      anchors.centerIn: parent
-      visible: root.vertical
-      textFormat: Text.PlainText
-      text: "\u{F062E}"
-      color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
-    }
-
-    MouseArea {
-      id: pillMouse
-      anchors.fill: parent
-      hoverEnabled: true
-      cursorShape: Qt.PointingHandCursor
-      onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(triggerPill, strings.t("cc.tooltip"))
-      onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(triggerPill)
-      onClicked: root.popupOpen = !root.popupOpen
+      MouseArea {
+        id: drawerMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(drawerBtn, strings.t("cc.drawerTooltip"))
+        onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(drawerBtn)
+        onClicked: root.toggleDrawerOverlay()
+      }
     }
   }
 

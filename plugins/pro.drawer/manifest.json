@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "pro.drawer",
+  "name": "Pro Notification & Widget Drawer",
+  "version": "1.2.0",
+  "author": "omarchy-pro",
+  "description": "Slide-out frosted-glass Notification Center, System Vitals, Reminders, and Quick Scratchpad drawer.",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Drawer.qml"
+  }
+}

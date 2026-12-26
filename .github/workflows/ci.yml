@@ -38,7 +38,7 @@ jobs:
           print(f"Verified {len(plugins)} plugin manifests.")
           PY
 
-      - name: Unit test LauncherModel, SwitcherModel & OverviewModel
+      - name: Unit test LauncherModel, SwitcherModel, OverviewModel & DrawerModel
         run: |
           node -e '
             const assert = require("assert");
@@ -75,6 +75,20 @@ jobs:
             assert.strictEqual(ws.nextFreeId, 2);
             assert.strictEqual(O.filterWindows([{ title: "Term", workspaceId: 2, appId: "ghostty" }, { title: "Web", workspaceId: 1, appId: "chromium" }], 2, "ghost").length, 1);
             assert.strictEqual(O.computeColumns(5, 1200, 288, 14), 4);
+
+            const D = require("./plugins/pro.drawer/DrawerModel.js");
+            assert.strictEqual(D.greetingKey(9), "dr.greetMorning");
+            assert.strictEqual(D.greetingKey(14), "dr.greetAfternoon");
+            assert.strictEqual(D.greetingKey(21), "dr.greetEvening");
+            const mem = D.parseMeminfo("MemTotal: 16777216 kB\nMemAvailable: 8388608 kB\n");
+            assert.strictEqual(mem.percent, 50);
+            assert.strictEqual(D.computeCpuPercent("cpu  100 0 100 800 0 0 0", "cpu  150 0 150 900 0 0 0"), 50);
+            assert.strictEqual(D.pushSparkline([1, 2, 3], 120, 3).length, 3);
+            assert.strictEqual(D.formatRelativeAge(1766781600000 - 120000, 1766781600000), "2m ago");
+            assert.strictEqual(D.formatRelativeAge(1766781600 - 120, 1766781600), "2m ago");
+            const notifs = D.parseNotificationList(JSON.stringify([{ key: "k1", app: "Build", summary: "Done", bodyLine: "Passed", ts: 2000 }]), JSON.stringify([{ key: "k1", summary: "Dup", ts: 1000 }, { key: "k2", app: "Mail", summary: "Hi", ts: 3000 }]), 5000);
+            assert.strictEqual(notifs.length, 2);
+            assert.strictEqual(notifs[0].key, "k2");
             console.log("All plugin JS model tests passed.");
           '
 

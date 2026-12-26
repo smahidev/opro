@@ -10,5 +10,9 @@
   "clock.format24h": "24h",
   "clock.format12h": "12h",
   "clock.dnd": "Do Not Disturb",
-  "clock.reminderTitle": "Quick Reminder"
+  "clock.reminderTitle": "Quick Reminder",
+  "clock.rec": "REC",
+  "clock.recordingTip": "Screen recording active — click to stop",
+  "clock.mediaTip": "Click to play/pause",
+  "clock.reminderTip": "Active reminder"
 }

@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell.Io
+import Quickshell.Services.Mpris
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -11,6 +13,7 @@ BarWidget {
   readonly property string styleMode: root.bar && root.bar.presetStyle ? root.bar.presetStyle : "hybrid"
   readonly property bool isWindows: styleMode === "windows"
   readonly property bool isMacos: styleMode === "macos"
+  readonly property bool isHybrid: !isWindows && !isMacos && !root.vertical
 
   property bool popupOpen: false
   property bool use24h: setting("use24h", !isMacos) === true
@@ -21,6 +24,35 @@ BarWidget {
   property int selYear: now.getFullYear()
   property int selMonth: now.getMonth()
   property int selDay: now.getDate()
+
+  // Morphing Dynamic Island live state + offscreen preview overrides
+  property var previewMedia: null
+  property string previewActivity: ""
+  property string previewReminderLabel: ""
+  property bool recordingActive: false
+  property string activeReminderShort: ""
+
+  readonly property var activePlayer: {
+    var players = Mpris.players ? Mpris.players.values : []
+    if (!players || players.length === 0) return null
+    for (var i = 0; i < players.length; i++) {
+      var p = players[i]
+      if (p && p.isPlaying) return p
+    }
+    return null
+  }
+
+  readonly property bool mediaPlaying: previewMedia ? !!previewMedia.isPlaying : !!(activePlayer && activePlayer.isPlaying)
+  readonly property string mediaTitle: previewMedia ? String(previewMedia.title || "") : (activePlayer ? String(activePlayer.trackTitle || "") : "")
+  readonly property string mediaArtUrl: previewMedia ? String(previewMedia.artUrl || "") : (activePlayer ? String(activePlayer.trackArtUrl || "") : "")
+  readonly property string effectiveReminder: previewActivity === "reminder"
+    ? (previewReminderLabel || "15m")
+    : activeReminderShort
+
+  readonly property bool showRecording: isHybrid && (recordingActive || previewActivity === "recording")
+  readonly property bool showReminder: isHybrid && !showRecording && effectiveReminder !== ""
+  readonly property bool showMedia: isHybrid && !showRecording && !showReminder && mediaPlaying && mediaTitle !== ""
+  readonly property bool islandExpanded: showRecording || showReminder || showMedia
 
   readonly property var activeLocale: Qt.locale(Commons.I18n.formatLocale)
   readonly property var timeParts: Cal.formatTimeParts(root.now, root.use24h)
@@ -79,6 +111,57 @@ BarWidget {
     onTriggered: root.now = new Date()
   }
 
+  Process {
+    id: activityProc
+    command: [
+      "bash", "-c",
+      "rec=0; (pgrep -x gpu-screen-recorder >/dev/null 2>&1 || pgrep -x wf-recorder >/dev/null 2>&1) && rec=1; " +
+      "rem=$(omarchy reminder show --json 2>/dev/null | jq -r 'if .active and (.reminders|length)>0 then (.reminders[0].remainingSeconds | if . >= 3600 then ((./3600|floor|tostring)+\"h\") elif . >= 60 then (((./60|ceil))|tostring)+\"m\" else (tostring+\"s\") end) else \"\" end' 2>/dev/null || true); " +
+      "printf 'rec=%s\\nrem=%s\\n' \"$rec\" \"$rem\""
+    ]
+    stdout: StdioCollector { id: actOut }
+    onExited: {
+      var lines = String(actOut.text || "").split("\n")
+      for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].trim()
+        if (line.indexOf("rec=") === 0 && root.previewActivity === "") {
+          root.recordingActive = (line.slice(4).trim() === "1")
+        } else if (line.indexOf("rem=") === 0 && root.previewActivity === "") {
+          root.activeReminderShort = line.slice(4).trim()
+        }
+      }
+    }
+  }
+
+  Timer {
+    id: activityTimer
+    interval: 10000
+    running: root.isHybrid
+    repeat: true
+    onTriggered: if (!activityProc.running) activityProc.running = true
+  }
+
+  component EqBar: Rectangle {
+    id: eqb
+    property int minH: Style.space(4)
+    property int maxH: Style.space(12)
+    property int cycleMs: 420
+    property int pauseMs: 0
+    width: Math.max(2, Style.space(2))
+    height: Math.round((minH + maxH) / 2)
+    radius: 1
+    anchors.verticalCenter: parent.verticalCenter
+    color: Commons.Color.accent
+
+    SequentialAnimation on height {
+      running: root.showMedia && Style.duration(eqb.cycleMs) > 0
+      loops: Animation.Infinite
+      PauseAnimation { duration: eqb.pauseMs }
+      NumberAnimation { to: eqb.maxH; duration: Math.max(120, Style.duration(eqb.cycleMs)); easing.type: Easing.InOutQuad }
+      NumberAnimation { to: eqb.minH; duration: Math.max(120, Style.duration(eqb.cycleMs)); easing.type: Easing.InOutQuad }
+    }
+  }
+
   implicitWidth: root.vertical ? root.barSize : triggerBtn.implicitWidth
   implicitHeight: root.vertical ? Style.space(42) : root.barSize
 
@@ -87,44 +170,252 @@ BarWidget {
     directory: Qt.resolvedUrl("i18n")
   }
 
-  // Preset-aware clock trigger
+  // Preset-aware clock / Morphing Dynamic Island trigger
   Item {
     id: triggerBtn
     anchors.centerIn: parent
     implicitWidth: root.isWindows
       ? Math.max(Style.space(76), winCol.implicitWidth + Style.space(14))
-      : (singleLbl.implicitWidth + Style.space(14))
+      : (root.isMacos
+          ? (macLbl.implicitWidth + Style.space(14))
+          : (hybridRow.implicitWidth + (root.islandExpanded ? Style.space(20) : Style.space(16))))
     implicitHeight: root.isWindows
       ? Math.max(Style.space(34), root.barSize - Style.space(8))
       : root.barSize
+
+    Behavior on implicitWidth {
+      NumberAnimation { duration: Style.duration(200); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+    }
 
     Rectangle {
       anchors.fill: parent
       anchors.topMargin: root.isWindows ? 0 : Style.space(3)
       anchors.bottomMargin: root.isWindows ? 0 : Style.space(3)
       radius: root.isWindows ? Style.space(6) : height / 2
-      color: root.popupOpen
-        ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.22)
-        : (trigMouse.containsMouse
-            ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
-            : "transparent")
+      color: root.showRecording
+        ? Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.22)
+        : (root.popupOpen
+            ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.22)
+            : (trigMouse.containsMouse
+                ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
+                : (root.islandExpanded ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.12) : "transparent")))
+      border.width: root.islandExpanded ? 1 : 0
+      border.color: root.showRecording
+        ? Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.55)
+        : Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.35)
 
       Behavior on color {
-        ColorAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
+        ColorAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic }
       }
     }
 
-    // Hybrid & macOS single-line clock
+    MouseArea {
+      id: trigMouse
+      anchors.fill: parent
+      acceptedButtons: Qt.LeftButton | Qt.RightButton
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(triggerBtn, strings.t("clock.tooltip"))
+      onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(triggerBtn)
+      onClicked: function(mouse) {
+        if (mouse.button === Qt.RightButton) root.use24h = !root.use24h
+        else root.popupOpen = !root.popupOpen
+      }
+    }
+
+    // macOS top-right single-line clock
     Text {
-      id: singleLbl
-      visible: !root.isWindows && !root.vertical
+      id: macLbl
+      visible: root.isMacos && !root.vertical
       anchors.centerIn: parent
       textFormat: Text.PlainText
       text: Cal.barLabel(root.now, root.use24h, root.activeLocale)
       color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
       font.family: Style.font.family
-      font.pixelSize: root.isMacos ? Style.font.bodySmall : Style.font.bodySmall
+      font.pixelSize: Style.font.bodySmall
       font.bold: true
+    }
+
+    // Hybrid Morphing Dynamic Island (live recording / reminder / media + clock)
+    Row {
+      id: hybridRow
+      visible: root.isHybrid
+      anchors.centerIn: parent
+      spacing: Style.space(8)
+
+      // 1. Live Screen Recording indicator pill
+      Item {
+        id: recChip
+        visible: root.showRecording
+        anchors.verticalCenter: parent.verticalCenter
+        implicitWidth: recInner.implicitWidth
+        implicitHeight: recInner.implicitHeight
+
+        Row {
+          id: recInner
+          anchors.centerIn: parent
+          spacing: Style.space(5)
+
+          Rectangle {
+            width: Style.space(8)
+            height: Style.space(8)
+            radius: width / 2
+            anchors.verticalCenter: parent.verticalCenter
+            color: Commons.Color.urgent
+
+            SequentialAnimation on opacity {
+              running: root.showRecording && Style.duration(550) > 0
+              loops: Animation.Infinite
+              NumberAnimation { to: 0.32; duration: Math.max(150, Style.duration(550)); easing.type: Easing.InOutQuad }
+              NumberAnimation { to: 1.0; duration: Math.max(150, Style.duration(550)); easing.type: Easing.InOutQuad }
+            }
+          }
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: strings.t("clock.rec")
+            color: Commons.Color.urgent
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            font.bold: true
+          }
+        }
+
+        MouseArea {
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(recChip, strings.t("clock.recordingTip"))
+          onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(recChip)
+          onClicked: if (root.bar) root.bar.run("omarchy capture screenrecord")
+        }
+      }
+
+      // 2. Active Reminder countdown chip
+      Row {
+        visible: root.showReminder
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Style.space(4)
+
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: "\u{F051F}"
+          color: Commons.Color.accent
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+        }
+
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: root.effectiveReminder
+          color: Commons.Color.accent
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+          font.bold: true
+        }
+      }
+
+      // 3. Live Media equalizer + track chip
+      Item {
+        id: mediaChip
+        visible: root.showMedia
+        anchors.verticalCenter: parent.verticalCenter
+        implicitWidth: mediaInner.implicitWidth
+        implicitHeight: mediaInner.implicitHeight
+
+        Row {
+          id: mediaInner
+          anchors.centerIn: parent
+          spacing: Style.space(6)
+
+          Rectangle {
+            width: Style.space(18)
+            height: Style.space(18)
+            radius: Style.space(4)
+            anchors.verticalCenter: parent.verticalCenter
+            color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.22)
+            clip: true
+
+            Text {
+              anchors.centerIn: parent
+              visible: islandArt.status !== Image.Ready
+              textFormat: Text.PlainText
+              text: "\u{F075A}"
+              color: Commons.Color.accent
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+            }
+
+            Image {
+              id: islandArt
+              anchors.fill: parent
+              source: root.mediaArtUrl
+              fillMode: Image.PreserveAspectCrop
+              asynchronous: true
+              smooth: true
+              visible: source !== "" && status === Image.Ready
+            }
+          }
+
+          Row {
+            anchors.verticalCenter: parent.verticalCenter
+            height: Style.space(14)
+            spacing: 2
+            EqBar { minH: Style.space(4); maxH: Style.space(11); cycleMs: 360; pauseMs: 0 }
+            EqBar { minH: Style.space(5); maxH: Style.space(13); cycleMs: 440; pauseMs: 110 }
+            EqBar { minH: Style.space(3); maxH: Style.space(10); cycleMs: 390; pauseMs: 60 }
+          }
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(Style.space(116), implicitWidth)
+            textFormat: Text.PlainText
+            text: root.mediaTitle
+            color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            font.bold: true
+            elide: Text.ElideRight
+          }
+        }
+
+        MouseArea {
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(mediaChip, strings.t("clock.mediaTip"))
+          onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(mediaChip)
+          onClicked: {
+            if (root.activePlayer && typeof root.activePlayer.togglePlaying === "function") {
+              root.activePlayer.togglePlaying()
+            }
+          }
+        }
+      }
+
+      // Subtle vertical separator when island expanded
+      Rectangle {
+        visible: root.islandExpanded
+        anchors.verticalCenter: parent.verticalCenter
+        width: 1
+        height: Style.space(12)
+        color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.24)
+      }
+
+      // Clock readout
+      Text {
+        id: singleLbl
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: Cal.barLabel(root.now, root.use24h, root.activeLocale)
+        color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.bodySmall
+        font.bold: true
+      }
     }
 
     // Windows 11 stacked 2-line taskbar clock
@@ -152,20 +443,6 @@ BarWidget {
         color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.72)
         font.family: Style.font.family
         font.pixelSize: Math.max(9, Style.font.caption - 1)
-      }
-    }
-
-    MouseArea {
-      id: trigMouse
-      anchors.fill: parent
-      acceptedButtons: Qt.LeftButton | Qt.RightButton
-      hoverEnabled: true
-      cursorShape: Qt.PointingHandCursor
-      onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(triggerBtn, strings.t("clock.tooltip"))
-      onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(triggerBtn)
-      onClicked: function(mouse) {
-        if (mouse.button === Qt.RightButton) root.use24h = !root.use24h
-        else root.popupOpen = !root.popupOpen
       }
     }
   }

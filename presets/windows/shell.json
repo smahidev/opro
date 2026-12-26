@@ -48,6 +48,7 @@
     { "id": "pro.osd" },
     { "id": "pro.launcher" },
     { "id": "pro.switcher" },
-    { "id": "pro.overview" }
+    { "id": "pro.overview" },
+    { "id": "pro.drawer" }
   ]
 }

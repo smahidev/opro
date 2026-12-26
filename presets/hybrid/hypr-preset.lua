@@ -69,7 +69,7 @@ hl.animation({ leaf = "workspaces", enabled = true, speed = 3.0, bezier = "proSm
 
 -- Frosted glass blur behind Omarchy shell surfaces
 hl.layer_rule({
-  match = { namespace = "^(omarchy-bar|omarchy-dock|omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-launcher|omarchy-switcher|omarchy-overview|omarchy-polkit|omarchy-reminders|omarchy-clipboard|omarchy-emojis|omarchy-image-selector|omarchy-keyboard-panel|omarchy-network-qr)$" },
+  match = { namespace = "^(omarchy-bar|omarchy-dock|omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-launcher|omarchy-switcher|omarchy-overview|omarchy-drawer|omarchy-polkit|omarchy-reminders|omarchy-clipboard|omarchy-emojis|omarchy-image-selector|omarchy-keyboard-panel|omarchy-network-qr)$" },
   blur = true,
   ignore_alpha = 0.25,
 })
@@ -80,6 +80,7 @@ o.bind("SUPER + ALT + SPACE", "Omarchy menu", { menu = "root" })
 o.rebind("ALT + TAB", "Live window switcher", "omarchy-shell ipc call switcher next")
 o.rebind("ALT + SHIFT + TAB", "Live window switcher (previous)", "omarchy-shell ipc call switcher prev")
 o.rebind("SUPER + TAB", "Mission Control overview", "omarchy-shell shell toggle pro.overview")
+o.rebind("SUPER + N", "Notifications & Widgets Drawer", "omarchy-shell shell toggle pro.drawer")
 o.bind("SUPER + I", "Pro Settings", { launch = "prosettings", focus = "^prosettings$" })
 o.bind("SUPER + COMMA", "Pro Settings", { launch = "prosettings", focus = "^prosettings$" })
 o.rebind("SUPER + E", "Files", { omarchy = "files" })

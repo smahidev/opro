@@ -33,6 +33,8 @@
   "pl.cmdMenuSub": "Open the full system command menu",
   "pl.cmdOverviewTitle": "Mission Control Overview",
   "pl.cmdOverviewSub": "View all workspaces and live window cards",
+  "pl.cmdDrawerTitle": "Notifications & Widgets Drawer",
+  "pl.cmdDrawerSub": "Open notification history, vitals, and quick scratchpad",
   "pl.cmdPresetHybridTitle": "Preset: Hybrid",
   "pl.cmdPresetHybridSub": "Top floating glassy bar with auto-hide dock",
   "pl.cmdPresetMacosTitle": "Preset: macOS",

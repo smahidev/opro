@@ -391,6 +391,16 @@ function builtinCommands(tFn) {
       command: "omarchy-shell shell toggle pro.overview"
     },
     {
+      id: "cmd:drawer",
+      title: tr("pl.cmdDrawerTitle", "Notifications & Widgets Drawer"),
+      subtitle: tr("pl.cmdDrawerSub", "Open notification history, vitals, and quick scratchpad"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F009A}",
+      keywords: "notifications drawer widgets vitals notes scratchpad alerts",
+      command: "omarchy-shell shell toggle pro.drawer"
+    },
+    {
       id: "cmd:preset-hybrid",
       title: tr("pl.cmdPresetHybridTitle", "Preset: Hybrid"),
       subtitle: tr("pl.cmdPresetHybridSub", "Top floating glassy bar with auto-hide dock"),

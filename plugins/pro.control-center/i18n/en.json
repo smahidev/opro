@@ -1,5 +1,6 @@
 {
   "cc.tooltip": "Control Center",
+  "cc.drawerTooltip": "Notifications & Widgets (Super + N)",
   "cc.title": "Control Center",
   "cc.wifi": "Wi-Fi",
   "cc.wifiOn": "On",

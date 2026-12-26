@@ -1359,6 +1359,7 @@ ApplicationWindow {
                                         { keys: "Super + Alt + Space", action: qsTr("Open Omarchy System Menu") },
                                         { keys: "Alt + Tab", action: qsTr("Live Window Switcher Carousel") },
                                         { keys: "Super + Tab", action: qsTr("Mission Control / Workspace Overview") },
+                                        { keys: "Super + N", action: qsTr("Open Notifications & Widgets Drawer") },
                                         { keys: "Super + I / Super + ,", action: qsTr("Open Pro Settings") },
                                         { keys: "Super + E", action: qsTr("Open File Manager") },
                                         { keys: "Super + L", action: qsTr("Lock Screen") },

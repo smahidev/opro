@@ -2,6 +2,13 @@
 
 All notable changes to **omarchy-pro** are documented in this file.
 
+## [1.2.0] - 2026-12-26
+
+### Added
+- **Morphing Dynamic Island (`pro.clock`)**: Upgraded Hybrid top-center pill dynamically expands for live screen recording (`REC` pulsing indicator + click-to-stop), active Omarchy reminder countdowns, and live MPRIS media playback (album art, animated equalizer bars, track title, and click play/pause) while preserving macOS and Windows 11 clock modes.
+- **Slide-Out Notification & Glass Widgets Drawer (`pro.drawer`, `Super + N`)**: Right-edge frosted-glass overlay with greeting header, Do Not Disturb & Focus 25m quick mode pills, live System Vitals (CPU, Memory GB, Battery/Disk + sparkline), persistent Quick Scratchpad (`~/.local/state/omarchy/pro-drawer-notes.txt`), Active Reminders list, and live merged Notification feed (`live.json` + `history.json`).
+- **Bar & Launcher Integration**: Added a Bell drawer button to `pro.control-center` across all 3 presets, added `omarchy-drawer` blur rules + `Super + N` binding, added `Notifications & Widgets Drawer` command in `pro.launcher`, updated `prosettings` (`1.2.0`) shortcuts, CLI `doctor` (16 checks), uninstaller, and CI.
+
 ## [1.1.0] - 2026-12-26
 
 ### Added

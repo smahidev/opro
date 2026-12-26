@@ -1,0 +1,352 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.UPower
+import Quickshell.Wayland
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import "DrawerModel.js" as Model
+
+Item {
+  id: root
+
+  property bool opened: false
+  property var shell: null
+  property var manifest: null
+
+  property bool dndEnabled: false
+  property int cpuPercent: 12
+  property int memPercent: 35
+  property string memSubText: ""
+  property int diskPercent: 30
+  property var sparklinePoints: [10, 14, 12, 18, 16, 14, 15]
+  property string prevCpuLine: ""
+  property string notesText: ""
+  property bool notesSavedBadge: false
+  property var remindersList: []
+  property var notificationItems: []
+  property string liveNotifRaw: "[]"
+  property string histNotifRaw: "[]"
+
+  readonly property string stateBaseDir: {
+    var st = Quickshell.env("XDG_STATE_HOME")
+    if (st && st.length > 0) return st + "/omarchy"
+    return (Quickshell.env("HOME") || "") + "/.local/state/omarchy"
+  }
+  readonly property string notifDir: stateBaseDir + "/notifications"
+  readonly property string notesPath: stateBaseDir + "/pro-drawer-notes.txt"
+
+  readonly property var batteryDev: UPower.displayDevice
+  readonly property bool batteryPresent: !!(batteryDev && batteryDev.isPresent)
+  readonly property int batteryPercent: batteryPresent
+    ? Math.max(0, Math.min(100, Math.round((batteryDev.percentage || 0) * 100)))
+    : 0
+  readonly property bool batteryCharging: !!(batteryDev && (
+    batteryDev.state === UPowerDeviceState.Charging ||
+    batteryDev.state === UPowerDeviceState.PendingCharge
+  ))
+
+  readonly property var activeLocale: Qt.locale(Commons.I18n.formatLocale)
+  readonly property date nowDate: new Date()
+  readonly property string greetingStr: strings.t(Model.greetingKey(nowDate.getHours()))
+  readonly property string dateStr: activeLocale.toString(nowDate, "dddd, MMMM d")
+
+  Translations {
+    id: strings
+    directory: Qt.resolvedUrl("i18n")
+  }
+
+  function rebuildNotifications() {
+    root.notificationItems = Model.parseNotificationList(root.liveNotifRaw, root.histNotifRaw, Date.now())
+  }
+
+  FileView {
+    id: liveNotifFile
+    path: root.notifDir + "/live.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      root.liveNotifRaw = String(text() || "[]")
+      root.rebuildNotifications()
+    }
+  }
+
+  FileView {
+    id: histNotifFile
+    path: root.notifDir + "/history.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      root.histNotifRaw = String(text() || "[]")
+      root.rebuildNotifications()
+    }
+  }
+
+  FileView {
+    id: quietFile
+    path: root.notifDir + "/quiet.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      try {
+        var q = JSON.parse(text() || "{}")
+        if (q && typeof q.doNotDisturb === "boolean") root.dndEnabled = q.doNotDisturb
+        else if (q && typeof q.dnd === "boolean") root.dndEnabled = q.dnd
+      } catch (e) {
+      }
+    }
+  }
+
+  FileView {
+    id: notesFile
+    path: root.notesPath
+    printErrors: false
+    onLoaded: root.notesText = String(text() || "")
+  }
+
+  Process {
+    id: saveNotesProc
+    running: false
+    onExited: root.notesSavedBadge = true
+  }
+
+  Timer {
+    id: notesDebounce
+    interval: 600
+    repeat: false
+    onTriggered: {
+      saveNotesProc.command = [
+        "bash", "-c",
+        "mkdir -p \"$1\" && tmp=\"$1/.pro-drawer-notes.tmp\" && printf '%s' \"$2\" > \"$tmp\" && mv \"$tmp\" \"$1/pro-drawer-notes.txt\"",
+        "bash", root.stateBaseDir, root.notesText
+      ]
+      saveNotesProc.running = true
+    }
+  }
+
+  Process {
+    id: vitalsProc
+    command: [
+      "bash", "-c",
+      "head -n 1 /proc/stat 2>/dev/null || true; " +
+      "echo '---MEM---'; grep -E '^(MemTotal|MemAvailable|MemFree):' /proc/meminfo 2>/dev/null || true; " +
+      "echo '---DISK---'; df -P / 2>/dev/null | awk 'NR==2{gsub(/%/,\"\",$5); print $5}' || true; " +
+      "echo '---REM---'; omarchy reminder show --json 2>/dev/null || echo '{}'"
+    ]
+    stdout: StdioCollector { id: vitalsOut }
+    onExited: {
+      var raw = String(vitalsOut.text || "")
+      var memSplit = raw.split("---MEM---\n")
+      var cpuLine = (memSplit[0] || "").trim()
+      if (cpuLine.indexOf("cpu") === 0) {
+        if (root.prevCpuLine) {
+          var cpuPct = Model.computeCpuPercent(root.prevCpuLine, cpuLine)
+          root.cpuPercent = cpuPct
+          root.sparklinePoints = Model.pushSparkline(root.sparklinePoints, cpuPct, 18)
+        }
+        root.prevCpuLine = cpuLine
+      }
+      var rest1 = memSplit[1] || ""
+      var diskSplit = rest1.split("---DISK---\n")
+      if (diskSplit[0]) {
+        var mem = Model.parseMeminfo(diskSplit[0])
+        if (Number(mem.totalGb) > 0) {
+          root.memPercent = mem.percent
+          root.memSubText = mem.usedGb + " / " + mem.totalGb + " GB"
+        }
+      }
+      var rest2 = diskSplit[1] || ""
+      var remSplit = rest2.split("---REM---\n")
+      var diskVal = parseInt(String(remSplit[0] || "").trim(), 10)
+      if (!isNaN(diskVal) && diskVal >= 0 && diskVal <= 100) {
+        root.diskPercent = diskVal
+      }
+      if (remSplit[1]) {
+        try {
+          var remJson = JSON.parse(String(remSplit[1]).trim() || "{}")
+          if (remJson && Array.isArray(remJson.reminders)) {
+            root.remindersList = remJson.reminders
+          }
+        } catch (e) {
+        }
+      }
+    }
+  }
+
+  function pollNow() {
+    if (!vitalsProc.running) vitalsProc.running = true
+  }
+
+  // Strictly runs ONLY while the drawer is open (zero idle CPU)
+  Timer {
+    id: vitalsTimer
+    interval: 2000
+    running: root.opened
+    repeat: true
+    onTriggered: root.pollNow()
+  }
+
+  function open(payloadJson) {
+    liveNotifFile.reload()
+    histNotifFile.reload()
+    quietFile.reload()
+    root.rebuildNotifications()
+    root.pollNow()
+    drawerPanel.resetFocus()
+    root.opened = true
+    Qt.callLater(function() { drawerPanel.focusDrawer() })
+  }
+
+  function close() {
+    root.opened = false
+  }
+
+  function toggle() {
+    if (root.opened) close()
+    else open("{}")
+  }
+
+  function ping() {
+    return "ok"
+  }
+
+  ShellIpc {
+    target: "drawer"
+    function toggle(): string { root.toggle(); return "ok" }
+    function open(payloadJson: string): string { root.open(payloadJson); return "ok" }
+    function close(): string { root.close(); return "ok" }
+    function state(): string { return root.opened ? "open" : "closed" }
+    function ping(): string { return "ok" }
+  }
+
+  OverlayWindow {
+    id: panel
+    shown: root.opened
+    shownKeyboardFocus: WlrKeyboardFocus.Exclusive
+    WlrLayershell.namespace: "omarchy-drawer"
+
+    // Backdrop scrim
+    Rectangle {
+      anchors.fill: parent
+      color: Qt.rgba(0, 0, 0, 0.28)
+      opacity: root.opened ? 1 : 0
+      Behavior on opacity {
+        NumberAnimation {
+          duration: Style.duration(root.opened ? 180 : 120)
+          easing.type: Easing.OutCubic
+        }
+      }
+
+      MouseArea {
+        anchors.fill: parent
+        onClicked: root.close()
+      }
+    }
+
+    // Right-edge slide-out frosted drawer
+    DrawerPanel {
+      id: drawerPanel
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
+      anchors.right: parent.right
+      anchors.topMargin: Style.space(16)
+      anchors.bottomMargin: Style.space(16)
+      anchors.rightMargin: Style.space(16)
+      width: panelWidth
+      maxPanelWidth: Math.max(Style.space(320), panel.width - Style.space(32))
+
+      greetingText: root.greetingStr
+      dateText: root.dateStr
+      dndEnabled: root.dndEnabled
+      cpuPercent: root.cpuPercent
+      memPercent: root.memPercent
+      memSubText: root.memSubText
+      batteryPresent: root.batteryPresent
+      batteryPercent: root.batteryPercent
+      batteryCharging: root.batteryCharging
+      diskPercent: root.diskPercent
+      sparklinePoints: root.sparklinePoints
+      notesText: root.notesText
+      notesSavedBadge: root.notesSavedBadge
+      remindersList: root.remindersList
+      notificationItems: root.notificationItems
+
+      dndLabel: strings.t("dr.dnd")
+      focusLabel: strings.t("dr.focus25")
+      vitalsTitle: strings.t("dr.vitalsTitle")
+      cpuLabel: strings.t("dr.cpu")
+      memoryLabel: strings.t("dr.memory")
+      batteryLabel: strings.t("dr.battery")
+      diskLabel: strings.t("dr.disk")
+      notesTitle: strings.t("dr.notesTitle")
+      notesPlaceholder: strings.t("dr.notesPlaceholder")
+      notesCopyLabel: strings.t("dr.notesCopy")
+      notesClearLabel: strings.t("dr.notesClear")
+      notesSavedLabel: strings.t("dr.notesSaved")
+      remindersTitle: strings.t("dr.remindersTitle")
+      clearAllLabel: strings.t("dr.clearAll")
+      clearLabel: strings.t("dr.clear")
+      notificationsTitle: strings.t("dr.notificationsTitle")
+      emptyTitle: strings.t("dr.emptyNotifsTitle")
+      emptySub: strings.t("dr.emptyNotifsSub")
+
+      opacity: root.opened ? 1 : 0
+      transform: Translate {
+        x: root.opened ? 0 : Style.space(36)
+        Behavior on x {
+          NumberAnimation {
+            duration: Style.duration(root.opened ? 180 : 120)
+            easing.type: Easing.Bezier
+            easing.bezierCurve: Style.easeOut
+          }
+        }
+      }
+
+      Behavior on opacity {
+        NumberAnimation {
+          duration: Style.duration(root.opened ? 180 : 120)
+          easing.type: Easing.OutCubic
+        }
+      }
+
+      onToggleDndRequested: {
+        root.dndEnabled = !root.dndEnabled
+        Util.execArgv(["omarchy-shell", "ipc", "call", "notifications", "toggleDnd"])
+      }
+      onStartFocusRequested: {
+        Util.execArgv(["omarchy", "reminder", "25", strings.t("dr.focusDoneMsg")])
+        root.pollNow()
+      }
+      onNotesEdited: function(nextText) {
+        root.notesSavedBadge = false
+        root.notesText = nextText
+        notesDebounce.restart()
+      }
+      onCopyNotesRequested: {
+        if (root.notesText.length > 0) {
+          Util.execArgv(["wl-copy", "--", root.notesText])
+        }
+      }
+      onClearNotesRequested: {
+        root.notesSavedBadge = false
+        root.notesText = ""
+        notesDebounce.restart()
+      }
+      onClearRemindersRequested: {
+        root.remindersList = []
+        Util.execArgv(["omarchy", "reminder", "clear"])
+      }
+      onClearNotificationsRequested: {
+        root.notificationItems = []
+        root.liveNotifRaw = "[]"
+        root.histNotifRaw = "[]"
+        Util.execArgv(["omarchy-shell", "ipc", "call", "notifications", "dismissAll"])
+      }
+      onCloseRequested: root.close()
+    }
+  }
+}
