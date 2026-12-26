@@ -48,6 +48,7 @@ Options:
 - `--preset <hybrid|macos|windows>` (default: `hybrid`)
 - `--theme <pro-glass-dark|pro-glass-light|pro-minimal-dark|pro-minimal-light>` (default: `pro-glass-dark`)
 - `--no-build` — skip building/installing the standalone `prosettings` app
+- `--welcome` — launch the 3-step First-Run Welcome Wizard after installing
 - `--yes` — skip confirmation prompt
 
 ## Everyday CLI (`omarchy-pro`)
@@ -57,6 +58,8 @@ omarchy-pro status                       # Active preset, theme, effects & app s
 omarchy-pro preset hybrid|macos|windows  # Switch desktop layout preset
 omarchy-pro theme pro-glass-light        # Switch theme
 omarchy-pro settings                     # Launch Pro Settings
+omarchy-pro welcome                      # Open the 3-step First-Run Welcome Wizard
+omarchy-pro update                       # Pull & update while keeping custom effects/themes
 omarchy-pro doctor                       # Validate plugins, JSON, binaries & Hyprland config
 omarchy-pro uninstall --restore-backup   # Cleanly uninstall & restore previous configs
 ```
@@ -115,6 +118,6 @@ omarchy-pro uninstall --restore-backup
 
 Or from the repo directory: `./uninstall.sh [--yes] [--restore-backup]`.
 
-## License
+## Changelog & License
 
-MIT — see [LICENSE](LICENSE).
+See [CHANGELOG.md](CHANGELOG.md) for release notes. Licensed under MIT — see [LICENSE](LICENSE).

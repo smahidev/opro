@@ -14,6 +14,7 @@ PRESET=""
 THEME=""
 BUILD_APP=true
 ASSUME_YES=false
+LAUNCH_WELCOME=false
 
 usage() {
   cat <<USAGE
@@ -23,6 +24,7 @@ Options:
   --preset <hybrid|macos|windows>   Desktop layout preset (default: hybrid)
   --theme <slug>                    Initial theme slug (default: pro-glass-dark)
   --no-build                        Skip building/installing standalone prosettings app
+  --welcome                         Launch the 3-step Welcome Wizard after install
   --yes                             Do not prompt for confirmation
   -h, --help                        Show this help
 USAGE
@@ -33,6 +35,7 @@ while [[ $# -gt 0 ]]; do
     --preset) PRESET="${2:?--preset needs a value}"; shift 2 ;;
     --theme) THEME="${2:?--theme needs a value}"; shift 2 ;;
     --no-build) BUILD_APP=false; shift ;;
+    --welcome) LAUNCH_WELCOME=true; shift ;;
     --yes|-y) ASSUME_YES=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "install.sh: unknown option '$1'" >&2; usage >&2; exit 1 ;;
@@ -127,6 +130,7 @@ mkdir -p "$LOCAL_SHARE/presets"
 cp -r "$REPO_DIR/presets/." "$LOCAL_SHARE/presets/"
 cp "$REPO_DIR/uninstall.sh" "$LOCAL_SHARE/uninstall.sh"
 chmod +x "$LOCAL_SHARE/uninstall.sh"
+printf '%s\n' "$REPO_DIR" > "$LOCAL_SHARE/repo-dir"
 cp "$REPO_DIR/bin/omarchy-pro-preset" "$LOCAL_BIN/omarchy-pro-preset"
 cp "$REPO_DIR/bin/omarchy-pro" "$LOCAL_BIN/omarchy-pro"
 chmod +x "$LOCAL_BIN/omarchy-pro-preset" "$LOCAL_BIN/omarchy-pro"
@@ -163,7 +167,15 @@ if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}
   fi
 fi
 
+if [[ "$LAUNCH_WELCOME" == true && -n "${WAYLAND_DISPLAY:-}" ]]; then
+  if [[ -x "$LOCAL_BIN/prosettings" ]]; then
+    nohup "$LOCAL_BIN/prosettings" --welcome >/dev/null 2>&1 &
+  elif command -v prosettings >/dev/null 2>&1; then
+    nohup prosettings --welcome >/dev/null 2>&1 &
+  fi
+fi
+
 echo
 echo "omarchy-pro installed successfully!"
-echo "  Manage anytime:   omarchy-pro status | doctor | settings | preset <mode> | theme <slug>"
+echo "  Manage anytime:   omarchy-pro status | doctor | settings | welcome | update | preset <mode> | theme <slug>"
 echo "  Uninstall anytime: omarchy-pro uninstall [--restore-backup]"

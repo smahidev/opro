@@ -17,7 +17,7 @@
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName("prosettings");
-    app.setApplicationVersion("0.1.0");
+    app.setApplicationVersion("1.0.0");
 
     // Matches the window to prosettings.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
@@ -35,11 +35,14 @@ int main(int argc, char *argv[]) {
     Theme theme;
     Backend backend;
 
+    const bool startInWelcome = app.arguments().contains("--welcome");
+
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("backend", &backend);
+    engine.rootContext()->setContextProperty("startInWelcome", startInWelcome);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;

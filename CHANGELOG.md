@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to **omarchy-pro** are documented in this file.
+
+## [1.0.0] - 2026-12-26
+
+### Added
+- **3 Distinct Switchable Desktop Presets** (`Hybrid`, `macOS`, `Windows 11`) with tuned Hyprland bezier motion curves, workspace sliding, shadows, rounding, and frosted-glass blur layer rules.
+- **4 Curated Themes** (`pro-glass-dark`, `pro-glass-light`, `pro-minimal-dark`, `pro-minimal-light`) plus a global `themed/shell.toml.tpl` and real high-resolution wallpapers.
+- **9 Validated Quickshell Plugins**:
+  - `pro.bar` — Floating Dynamic Island bar (Hybrid), flush 30px menu bar (macOS), and centered 44px taskbar (Windows 11).
+  - `pro.launcher` — Spotlight/Raycast-inspired frosted-glass overlay (`Super + Space`) with fuzzy app search, recents frecency, open-window switcher (`w `), safe recursive-descent calculator (`=`), command palette (`>`), and web fallback (`? `).
+  - `pro.osd` — Frosted-glass pill overlay replacing stock `omarchy.osd` for volume, mute, brightness, mic, and media feedback (auto-positions top-center on bottom taskbar).
+  - `pro.clock` — Preset-aware clock trigger with frosted-glass Calendar popup, quick reminders (`+15m`/`+30m`/`+1h`), `12h/24h` toggle, and DND pill.
+  - `pro.taskbar-apps` — Windows 11 Search + pinned/live running windows with real desktop icons and right-click context menu (Focus / Minimize / Maximize / Float / Close), plus macOS Spotlight pill.
+  - `pro.system-menu` — Apple/Windows Start-style menu with active preset highlight, quick Dark/Light toggle, search trigger, and power actions.
+  - `pro.control-center` — Unified Control Center card with live MPRIS Now Playing media card, live UPower battery badge, expandable inline Wi-Fi & Bluetooth drawers, 2×3 quick toggles, Volume/Mute & Brightness sliders, and Power Mode selector.
+  - `pro.window-controls` — macOS traffic-light dots with hover glyphs and Hybrid monochrome window controls.
+  - `pro.workspace-pills` — Expanding workspace pills (Hybrid), minimalist dots (macOS), and `Desktop 1` Task View pill (Windows 11).
+- **Standalone Qt Quick / C++ `prosettings` App (v1.0.0)**:
+  - 8 sections covering Presets, Themes & **Custom Accent Theme Studio**, Effects & Motion, Bar & Dock + **Visual Pinned Dock App Editor**, Displays & Audio, Network & Power, **Display Language & Multi-Keyboard Layout Manager** + Touchpad/Defaults/Shortcuts, and System Health Check + **Backup / Export / Restore Profile (`.tar.gz`)**.
+  - **3-step First-Run Welcome Wizard** (`prosettings --welcome` or press `W`) for Windows and macOS newcomers.
+  - Full QtTest suite covering backend mutations, custom theme generation, dock pins, language/keyboard layouts, archive round-trip & path-traversal rejection, `en.json` translation completeness, and keyboard UI navigation.
+- **Unified `omarchy-pro` CLI**:
+  - `status`, `preset`, `theme`, `settings`, `welcome`, `update` (preserves custom effects & `pro-custom` theme), `doctor`, and `uninstall --restore-backup`.
+- **Non-destructive Installer & Uninstaller**:
+  - Guided interactive mode, immutable `*.pre-omarchy-pro` backups, optional `--welcome` launch flag, and clean rollback to stock Omarchy.
+- **GitHub Actions CI** (`.github/workflows/ci.yml`):
+  - Automated shell syntax, JSON validity, manifest integrity, `LauncherModel.js` unit tests, and full Arch Linux Qt 6 build + CTest suite.

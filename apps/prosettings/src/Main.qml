@@ -27,12 +27,20 @@ ApplicationWindow {
     readonly property int smallRadius: Math.min(4, theme.radius)
 
     property int currentSection: 0
+    property int welcomeStep: 0
     property string customAccentHex: "#5e9eff"
     property string customThemeMode: theme.light ? "light" : "dark"
     property string customThemeSurface: "glass"
-    readonly property bool typing: helpDialog.opened || resetDialog.opened || shortcutFilter.activeFocus
-                                   || customAccentField.activeFocus || dockAppFilter.activeFocus
-                                   || importPathField.activeFocus
+    readonly property bool typing: helpDialog.opened || resetDialog.opened || welcomeDialog.opened
+                                   || shortcutFilter.activeFocus || customAccentField.activeFocus
+                                   || dockAppFilter.activeFocus || importPathField.activeFocus
+
+    Component.onCompleted: {
+        if (typeof startInWelcome !== "undefined" && startInWelcome) {
+            welcomeStep = 0
+            welcomeDialog.open()
+        }
+    }
 
     function appNameForId(desktopId) {
         var list = backend.installedApps
@@ -72,6 +80,9 @@ ApplicationWindow {
     Shortcut { sequence: "Up"; enabled: !win.typing; onActivated: win.currentSection = Math.max(0, win.currentSection - 1) }
     Shortcut { sequence: "Down"; enabled: !win.typing; onActivated: win.currentSection = Math.min(7, win.currentSection + 1) }
     Shortcut { sequence: "R"; enabled: !win.typing; onActivated: backend.refresh() }
+    Shortcut { sequence: "W"; enabled: !win.typing; onActivated: { win.welcomeStep = 0; welcomeDialog.open() } }
+    Shortcut { sequence: "Right"; context: Qt.ApplicationShortcut; enabled: welcomeDialog.opened; onActivated: if (win.welcomeStep < 2) win.welcomeStep++ }
+    Shortcut { sequence: "Left"; context: Qt.ApplicationShortcut; enabled: welcomeDialog.opened; onActivated: if (win.welcomeStep > 0) win.welcomeStep-- }
     Shortcut { sequence: "?"; enabled: !win.typing; onActivated: helpDialog.open() }
     Shortcut { sequence: "Q"; enabled: !win.typing; onActivated: Qt.quit() }
 
@@ -1416,6 +1427,7 @@ ApplicationWindow {
                                         Layout.fillWidth: true; spacing: 10
                                         PrimaryButton { text: qsTr("Run System Update"); onClicked: backend.runSystemUpdate() }
                                         ChoiceButton { text: qsTr("Run Health Check"); onClicked: backend.runDoctor() }
+                                        ChoiceButton { text: qsTr("Open Welcome Tour"); onClicked: { win.welcomeStep = 0; welcomeDialog.open() } }
                                         Item { Layout.fillWidth: true }
                                     }
                                 }
@@ -1568,8 +1580,361 @@ ApplicationWindow {
                 Label { Layout.fillWidth: true; text: qsTr("1 – 8: Switch settings section") }
                 Label { Layout.fillWidth: true; text: qsTr("Up / Down: Navigate sidebar") }
                 Label { Layout.fillWidth: true; text: qsTr("R: Refresh desktop state") }
+                Label { Layout.fillWidth: true; text: qsTr("W: Open Welcome Wizard") }
                 Label { Layout.fillWidth: true; text: qsTr("?: Show this help dialog") }
                 Label { Layout.fillWidth: true; text: qsTr("Q: Quit Pro Settings") }
+            }
+        }
+    }
+
+    Dialog {
+        id: welcomeDialog
+        objectName: "welcomeDialog"
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        title: qsTr("Welcome to Omarchy Pro")
+        Material.roundedScale: theme.radius
+        background: Rectangle {
+            color: theme.background
+            border.width: 1
+            border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.7)
+            radius: Math.max(12, win.cardRadius + 2)
+        }
+        onOpened: win.welcomeStep = 0
+
+        Item {
+            implicitWidth: 640
+            implicitHeight: welcomeCol.implicitHeight
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+
+            ColumnLayout {
+                id: welcomeCol
+                anchors.fill: parent
+                spacing: 16
+
+                // Top 3-step progress bar
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Repeater {
+                        model: [
+                            { idx: 0, label: qsTr("1. Layout") },
+                            { idx: 1, label: qsTr("2. Look") },
+                            { idx: 2, label: qsTr("3. Shortcuts") }
+                        ]
+
+                        delegate: Rectangle {
+                            required property var modelData
+                            readonly property bool activeStep: win.welcomeStep === modelData.idx
+                            readonly property bool doneStep: win.welcomeStep > modelData.idx
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 30
+                            radius: 8
+                            color: activeStep
+                                ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.22)
+                                : (doneStep
+                                    ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.10)
+                                    : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.05))
+                            border.width: 1
+                            border.color: activeStep ? theme.accent : Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.35)
+
+                            Label {
+                                anchors.centerIn: parent
+                                text: modelData.label
+                                font.pixelSize: 12
+                                font.bold: activeStep
+                                color: activeStep ? theme.accent : (doneStep ? theme.foreground : win.mutedText)
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: win.welcomeStep = modelData.idx
+                            }
+                        }
+                    }
+                }
+
+                // 3-step content stack
+                StackLayout {
+                    id: welcomeStack
+                    objectName: "welcomeStack"
+                    Layout.fillWidth: true
+                    currentIndex: win.welcomeStep
+
+                    // Step 0: Where are you coming from?
+                    ColumnLayout {
+                        spacing: 12
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Where are you coming from?")
+                            font.pixelSize: 20
+                            font.bold: true
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Pick the desktop layout that feels most natural. You can switch anytime.")
+                            wrapMode: Text.Wrap
+                            color: win.mutedText
+                            font.pixelSize: 13
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 12
+
+                            Repeater {
+                                model: [
+                                    { id: "hybrid", title: qsTr("Hybrid"), desc: qsTr("Floating top bar + auto-hide dock + best of both.") },
+                                    { id: "macos", title: qsTr("macOS"), desc: qsTr("Top menu bar, traffic-light controls, Spotlight & dock.") },
+                                    { id: "windows", title: qsTr("Windows 11"), desc: qsTr("Centered bottom taskbar, Start menu & 2-line clock.") }
+                                ]
+
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    readonly property bool selected: backend.activePreset === modelData.id
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 158
+                                    radius: win.cardRadius
+                                    color: selected
+                                        ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.14)
+                                        : win.surfaceColor
+                                    border.width: selected ? 2 : 1
+                                    border.color: selected
+                                        ? theme.accent
+                                        : Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.45)
+
+                                    ColumnLayout {
+                                        anchors.fill: parent
+                                        anchors.margins: 14
+                                        spacing: 8
+
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 52
+                                            radius: 6
+                                            color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
+
+                                            Rectangle {
+                                                visible: modelData.id === "hybrid"
+                                                anchors.top: parent.top
+                                                anchors.left: parent.left
+                                                anchors.right: parent.right
+                                                anchors.margins: 5
+                                                height: 9; radius: 4.5
+                                                color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.24)
+                                                Rectangle { anchors.centerIn: parent; width: 32; height: 5; radius: 2.5; color: theme.accent }
+                                            }
+                                            Rectangle {
+                                                visible: modelData.id === "hybrid"
+                                                anchors.bottom: parent.bottom
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                anchors.bottomMargin: 5
+                                                width: 34; height: 5; radius: 2.5
+                                                color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.42)
+                                            }
+
+                                            Rectangle {
+                                                visible: modelData.id === "macos"
+                                                anchors.top: parent.top
+                                                anchors.left: parent.left
+                                                anchors.right: parent.right
+                                                height: 9
+                                                color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.28)
+                                                Row {
+                                                    anchors.left: parent.left; anchors.leftMargin: 5; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                                    Rectangle { width: 4; height: 4; radius: 2; color: "#ff5f57" }
+                                                    Rectangle { width: 4; height: 4; radius: 2; color: "#febc2e" }
+                                                    Rectangle { width: 4; height: 4; radius: 2; color: "#28c840" }
+                                                }
+                                            }
+                                            Rectangle {
+                                                visible: modelData.id === "macos"
+                                                anchors.bottom: parent.bottom
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                anchors.bottomMargin: 5
+                                                width: 58; height: 8; radius: 4
+                                                color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.55)
+                                            }
+
+                                            Rectangle {
+                                                visible: modelData.id === "windows"
+                                                anchors.bottom: parent.bottom
+                                                anchors.left: parent.left
+                                                anchors.right: parent.right
+                                                height: 11
+                                                color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.28)
+                                                Row {
+                                                    anchors.centerIn: parent; spacing: 3
+                                                    Rectangle { width: 6; height: 6; radius: 1.5; color: theme.accent }
+                                                    Rectangle { width: 16; height: 5; radius: 2.5; color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.45) }
+                                                    Rectangle { width: 5; height: 5; radius: 1.5; color: theme.foreground; opacity: 0.7 }
+                                                }
+                                            }
+                                        }
+
+                                        Label { Layout.fillWidth: true; text: modelData.title; font.pixelSize: 15; font.bold: true }
+                                        Label { Layout.fillWidth: true; text: modelData.desc; font.pixelSize: 11; wrapMode: Text.Wrap; color: win.mutedText }
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: backend.applyPreset(modelData.id)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Step 1: Pick your look
+                    ColumnLayout {
+                        spacing: 12
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Pick your look")
+                            font.pixelSize: 20
+                            font.bold: true
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("Choose Frosted Glass or Minimal Matte in Dark or Light mode.")
+                            wrapMode: Text.Wrap
+                            color: win.mutedText
+                            font.pixelSize: 13
+                        }
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 2
+                            columnSpacing: 12
+                            rowSpacing: 12
+
+                            Repeater {
+                                model: [
+                                    { slug: "pro-glass-dark", name: qsTr("Pro Glass Dark"), sub: qsTr("Frosted glass • Dark"), bg: "#11131a", fg: "#eef2f9", acc: "#5e9eff" },
+                                    { slug: "pro-glass-light", name: qsTr("Pro Glass Light"), sub: qsTr("Frosted glass • Light"), bg: "#f5f7fb", fg: "#1a1f2c", acc: "#1d63eb" },
+                                    { slug: "pro-minimal-dark", name: qsTr("Pro Minimal Dark"), sub: qsTr("Minimal matte • Dark"), bg: "#121316", fg: "#eceef2", acc: "#8b85ff" },
+                                    { slug: "pro-minimal-light", name: qsTr("Pro Minimal Light"), sub: qsTr("Minimal matte • Light"), bg: "#f7f7f8", fg: "#1f2328", acc: "#4f46e5" }
+                                ]
+
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    readonly property bool selected: backend.activeTheme === modelData.slug
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 82
+                                    radius: win.cardRadius
+                                    color: modelData.bg
+                                    border.width: selected ? 2 : 1
+                                    border.color: selected ? modelData.acc : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.24)
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.margins: 14
+                                        spacing: 12
+
+                                        Rectangle { Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 15; color: modelData.acc }
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label { Layout.fillWidth: true; text: modelData.name; color: modelData.fg; font.pixelSize: 14; font.bold: true }
+                                            Label { Layout.fillWidth: true; text: modelData.sub; color: modelData.fg; opacity: 0.72; font.pixelSize: 11 }
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: backend.setTheme(modelData.slug)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Step 2: 5 shortcuts to feel at home
+                    ColumnLayout {
+                        spacing: 10
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("5 shortcuts to feel at home")
+                            font.pixelSize: 20
+                            font.bold: true
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("You can always roll back cleanly with: omarchy-pro uninstall --restore-backup")
+                            wrapMode: Text.Wrap
+                            color: win.mutedText
+                            font.pixelSize: 12
+                        }
+
+                        Repeater {
+                            model: [
+                                { keys: "Super + Space", action: qsTr("Open Pro Launcher (Apps, Windows, Commands, Math)") },
+                                { keys: "Super + I / Super + ,", action: qsTr("Open Pro Settings") },
+                                { keys: "Super + E", action: qsTr("Open File Manager") },
+                                { keys: "Super + Shift + S", action: qsTr("Take Region Screenshot") },
+                                { keys: "Super + L", action: qsTr("Lock Screen") }
+                            ]
+
+                            delegate: Rectangle {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 40
+                                radius: 8
+                                color: win.surfaceColor
+                                border.width: 1
+                                border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.35)
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 14
+                                    anchors.rightMargin: 14
+                                    Label { Layout.fillWidth: true; text: modelData.action; font.pixelSize: 13 }
+                                    Rectangle {
+                                        implicitWidth: wkLbl.implicitWidth + 16
+                                        implicitHeight: 24
+                                        radius: 6
+                                        color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.16)
+                                        Label { id: wkLbl; anchors.centerIn: parent; text: modelData.keys; font.pixelSize: 11; font.bold: true; color: theme.accent }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Footer navigation row
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    ChoiceButton {
+                        text: win.welcomeStep === 0 ? qsTr("Skip") : qsTr("Back")
+                        onClicked: {
+                            if (win.welcomeStep === 0) welcomeDialog.close()
+                            else win.welcomeStep--
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    PrimaryButton {
+                        objectName: "welcomeNextBtn"
+                        text: win.welcomeStep < 2 ? qsTr("Next") : qsTr("Finish Setup")
+                        onClicked: {
+                            if (win.welcomeStep < 2) win.welcomeStep++
+                            else welcomeDialog.close()
+                        }
+                    }
+                }
             }
         }
     }

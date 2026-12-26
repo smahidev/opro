@@ -615,6 +615,7 @@ private slots:
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("startInWelcome", false);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -640,6 +641,21 @@ private slots:
         QTRY_VERIFY(help->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());
+
+        // Welcome wizard opens with 'W', walks steps 0 -> 1 -> 2, and closes with Escape.
+        auto *welcomeDlg = window->findChild<QObject *>("welcomeDialog");
+        auto *welcomeStack = item(window->contentItem(), "welcomeStack");
+        QVERIFY(welcomeDlg);
+        QTest::keyClick(window, 'w');
+        QTRY_VERIFY(welcomeDlg->property("opened").toBool());
+        QVERIFY(welcomeStack || window->property("welcomeStep").toInt() == 0);
+        QCOMPARE(window->property("welcomeStep").toInt(), 0);
+        QTest::keyClick(window, Qt::Key_Right);
+        QTRY_COMPARE(window->property("welcomeStep").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_Right);
+        QTRY_COMPARE(window->property("welcomeStep").toInt(), 2);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!welcomeDlg->property("visible").toBool());
 
         // Reset confirmation dialog opens cleanly.
         auto *resetDlg = window->findChild<QObject *>("resetDialog");

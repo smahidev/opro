@@ -17,6 +17,9 @@ Commands:
   preset <hybrid|macos|windows> Switch desktop layout preset
   theme <slug>                  Switch theme (e.g. pro-glass-dark, pro-minimal-light)
   settings                      Launch the standalone Pro Settings app
+  welcome                       Launch the 3-step First-Run Welcome Wizard
+  update [--no-build] [--no-pull] [--repo <dir>]
+                                Pull latest repo and update while preserving custom tweaks
   doctor                        Validate plugins, shell.json, binaries, and Hyprland config
   uninstall [--yes] [--restore-backup]
                                 Cleanly remove omarchy-pro from anywhere
@@ -108,11 +111,78 @@ cmd_doctor() {
   [[ $fail -eq 0 ]]
 }
 
+cmd_update() {
+  local no_build=false
+  local no_pull=false
+  local repo_override=""
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --no-build) no_build=true; shift ;;
+      --no-pull) no_pull=true; shift ;;
+      --repo) repo_override="${2:?--repo needs a directory}"; shift 2 ;;
+      *) echo "omarchy-pro update: unknown option '$1'" >&2; exit 1 ;;
+    esac
+  done
+
+  local repo="$repo_override"
+  if [[ -z "$repo" && -f "$LOCAL_SHARE/repo-dir" ]]; then
+    repo="$(head -n 1 "$LOCAL_SHARE/repo-dir" | tr -d '\r')"
+  fi
+  if [[ -z "$repo" || ! -f "$repo/install.sh" ]]; then
+    echo "omarchy-pro update: could not locate repo directory (pass --repo <dir>)." >&2
+    exit 1
+  fi
+
+  if [[ "$no_pull" != true ]]; then
+    if git -C "$repo" rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+      echo "Pulling latest changes in $repo..."
+      git -C "$repo" pull --ff-only
+    else
+      echo "[INFO] Local repo has no git upstream; updating from local working tree ($repo)"
+    fi
+  fi
+
+  local cur_preset="hybrid"
+  if [[ -f "$CONFIG_DIR/pro-preset" ]]; then
+    local p
+    p="$(head -n 1 "$CONFIG_DIR/pro-preset" | tr -d '[:space:]')"
+    case "$p" in
+      hybrid|macos|windows) cur_preset="$p" ;;
+    esac
+  fi
+
+  local state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+  local cur_theme="pro-glass-dark"
+  if [[ -f "$state_dir/current/theme.name" ]]; then
+    local t
+    t="$(head -n 1 "$state_dir/current/theme.name" | tr -d '[:space:]')"
+    [[ -n "$t" ]] && cur_theme="$t"
+  fi
+
+  local install_theme="$cur_theme"
+  if [[ ! -d "$repo/themes/$install_theme" ]]; then
+    install_theme="pro-glass-dark"
+  fi
+
+  local args=(--preset "$cur_preset" --theme "$install_theme" --yes)
+  [[ "$no_build" == true ]] && args+=(--no-build)
+
+  echo "Updating omarchy-pro (preset=$cur_preset, preserving custom effects and themes)..."
+  bash "$repo/install.sh" "${args[@]}"
+
+  if [[ "$cur_theme" == "pro-custom" && -d "$CONFIG_DIR/themes/pro-custom" ]] && command -v omarchy >/dev/null 2>&1; then
+    omarchy theme set pro-custom >/dev/null 2>&1 || true
+  fi
+}
+
 case "${1:-status}" in
   status) shift || true; cmd_status "$@" ;;
   preset) shift || true; exec "$LOCAL_BIN/omarchy-pro-preset" apply "$@" ;;
   theme) shift || true; exec omarchy theme set "$@" ;;
   settings) shift || true; exec "${LOCAL_BIN}/prosettings" "$@" ;;
+  welcome) shift || true; exec "${LOCAL_BIN}/prosettings" --welcome "$@" ;;
+  update) shift || true; cmd_update "$@" ;;
   doctor) shift || true; cmd_doctor "$@" ;;
   uninstall)
     shift || true

@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  validate-scripts-and-plugins:
+    name: Validate scripts, JSON, manifests & launcher model
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check shell script syntax
+        run: |
+          bash -n install.sh uninstall.sh bin/omarchy-pro bin/omarchy-pro-preset
+
+      - name: Validate JSON files
+        run: |
+          jq empty presets/*/shell.json plugins/*/manifest.json plugins/*/i18n/en.json apps/prosettings/src/i18n/en.json
+
+      - name: Verify plugin manifests and entry points
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, sys
+          plugins = sorted(pathlib.Path("plugins").glob("pro.*"))
+          assert plugins, "No pro.* plugins found"
+          for p in plugins:
+              mpath = p / "manifest.json"
+              assert mpath.is_file(), f"Missing manifest: {mpath}"
+              m = json.loads(mpath.read_text(encoding="utf-8"))
+              assert m.get("schemaVersion") == 1, f"Bad schemaVersion in {mpath}"
+              assert m.get("id") == p.name, f"ID mismatch in {mpath}: {m.get('id')} != {p.name}"
+              for kind, rel in m.get("entryPoints", {}).items():
+                  ep = p / rel
+                  assert ep.is_file(), f"Missing entryPoint {kind} -> {ep}"
+          print(f"Verified {len(plugins)} plugin manifests.")
+          PY
+
+      - name: Unit test LauncherModel.js
+        run: |
+          node -e '
+            const assert = require("assert");
+            const M = require("./plugins/pro.launcher/LauncherModel.js");
+            assert.strictEqual(M.evalMath("24 * 18").formatted, "432");
+            assert.strictEqual(M.evalMath("(1920 / 16) * 9").formatted, "1080");
+            assert.strictEqual(M.evalMath("=sqrt(144) + 5").formatted, "17");
+            assert.strictEqual(M.evalMath("2^10").formatted, "1024");
+            assert.strictEqual(M.evalMath("alert(1)"), null);
+            assert.strictEqual(M.evalMath("1 / 0"), null);
+            const apps = [{ id: "prosettings", name: "Pro Settings", subtitle: "Desktop Preferences", keywords: "config" }];
+            const r = M.buildResults({ query: "pro", category: "all", apps, windows: [], commands: M.builtinCommands(), recentIds: [] });
+            assert.strictEqual(r.items.filter(x => x.title === "Pro Settings").length, 1);
+            const w = M.buildResults({ query: "w test", category: "all", apps, windows: [{ address: "1", appId: "term", title: "Test Window", active: true }], commands: [], recentIds: [] });
+            assert.strictEqual(w.effectiveCategory, "windows");
+            assert.strictEqual(w.items.length, 1);
+            const web = M.buildResults({ query: "? rust", category: "all", apps, windows: [], commands: [], recentIds: [] });
+            assert.strictEqual(web.items[0].kind, "web");
+            console.log("LauncherModel tests passed.");
+          '
+
+  build-and-test-prosettings:
+    name: Build & test Pro Settings (Arch Linux / Qt 6)
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed base-devel cmake qt6-base qt6-declarative qt6-svg tar git
+
+      - uses: actions/checkout@v4
+
+      - name: Build and run QtTest suite
+        run: |
+          cd apps/prosettings
+          ./bin/build
+          ./bin/test -V
