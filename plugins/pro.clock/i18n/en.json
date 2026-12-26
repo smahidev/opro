@@ -1,0 +1,14 @@
+{
+  "clock.tooltip": "Open Calendar",
+  "clock.today": "Today",
+  "clock.prevMonth": "Previous month",
+  "clock.nextMonth": "Next month",
+  "clock.quickReminder": "Quick Reminder",
+  "clock.rem15": "+15m",
+  "clock.rem30": "+30m",
+  "clock.rem60": "+1h",
+  "clock.format24h": "24h",
+  "clock.format12h": "12h",
+  "clock.dnd": "Do Not Disturb",
+  "clock.reminderTitle": "Quick Reminder"
+}

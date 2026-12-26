@@ -25,9 +25,8 @@
         { "id": "omarchy.tray" },
         { "id": "pro.control-center" },
         {
-          "id": "omarchy.clock",
-          "format": "ddd d MMM  h:mm AP",
-          "formatAlt": "dddd, d MMMM yyyy  HH:mm"
+          "id": "pro.clock",
+          "use24h": false
         }
       ]
     }

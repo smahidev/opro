@@ -8,8 +8,10 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
 
 - **3 Switchable Desktop Presets** (`Hybrid`, `macOS`, `Windows 11`) with fluid bezier motion curves, workspace sliding, and frosted glass blur layer rules
 - **4 Curated Themes** (both **Frosted Glass** and **Minimal Pro** in Dark and Light modes) plus a global `themed/shell.toml.tpl` that upgrades typography, spacing, and hairline borders across stock themes too
-- **5 Validated Quickshell Plugins**:
+- **7 Validated Quickshell Plugins**:
   - `pro.bar` — Floating glassy status bar / taskbar with inner top-edge glass sheen and smooth transitions
+  - `pro.clock` — Preset-aware clock trigger with frosted-glass Calendar popup, quick reminders (`+15m`, `+30m`, `+1h`), `12h/24h` toggle, and Do Not Disturb pill
+  - `pro.taskbar-apps` — Windows 11 Search + Pinned/Live Open Windows taskbar core, or macOS Spotlight pill
   - `pro.system-menu` — Apple/Start-style menu with About, Pro Settings, All Apps, active preset highlight, quick Dark/Light toggle, Lock, Sleep, Restart, and Shut Down
   - `pro.window-controls` — Active window title with clickable Minimize, Maximize, Float/Tile, and Close controls
   - `pro.workspace-pills` — Expanding workspace pills with `+` new workspace button and clickable Tile/Float toggle

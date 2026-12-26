@@ -19,9 +19,8 @@
       "centerBegin": [],
       "center": [
         {
-          "id": "omarchy.clock",
-          "format": "ddd d MMM  HH:mm",
-          "formatAlt": "dddd, d MMMM yyyy  h:mm AP"
+          "id": "pro.clock",
+          "use24h": true
         }
       ],
       "centerEnd": [

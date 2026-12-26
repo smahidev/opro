@@ -1,0 +1,559 @@
+import QtQuick
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import "CalendarModel.js" as Cal
+
+BarWidget {
+  id: root
+  moduleName: "pro.clock"
+
+  readonly property string styleMode: root.bar && root.bar.presetStyle ? root.bar.presetStyle : "hybrid"
+  readonly property bool isWindows: styleMode === "windows"
+  readonly property bool isMacos: styleMode === "macos"
+
+  property bool popupOpen: false
+  property bool use24h: setting("use24h", !isMacos) === true
+  property bool dndOn: false
+  property date now: new Date()
+  property int viewYear: now.getFullYear()
+  property int viewMonth: now.getMonth()
+  property int selYear: now.getFullYear()
+  property int selMonth: now.getMonth()
+  property int selDay: now.getDate()
+
+  readonly property var activeLocale: Qt.locale(Commons.I18n.formatLocale)
+  readonly property var timeParts: Cal.formatTimeParts(root.now, root.use24h)
+  readonly property bool viewingCurrentMonth: viewYear === now.getFullYear() && viewMonth === now.getMonth()
+  readonly property var gridCells: Cal.monthGrid(root.viewYear, root.viewMonth)
+  readonly property var weekHeaders: Cal.weekdayHeaders(root.activeLocale)
+
+  function close() {
+    popupOpen = false
+  }
+
+  function jumpToToday() {
+    var d = new Date()
+    root.now = d
+    root.viewYear = d.getFullYear()
+    root.viewMonth = d.getMonth()
+    root.selYear = d.getFullYear()
+    root.selMonth = d.getMonth()
+    root.selDay = d.getDate()
+  }
+
+  function stepMonth(delta) {
+    var m = root.viewMonth + delta
+    var y = root.viewYear
+    if (m < 0) {
+      m = 11
+      y -= 1
+    } else if (m > 11) {
+      m = 0
+      y += 1
+    }
+    root.viewYear = y
+    root.viewMonth = m
+  }
+
+  function scheduleReminder(minutes) {
+    if (!root.bar) return
+    var title = strings.t("clock.reminderTitle")
+    root.bar.run("omarchy reminder " + String(minutes) + " " + Util.shellQuote(title))
+    root.popupOpen = false
+  }
+
+  onPopupOpenChanged: {
+    if (popupOpen) jumpToToday()
+  }
+
+  onSettingsChanged: {
+    use24h = setting("use24h", !isMacos) === true
+  }
+
+  Timer {
+    id: clockTick
+    interval: root.popupOpen ? 1000 : 15000
+    running: true
+    repeat: true
+    onTriggered: root.now = new Date()
+  }
+
+  implicitWidth: root.vertical ? root.barSize : triggerBtn.implicitWidth
+  implicitHeight: root.vertical ? Style.space(42) : root.barSize
+
+  Translations {
+    id: strings
+    directory: Qt.resolvedUrl("i18n")
+  }
+
+  // Preset-aware clock trigger
+  Item {
+    id: triggerBtn
+    anchors.centerIn: parent
+    implicitWidth: root.isWindows
+      ? Math.max(Style.space(76), winCol.implicitWidth + Style.space(14))
+      : (singleLbl.implicitWidth + Style.space(14))
+    implicitHeight: root.isWindows
+      ? Math.max(Style.space(34), root.barSize - Style.space(8))
+      : root.barSize
+
+    Rectangle {
+      anchors.fill: parent
+      anchors.topMargin: root.isWindows ? 0 : Style.space(3)
+      anchors.bottomMargin: root.isWindows ? 0 : Style.space(3)
+      radius: root.isWindows ? Style.space(6) : height / 2
+      color: root.popupOpen
+        ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.22)
+        : (trigMouse.containsMouse
+            ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
+            : "transparent")
+
+      Behavior on color {
+        ColorAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
+      }
+    }
+
+    // Hybrid & macOS single-line clock
+    Text {
+      id: singleLbl
+      visible: !root.isWindows && !root.vertical
+      anchors.centerIn: parent
+      textFormat: Text.PlainText
+      text: Cal.barLabel(root.now, root.use24h, root.activeLocale)
+      color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
+      font.family: Style.font.family
+      font.pixelSize: root.isMacos ? Style.font.bodySmall : Style.font.bodySmall
+      font.bold: true
+    }
+
+    // Windows 11 stacked 2-line taskbar clock
+    Column {
+      id: winCol
+      visible: root.isWindows && !root.vertical
+      anchors.right: parent.right
+      anchors.rightMargin: Style.space(8)
+      anchors.verticalCenter: parent.verticalCenter
+      spacing: 1
+
+      Text {
+        anchors.right: parent.right
+        textFormat: Text.PlainText
+        text: root.timeParts.ampm ? (root.timeParts.main + " " + root.timeParts.ampm) : root.timeParts.main
+        color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+        font.bold: true
+      }
+      Text {
+        anchors.right: parent.right
+        textFormat: Text.PlainText
+        text: Cal.shortDate(root.now, root.activeLocale)
+        color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.72)
+        font.family: Style.font.family
+        font.pixelSize: Math.max(9, Style.font.caption - 1)
+      }
+    }
+
+    MouseArea {
+      id: trigMouse
+      anchors.fill: parent
+      acceptedButtons: Qt.LeftButton | Qt.RightButton
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(triggerBtn, strings.t("clock.tooltip"))
+      onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(triggerBtn)
+      onClicked: function(mouse) {
+        if (mouse.button === Qt.RightButton) root.use24h = !root.use24h
+        else root.popupOpen = !root.popupOpen
+      }
+    }
+  }
+
+  // Frosted-glass Calendar PopupCard matching pro.control-center
+  PopupCard {
+    id: popup
+    anchorItem: root
+    bar: root.bar
+    owner: root
+    open: root.popupOpen
+    contentWidth: popup.fittedContentWidth(Style.space(332))
+    contentHeight: popup.fittedContentHeight(cardCol.implicitHeight)
+
+    Column {
+      id: cardCol
+      width: parent.width
+      spacing: Style.space(12)
+
+      // Hero Clock Header
+      Item {
+        width: parent.width
+        height: heroCol.implicitHeight
+
+        Column {
+          id: heroCol
+          anchors.left: parent.left
+          spacing: Style.space(2)
+
+          Row {
+            spacing: Style.space(2)
+
+            Text {
+              textFormat: Text.PlainText
+              text: root.timeParts.main
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Math.max(24, Style.font.display)
+              font.bold: true
+            }
+
+            Text {
+              anchors.baseline: parent.children[0].baseline
+              textFormat: Text.PlainText
+              text: root.timeParts.seconds + (root.timeParts.ampm ? " " + root.timeParts.ampm : "")
+              color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.52)
+              font.family: Style.font.family
+              font.pixelSize: Style.font.subtitle
+            }
+          }
+
+          Text {
+            textFormat: Text.PlainText
+            text: Cal.fullDate(root.now, root.activeLocale)
+            color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.72)
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+        }
+
+        // Return-to-today chip when browsing another month
+        Rectangle {
+          visible: !root.viewingCurrentMonth
+          anchors.right: parent.right
+          anchors.verticalCenter: parent.verticalCenter
+          height: Style.space(24)
+          width: todayLbl.implicitWidth + Style.space(16)
+          radius: height / 2
+          color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.20)
+          border.width: 1
+          border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.50)
+
+          Text {
+            id: todayLbl
+            anchors.centerIn: parent
+            textFormat: Text.PlainText
+            text: strings.t("clock.today")
+            color: Commons.Color.accent
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            font.bold: true
+          }
+
+          MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.jumpToToday()
+          }
+        }
+      }
+
+      // Glass Calendar Grid Card
+      Rectangle {
+        width: parent.width
+        implicitHeight: calInner.implicitHeight + Style.space(24)
+        radius: Math.max(Style.space(10), Math.min(Style.cornerRadius, Style.space(14)))
+        color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.05)
+        border.width: 1
+        border.color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.10)
+
+        Column {
+          id: calInner
+          anchors.fill: parent
+          anchors.margins: Style.space(12)
+          spacing: Style.space(8)
+
+          // Month / Year Header + Nav Buttons
+          Item {
+            width: parent.width
+            height: Style.space(26)
+
+            Text {
+              anchors.left: parent.left
+              anchors.verticalCenter: parent.verticalCenter
+              textFormat: Text.PlainText
+              text: Cal.monthTitle(root.viewYear, root.viewMonth, root.activeLocale)
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+              font.bold: true
+            }
+
+            Row {
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              spacing: Style.space(6)
+
+              Repeater {
+                model: [
+                  { glyph: "\u2039", delta: -1, tip: strings.t("clock.prevMonth") },
+                  { glyph: "\u203a", delta: 1, tip: strings.t("clock.nextMonth") }
+                ]
+                delegate: Rectangle {
+                  id: navBtn
+                  required property var modelData
+                  width: Style.space(26)
+                  height: Style.space(26)
+                  radius: width / 2
+                  color: navMouse.containsMouse
+                    ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14)
+                    : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.06)
+                  scale: navMouse.pressed ? 0.90 : 1.0
+                  Behavior on scale {
+                    NumberAnimation { duration: Style.duration(100); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+                  }
+
+                  Text {
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: -1
+                    textFormat: Text.PlainText
+                    text: navBtn.modelData.glyph
+                    color: Commons.Color.popups.text
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.subtitle
+                    font.bold: true
+                  }
+
+                  MouseArea {
+                    id: navMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.stepMonth(navBtn.modelData.delta)
+                  }
+                }
+              }
+            }
+          }
+
+          // Weekday Headers Row
+          Grid {
+            width: parent.width
+            columns: 7
+            Repeater {
+              model: root.weekHeaders
+              delegate: Item {
+                required property string modelData
+                width: Math.floor(calInner.width / 7)
+                height: Style.space(20)
+                Text {
+                  anchors.centerIn: parent
+                  textFormat: Text.PlainText
+                  text: parent.modelData
+                  color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.50)
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.caption
+                  font.bold: true
+                }
+              }
+            }
+          }
+
+          // 6x7 Day Cells Grid
+          Grid {
+            width: parent.width
+            columns: 7
+            rowSpacing: Style.space(2)
+
+            Repeater {
+              model: root.gridCells
+
+              delegate: Item {
+                id: cell
+                required property var modelData
+                readonly property bool isSelected: modelData.year === root.selYear
+                  && modelData.month === root.selMonth
+                  && modelData.day === root.selDay
+
+                width: Math.floor(calInner.width / 7)
+                height: Style.space(32)
+
+                Rectangle {
+                  anchors.centerIn: parent
+                  width: Style.space(30)
+                  height: Style.space(30)
+                  radius: width / 2
+                  color: cell.modelData.isToday
+                    ? Commons.Color.accent
+                    : (cellMouse.containsMouse
+                        ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
+                        : "transparent")
+                  border.width: cell.isSelected && !cell.modelData.isToday ? 1.5 : 0
+                  border.color: Commons.Color.accent
+
+                  Behavior on color {
+                    ColorAnimation { duration: Style.duration(110); easing.type: Easing.OutCubic }
+                  }
+
+                  Text {
+                    anchors.centerIn: parent
+                    textFormat: Text.PlainText
+                    text: Commons.I18n.formatNumber(cell.modelData.day, 0)
+                    color: cell.modelData.isToday
+                      ? (Commons.Color.accent.hslLightness > 0.55 ? "#11131a" : "#ffffff")
+                      : (cell.modelData.inMonth
+                          ? Commons.Color.popups.text
+                          : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.30))
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.caption
+                    font.bold: cell.modelData.isToday || cell.isSelected
+                  }
+                }
+
+                MouseArea {
+                  id: cellMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: {
+                    root.selYear = cell.modelData.year
+                    root.selMonth = cell.modelData.month
+                    root.selDay = cell.modelData.day
+                    if (!cell.modelData.inMonth) {
+                      root.viewYear = cell.modelData.year
+                      root.viewMonth = cell.modelData.month
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Quick Actions Footer: Reminders + 12/24h Toggle + DND
+      Column {
+        width: parent.width
+        spacing: Style.space(6)
+
+        Text {
+          textFormat: Text.PlainText
+          text: strings.t("clock.quickReminder")
+          color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.55)
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+          font.bold: true
+        }
+
+        Row {
+          width: parent.width
+          spacing: Style.space(6)
+
+          Repeater {
+            model: [
+              { label: strings.t("clock.rem15"), mins: 15 },
+              { label: strings.t("clock.rem30"), mins: 30 },
+              { label: strings.t("clock.rem60"), mins: 60 }
+            ]
+            delegate: Rectangle {
+              required property var modelData
+              width: Style.space(48)
+              height: Style.space(28)
+              radius: Math.max(Style.space(6), Math.min(Style.cornerRadius, Style.space(8)))
+              color: remMouse.containsMouse
+                ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.24)
+                : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08)
+              border.width: 1
+              border.color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
+
+              Text {
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: parent.modelData.label
+                color: Commons.Color.popups.text
+                font.family: Style.font.family
+                font.pixelSize: Style.font.caption
+                font.bold: true
+              }
+
+              MouseArea {
+                id: remMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.scheduleReminder(parent.modelData.mins)
+              }
+            }
+          }
+
+          // 12h / 24h toggle pill
+          Rectangle {
+            width: Style.space(46)
+            height: Style.space(28)
+            radius: Math.max(Style.space(6), Math.min(Style.cornerRadius, Style.space(8)))
+            color: fmtMouse.containsMouse
+              ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.16)
+              : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08)
+            border.width: 1
+            border.color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
+
+            Text {
+              anchors.centerIn: parent
+              textFormat: Text.PlainText
+              text: root.use24h ? strings.t("clock.format24h") : strings.t("clock.format12h")
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+              font.bold: true
+            }
+
+            MouseArea {
+              id: fmtMouse
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: root.use24h = !root.use24h
+            }
+          }
+
+          // DND toggle pill (takes remaining width)
+          Rectangle {
+            width: cardCol.width - Style.space(48 * 3 + 46 + 24)
+            height: Style.space(28)
+            radius: Math.max(Style.space(6), Math.min(Style.cornerRadius, Style.space(8)))
+            color: root.dndOn
+              ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.24)
+              : (dndMouse.containsMouse
+                  ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.16)
+                  : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08))
+            border.width: 1
+            border.color: root.dndOn
+              ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.55)
+              : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
+
+            Text {
+              anchors.centerIn: parent
+              textFormat: Text.PlainText
+              text: "\u{F009B} " + (root.dndOn ? strings.t("clock.dnd") : "DND")
+              color: root.dndOn ? Commons.Color.accent : Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+              font.bold: root.dndOn
+              elide: Text.ElideRight
+            }
+
+            MouseArea {
+              id: dndMouse
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: {
+                root.dndOn = !root.dndOn
+                if (root.bar) root.bar.run("omarchy toggle notification silencing")
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

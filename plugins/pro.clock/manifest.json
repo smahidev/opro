@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "pro.clock",
+  "name": "Pro Clock & Calendar",
+  "version": "1.0.0",
+  "author": "omarchy-pro",
+  "description": "Preset-aware clock trigger with a frosted-glass calendar popup, quick reminders, and Do Not Disturb toggle",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Pro Clock & Calendar",
+    "description": "Modern glass clock & calendar matching Omarchy Pro presets",
+    "category": "Time",
+    "allowMultiple": false,
+    "defaultSection": "center"
+  }
+}
