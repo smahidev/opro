@@ -27,7 +27,28 @@ ApplicationWindow {
     readonly property int smallRadius: Math.min(4, theme.radius)
 
     property int currentSection: 0
+    property string customAccentHex: "#5e9eff"
+    property string customThemeMode: theme.light ? "light" : "dark"
+    property string customThemeSurface: "glass"
     readonly property bool typing: helpDialog.opened || resetDialog.opened || shortcutFilter.activeFocus
+                                   || customAccentField.activeFocus || dockAppFilter.activeFocus
+                                   || importPathField.activeFocus
+
+    function appNameForId(desktopId) {
+        var list = backend.installedApps
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].id === desktopId) return list[i].name
+        }
+        return desktopId
+    }
+
+    function languageIndexForCode(code) {
+        var list = backend.availableLanguages
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].code === code) return i
+        }
+        return 0
+    }
 
     readonly property var navItems: [
         { title: qsTr("Desktop & Presets"), icon: "\u25eb" },
@@ -468,6 +489,89 @@ ApplicationWindow {
                                     color: win.mutedText
                                 }
 
+                                SectionCard {
+                                    Label { Layout.fillWidth: true; text: qsTr("Custom Accent & Theme Studio"); font.pixelSize: 15; font.bold: true }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("Pick any accent color and surface style to generate a live custom theme overlay.")
+                                        wrapMode: Text.Wrap
+                                        color: win.mutedText
+                                        font.pixelSize: 12
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+
+                                        Repeater {
+                                            model: ["#5e9eff", "#8b85ff", "#34d399", "#fb7185", "#f59e0b", "#22d3ee", "#f97316", "#94a3b8"]
+
+                                            delegate: Rectangle {
+                                                required property string modelData
+                                                readonly property bool chosen: win.customAccentHex.toLowerCase() === modelData.toLowerCase()
+                                                Layout.preferredWidth: 28
+                                                Layout.preferredHeight: 28
+                                                radius: 14
+                                                color: modelData
+                                                border.width: chosen ? 2 : 1
+                                                border.color: chosen ? theme.foreground : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.25)
+
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: {
+                                                        win.customAccentHex = modelData
+                                                        customAccentField.text = modelData
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        Item { Layout.fillWidth: true }
+
+                                        Rectangle {
+                                            Layout.preferredWidth: 24
+                                            Layout.preferredHeight: 24
+                                            radius: 12
+                                            color: /^#[0-9a-fA-F]{6}$/.test(win.customAccentHex.trim()) ? win.customAccentHex.trim() : theme.accent
+                                            border.width: 1
+                                            border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.35)
+                                        }
+
+                                        TextField {
+                                            id: customAccentField
+                                            objectName: "customAccentField"
+                                            Layout.preferredWidth: 112
+                                            text: win.customAccentHex
+                                            placeholderText: "#5e9eff"
+                                            Material.roundedScale: theme.radius
+                                            onTextEdited: win.customAccentHex = text.trim()
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label { Layout.preferredWidth: 64; text: qsTr("Mode"); color: win.mutedText }
+                                        ChoiceButton { text: qsTr("Dark"); activeChoice: win.customThemeMode === "dark"; onClicked: win.customThemeMode = "dark" }
+                                        ChoiceButton { text: qsTr("Light"); activeChoice: win.customThemeMode === "light"; onClicked: win.customThemeMode = "light" }
+                                        Item { Layout.preferredWidth: 12 }
+                                        Label { Layout.preferredWidth: 64; text: qsTr("Surface"); color: win.mutedText }
+                                        ChoiceButton { text: qsTr("Frosted Glass"); activeChoice: win.customThemeSurface === "glass"; onClicked: win.customThemeSurface = "glass" }
+                                        ChoiceButton { text: qsTr("Minimal Matte"); activeChoice: win.customThemeSurface === "minimal"; onClicked: win.customThemeSurface = "minimal" }
+                                        Item { Layout.fillWidth: true }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        PrimaryButton {
+                                            text: qsTr("Create & Apply Custom Theme")
+                                            onClicked: backend.createAndApplyCustomTheme(win.customAccentHex, win.customThemeMode, win.customThemeSurface)
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                    }
+                                }
+
                                 GridLayout {
                                     Layout.fillWidth: true
                                     columns: 3
@@ -823,6 +927,114 @@ ApplicationWindow {
                                     }
                                 }
 
+                                SectionCard {
+                                    Label { Layout.fillWidth: true; text: qsTr("Pinned Dock Apps"); font.pixelSize: 15; font.bold: true }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("Reorder, remove, or add installed apps to your dock without editing shell.json.")
+                                        wrapMode: Text.Wrap
+                                        color: win.mutedText
+                                        font.pixelSize: 12
+                                    }
+
+                                    Repeater {
+                                        model: backend.dockPinned
+
+                                        delegate: Rectangle {
+                                            required property string modelData
+                                            required property int index
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 40
+                                            radius: 8
+                                            color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.05)
+                                            border.width: 1
+                                            border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.30)
+
+                                            RowLayout {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: 12
+                                                anchors.rightMargin: 8
+                                                spacing: 6
+
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: win.appNameForId(modelData)
+                                                    font.bold: true
+                                                    elide: Text.ElideRight
+                                                }
+                                                Label {
+                                                    text: modelData
+                                                    font.pixelSize: 11
+                                                    color: win.mutedText
+                                                }
+                                                ChoiceButton {
+                                                    text: "\u2191"
+                                                    enabled: index > 0
+                                                    implicitWidth: 32
+                                                    onClicked: backend.moveDockPin(modelData, -1)
+                                                }
+                                                ChoiceButton {
+                                                    text: "\u2193"
+                                                    enabled: index < backend.dockPinned.length - 1
+                                                    implicitWidth: 32
+                                                    onClicked: backend.moveDockPin(modelData, 1)
+                                                }
+                                                ChoiceButton {
+                                                    text: qsTr("Remove")
+                                                    onClicked: backend.unpinDockApp(modelData)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        visible: backend.dockPinned.length === 0
+                                        text: qsTr("No apps pinned yet. Search below to pin your favorites.")
+                                        color: win.mutedText
+                                        font.pixelSize: 12
+                                    }
+
+                                    TextField {
+                                        id: dockAppFilter
+                                        objectName: "dockAppFilter"
+                                        Layout.fillWidth: true
+                                        placeholderText: qsTr("Search installed apps to pin…")
+                                        Material.roundedScale: theme.radius
+                                    }
+
+                                    Repeater {
+                                        model: backend.installedApps.filter(function(app) {
+                                            if (app.pinned) return false
+                                            var q = dockAppFilter.text.trim().toLowerCase()
+                                            return q === "" || app.name.toLowerCase().indexOf(q) !== -1 || app.id.toLowerCase().indexOf(q) !== -1
+                                        }).slice(0, 6)
+
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 38
+                                            radius: 8
+                                            color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.03)
+
+                                            RowLayout {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: 12
+                                                anchors.rightMargin: 8
+                                                spacing: 8
+
+                                                Label { Layout.fillWidth: true; text: modelData.name; elide: Text.ElideRight }
+                                                Label { text: modelData.id; font.pixelSize: 11; color: win.mutedText }
+                                                ChoiceButton {
+                                                    text: qsTr("+ Pin")
+                                                    activeChoice: true
+                                                    onClicked: backend.pinDockApp(modelData.id)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
                                 Item { Layout.fillHeight: true }
                             }
                         }
@@ -993,117 +1205,188 @@ ApplicationWindow {
                         }
                     }
 
-                    // 6: Input, Default Apps & Shortcuts
+                    // 6: Input, Language, Default Apps & Shortcuts
                     Item {
-                        ColumnLayout {
+                        Flickable {
                             anchors.fill: parent
                             anchors.margins: 24
-                            spacing: 14
+                            contentHeight: col6.implicitHeight
+                            clip: true
 
-                            Label { Layout.fillWidth: true; text: qsTr("Input & Shortcuts"); font.pixelSize: 24; font.bold: true }
+                            ColumnLayout {
+                                id: col6
+                                width: parent.width
+                                spacing: 14
 
-                            SectionCard {
-                                RowLayout {
-                                    Layout.fillWidth: true; spacing: 12
-                                    Label { Layout.preferredWidth: 140; text: qsTr("Touchpad"); color: win.mutedText }
-                                    Switch {
-                                        checked: backend.naturalScroll
-                                        text: qsTr("Natural Scrolling")
-                                        Material.roundedScale: theme.radius
-                                        onToggled: backend.setTouchpad(checked, backend.scrollFactor)
-                                    }
-                                    Label { text: qsTr("Speed %1x").arg(backend.scrollFactor.toFixed(1)); color: win.mutedText }
-                                    Slider {
-                                        Layout.fillWidth: true
-                                        from: 0.2; to: 1.5; stepSize: 0.1
-                                        value: backend.scrollFactor
-                                        onMoved: backend.setTouchpad(backend.naturalScroll, value)
-                                    }
-                                }
+                                Label { Layout.fillWidth: true; text: qsTr("Input & Shortcuts"); font.pixelSize: 24; font.bold: true }
 
-                                RowLayout {
-                                    Layout.fillWidth: true; spacing: 8
-                                    Label { Layout.preferredWidth: 140; text: qsTr("Browser"); color: win.mutedText }
-                                    ChoiceButton { text: "Chromium"; activeChoice: backend.defaultBrowser === "chromium"; onClicked: backend.setDefaultBrowser("chromium") }
-                                    ChoiceButton { text: "Chrome"; activeChoice: backend.defaultBrowser === "chrome"; onClicked: backend.setDefaultBrowser("chrome") }
-                                    ChoiceButton { text: "Firefox"; activeChoice: backend.defaultBrowser === "firefox"; onClicked: backend.setDefaultBrowser("firefox") }
-                                    ChoiceButton { text: "Brave"; activeChoice: backend.defaultBrowser === "brave"; onClicked: backend.setDefaultBrowser("brave") }
-                                    Item { Layout.fillWidth: true }
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true; spacing: 8
-                                    Label { Layout.preferredWidth: 140; text: qsTr("Terminal"); color: win.mutedText }
-                                    ChoiceButton { text: "Foot"; activeChoice: backend.defaultTerminal === "foot"; onClicked: backend.setDefaultTerminal("foot") }
-                                    ChoiceButton { text: "Ghostty"; activeChoice: backend.defaultTerminal === "ghostty"; onClicked: backend.setDefaultTerminal("ghostty") }
-                                    ChoiceButton { text: "Kitty"; activeChoice: backend.defaultTerminal === "kitty"; onClicked: backend.setDefaultTerminal("kitty") }
-                                    ChoiceButton { text: "Alacritty"; activeChoice: backend.defaultTerminal === "alacritty"; onClicked: backend.setDefaultTerminal("alacritty") }
-                                    Item { Layout.fillWidth: true }
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true; spacing: 8
-                                    Label { Layout.preferredWidth: 140; text: qsTr("Editor"); color: win.mutedText }
-                                    ChoiceButton { text: "Plain"; activeChoice: backend.defaultEditor === "plain"; onClicked: backend.setDefaultEditor("plain") }
-                                    ChoiceButton { text: "VS Code"; activeChoice: backend.defaultEditor === "code"; onClicked: backend.setDefaultEditor("code") }
-                                    ChoiceButton { text: "Zed"; activeChoice: backend.defaultEditor === "zed"; onClicked: backend.setDefaultEditor("zed") }
-                                    ChoiceButton { text: "Neovim"; activeChoice: backend.defaultEditor === "nvim"; onClicked: backend.setDefaultEditor("nvim") }
-                                    Item { Layout.fillWidth: true }
-                                }
-                            }
-
-                            TextField {
-                                id: shortcutFilter
-                                Layout.fillWidth: true
-                                placeholderText: qsTr("Filter shortcuts…")
-                                Material.roundedScale: theme.radius
-                            }
-
-                            ListView {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                clip: true
-                                spacing: 6
-                                model: [
-                                    { keys: "Super + Space", action: qsTr("Open Apps & Launcher") },
-                                    { keys: "Super + I / Super + ,", action: qsTr("Open Pro Settings") },
-                                    { keys: "Super + E", action: qsTr("Open File Manager") },
-                                    { keys: "Super + L", action: qsTr("Lock Screen") },
-                                    { keys: "Super + Shift + S", action: qsTr("Take Region Screenshot") },
-                                    { keys: "Alt + Tab", action: qsTr("Switch Between Open Windows") },
-                                    { keys: "Super + M", action: qsTr("Minimize Active Window to Dock") },
-                                    { keys: "Super + Q / Super + W", action: qsTr("Close Active Window") },
-                                    { keys: "Super + T", action: qsTr("Toggle Floating / Tiling on Window") },
-                                    { keys: "Super + Alt + L", action: qsTr("Cycle Workspace Layout (Tile / Float / Scroll)") },
-                                    { keys: "Ctrl + Shift + Esc", action: qsTr("Open System Monitor") }
-                                ].filter(function(item) {
-                                    var q = shortcutFilter.text.trim().toLowerCase()
-                                    return q === "" || item.keys.toLowerCase().indexOf(q) !== -1 || item.action.toLowerCase().indexOf(q) !== -1
-                                })
-
-                                delegate: Rectangle {
-                                    required property var modelData
-                                    width: ListView.view.width
-                                    height: 42
-                                    radius: 8
-                                    color: win.surfaceColor
-                                    border.width: 1
-                                    border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.35)
+                                SectionCard {
+                                    Label { Layout.fillWidth: true; text: qsTr("Language & Keyboard Layouts"); font.pixelSize: 15; font.bold: true }
 
                                     RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: 14
-                                        anchors.rightMargin: 14
-                                        Label { Layout.fillWidth: true; text: modelData.action; elide: Text.ElideRight }
-                                        Rectangle {
-                                            implicitWidth: keyLbl.implicitWidth + 16
-                                            implicitHeight: 24
-                                            radius: 6
-                                            color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
-                                            Label { id: keyLbl; anchors.centerIn: parent; text: modelData.keys; font.pixelSize: 11; font.bold: true }
+                                        Layout.fillWidth: true; spacing: 10
+                                        Label { Layout.preferredWidth: 140; text: qsTr("Display Language"); color: win.mutedText }
+                                        ComboBox {
+                                            id: languageBox
+                                            objectName: "languageBox"
+                                            Layout.fillWidth: true
+                                            model: backend.availableLanguages
+                                            textRole: "label"
+                                            currentIndex: win.languageIndexForCode(backend.activeLanguage)
+                                            onActivated: function(idx) {
+                                                if (idx >= 0 && idx < backend.availableLanguages.length) {
+                                                    backend.setLanguage(backend.availableLanguages[idx].code)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 6
+                                        Label { Layout.preferredWidth: 140; text: qsTr("Keyboard Layouts"); color: win.mutedText }
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 6
+                                            Repeater {
+                                                model: ["us", "gb", "fr", "de", "es", "it", "pt", "ar", "ru", "jp"]
+                                                delegate: ChoiceButton {
+                                                    required property string modelData
+                                                    text: modelData.toUpperCase()
+                                                    activeChoice: backend.keyboardLayouts.indexOf(modelData) !== -1
+                                                    onClicked: backend.toggleKeyboardLayout(modelData)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("Active order: %1").arg(backend.keyboardLayouts.join(", "))
+                                        font.pixelSize: 11
+                                        color: win.mutedText
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 6
+                                        Label { Layout.preferredWidth: 140; text: qsTr("Switch Shortcut"); color: win.mutedText }
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 6
+                                            ChoiceButton { text: qsTr("Alt + Shift"); activeChoice: backend.keyboardSwitchOption === "grp:alt_shift_toggle"; onClicked: backend.setKeyboardSwitchOption("grp:alt_shift_toggle") }
+                                            ChoiceButton { text: qsTr("Both Alts"); activeChoice: backend.keyboardSwitchOption === "grp:alts_toggle"; onClicked: backend.setKeyboardSwitchOption("grp:alts_toggle") }
+                                            ChoiceButton { text: qsTr("Caps Lock"); activeChoice: backend.keyboardSwitchOption === "grp:caps_toggle"; onClicked: backend.setKeyboardSwitchOption("grp:caps_toggle") }
+                                            ChoiceButton { text: qsTr("Win + Space"); activeChoice: backend.keyboardSwitchOption === "grp:win_space_toggle"; onClicked: backend.setKeyboardSwitchOption("grp:win_space_toggle") }
+                                            ChoiceButton { text: qsTr("None"); activeChoice: backend.keyboardSwitchOption === ""; onClicked: backend.setKeyboardSwitchOption("") }
                                         }
                                     }
                                 }
+
+                                SectionCard {
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 12
+                                        Label { Layout.preferredWidth: 140; text: qsTr("Touchpad"); color: win.mutedText }
+                                        Switch {
+                                            checked: backend.naturalScroll
+                                            text: qsTr("Natural Scrolling")
+                                            Material.roundedScale: theme.radius
+                                            onToggled: backend.setTouchpad(checked, backend.scrollFactor)
+                                        }
+                                        Label { text: qsTr("Speed %1x").arg(backend.scrollFactor.toFixed(1)); color: win.mutedText }
+                                        Slider {
+                                            Layout.fillWidth: true
+                                            from: 0.2; to: 1.5; stepSize: 0.1
+                                            value: backend.scrollFactor
+                                            onMoved: backend.setTouchpad(backend.naturalScroll, value)
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 8
+                                        Label { Layout.preferredWidth: 140; text: qsTr("Browser"); color: win.mutedText }
+                                        ChoiceButton { text: "Chromium"; activeChoice: backend.defaultBrowser === "chromium"; onClicked: backend.setDefaultBrowser("chromium") }
+                                        ChoiceButton { text: "Chrome"; activeChoice: backend.defaultBrowser === "chrome"; onClicked: backend.setDefaultBrowser("chrome") }
+                                        ChoiceButton { text: "Firefox"; activeChoice: backend.defaultBrowser === "firefox"; onClicked: backend.setDefaultBrowser("firefox") }
+                                        ChoiceButton { text: "Brave"; activeChoice: backend.defaultBrowser === "brave"; onClicked: backend.setDefaultBrowser("brave") }
+                                        Item { Layout.fillWidth: true }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 8
+                                        Label { Layout.preferredWidth: 140; text: qsTr("Terminal"); color: win.mutedText }
+                                        ChoiceButton { text: "Foot"; activeChoice: backend.defaultTerminal === "foot"; onClicked: backend.setDefaultTerminal("foot") }
+                                        ChoiceButton { text: "Ghostty"; activeChoice: backend.defaultTerminal === "ghostty"; onClicked: backend.setDefaultTerminal("ghostty") }
+                                        ChoiceButton { text: "Kitty"; activeChoice: backend.defaultTerminal === "kitty"; onClicked: backend.setDefaultTerminal("kitty") }
+                                        ChoiceButton { text: "Alacritty"; activeChoice: backend.defaultTerminal === "alacritty"; onClicked: backend.setDefaultTerminal("alacritty") }
+                                        Item { Layout.fillWidth: true }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 8
+                                        Label { Layout.preferredWidth: 140; text: qsTr("Editor"); color: win.mutedText }
+                                        ChoiceButton { text: "Plain"; activeChoice: backend.defaultEditor === "plain"; onClicked: backend.setDefaultEditor("plain") }
+                                        ChoiceButton { text: "VS Code"; activeChoice: backend.defaultEditor === "code"; onClicked: backend.setDefaultEditor("code") }
+                                        ChoiceButton { text: "Zed"; activeChoice: backend.defaultEditor === "zed"; onClicked: backend.setDefaultEditor("zed") }
+                                        ChoiceButton { text: "Neovim"; activeChoice: backend.defaultEditor === "nvim"; onClicked: backend.setDefaultEditor("nvim") }
+                                        Item { Layout.fillWidth: true }
+                                    }
+                                }
+
+                                TextField {
+                                    id: shortcutFilter
+                                    Layout.fillWidth: true
+                                    placeholderText: qsTr("Filter shortcuts…")
+                                    Material.roundedScale: theme.radius
+                                }
+
+                                ListView {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 280
+                                    clip: true
+                                    spacing: 6
+                                    model: [
+                                        { keys: "Super + Space", action: qsTr("Open Pro Launcher (Apps, Windows, Commands, Math)") },
+                                        { keys: "Super + Alt + Space", action: qsTr("Open Omarchy System Menu") },
+                                        { keys: "Super + I / Super + ,", action: qsTr("Open Pro Settings") },
+                                        { keys: "Super + E", action: qsTr("Open File Manager") },
+                                        { keys: "Super + L", action: qsTr("Lock Screen") },
+                                        { keys: "Super + Shift + S", action: qsTr("Take Region Screenshot") },
+                                        { keys: "Alt + Tab", action: qsTr("Switch Between Open Windows") },
+                                        { keys: "Super + M", action: qsTr("Minimize Active Window to Dock") },
+                                        { keys: "Super + Q / Super + W", action: qsTr("Close Active Window") },
+                                        { keys: "Super + T", action: qsTr("Toggle Floating / Tiling on Window") },
+                                        { keys: "Super + Alt + L", action: qsTr("Cycle Workspace Layout (Tile / Float / Scroll)") },
+                                        { keys: "Ctrl + Shift + Esc", action: qsTr("Open System Monitor") }
+                                    ].filter(function(item) {
+                                        var q = shortcutFilter.text.trim().toLowerCase()
+                                        return q === "" || item.keys.toLowerCase().indexOf(q) !== -1 || item.action.toLowerCase().indexOf(q) !== -1
+                                    })
+
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        width: ListView.view.width
+                                        height: 42
+                                        radius: 8
+                                        color: win.surfaceColor
+                                        border.width: 1
+                                        border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.35)
+
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 14
+                                            anchors.rightMargin: 14
+                                            Label { Layout.fillWidth: true; text: modelData.action; elide: Text.ElideRight }
+                                            Rectangle {
+                                                implicitWidth: keyLbl.implicitWidth + 16
+                                                implicitHeight: 24
+                                                radius: 6
+                                                color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
+                                                Label { id: keyLbl; anchors.centerIn: parent; text: modelData.keys; font.pixelSize: 11; font.bold: true }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Item { Layout.fillHeight: true }
                             }
                         }
                     }
@@ -1147,6 +1430,49 @@ ApplicationWindow {
                                         font.family: "monospace"
                                         font.pixelSize: 12
                                         color: theme.foreground
+                                    }
+                                }
+
+                                SectionCard {
+                                    Label { Layout.fillWidth: true; text: qsTr("Backup & Profile Portability"); font.pixelSize: 15; font.bold: true }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("Export your preset, effects, language, custom theme, and dock pins to a single archive, or restore on another machine.")
+                                        wrapMode: Text.Wrap
+                                        color: win.mutedText
+                                        font.pixelSize: 12
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 10
+                                        PrimaryButton { text: qsTr("Export Setup (.tar.gz)"); onClicked: backend.exportProfile() }
+                                        Item { Layout.fillWidth: true }
+                                    }
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        visible: backend.lastExportPath !== ""
+                                        text: qsTr("Last export: %1").arg(backend.lastExportPath)
+                                        wrapMode: Text.WrapAnywhere
+                                        font.family: "monospace"
+                                        font.pixelSize: 11
+                                        color: theme.accent
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 8
+                                        TextField {
+                                            id: importPathField
+                                            objectName: "importPathField"
+                                            Layout.fillWidth: true
+                                            placeholderText: qsTr("Path to omarchy-pro-profile-*.tar.gz…")
+                                            Material.roundedScale: theme.radius
+                                        }
+                                        ChoiceButton {
+                                            text: qsTr("Import & Restore")
+                                            activeChoice: importPathField.text.trim().length > 0
+                                            onClicked: backend.importProfile(importPathField.text)
+                                        }
                                     }
                                 }
 

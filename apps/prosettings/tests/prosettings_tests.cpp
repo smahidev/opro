@@ -194,6 +194,9 @@ private slots:
             dir.path() + "/config/themes",
             dir.path() + "/stock-themes",
             "omarchy-pro-preset",
+            {dir.path() + "/apps"},
+            dir.path() + "/locales.json",
+            dir.path() + "/exports",
         };
         QStringList calls;
         Backend backend(paths, [&](const QString &prog, const QStringList &args, const QString &, std::function<void(bool, const QString &)> done) {
@@ -264,6 +267,131 @@ private slots:
         });
         failing.setTheme("broken");
         QCOMPARE(failing.errorMessage(), QString("boom"));
+    }
+
+    void backendPhase3Features() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("config/themes/pro-glass-dark/backgrounds"));
+        QVERIFY(QDir(dir.path()).mkpath("hypr"));
+        QVERIFY(QDir(dir.path()).mkpath("state/current"));
+        QVERIFY(QDir(dir.path()).mkpath("apps"));
+        QVERIFY(QDir(dir.path()).mkpath("exports"));
+
+        QVERIFY(write(dir.path() + "/config/pro-preset", "hybrid\n"));
+        QVERIFY(write(dir.path() + "/config/language", "en\n"));
+        QVERIFY(write(dir.path() + "/config/shell.json", R"({
+            "version": 1,
+            "bar": { "id": "pro.bar", "position": "top", "background": "glassy" },
+            "dock": { "position": "bottom", "visibility": "first-app", "background": "glassy", "pinned": ["folio", "chromium"] }
+        })"));
+        QVERIFY(write(dir.path() + "/config/themes/pro-glass-dark/colors.toml",
+                      "mode = \"dark\"\naccent = \"#5e9eff\"\nbackground = \"#11131a\"\nforeground = \"#eef2f9\"\n"));
+        QVERIFY(write(dir.path() + "/config/themes/pro-glass-dark/backgrounds/1-waves.png", "png"));
+        QVERIFY(write(dir.path() + "/apps/folio.desktop", "[Desktop Entry]\nType=Application\nName=Folio\nComment=Files\n"));
+        QVERIFY(write(dir.path() + "/apps/chromium.desktop", "[Desktop Entry]\nType=Application\nName=Chromium\nComment=Browser\n"));
+        QVERIFY(write(dir.path() + "/apps/ghostty.desktop", "[Desktop Entry]\nType=Application\nName=Ghostty\nComment=Terminal\n"));
+        QVERIFY(write(dir.path() + "/apps/hidden.desktop", "[Desktop Entry]\nType=Application\nName=Hidden\nNoDisplay=true\n"));
+        QVERIFY(write(dir.path() + "/locales.json", R"({
+            "en": { "name": "English", "englishName": "English" },
+            "fr": { "name": "Français", "englishName": "French" },
+            "ar": { "name": "العربية", "englishName": "Arabic" }
+        })"));
+
+        Backend::Paths paths{
+            dir.path() + "/config",
+            dir.path() + "/hypr",
+            dir.path() + "/state",
+            dir.path() + "/config/themes",
+            dir.path() + "/stock-themes",
+            "omarchy-pro-preset",
+            {dir.path() + "/apps"},
+            dir.path() + "/locales.json",
+            dir.path() + "/exports",
+        };
+        QStringList calls;
+        Backend backend(paths, [&](const QString &prog, const QStringList &args, const QString &, std::function<void(bool, const QString &)> done) {
+            calls << prog + " " + args.join(' ');
+            done(true, {});
+        });
+
+        // 1. Custom Accent Theme Studio
+        backend.createAndApplyCustomTheme("not-a-color", "dark", "glass");
+        QVERIFY(!backend.errorMessage().isEmpty());
+        backend.clearFeedback();
+
+        backend.createAndApplyCustomTheme("#34d399", "dark", "glass");
+        QCOMPARE(backend.activeTheme(), QString("pro-custom"));
+        QVERIFY(calls.contains("omarchy theme set pro-custom"));
+        QFile customColors(dir.path() + "/config/themes/pro-custom/colors.toml");
+        QVERIFY(customColors.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(customColors.readAll()).contains("#34d399"));
+        QFile customShell(dir.path() + "/config/themes/pro-custom/shell.toml");
+        QVERIFY(customShell.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(customShell.readAll()).contains("#34d399"));
+        QVERIFY(QFileInfo::exists(dir.path() + "/config/themes/pro-custom/backgrounds/1-waves.png"));
+
+        // 2. Visual Dock Pin Editor
+        QCOMPARE(backend.installedApps().size(), 3); // hidden.desktop excluded
+        QCOMPARE(backend.dockPinned(), QStringList({"folio", "chromium"}));
+        backend.pinDockApp("ghostty");
+        QCOMPARE(backend.dockPinned(), QStringList({"folio", "chromium", "ghostty"}));
+        backend.moveDockPin("ghostty", -2);
+        QCOMPARE(backend.dockPinned(), QStringList({"ghostty", "folio", "chromium"}));
+        backend.unpinDockApp("chromium");
+        QCOMPARE(backend.dockPinned(), QStringList({"ghostty", "folio"}));
+        QVERIFY(calls.contains("omarchy dock pinned ghostty folio"));
+        const QJsonObject savedShell = readCatalog(dir.path() + "/config/shell.json");
+        QCOMPARE(savedShell.value("dock").toObject().value("pinned").toArray().size(), 2);
+
+        // 3. Language & Keyboard Layout Manager
+        QCOMPARE(backend.availableLanguages().size(), 3);
+        backend.setLanguage("fr");
+        QCOMPARE(backend.activeLanguage(), QString("fr"));
+        QVERIFY(calls.contains("omarchy language fr"));
+
+        backend.toggleKeyboardLayout("fr");
+        backend.setKeyboardSwitchOption("grp:caps_toggle");
+        QCOMPARE(backend.keyboardLayouts(), QStringList({"us", "fr"}));
+        QFile effectsLua(dir.path() + "/hypr/omarchy-pro-effects.lua");
+        QVERIFY(effectsLua.open(QIODevice::ReadOnly));
+        const QString lua = QString::fromUtf8(effectsLua.readAll());
+        QVERIFY(lua.contains("kb_layout = \"us,fr\""));
+        QVERIFY(lua.contains("kb_options = \"omarchy:shift_caps_compose,grp:caps_toggle\""));
+        QVERIFY(!lua.contains("tap-to-click"));
+        QVERIFY(!lua.contains("tap_to_click"));
+
+        // Cannot remove the last remaining keyboard layout
+        backend.toggleKeyboardLayout("us");
+        QCOMPARE(backend.keyboardLayouts(), QStringList({"fr"}));
+        backend.toggleKeyboardLayout("fr");
+        QCOMPARE(backend.keyboardLayouts(), QStringList({"fr"}));
+
+        // 4. Export & Import Profile round-trip + unsafe archive rejection
+        backend.exportProfile(dir.path() + "/exports");
+        QTRY_VERIFY(!backend.lastExportPath().isEmpty());
+        const QString exported = backend.lastExportPath();
+        QVERIFY(QFileInfo::exists(exported));
+
+        // Mutate preset & dock pins, then restore from archive
+        QVERIFY(write(dir.path() + "/config/pro-preset", "windows\n"));
+        backend.unpinDockApp("folio");
+        backend.refresh();
+        QCOMPARE(backend.activePreset(), QString("windows"));
+
+        backend.importProfile(exported);
+        QTRY_COMPARE(backend.activePreset(), QString("hybrid"));
+        QCOMPARE(backend.dockPinned(), QStringList({"ghostty", "folio"}));
+
+        // Unsafe path traversal archive must be rejected
+        QVERIFY(QDir(dir.path()).mkpath("evil/sub"));
+        QVERIFY(write(dir.path() + "/evil/sub/escape.txt", "bad"));
+        const QString evilTar = dir.path() + "/evil.tar.gz";
+        QProcess tarProc;
+        tarProc.start("tar", {"-czf", evilTar, "-C", dir.path() + "/evil/sub", "../sub/escape.txt"});
+        QVERIFY(tarProc.waitForFinished(5000));
+        backend.clearFeedback();
+        backend.importProfile(evilTar);
+        QTRY_VERIFY(backend.errorMessage().contains("unsafe", Qt::CaseInsensitive));
     }
 
     void themeFallsBack() {
@@ -468,6 +596,9 @@ private slots:
             dir.path() + "/config/themes",
             dir.path() + "/stock-themes",
             "omarchy-pro-preset",
+            {dir.path() + "/apps"},
+            dir.path() + "/locales.json",
+            dir.path() + "/exports",
         };
         QStringList calls;
         Backend backend(paths, [&](const QString &prog, const QStringList &args, const QString &, std::function<void(bool, const QString &)> done) {

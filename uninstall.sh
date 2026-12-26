@@ -36,7 +36,7 @@ for id in pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.co
 done
 
 # 2. Remove pro-* themes.
-for slug in pro-glass-dark pro-glass-light pro-minimal-dark pro-minimal-light; do
+for slug in pro-glass-dark pro-glass-light pro-minimal-dark pro-minimal-light pro-custom; do
   rm -rf "$CONFIG_DIR/themes/$slug"
 done
 

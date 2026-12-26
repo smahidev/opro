@@ -38,6 +38,14 @@ class Backend : public QObject {
     Q_PROPERTY(QString dockPosition READ dockPosition NOTIFY stateChanged)
     Q_PROPERTY(QString dockVisibility READ dockVisibility NOTIFY stateChanged)
     Q_PROPERTY(QString dockBackground READ dockBackground NOTIFY stateChanged)
+    Q_PROPERTY(QStringList dockPinned READ dockPinned NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList installedApps READ installedApps NOTIFY stateChanged)
+
+    Q_PROPERTY(QString activeLanguage READ activeLanguage NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList availableLanguages READ availableLanguages NOTIFY stateChanged)
+    Q_PROPERTY(QStringList keyboardLayouts READ keyboardLayouts NOTIFY stateChanged)
+    Q_PROPERTY(QString keyboardSwitchOption READ keyboardSwitchOption NOTIFY stateChanged)
+    Q_PROPERTY(QString lastExportPath READ lastExportPath NOTIFY stateChanged)
 
     Q_PROPERTY(QString windowCorners READ windowCorners NOTIFY stateChanged)
     Q_PROPERTY(QString windowTransparency READ windowTransparency NOTIFY stateChanged)
@@ -75,6 +83,9 @@ public:
         QString userThemesDir;
         QString stockThemesDir;
         QString presetCli;
+        QStringList applicationsDirs = {};
+        QString localesJsonPath = {};
+        QString exportDir = {};
     };
 
     // Callback used by tests to capture commands instead of mutating the host.
@@ -109,6 +120,14 @@ public:
     QString dockPosition() const { return m_dockPosition; }
     QString dockVisibility() const { return m_dockVisibility; }
     QString dockBackground() const { return m_dockBackground; }
+    QStringList dockPinned() const { return m_dockPinned; }
+    QVariantList installedApps() const { return m_installedApps; }
+
+    QString activeLanguage() const { return m_activeLanguage; }
+    QVariantList availableLanguages() const { return m_availableLanguages; }
+    QStringList keyboardLayouts() const { return m_keyboardLayouts; }
+    QString keyboardSwitchOption() const { return m_keyboardSwitchOption; }
+    QString lastExportPath() const { return m_lastExportPath; }
 
     QString windowCorners() const { return m_windowCorners; }
     QString windowTransparency() const { return m_windowTransparency; }
@@ -140,6 +159,7 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void applyPreset(const QString &preset);
     Q_INVOKABLE void setTheme(const QString &slug);
+    Q_INVOKABLE void createAndApplyCustomTheme(const QString &accentHex, const QString &mode, const QString &surface);
     Q_INVOKABLE void setWallpaper(const QString &path);
     Q_INVOKABLE void nextWallpaper();
 
@@ -158,6 +178,9 @@ public:
     Q_INVOKABLE void setDockPosition(const QString &pos);
     Q_INVOKABLE void setDockVisibility(const QString &vis);
     Q_INVOKABLE void setDockBackground(const QString &bg);
+    Q_INVOKABLE void pinDockApp(const QString &desktopId);
+    Q_INVOKABLE void unpinDockApp(const QString &desktopId);
+    Q_INVOKABLE void moveDockPin(const QString &desktopId, int delta);
     Q_INVOKABLE void setWindowCorners(const QString &mode);
     Q_INVOKABLE void setWindowTransparency(const QString &mode);
     Q_INVOKABLE void setWorkspaceLayout(const QString &layout);
@@ -176,6 +199,13 @@ public:
     Q_INVOKABLE void setDefaultBrowser(const QString &name);
     Q_INVOKABLE void setDefaultTerminal(const QString &name);
     Q_INVOKABLE void setDefaultEditor(const QString &name);
+
+    Q_INVOKABLE void setLanguage(const QString &code);
+    Q_INVOKABLE void toggleKeyboardLayout(const QString &layout);
+    Q_INVOKABLE void setKeyboardSwitchOption(const QString &opt);
+
+    Q_INVOKABLE void exportProfile(const QString &destinationDir = QString());
+    Q_INVOKABLE void importProfile(const QString &archivePath);
 
     Q_INVOKABLE void openPanel(const QString &panelId);
     Q_INVOKABLE void runSystemUpdate();
@@ -198,6 +228,10 @@ private:
     QString generateEffectsLua() const;
     void scanThemes();
     void scanWallpapers();
+    void scanApplications();
+    void scanLanguages();
+    void refreshPinnedFlags();
+    void saveDockPins(const QString &label);
     bool updateShellJson(const std::function<void(QJsonObject &)> &mutator, QString *errorOut);
     void runCommand(const QString &program, const QStringList &args, const QString &label,
                     std::function<void(bool, const QString &)> after = {});
@@ -235,6 +269,14 @@ private:
     QString m_dockPosition = "bottom";
     QString m_dockVisibility = "first-app";
     QString m_dockBackground = "glassy";
+    QStringList m_dockPinned;
+    QVariantList m_installedApps;
+
+    QString m_activeLanguage = "en";
+    QVariantList m_availableLanguages;
+    QStringList m_keyboardLayouts = {"us"};
+    QString m_keyboardSwitchOption = "grp:alt_shift_toggle";
+    QString m_lastExportPath;
 
     QString m_windowCorners = "rounded";
     QString m_windowTransparency = "glassy";

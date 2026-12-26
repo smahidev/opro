@@ -20,13 +20,13 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
   - `pro.control-center` — Unified Control Center / Quick Settings card with live **MPRIS Now Playing** media card, live **UPower Battery** badge, expandable **Wi-Fi / Bluetooth** quick drawers, 2×3 toggle grid, Volume slider with Mute toggle, Brightness slider, Power Profile strip, and footer actions
 - **Standalone Qt Quick / C++ Settings App** (`prosettings`) — 8-section desktop app with live Omarchy theme & language support:
   1. **Desktop & Presets** (Hybrid / macOS / Windows 11 + Workspace Behavior)
-  2. **Appearance & Themes** (Color-swatch theme grid, Wallpaper gallery, Text Size)
+  2. **Appearance & Themes** (Color-swatch theme grid, **Custom Accent & Live Theme Studio**, Wallpaper gallery, Text Size)
   3. **Effects & Motion** (Animation Feel: Snappy/Fluid/Relaxed/Off, Frosted Glass Blur & Strength, Drop Shadows, Corner Radius, Window Gaps, Active/Inactive Opacity)
-  4. **Bar & Dock** (Engine, Position, Background, Visibility, Shelf)
+  4. **Bar & Dock** (Engine, Position, Background, Visibility, Shelf, **Visual Pinned Dock App Editor**)
   5. **Displays & Audio** (Connected Monitors, live Volume/Mute & Brightness sliders, Night Light)
   6. **Network & Power** (Power Mode, Stay Awake, Screensaver & Lock timeouts, Quick Panels)
-  7. **Input & Shortcuts** (Touchpad Natural Scroll & Speed, Default Browser/Terminal/Editor pickers, searchable shortcut table)
-  8. **System & Reset** (Version, Update, live **Health Check / Doctor**, Reset to Defaults)
+  7. **Input & Shortcuts** (**Display Language & Multi-Keyboard Layout Manager**, Touchpad Natural Scroll & Speed, Default Browser/Terminal/Editor pickers, searchable shortcut table)
+  8. **System & Reset** (Version, Update, live **Health Check / Doctor**, **Backup / Export / Restore Profile**, Reset to Defaults)
 - **Unified `omarchy-pro` CLI** for status, preset switching, health checks, and one-command uninstall from anywhere
 
 ## Quick Install
