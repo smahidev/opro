@@ -189,21 +189,38 @@ Item {
   function launchApp(item) {
     if (!item || !item.key) return
     var id = Model.sanitizeId(item.key)
-    var ent = DesktopEntries.byId(id)
-    if (!ent && typeof DesktopEntries.heuristicLookup === "function") ent = DesktopEntries.heuristicLookup(id)
-    if (ent && typeof ent.execute === "function") {
-      ent.execute()
-      return
-    }
+    if (!id) return
     if (id === "omarchy-terminal") {
       Util.execArgv(["xdg-terminal-exec"])
-    } else if (id === "omarchy-browser") {
-      Util.execArgv(["omarchy-launch-browser"])
-    } else if (id === "omarchy-files") {
-      Util.execArgv(["omarchy-launch-files"])
-    } else if (id) {
-      Util.execArgv(["uwsm-app", "--", "gtk-launch", id])
+      return
     }
+    if (id === "omarchy-browser") {
+      Util.execArgv(["omarchy-launch-browser"])
+      return
+    }
+    if (id === "omarchy-files") {
+      Util.execArgv(["omarchy-launch-files"])
+      return
+    }
+    if (id === "prosettings") {
+      Util.execArgv(["prosettings"])
+      return
+    }
+    var ent = DesktopEntries.byId(id)
+    if (!ent && typeof DesktopEntries.heuristicLookup === "function") ent = DesktopEntries.heuristicLookup(id)
+    if (ent && ent.runInTerminal && ent.command) {
+      var cmdArr = []
+      for (var c = 0; c < ent.command.length; c++) {
+        var word = String(ent.command[c] || "")
+        if (word && !/^%[a-zA-Z]$/.test(word)) cmdArr.push(word)
+      }
+      if (cmdArr.length > 0) {
+        Util.execArgv(["omarchy-launch-tui"].concat(cmdArr))
+        return
+      }
+    }
+    var desktopBase = (ent && ent.id ? String(ent.id) : id).replace(/\.desktop$/i, "")
+    Util.execArgv(["uwsm-app", "--", "gtk-launch", "--", desktopBase + ".desktop"])
   }
 
   function focusWindow(winObj) {
@@ -336,6 +353,9 @@ Item {
         return workspaceEmpty || workspaceFloating || hovered || popoverOpen
       }
 
+      readonly property int popupRoom: Style.space(340)
+      readonly property int magPad: Style.space(24)
+
       color: "transparent"
       WlrLayershell.namespace: "omarchy-dock"
       WlrLayershell.layer: WlrLayer.Top
@@ -350,13 +370,56 @@ Item {
         right: root.dockPosition !== "left"
       }
 
-      implicitWidth: isVertical ? shelf.implicitWidth : 0
-      implicitHeight: isVertical ? 0 : shelf.implicitHeight
+      implicitWidth: isVertical ? Math.round(shelf.pillRect.width + shelf.popoverGap + Style.space(380)) : 0
+      implicitHeight: isVertical ? 0 : Math.round(shelf.pillRect.height + shelf.popoverGap + popupRoom)
+
+      readonly property bool sensorActive: !win.dockVisible && !win.hasFullscreen
+      readonly property int maskPillX: win.dockVisible
+        ? Math.max(0, Math.round(shelf.x + shelf.pillRect.x - (root.dockPosition === "right" ? win.magPad : 0)))
+        : 0
+      readonly property int maskPillY: win.dockVisible
+        ? Math.max(0, Math.round(shelf.y + shelf.pillRect.y - (root.dockPosition === "bottom" ? win.magPad : 0)))
+        : 0
+      readonly property int maskPillW: win.dockVisible
+        ? Math.round(shelf.pillRect.width + (win.isVertical ? win.magPad : 0))
+        : 0
+      readonly property int maskPillH: win.dockVisible
+        ? Math.round(shelf.pillRect.height + (win.isVertical ? 0 : win.magPad))
+        : 0
+
+      readonly property bool maskPopoverActive: win.dockVisible && shelf.activePopover !== ""
+      readonly property int maskPopoverX: maskPopoverActive
+        ? Math.max(0, Math.round(shelf.x + shelf.popoverCardItem.x - (root.dockPosition === "left" ? shelf.popoverGap : 0)))
+        : 0
+      readonly property int maskPopoverY: maskPopoverActive
+        ? Math.max(0, Math.round(shelf.y + shelf.popoverCardItem.y - (root.dockPosition === "top" ? shelf.popoverGap : 0)))
+        : 0
+      readonly property int maskPopoverW: maskPopoverActive
+        ? Math.round(shelf.popoverCardItem.width + (win.isVertical ? shelf.popoverGap : 0))
+        : 0
+      readonly property int maskPopoverH: maskPopoverActive
+        ? Math.round(shelf.popoverCardItem.height + (win.isVertical ? 0 : shelf.popoverGap))
+        : 0
 
       mask: Region {
-        item: edgeSensor
-        Region { item: win.dockVisible ? shelf.pillRect : null }
-        Region { item: (win.dockVisible && shelf.activePopover !== "") ? shelf.popoverCardItem : null }
+        x: win.maskPillX
+        y: win.maskPillY
+        width: win.maskPillW
+        height: win.maskPillH
+
+        Region {
+          x: win.sensorActive ? Math.round(edgeSensor.x) : 0
+          y: win.sensorActive ? Math.round(edgeSensor.y) : 0
+          width: win.sensorActive ? Math.round(edgeSensor.width) : 0
+          height: win.sensorActive ? Math.round(edgeSensor.height) : 0
+        }
+
+        Region {
+          x: win.maskPopoverX
+          y: win.maskPopoverY
+          width: win.maskPopoverW
+          height: win.maskPopoverH
+        }
       }
 
       Timer {
@@ -364,21 +427,19 @@ Item {
         interval: 420
         repeat: false
         onTriggered: {
-          if (!win.popoverOpen && !edgeSensorMa.containsMouse && !shelfHover.hovered) {
+          if (!win.popoverOpen && !edgeSensorMa.containsMouse && !shelf.pointerActive) {
             win.hovered = false
           }
         }
       }
 
-      // 5px edge reveal sensor anchored along active screen edge
+      // 5px edge reveal sensor anchored directly to PanelWindow along the active screen edge
       Item {
         id: edgeSensor
-        anchors.left: root.dockPosition === "right" ? undefined : parent.left
-        anchors.right: root.dockPosition === "left" ? undefined : parent.right
-        anchors.top: root.dockPosition === "bottom" ? undefined : parent.top
-        anchors.bottom: root.dockPosition === "top" ? undefined : parent.bottom
-        width: win.isVertical ? Style.space(5) : parent.width
-        height: win.isVertical ? parent.height : Style.space(5)
+        x: root.dockPosition === "right" ? Math.max(0, win.width - Style.space(5)) : 0
+        y: root.dockPosition === "bottom" ? Math.max(0, win.height - Style.space(5)) : 0
+        width: win.isVertical ? Style.space(5) : win.width
+        height: win.isVertical ? win.height : Style.space(5)
 
         MouseArea {
           id: edgeSensorMa
@@ -393,10 +454,10 @@ Item {
         }
       }
 
-      HoverHandler {
-        id: shelfHover
-        onHoveredChanged: {
-          if (hovered) {
+      Connections {
+        target: shelf
+        function onPointerActiveChanged() {
+          if (shelf.pointerActive) {
             hideDelayTimer.stop()
             win.hovered = true
           } else {
@@ -407,12 +468,14 @@ Item {
 
       DockShelf {
         id: shelf
+        width: win.width
+        height: win.height
         x: win.isVertical
-          ? (win.dockVisible ? 0 : (root.dockPosition === "left" ? -shelf.pillRect.width - Style.space(24) : shelf.pillRect.width + Style.space(24)))
-          : Math.round((win.width - width) / 2)
+          ? (win.dockVisible ? 0 : (root.dockPosition === "left" ? -Math.round(shelf.pillRect.width + Style.space(24)) : Math.round(shelf.pillRect.width + Style.space(24))))
+          : 0
         y: win.isVertical
-          ? Math.round((win.height - height) / 2)
-          : (win.dockVisible ? 0 : (root.dockPosition === "top" ? -shelf.pillRect.height - Style.space(24) : Style.space(96)))
+          ? 0
+          : (win.dockVisible ? 0 : (root.dockPosition === "top" ? -Math.round(shelf.pillRect.height + Style.space(24)) : Math.round(shelf.pillRect.height + Style.space(24))))
         opacity: win.dockVisible ? 1.0 : 0.0
 
         Behavior on x {

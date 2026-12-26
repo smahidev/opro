@@ -122,6 +122,7 @@ Item {
 
   readonly property alias pillRect: pill
   readonly property alias popoverCardItem: popoverCard
+  readonly property bool pointerActive: pillHoverHandler.hovered || popoverHoverHandler.hovered
 
   implicitWidth: isVertical
     ? pill.width + popoverGap + (activePopover !== "" ? popoverCard.width : 0) + Style.space(16)
