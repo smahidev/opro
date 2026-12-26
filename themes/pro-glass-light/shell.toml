@@ -1,0 +1,147 @@
+# Pro Glass Light — Alpine frosted white surfaces with crisp contrast.
+
+[bar]
+background       = "#f5f7fb"
+background-alpha = 0.72
+text             = "#1a1f2c"
+active           = "#1d63eb"
+scale-with-font  = true
+size-horizontal  = 34
+size-vertical    = 36
+icon-size        = 14
+icon-canvas      = 18
+icon-slot        = 28
+status-slot      = 28
+
+[hyprland]
+active-border            = "rgba(1d63ebaa) rgba(0b728588) 45deg"
+active-border-foreground = "rgba(1a1f2c33)"
+
+[controls]
+normal-color        = "#1a1f2c"
+normal-fill-alpha   = 0.05
+normal-border       = "#1a1f2c"
+normal-border-width = 1
+normal-border-alpha = 0.14
+
+hover-cursor-color        = "#1a1f2c"
+hover-cursor-fill-alpha   = 0.09
+hover-cursor-border       = "#1a1f2c"
+hover-cursor-border-width = 1
+hover-cursor-border-alpha = 0.24
+
+focus-color        = "#1d63eb"
+focus-fill-alpha   = 0.12
+focus-border       = "#1d63eb"
+focus-border-width = 1
+focus-border-alpha = 0.50
+
+selected-color        = "#1d63eb"
+selected-fill-alpha   = 0.16
+selected-border       = "#1d63eb"
+selected-border-width = 1
+selected-border-alpha = 0.36
+
+pressed-fill-alpha   = 0.20
+selection-fill-alpha = 0.28
+
+[spacing]
+scale             = 1.08
+scale-with-font   = true
+control-gap       = 8
+control-padding-x = 12
+control-padding-y = 7
+control-height    = 32
+popup-row-height  = 34
+row-gap           = 8
+row-padding-x     = 14
+panel-gap         = 14
+panel-padding     = 18
+popup-padding     = 14
+
+[font]
+base-size = 12
+
+[popups]
+background       = "#f9fafd"
+background-alpha = 0.86
+text             = "#1a1f2c"
+border           = "#1a1f2c"
+border-alpha     = 0.22
+border-width     = 1
+
+[tooltip]
+background       = "#ffffff"
+background-alpha = 0.96
+text             = "#1a1f2c"
+border           = "#1a1f2c"
+border-alpha     = 0.18
+
+[notifications]
+background       = "#f9fafd"
+background-alpha = 0.88
+text             = "#1a1f2c"
+border           = "#1a1f2c"
+border-alpha     = 0.22
+border-width     = 1
+countdown        = "#1d63eb"
+
+[launcher]
+background                = "#f9fafd"
+background-alpha          = 0.88
+text                      = "#1a1f2c"
+border                    = "#1a1f2c"
+border-alpha              = 0.22
+scrim                     = "#0f141e"
+scrim-alpha               = 0.28
+selected-background       = "#1d63eb"
+selected-background-alpha = 0.14
+selected-text             = "#1a1f2c"
+selected-border           = "#1d63eb"
+selected-border-alpha     = 0.40
+
+[menu]
+background                = "#f9fafd"
+background-alpha          = 0.88
+text                      = "#1a1f2c"
+border                    = "#1a1f2c"
+border-alpha              = 0.22
+scrim                     = "#0f141e"
+scrim-alpha               = 0.28
+selected-background       = "#1d63eb"
+selected-background-alpha = 0.14
+selected-text             = "#1a1f2c"
+selected-border           = "#1d63eb"
+selected-border-alpha     = 0.40
+
+[polkit]
+background       = "#f9fafd"
+background-alpha = 0.92
+text             = "#1a1f2c"
+text-error       = "#c82d3f"
+border           = "#1d63eb"
+border-error     = "#c82d3f"
+border-alpha     = 0.45
+scrim            = "#0f141e"
+scrim-alpha      = 0.35
+accent           = "#1d63eb"
+
+[lock]
+background       = "#f5f7fb"
+background-alpha = 0.78
+text             = "#1a1f2c"
+placeholder      = "#4f596b"
+text-error       = "#c82d3f"
+border           = "#1a1f2c"
+border-active    = "#1d63eb"
+border-error     = "#c82d3f"
+border-alpha     = 0.30
+selection        = "#1d63eb"
+selection-alpha  = 0.35
+
+[image-picker]
+text                    = "#1a1f2c"
+selected-border         = "#1d63eb"
+selected-border-alpha   = 1.0
+unselected-border       = "#1a1f2c"
+unselected-border-alpha = 0.25

@@ -1,0 +1,509 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import "BarModel.js" as BarModel
+
+Item {
+  id: root
+
+  // Host-injected properties matching Omarchy's kind: "bar" contract.
+  property string omarchyPath: Quickshell.env("OMARCHY_PATH")
+  property var barWidgetRegistry: fallbackBarWidgetRegistry
+  property var pluginRegistry: null
+  property var barConfig: ({})
+  property var shell: null
+  property var manifest: null
+
+  QtObject {
+    id: fallbackBarWidgetRegistry
+    property var widgets: ({})
+    property int revision: 0
+    function metadataFor(id) { return null }
+  }
+
+  readonly property bool sessionLocked: !!(root.shell && root.shell.sessionLocked)
+  property bool barHidden: false
+  property string home: Quickshell.env("HOME")
+  property string stateHome: home + "/.local/state"
+  property string omarchyConfigDir: home + "/.config/omarchy"
+
+  readonly property string position: BarModel.normalizePosition(barConfig ? barConfig.position : "top")
+  readonly property bool vertical: position === "left" || position === "right"
+  readonly property string backgroundMode: BarModel.normalizeBackground(barConfig ? barConfig.background : "glassy")
+  readonly property bool transparent: backgroundMode === "none"
+  readonly property bool glassy: backgroundMode === "glassy"
+  readonly property bool floatingStyle: !!(barConfig && barConfig.floating === true) || glassy
+
+  readonly property int barSize: vertical
+    ? Math.max(Style.bar.sizeVertical, Style.space(36))
+    : Math.max(Style.bar.sizeHorizontal, Style.space(34))
+  readonly property int outerMargin: floatingStyle && !barHidden ? Style.space(6) : 0
+  readonly property int pillRadius: floatingStyle ? Math.max(Style.space(10), Style.cornerRadius) : 0
+
+  readonly property var layoutConfig: BarModel.isPlainObject(barConfig && barConfig.layout)
+    ? barConfig.layout
+    : ({ left: [], centerBegin: [], center: [], centerEnd: [], right: [] })
+
+  property string fontFamily: Style.font.family
+  property color themeForeground: Commons.Color.bar.text
+  property color foreground: themeForeground
+  property color barForeground: themeForeground
+  property color background: Commons.Color.bar.background
+  property color urgent: Commons.Color.bar.active
+  property bool foregroundAnimationEnabled: true
+  property bool traySectionDragActive: false
+  property bool traySectionPopoutOpen: false
+
+  property var activePopout: null
+  property var clickTargets: []
+  property var popoutCard: null
+  property var widgetRegistryInstances: []
+
+  // Shared tooltip state rendered in a small popup above the hovered widget.
+  property var tooltipTarget: null
+  property string tooltipText: ""
+
+  function barSizeFor(screenName) {
+    return root.barSize + root.outerMargin
+  }
+
+  function registerClickTarget(target) {
+    if (!target || clickTargets.indexOf(target) !== -1) return
+    var next = clickTargets.slice()
+    next.push(target)
+    clickTargets = next
+  }
+
+  function unregisterClickTarget(target) {
+    var idx = clickTargets.indexOf(target)
+    if (idx === -1) return
+    var next = clickTargets.slice()
+    next.splice(idx, 1)
+    clickTargets = next
+  }
+
+  function requestPopout(owner) {
+    if (activePopout === owner) return
+    if (activePopout) {
+      if ("closeForPopoutSwitch" in activePopout) activePopout.closeForPopoutSwitch()
+      else if ("close" in activePopout) activePopout.close()
+    }
+    activePopout = owner
+  }
+
+  function releasePopout(owner) {
+    if (activePopout === owner) activePopout = null
+  }
+
+  function notePopoutCard(card) {
+    popoutCard = card || null
+  }
+
+  function popoutCardFor(owner) {
+    return popoutCard
+  }
+
+  function switchPanelFrom(owner, direction) {
+    return false
+  }
+
+  function targetBelongsToWindow(target, win) {
+    if (!target || !win) return false
+    var w = target.QsWindow ? target.QsWindow.window : null
+    return w === win
+  }
+
+  function moduleWidgets(id) {
+    var wanted = BarModel.canonicalWidgetId(id)
+    var out = []
+    for (var i = 0; i < widgetRegistryInstances.length; i++) {
+      var rec = widgetRegistryInstances[i]
+      if (rec && rec.moduleName === wanted && rec.item) out.push(rec.item)
+    }
+    return out
+  }
+
+  function registerWidgetInstance(moduleName, item) {
+    if (!item) return
+    var next = widgetRegistryInstances.slice()
+    next.push({ moduleName: moduleName, item: item })
+    widgetRegistryInstances = next
+  }
+
+  function unregisterWidgetInstance(item) {
+    var next = []
+    for (var i = 0; i < widgetRegistryInstances.length; i++) {
+      if (widgetRegistryInstances[i] && widgetRegistryInstances[i].item !== item) {
+        next.push(widgetRegistryInstances[i])
+      }
+    }
+    widgetRegistryInstances = next
+  }
+
+  function showTooltip(target, text) {
+    if (!target || !text) {
+      hideTooltip(target)
+      return
+    }
+    tooltipTarget = target
+    tooltipText = String(text)
+    tooltipShowTimer.restart()
+  }
+
+  function hideTooltip(target) {
+    if (target && tooltipTarget && target !== tooltipTarget) return
+    tooltipShowTimer.stop()
+    tooltipTarget = null
+    tooltipText = ""
+  }
+
+  function run(command) {
+    var cmd = String(command || "").trim()
+    if (!cmd) return
+    Quickshell.execDetached(["bash", "-lc", cmd])
+  }
+
+  function resolvedComponent(entry) {
+    var id = BarModel.canonicalWidgetId(BarModel.entryId(entry))
+    if (!id || !barWidgetRegistry || !barWidgetRegistry.widgets) return null
+    var rec = barWidgetRegistry.widgets[id]
+    return rec && rec.component ? rec.component : null
+  }
+
+  function resolvedMetadata(entry) {
+    var id = BarModel.canonicalWidgetId(BarModel.entryId(entry))
+    if (!id || !barWidgetRegistry || typeof barWidgetRegistry.metadataFor !== "function") return null
+    return barWidgetRegistry.metadataFor(id)
+  }
+
+  function isFirstPartyWidget(entry) {
+    var meta = resolvedMetadata(entry)
+    return !!(meta && meta.firstParty === true)
+  }
+
+  Timer {
+    id: tooltipShowTimer
+    interval: 380
+  }
+
+  // Watch the toggle file written by `omarchy toggle bar`.
+  FileView {
+    id: barOffWatcher
+    path: root.stateHome + "/omarchy/toggles/bar-off"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: root.barHidden = true
+    onLoadFailed: root.barHidden = false
+  }
+
+  component WidgetSlot: Item {
+    id: slot
+    required property var entry
+    required property string fixedEdge
+    required property bool inTraySection
+
+    readonly property string moduleName: BarModel.canonicalWidgetId(BarModel.entryId(entry))
+    readonly property var moduleSettings: BarModel.entrySettings(entry)
+    readonly property var widgetComponent: {
+      var rev = root.barWidgetRegistry ? root.barWidgetRegistry.revision : 0
+      var _ = root.barWidgetRegistry ? root.barWidgetRegistry.widgets : null
+      return root.resolvedComponent(entry)
+    }
+    readonly property var activeItem: loader.item
+
+    visible: !!activeItem && activeItem.visible
+    implicitWidth: activeItem && activeItem.visible ? (root.vertical ? root.barSize : activeItem.implicitWidth) : 0
+    implicitHeight: activeItem && activeItem.visible ? (root.vertical ? activeItem.implicitHeight : root.barSize) : 0
+
+    Loader {
+      id: loader
+      active: slot.widgetComponent !== null
+      sourceComponent: slot.widgetComponent
+      anchors.centerIn: parent
+      onLoaded: {
+        slot.inject()
+        Qt.callLater(slot.inject)
+        if (loader.item) root.registerWidgetInstance(slot.moduleName, loader.item)
+      }
+      onItemChanged: {
+        if (item) slot.inject()
+      }
+      Component.onDestruction: {
+        if (loader.item) root.unregisterWidgetInstance(loader.item)
+      }
+    }
+
+    onModuleSettingsChanged: inject()
+    onFixedEdgeChanged: inject()
+    onInTraySectionChanged: inject()
+
+    function inject() {
+      var target = loader.item
+      if (!target) return
+      if ("fixedEdge" in target) target.fixedEdge = slot.fixedEdge
+      if ("inTraySection" in target) target.inTraySection = slot.inTraySection
+      if ("bar" in target) target.bar = root
+      if ("moduleName" in target) target.moduleName = slot.moduleName
+      if ("settings" in target) target.settings = slot.moduleSettings
+    }
+  }
+
+  component SectionRow: Loader {
+    id: sectionLoader
+    required property var entries
+    required property string sectionEdge
+    property bool usePillBg: false
+    property real spacingPx: Style.space(4)
+
+    readonly property bool hasEntries: Array.isArray(entries) && entries.length > 0
+    visible: hasEntries
+
+    sourceComponent: root.vertical ? verticalSection : horizontalSection
+
+    Component {
+      id: horizontalSection
+      Row {
+        spacing: sectionLoader.spacingPx
+        Repeater {
+          model: sectionLoader.entries
+          delegate: WidgetSlot {
+            required property var modelData
+            required property int index
+            entry: modelData
+            fixedEdge: BarModel.slotEdge(sectionLoader.entries.length, index, sectionLoader.sectionEdge, "end", "start")
+            inTraySection: false
+          }
+        }
+      }
+    }
+
+    Component {
+      id: verticalSection
+      Column {
+        spacing: sectionLoader.spacingPx
+        Repeater {
+          model: sectionLoader.entries
+          delegate: WidgetSlot {
+            required property var modelData
+            required property int index
+            entry: modelData
+            fixedEdge: BarModel.slotEdge(sectionLoader.entries.length, index, sectionLoader.sectionEdge, "end", "start")
+            inTraySection: false
+          }
+        }
+      }
+    }
+  }
+
+  Variants {
+    model: Quickshell.screens
+
+    delegate: PanelWindow {
+      id: barWindow
+      required property var modelData
+      screen: modelData
+      visible: !root.sessionLocked
+
+      anchors {
+        top: root.position === "top" || root.vertical
+        bottom: root.position === "bottom" || root.vertical
+        left: root.position === "left" || !root.vertical
+        right: root.position === "right" || !root.vertical
+      }
+
+      implicitWidth: root.vertical ? root.barSize + root.outerMargin * 2 : 0
+      implicitHeight: root.vertical ? 0 : root.barSize + root.outerMargin * 2
+      exclusiveZone: root.barHidden ? 0 : root.barSize + root.outerMargin
+      color: "transparent"
+
+      WlrLayershell.namespace: "omarchy-bar"
+      WlrLayershell.layer: WlrLayer.Top
+
+      Item {
+        id: barFrame
+        anchors.fill: parent
+        anchors.topMargin: root.position === "top" ? root.outerMargin : (root.vertical ? root.outerMargin : 0)
+        anchors.bottomMargin: root.position === "bottom" ? root.outerMargin : (root.vertical ? root.outerMargin : 0)
+        anchors.leftMargin: root.position === "left" ? root.outerMargin : (!root.vertical ? root.outerMargin : 0)
+        anchors.rightMargin: root.position === "right" ? root.outerMargin : (!root.vertical ? root.outerMargin : 0)
+        opacity: root.barHidden ? 0 : 1
+        visible: opacity > 0
+
+        Behavior on opacity {
+          NumberAnimation { duration: Style.duration(150); easing.type: Easing.OutCubic }
+        }
+
+        // Main bar surface with subtle glass tint and crisp 1px hairline border.
+        Rectangle {
+          id: barSurface
+          anchors.fill: parent
+          radius: root.pillRadius
+          color: {
+            if (root.transparent) return "transparent"
+            if (root.glassy) return Qt.rgba(Commons.Color.bar.background.r, Commons.Color.bar.background.g, Commons.Color.bar.background.b, Math.min(Commons.Color.bar.background.a, 0.78))
+            return Commons.Color.bar.background
+          }
+          border.width: root.transparent ? 0 : 1
+          border.color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.glassy ? 0.18 : 0.10)
+
+          // Horizontal bar layout
+          Item {
+            anchors.fill: parent
+            anchors.leftMargin: Style.space(8)
+            anchors.rightMargin: Style.space(8)
+            visible: !root.vertical
+
+            SectionRow {
+              id: leftRow
+              anchors.left: parent.left
+              anchors.verticalCenter: parent.verticalCenter
+              entries: BarModel.sectionEntries(root.layoutConfig, "left")
+              sectionEdge: "start"
+              spacingPx: Style.space(4)
+            }
+
+            Row {
+              id: centerGroup
+              anchors.centerIn: parent
+              spacing: Style.space(6)
+
+              SectionRow {
+                anchors.verticalCenter: parent.verticalCenter
+                entries: BarModel.sectionEntries(root.layoutConfig, "centerBegin")
+                sectionEdge: "end"
+                spacingPx: Style.space(4)
+              }
+
+              SectionRow {
+                anchors.verticalCenter: parent.verticalCenter
+                entries: BarModel.sectionEntries(root.layoutConfig, "center")
+                sectionEdge: "center"
+                spacingPx: Style.space(4)
+              }
+
+              SectionRow {
+                anchors.verticalCenter: parent.verticalCenter
+                entries: BarModel.sectionEntries(root.layoutConfig, "centerEnd")
+                sectionEdge: "start"
+                spacingPx: Style.space(4)
+              }
+            }
+
+            SectionRow {
+              id: rightRow
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              entries: BarModel.sectionEntries(root.layoutConfig, "right")
+              sectionEdge: "end"
+              spacingPx: Style.space(4)
+            }
+          }
+
+          // Vertical bar layout (left / right positions)
+          Item {
+            anchors.fill: parent
+            anchors.topMargin: Style.space(8)
+            anchors.bottomMargin: Style.space(8)
+            visible: root.vertical
+
+            SectionRow {
+              anchors.top: parent.top
+              anchors.horizontalCenter: parent.horizontalCenter
+              entries: BarModel.sectionEntries(root.layoutConfig, "left")
+              sectionEdge: "start"
+              spacingPx: Style.space(4)
+            }
+
+            Column {
+              anchors.centerIn: parent
+              spacing: Style.space(6)
+
+              SectionRow {
+                anchors.horizontalCenter: parent.horizontalCenter
+                entries: BarModel.sectionEntries(root.layoutConfig, "centerBegin")
+                sectionEdge: "end"
+                spacingPx: Style.space(4)
+              }
+
+              SectionRow {
+                anchors.horizontalCenter: parent.horizontalCenter
+                entries: BarModel.sectionEntries(root.layoutConfig, "center")
+                sectionEdge: "center"
+                spacingPx: Style.space(4)
+              }
+
+              SectionRow {
+                anchors.horizontalCenter: parent.horizontalCenter
+                entries: BarModel.sectionEntries(root.layoutConfig, "centerEnd")
+                sectionEdge: "start"
+                spacingPx: Style.space(4)
+              }
+            }
+
+            SectionRow {
+              anchors.bottom: parent.bottom
+              anchors.horizontalCenter: parent.horizontalCenter
+              entries: BarModel.sectionEntries(root.layoutConfig, "right")
+              sectionEdge: "end"
+              spacingPx: Style.space(4)
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Shared hover tooltip popup.
+  PopupWindow {
+    id: tooltipPopup
+    visible: root.tooltipText !== "" && root.tooltipTarget !== null && !tooltipShowTimer.running
+    color: "transparent"
+    implicitWidth: Math.min(Style.space(320), tooltipLabel.implicitWidth + Style.space(18))
+    implicitHeight: tooltipLabel.implicitHeight + Style.space(12)
+
+    anchor {
+      window: root.tooltipTarget && root.tooltipTarget.QsWindow ? root.tooltipTarget.QsWindow.window : null
+      adjustment: PopupAdjustment.Slide
+      edges: Edges.Top | Edges.Left
+      gravity: Edges.Bottom | Edges.Right
+      rect.width: 1
+      rect.height: 1
+      onAnchoring: {
+        if (!root.tooltipTarget) return
+        var win = root.tooltipTarget.QsWindow ? root.tooltipTarget.QsWindow.window : null
+        if (!win) return
+        var lx = root.tooltipTarget.width / 2 - tooltipPopup.implicitWidth / 2
+        var ly = root.position === "bottom" ? -tooltipPopup.implicitHeight - Style.space(6) : root.tooltipTarget.height + Style.space(6)
+        var pt = win.contentItem.mapFromItem(root.tooltipTarget, lx, ly)
+        tooltipPopup.anchor.rect.x = Math.round(Math.max(Style.space(6), Math.min(pt.x, win.width - tooltipPopup.implicitWidth - Style.space(6))))
+        tooltipPopup.anchor.rect.y = Math.round(pt.y)
+      }
+    }
+
+    Rectangle {
+      anchors.fill: parent
+      radius: Math.max(Style.space(6), Math.min(Style.cornerRadius, Style.space(10)))
+      color: Commons.Color.tooltip.background
+      border.width: 1
+      border.color: Commons.Color.tooltip.border
+
+      Text {
+        id: tooltipLabel
+        anchors.centerIn: parent
+        textFormat: Text.PlainText
+        text: root.tooltipText
+        color: Commons.Color.tooltip.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.bodySmall
+        elide: Text.ElideRight
+        maximumLineCount: 2
+      }
+    }
+  }
+}

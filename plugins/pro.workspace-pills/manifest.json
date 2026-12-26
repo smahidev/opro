@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "pro.workspace-pills",
+  "name": "Workspace Pills",
+  "version": "1.0.0",
+  "author": "omarchy-pro",
+  "description": "Modern pill-shaped workspace switcher with add button and tiling/floating toggle",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Workspace Pills",
+    "description": "Pill-shaped workspace switcher with layout mode pill",
+    "category": "Windows",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}

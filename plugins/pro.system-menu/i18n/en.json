@@ -1,0 +1,15 @@
+{
+  "menu.tooltip": "System Menu",
+  "menu.title": "System Menu",
+  "menu.about": "About This Computer",
+  "menu.settings": "Pro Settings",
+  "menu.apps": "All Applications",
+  "menu.presets": "Desktop Layout",
+  "menu.presetHybrid": "Hybrid",
+  "menu.presetMacos": "macOS",
+  "menu.presetWindows": "Windows 11",
+  "menu.lock": "Lock Screen",
+  "menu.sleep": "Sleep",
+  "menu.restart": "Restart",
+  "menu.shutdown": "Shut Down"
+}

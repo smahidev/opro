@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "idle": {
+    "screensaver": 300,
+    "lock": 600
+  },
+  "bar": {
+    "id": "pro.bar",
+    "position": "bottom",
+    "background": "glassy",
+    "floating": true,
+    "layout": {
+      "left": [
+        { "id": "pro.system-menu" },
+        { "id": "omarchy.menu" },
+        { "id": "pro.workspace-pills" }
+      ],
+      "centerBegin": [],
+      "center": [
+        { "id": "pro.window-controls" }
+      ],
+      "centerEnd": [
+        { "id": "omarchy.system-update" }
+      ],
+      "right": [
+        { "id": "omarchy.tray" },
+        { "id": "pro.control-center" },
+        {
+          "id": "omarchy.clock",
+          "format": "HH:mm\nd/M/yyyy",
+          "formatAlt": "h:mm AP  ddd d MMM"
+        }
+      ]
+    }
+  },
+  "dock": {
+    "position": "bottom",
+    "visibility": "off",
+    "background": "glassy",
+    "pinned": [
+      "folio",
+      "omarchy-browser",
+      "omarchy-terminal",
+      "prosettings"
+    ]
+  },
+  "plugins": []
+}

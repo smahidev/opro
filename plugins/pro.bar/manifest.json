@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "pro.bar",
+  "name": "Pro Bar",
+  "version": "1.0.0",
+  "author": "omarchy-pro",
+  "description": "Floating glassy status bar and taskbar designed for Windows and macOS switchers",
+  "kinds": ["bar"],
+  "entryPoints": {
+    "bar": "Bar.qml"
+  }
+}

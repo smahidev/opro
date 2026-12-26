@@ -1,0 +1,7 @@
+{
+  "win.desktop": "Desktop",
+  "win.minimize": "Minimize window",
+  "win.maximize": "Maximize or restore window",
+  "win.float": "Toggle floating / tiled",
+  "win.close": "Close window"
+}

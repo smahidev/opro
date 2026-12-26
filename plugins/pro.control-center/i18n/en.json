@@ -1,0 +1,20 @@
+{
+  "cc.tooltip": "Control Center",
+  "cc.title": "Control Center",
+  "cc.wifi": "Wi-Fi",
+  "cc.bluetooth": "Bluetooth",
+  "cc.nightLight": "Night Light",
+  "cc.dnd": "Do Not Disturb",
+  "cc.stayAwake": "Stay Awake",
+  "cc.layout": "Float / Tile",
+  "cc.volume": "Sound",
+  "cc.brightness": "Display",
+  "cc.powerProfile": "Power Mode",
+  "cc.powerSaver": "Saver",
+  "cc.balanced": "Balanced",
+  "cc.performance": "Max",
+  "cc.settings": "Settings",
+  "cc.screenshot": "Capture",
+  "cc.lock": "Lock",
+  "cc.power": "Power"
+}

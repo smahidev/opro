@@ -1,0 +1,118 @@
+#!/bin/bash
+# Manage Omarchy Pro desktop presets (hybrid, macos, windows).
+
+set -euo pipefail
+
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy"
+HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+PRESET_STATE="$CONFIG_DIR/pro-preset"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if [[ -d "${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-pro/presets" ]]; then
+  PRESETS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-pro/presets"
+else
+  PRESETS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)/presets"
+fi
+
+usage() {
+  cat <<USAGE
+Usage:
+  omarchy-pro-preset status [--json]
+  omarchy-pro-preset apply <hybrid|macos|windows>
+  omarchy-pro-preset list
+USAGE
+}
+
+current_preset() {
+  if [[ -f "$PRESET_STATE" ]]; then
+    tr -d '[:space:]' < "$PRESET_STATE"
+  else
+    echo "hybrid"
+  fi
+}
+
+cmd_list() {
+  echo "hybrid"
+  echo "macos"
+  echo "windows"
+}
+
+cmd_status() {
+  local preset
+  preset="$(current_preset)"
+  local bar_pos="" bar_bg="" bar_id="" dock_pos="" dock_vis="" theme=""
+  if [[ -f "$CONFIG_DIR/shell.json" ]] && command -v jq >/dev/null 2>&1; then
+    bar_pos="$(jq -r '.bar.position // "top"' "$CONFIG_DIR/shell.json")"
+    bar_bg="$(jq -r '.bar.background // "glassy"' "$CONFIG_DIR/shell.json")"
+    bar_id="$(jq -r '.bar.id // "omarchy.bar"' "$CONFIG_DIR/shell.json")"
+    dock_pos="$(jq -r '.dock.position // "bottom"' "$CONFIG_DIR/shell.json")"
+    dock_vis="$(jq -r '.dock.visibility // "first-app"' "$CONFIG_DIR/shell.json")"
+  fi
+  if command -v omarchy >/dev/null 2>&1; then
+    theme="$(omarchy theme current 2>/dev/null || true)"
+  fi
+
+  if [[ "${1:-}" == "--json" ]]; then
+    jq -n \
+      --arg preset "$preset" \
+      --arg barId "${bar_id:-pro.bar}" \
+      --arg barPosition "${bar_pos:-top}" \
+      --arg barBackground "${bar_bg:-glassy}" \
+      --arg dockPosition "${dock_pos:-bottom}" \
+      --arg dockVisibility "${dock_vis:-first-app}" \
+      --arg theme "$theme" \
+      '{preset:$preset, barId:$barId, barPosition:$barPosition, barBackground:$barBackground, dockPosition:$dockPosition, dockVisibility:$dockVisibility, theme:$theme}'
+  else
+    echo "preset: $preset"
+    echo "bar: ${bar_id:-pro.bar} (${bar_pos:-top}, ${bar_bg:-glassy})"
+    echo "dock: ${dock_pos:-bottom} (${dock_vis:-first-app})"
+    [[ -n "$theme" ]] && echo "theme: $theme"
+  fi
+}
+
+cmd_apply() {
+  local preset="${1:-}"
+  case "$preset" in
+    hybrid|macos|windows) ;;
+    *)
+      echo "omarchy-pro-preset: unknown preset '$preset' (expected hybrid, macos, or windows)" >&2
+      exit 1
+      ;;
+  esac
+
+  local src_dir="$PRESETS_DIR/$preset"
+  [[ -f "$src_dir/shell.json" && -f "$src_dir/hypr-preset.lua" ]] || {
+    echo "omarchy-pro-preset: preset files missing in $src_dir" >&2
+    exit 1
+  }
+
+  mkdir -p "$CONFIG_DIR" "$HYPR_DIR"
+
+  if [[ -f "$CONFIG_DIR/shell.json" ]]; then
+    cp "$CONFIG_DIR/shell.json" "$CONFIG_DIR/shell.json.bak.$(date +%s)"
+  fi
+  cp "$src_dir/shell.json" "$CONFIG_DIR/shell.json"
+  cp "$src_dir/hypr-preset.lua" "$HYPR_DIR/omarchy-pro.lua"
+  printf '%s\n' "$preset" > "$PRESET_STATE"
+
+  if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+    hyprctl reload >/dev/null 2>&1 || true
+  fi
+  if command -v omarchy-shell >/dev/null 2>&1 && pgrep -x quickshell >/dev/null 2>&1; then
+    omarchy-shell shell reloadPlugins >/dev/null 2>&1 || true
+  fi
+
+  echo "Applied omarchy-pro preset: $preset"
+}
+
+case "${1:-status}" in
+  status) shift || true; cmd_status "$@" ;;
+  apply) shift || true; cmd_apply "$@" ;;
+  list) cmd_list ;;
+  -h|--help|help) usage ;;
+  *)
+    echo "omarchy-pro-preset: unknown command '$1'" >&2
+    usage >&2
+    exit 1
+    ;;
+esac

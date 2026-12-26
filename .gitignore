@@ -1,0 +1,9 @@
+# Build artifacts
+apps/prosettings/build/
+apps/prosettings/CMakeFiles/
+
+# Backups and temporary files
+*.bak.*
+*.tmp
+.DS_Store
+/tmp/
