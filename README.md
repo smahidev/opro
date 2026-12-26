@@ -8,11 +8,13 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
 
 - **3 Switchable Desktop Presets** (`Hybrid`, `macOS`, `Windows 11`) with fluid bezier motion curves, workspace sliding, and frosted glass blur layer rules
 - **4 Curated Themes** (both **Frosted Glass** and **Minimal Pro** in Dark and Light modes) plus a global `themed/shell.toml.tpl` that upgrades typography, spacing, and hairline borders across stock themes too
-- **12 Validated Quickshell Plugins**:
+- **14 Validated Quickshell Plugins**:
   - `pro.bar` — Floating glassy status bar / taskbar with inner top-edge glass sheen and smooth transitions
+  - `pro.dock` — Living Glass Dock with parabolic hover magnification (`1.0×` -> `1.36×`), live hover window thumbnail popovers, and a Downloads & Captures recent-files stack
   - `pro.switcher` — Live visual `Alt + Tab` frosted-glass carousel with real-time Wayland `ScreencopyView` thumbnails and MRU ordering
   - `pro.overview` — Mission Control full-screen workspace & window overview (`Super + Tab`) with live filtering, workspace pills, and cross-desktop window movement
   - `pro.drawer` — Slide-out right-edge frosted Notification Center & Glass Widgets drawer (`Super + N`) with System Vitals sparkline, persistent Quick Scratchpad, Reminders, and live notifications
+  - `pro.snap` — Frosted-glass Snap Layouts HUD (`Super + Z`) with 6 visual zones (`50/50`, `70/30`, `3-Col`, `Quadrants`, `Stage`, `Max/Tile`)
   - `pro.launcher` — Spotlight/Raycast-inspired frosted-glass overlay (`Super + Space`) with fuzzy app search, recents frecency, open window switcher (`w `), safe inline calculator (`=`), command palette (`>`), and web search fallback (`? `)
   - `pro.osd` — Frosted-glass pill overlay replacing stock `omarchy.osd` for volume, brightness, mic, and media feedback (auto-positions top-center on Windows 11 bottom taskbar)
   - `pro.clock` — Morphing Dynamic Island (Hybrid: live recording / reminder / media equalizer + clock) with frosted-glass Calendar popup, quick reminders (`+15m`, `+30m`, `+1h`), `12h/24h` toggle, and Do Not Disturb pill
@@ -92,6 +94,7 @@ omarchy-pro uninstall --restore-backup   # Cleanly uninstall & restore previous 
 | `Super + Alt + Space` | Open Omarchy System Menu |
 | `Super + Tab` | Mission Control / Workspace Overview |
 | `Super + N` | Open Notifications & Widgets Drawer |
+| `Super + Z` | Open Snap Layouts HUD |
 | `Alt + Tab` | Live Visual Window Switcher Carousel |
 | `Super + I` / `Super + ,` | Open Pro Settings |
 | `Super + E` | Open File Manager |

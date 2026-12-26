@@ -35,6 +35,8 @@
   "pl.cmdOverviewSub": "View all workspaces and live window cards",
   "pl.cmdDrawerTitle": "Notifications & Widgets Drawer",
   "pl.cmdDrawerSub": "Open notification history, vitals, and quick scratchpad",
+  "pl.cmdSnapTitle": "Snap Layouts HUD",
+  "pl.cmdSnapSub": "Snap the active window into Split, 70/30, Columns, Quadrants, or Stage",
   "pl.cmdPresetHybridTitle": "Preset: Hybrid",
   "pl.cmdPresetHybridSub": "Top floating glassy bar with auto-hide dock",
   "pl.cmdPresetMacosTitle": "Preset: macOS",

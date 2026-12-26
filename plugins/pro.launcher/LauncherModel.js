@@ -401,6 +401,16 @@ function builtinCommands(tFn) {
       command: "omarchy-shell shell toggle pro.drawer"
     },
     {
+      id: "cmd:snap",
+      title: tr("pl.cmdSnapTitle", "Snap Layouts HUD"),
+      subtitle: tr("pl.cmdSnapSub", "Snap the active window into Split, 70/30, Columns, Quadrants, or Stage"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F0570}",
+      keywords: "snap layout split half quadrant stage tile window",
+      command: "omarchy-shell shell toggle pro.snap"
+    },
+    {
       id: "cmd:preset-hybrid",
       title: tr("pl.cmdPresetHybridTitle", "Preset: Hybrid"),
       subtitle: tr("pl.cmdPresetHybridSub", "Top floating glassy bar with auto-hide dock"),

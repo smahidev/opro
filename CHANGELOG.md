@@ -2,6 +2,13 @@
 
 All notable changes to **omarchy-pro** are documented in this file.
 
+## [1.3.0] - 2026-12-26
+
+### Added
+- **Living Glass Dock (`pro.dock`)**: Custom frosted-glass dock service replacing stock `omarchy.dock` with parabolic hover magnification (`1.0×` -> `1.36×`), live hover window thumbnail popovers (`ScreencopyView` with crisp app-icon fallback), running indicators, multi-window count badges, right-click Pin/Focus/New Window/Quit actions, and a lazy Downloads & Screenshots recent-files stack.
+- **Frosted Snap Layouts HUD (`pro.snap`, `Super + Z`)**: Visual 3×2 Snap Layouts overlay (`50/50 Split`, `70/30 Focus`, `Three Columns`, `Quadrant Grid`, `Centered Stage`, `Maximize & Restore Tile`) with live work-area bar clearance calculation, one-click or keyboard (`1–6`, arrows, `Enter`) snapping via atomic Hyprland dispatch, and blur/scrim integration.
+- **Preset, Launcher, CLI & Settings Wiring**: Disabled stock `omarchy.dock` and enabled `pro.dock` + `pro.snap` across `Hybrid`, `macOS`, and `Windows 11` presets, bound `Super + Z` in Hyprland, added `Snap Layouts HUD` to `pro.launcher`, bumped `prosettings` to `1.3.0`, and extended `omarchy-pro doctor` (18 checks), uninstaller, and CI.
+
 ## [1.2.0] - 2026-12-26
 
 ### Added

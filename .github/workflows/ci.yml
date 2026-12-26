@@ -38,7 +38,7 @@ jobs:
           print(f"Verified {len(plugins)} plugin manifests.")
           PY
 
-      - name: Unit test LauncherModel, SwitcherModel, OverviewModel & DrawerModel
+      - name: Unit test LauncherModel, SwitcherModel, OverviewModel, DrawerModel, DockModel & SnapModel
         run: |
           node -e '
             const assert = require("assert");
@@ -89,6 +89,49 @@ jobs:
             const notifs = D.parseNotificationList(JSON.stringify([{ key: "k1", app: "Build", summary: "Done", bodyLine: "Passed", ts: 2000 }]), JSON.stringify([{ key: "k1", summary: "Dup", ts: 1000 }, { key: "k2", app: "Mail", summary: "Hi", ts: 3000 }]), 5000);
             assert.strictEqual(notifs.length, 2);
             assert.strictEqual(notifs[0].key, "k2");
+
+            const DK = require("./plugins/pro.dock/DockModel.js");
+            assert.strictEqual(DK.normalizePosition("BOTTOM"), "bottom");
+            assert.strictEqual(DK.normalizePosition("bogus"), "bottom");
+            assert.strictEqual(DK.normalizeVisibility("autohide"), "autohide");
+            assert.strictEqual(DK.normalizeVisibility("invalid"), "first-app");
+            assert.strictEqual(DK.normalizeBackground("clear"), "clear");
+            assert.strictEqual(DK.parabolicScale(0, 1.36, 2.2), 1.36);
+            assert.ok(DK.parabolicScale(1, 1.36, 2.2) > 1.25 && DK.parabolicScale(1, 1.36, 2.2) < 1.36);
+            assert.strictEqual(DK.parabolicScale(3, 1.36, 2.2), 1.0);
+            const dItems = DK.buildDockItems(
+              ["omarchy-terminal", "omarchy-browser"],
+              [{ id: "omarchy-terminal", name: "Terminal", iconSource: "", hasEntry: true }],
+              [{ address: "0xabc", appId: "ghostty", title: "zsh", active: true }]
+            );
+            assert.strictEqual(dItems[0].key, "omarchy-terminal");
+            assert.strictEqual(dItems[0].running, true);
+            assert.strictEqual(dItems[0].pinned, true);
+            assert.strictEqual(dItems[1].running, false);
+            const recents = DK.parseRecentFiles("1766781540.0\t/home/u/Downloads/shot.png\n1766781000.0\t/home/u/Downloads/archive.tar.gz\n", 1766781600000);
+            assert.strictEqual(recents.length, 2);
+            assert.strictEqual(recents[0].kind, "image");
+            assert.strictEqual(recents[0].ageKey, "pd.minutesAgo");
+            assert.strictEqual(recents[1].kind, "archive");
+
+            const SN = require("./plugins/pro.snap/SnapModel.js");
+            const lays = SN.getLayouts();
+            assert.strictEqual(lays.length, 6);
+            const flat = SN.flattenZones(lays);
+            assert.ok(flat.length >= 14);
+            assert.strictEqual(SN.findFlatIndexForDigit(flat, "4", 0), 7);
+            assert.strictEqual(SN.findFlatIndexForDigit(flat, "4", 7), 8);
+            const rect = SN.computePixelRect(lays[0].zones[0], 0, 0, 1920, 1080, 14, "top", 46);
+            assert.strictEqual(rect.x, 14);
+            assert.strictEqual(rect.y, 60);
+            assert.strictEqual(rect.w, 941);
+            assert.strictEqual(rect.h, 1006);
+            const lua = SN.buildLuaBatch("0x1a2b", lays[0].zones[0], rect);
+            assert.ok(lua.includes("window = \"address:0x1a2b\""));
+            assert.ok(lua.includes("action = \"on\""));
+            const luaRestore = SN.buildLuaBatch("0x1a2b", lays[5].zones[1], null);
+            assert.ok(luaRestore.includes("action = \"off\""));
+            assert.strictEqual(SN.sanitizeAddress("bad-addr"), "");
             console.log("All plugin JS model tests passed.");
           '
 
