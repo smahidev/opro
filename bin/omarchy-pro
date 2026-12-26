@@ -120,6 +120,7 @@ cmd_update() {
     case "$1" in
       --no-build) no_build=true; shift ;;
       --no-pull) no_pull=true; shift ;;
+      --yes|-y) shift ;;
       --repo) repo_override="${2:?--repo needs a directory}"; shift 2 ;;
       *) echo "omarchy-pro update: unknown option '$1'" >&2; exit 1 ;;
     esac
