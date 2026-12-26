@@ -37,6 +37,8 @@
   "pl.cmdDrawerSub": "Open notification history, vitals, and quick scratchpad",
   "pl.cmdSnapTitle": "Snap Layouts HUD",
   "pl.cmdSnapSub": "Snap the active window into Split, 70/30, Columns, Quadrants, or Stage",
+  "pl.cmdPowerTitle": "Power & Session HUD",
+  "pl.cmdPowerSub": "Lock, Suspend, Log Out, Restart, or Shut Down cleanly",
   "pl.cmdPresetHybridTitle": "Preset: Hybrid",
   "pl.cmdPresetHybridSub": "Top floating glassy bar with auto-hide dock",
   "pl.cmdPresetMacosTitle": "Preset: macOS",

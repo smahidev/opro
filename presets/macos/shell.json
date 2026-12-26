@@ -46,15 +46,18 @@
   },
   "disabledPlugins": [
     "omarchy.osd",
-    "omarchy.dock"
+    "omarchy.dock",
+    "omarchy.lock"
   ],
   "plugins": [
     { "id": "pro.osd" },
     { "id": "pro.dock" },
+    { "id": "pro.lock" },
     { "id": "pro.launcher" },
     { "id": "pro.switcher" },
     { "id": "pro.overview" },
     { "id": "pro.drawer" },
-    { "id": "pro.snap" }
+    { "id": "pro.snap" },
+    { "id": "pro.power" }
   ]
 }

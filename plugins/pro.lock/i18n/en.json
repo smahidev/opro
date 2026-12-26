@@ -1,0 +1,9 @@
+{
+  "lk.enterPassword": "Enter Password",
+  "lk.checking": "Unlocking...",
+  "lk.unlockHint": "Press Enter to unlock",
+  "lk.fingerprintHint": "Touch sensor or enter password",
+  "lk.fingerprintUnavailable": "Fingerprint reader unavailable — use password",
+  "lk.lockedBadge": "Locked",
+  "lk.charging": "Charging"
+}

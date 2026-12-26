@@ -38,7 +38,7 @@ jobs:
           print(f"Verified {len(plugins)} plugin manifests.")
           PY
 
-      - name: Unit test LauncherModel, SwitcherModel, OverviewModel, DrawerModel, DockModel & SnapModel
+      - name: Unit test LauncherModel, SwitcherModel, OverviewModel, DrawerModel, DockModel, SnapModel, LockModel & PowerModel
         run: |
           node -e '
             const assert = require("assert");
@@ -132,6 +132,25 @@ jobs:
             const luaRestore = SN.buildLuaBatch("0x1a2b", lays[5].zones[1], null);
             assert.ok(luaRestore.includes("action = \"off\""));
             assert.strictEqual(SN.sanitizeAddress("bad-addr"), "");
+
+            const LK = require("./plugins/pro.lock/LockModel.js");
+            assert.strictEqual(LK.formatUserName("john_doe"), "John Doe");
+            assert.strictEqual(LK.initialsFor("john_doe"), "JD");
+            assert.strictEqual(LK.initialsFor("sa"), "SA");
+            assert.strictEqual(LK.batteryGlyph(98, false, true), "\u{F0079}");
+            assert.strictEqual(LK.batteryGlyph(45, true, false), "\u{F0084}");
+            assert.strictEqual(LK.mediaSummary("Track\nName", "Artist"), "Track Name — Artist");
+
+            const PW = require("./plugins/pro.power/PowerModel.js");
+            const pActs = PW.getActions();
+            assert.strictEqual(pActs.length, 5);
+            assert.strictEqual(PW.actionByKey("l").id, "lock");
+            assert.strictEqual(PW.actionByKey("P").confirm, true);
+            assert.strictEqual(PW.actionByKey("z"), null);
+            assert.strictEqual(PW.stepIndex(0, 5, -1), 4);
+            assert.strictEqual(PW.formatUptime(93780), "1d 2h");
+            assert.strictEqual(PW.formatUptime(3725), "1h 2m");
+            assert.strictEqual(PW.parseUptimeText("5432.19 10200.0"), 5432);
             console.log("All plugin JS model tests passed.");
           '
 

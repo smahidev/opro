@@ -2,6 +2,13 @@
 
 All notable changes to **omarchy-pro** are documented in this file.
 
+## [1.4.0] - 2026-12-26
+
+### Added
+- **Frosted Glass Lock Screen (`pro.lock`, replaces `omarchy.lock`)**: Styled lock view over full stock PAM password + fingerprint `WlSessionLock` and suspend/lid recovery (`Service.qml`), adding a blurred wallpaper legibility scrim, top-right battery and user status chips, upper-center hero clock and date typography, circular user monogram card with auto-shrinking password dots, shake feedback, inline submit button, and interactive floating MPRIS Now-Playing media pill.
+- **Power & Session HUD (`pro.power`, `Super + Esc`)**: Centered frosted 5-action overlay (`Lock`, `Suspend`, `Log Out`, `Restart`, `Shut Down`) with live system uptime and battery chips, single-key shortcuts (`L / S / O / R / P`), arrow navigation, and a cancelable 5-second countdown confirmation banner for destructive session actions.
+- **Presets, Control Center, Launcher, CLI & Settings Wiring**: Disabled `omarchy.lock` and enabled `pro.lock` + `pro.power` across `Hybrid`, `macOS`, and `Windows 11`, routed Control Center's Power action and `Super + Esc` to `pro.power`, added `Power & Session HUD` in `pro.launcher`, bumped `prosettings` to `1.4.0`, and extended `omarchy-pro doctor` (20 checks), uninstaller, and CI.
+
 ## [1.3.0] - 2026-12-26
 
 ### Added

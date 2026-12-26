@@ -1361,6 +1361,7 @@ ApplicationWindow {
                                         { keys: "Super + Tab", action: qsTr("Mission Control / Workspace Overview") },
                                         { keys: "Super + N", action: qsTr("Open Notifications & Widgets Drawer") },
                                         { keys: "Super + Z", action: qsTr("Open Snap Layouts HUD") },
+                                        { keys: "Super + Esc", action: qsTr("Open Power & Session HUD") },
                                         { keys: "Super + I / Super + ,", action: qsTr("Open Pro Settings") },
                                         { keys: "Super + E", action: qsTr("Open File Manager") },
                                         { keys: "Super + L", action: qsTr("Lock Screen") },

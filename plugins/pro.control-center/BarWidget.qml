@@ -1060,7 +1060,7 @@ BarWidget {
             { icon: "\ue615", label: strings.t("cc.settings"), cmd: "prosettings", panel: "" },
             { icon: "\u{F0100}", label: strings.t("cc.screenshot"), cmd: "omarchy capture screenshot", panel: "" },
             { icon: "\uf023", label: strings.t("cc.lock"), cmd: "omarchy-system-lock", panel: "" },
-            { icon: "\u{F0425}", label: strings.t("cc.power"), cmd: "", panel: "omarchy.power" }
+            { icon: "\u{F0425}", label: strings.t("cc.power"), cmd: "", panel: "pro.power" }
           ]
 
           delegate: Rectangle {

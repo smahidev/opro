@@ -1,0 +1,22 @@
+{
+  "pw.title": "Power & Session",
+  "pw.uptime": "Up %1",
+  "pw.battery": "%1%",
+  "pw.lock": "Lock",
+  "pw.lockSub": "Secure session",
+  "pw.suspend": "Suspend",
+  "pw.suspendSub": "Sleep to RAM",
+  "pw.logout": "Log Out",
+  "pw.logoutSub": "End desktop",
+  "pw.restart": "Restart",
+  "pw.restartSub": "Reboot system",
+  "pw.shutdown": "Shut Down",
+  "pw.shutdownSub": "Power off",
+  "pw.confirmBanner": "%1 automatically in %2s…",
+  "pw.confirmNow": "Run Now",
+  "pw.cancel": "Cancel",
+  "pw.hintKeys": "L/S/O/R/P Quick Action",
+  "pw.hintNav": "Arrows Navigate",
+  "pw.hintEnter": "Enter Confirm",
+  "pw.hintEsc": "Esc Cancel"
+}

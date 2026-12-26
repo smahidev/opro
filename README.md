@@ -8,9 +8,11 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
 
 - **3 Switchable Desktop Presets** (`Hybrid`, `macOS`, `Windows 11`) with fluid bezier motion curves, workspace sliding, and frosted glass blur layer rules
 - **4 Curated Themes** (both **Frosted Glass** and **Minimal Pro** in Dark and Light modes) plus a global `themed/shell.toml.tpl` that upgrades typography, spacing, and hairline borders across stock themes too
-- **14 Validated Quickshell Plugins**:
+- **16 Validated Quickshell Plugins**:
   - `pro.bar` — Floating glassy status bar / taskbar with inner top-edge glass sheen and smooth transitions
   - `pro.dock` — Living Glass Dock with parabolic hover magnification (`1.0×` -> `1.36×`), live hover window thumbnail popovers, and a Downloads & Captures recent-files stack
+  - `pro.lock` — Frosted glass lock screen replacing stock `omarchy.lock` with hero clock, user monogram card, battery/media pills, and full PAM + fingerprint unlock
+  - `pro.power` — Centered frosted Power & Session HUD (`Super + Esc`) with quick shortcuts (`L / S / O / R / P`) and 5-second destructive countdown confirmation
   - `pro.switcher` — Live visual `Alt + Tab` frosted-glass carousel with real-time Wayland `ScreencopyView` thumbnails and MRU ordering
   - `pro.overview` — Mission Control full-screen workspace & window overview (`Super + Tab`) with live filtering, workspace pills, and cross-desktop window movement
   - `pro.drawer` — Slide-out right-edge frosted Notification Center & Glass Widgets drawer (`Super + N`) with System Vitals sparkline, persistent Quick Scratchpad, Reminders, and live notifications
@@ -95,6 +97,7 @@ omarchy-pro uninstall --restore-backup   # Cleanly uninstall & restore previous 
 | `Super + Tab` | Mission Control / Workspace Overview |
 | `Super + N` | Open Notifications & Widgets Drawer |
 | `Super + Z` | Open Snap Layouts HUD |
+| `Super + Esc` | Open Power & Session HUD |
 | `Alt + Tab` | Live Visual Window Switcher Carousel |
 | `Super + I` / `Super + ,` | Open Pro Settings |
 | `Super + E` | Open File Manager |

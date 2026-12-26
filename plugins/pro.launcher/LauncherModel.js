@@ -411,6 +411,16 @@ function builtinCommands(tFn) {
       command: "omarchy-shell shell toggle pro.snap"
     },
     {
+      id: "cmd:power",
+      title: tr("pl.cmdPowerTitle", "Power & Session HUD"),
+      subtitle: tr("pl.cmdPowerSub", "Lock, Suspend, Log Out, Restart, or Shut Down cleanly"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F0425}",
+      keywords: "power lock suspend sleep restart reboot shutdown logout session",
+      command: "omarchy-shell shell toggle pro.power"
+    },
+    {
       id: "cmd:preset-hybrid",
       title: tr("pl.cmdPresetHybridTitle", "Preset: Hybrid"),
       subtitle: tr("pl.cmdPresetHybridSub", "Top floating glassy bar with auto-hide dock"),
