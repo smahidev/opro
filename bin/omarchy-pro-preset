@@ -98,8 +98,9 @@ cmd_apply() {
   if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
     hyprctl reload >/dev/null 2>&1 || true
   fi
-  if command -v omarchy-shell >/dev/null 2>&1 && pgrep -x quickshell >/dev/null 2>&1; then
-    omarchy-shell shell reloadPlugins >/dev/null 2>&1 || true
+  if command -v omarchy-shell >/dev/null 2>&1; then
+    omarchy-shell -q shell rescanPlugins || true
+    omarchy-shell -q shell reloadPlugins || true
   fi
 
   echo "Applied omarchy-pro preset: $preset"

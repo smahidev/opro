@@ -45,9 +45,8 @@ Item {
   readonly property int outerMargin: floatingStyle && !barHidden ? Style.space(6) : 0
   readonly property int pillRadius: floatingStyle ? Math.max(Style.space(10), Style.cornerRadius) : 0
 
-  readonly property var layoutConfig: BarModel.isPlainObject(barConfig && barConfig.layout)
-    ? barConfig.layout
-    : ({ left: [], centerBegin: [], center: [], centerEnd: [], right: [] })
+  readonly property var layoutConfig: BarModel.normalizeLayout(barConfig ? barConfig.layout : null)
+  property var screenBarSizes: ({})
 
   property string fontFamily: Style.font.family
   property color themeForeground: Commons.Color.bar.text
@@ -70,6 +69,10 @@ Item {
 
   function barSizeFor(screenName) {
     return root.barSize + root.outerMargin
+  }
+
+  function drawn() {
+    return panels.instances.length > 0 && widgetRegistryInstances.length > 0
   }
 
   function registerClickTarget(target) {
@@ -217,14 +220,19 @@ Item {
     }
     readonly property var activeItem: loader.item
 
-    visible: !!activeItem && activeItem.visible
-    implicitWidth: activeItem && activeItem.visible ? (root.vertical ? root.barSize : activeItem.implicitWidth) : 0
-    implicitHeight: activeItem && activeItem.visible ? (root.vertical ? activeItem.implicitHeight : root.barSize) : 0
+    // Never bind slot.visible to activeItem.visible — in Qt Quick a child's
+    // .visible inherits its parent's, creating a permanently-hidden cycle.
+    implicitWidth: activeItem ? (root.vertical ? root.barSize : activeItem.implicitWidth) : 0
+    implicitHeight: activeItem ? (root.vertical ? activeItem.implicitHeight : root.barSize) : 0
+    width: implicitWidth
+    height: implicitHeight
 
     Loader {
       id: loader
       active: slot.widgetComponent !== null
       sourceComponent: slot.widgetComponent
+      width: slot.width
+      height: slot.height
       anchors.centerIn: parent
       onLoaded: {
         slot.inject()
@@ -261,7 +269,7 @@ Item {
     property bool usePillBg: false
     property real spacingPx: Style.space(4)
 
-    readonly property bool hasEntries: Array.isArray(entries) && entries.length > 0
+    readonly property bool hasEntries: !!entries && entries.length > 0
     visible: hasEntries
 
     sourceComponent: root.vertical ? verticalSection : horizontalSection
@@ -302,12 +310,14 @@ Item {
   }
 
   Variants {
+    id: panels
     model: Quickshell.screens
 
-    delegate: PanelWindow {
-      id: barWindow
-      required property var modelData
-      screen: modelData
+    delegate: Component {
+      PanelWindow {
+        id: barWindow
+        required property var modelData
+        screen: modelData
       visible: !root.sessionLocked
 
       anchors {
@@ -352,111 +362,120 @@ Item {
           border.width: root.transparent ? 0 : 1
           border.color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.glassy ? 0.18 : 0.10)
 
-          // Horizontal bar layout
-          Item {
+          // Mount only the active orientation so widgets (and IPC handlers) never double-instantiate.
+          Loader {
             anchors.fill: parent
-            anchors.leftMargin: Style.space(8)
-            anchors.rightMargin: Style.space(8)
-            visible: !root.vertical
+            sourceComponent: root.vertical ? verticalBarLayout : horizontalBarLayout
+          }
 
-            SectionRow {
-              id: leftRow
-              anchors.left: parent.left
-              anchors.verticalCenter: parent.verticalCenter
-              entries: BarModel.sectionEntries(root.layoutConfig, "left")
-              sectionEdge: "start"
-              spacingPx: Style.space(4)
-            }
-
-            Row {
-              id: centerGroup
-              anchors.centerIn: parent
-              spacing: Style.space(6)
+          Component {
+            id: horizontalBarLayout
+            Item {
+              anchors.fill: parent
+              anchors.leftMargin: Style.space(8)
+              anchors.rightMargin: Style.space(8)
 
               SectionRow {
+                id: leftRow
+                anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                entries: BarModel.sectionEntries(root.layoutConfig, "centerBegin")
-                sectionEdge: "end"
-                spacingPx: Style.space(4)
-              }
-
-              SectionRow {
-                anchors.verticalCenter: parent.verticalCenter
-                entries: BarModel.sectionEntries(root.layoutConfig, "center")
-                sectionEdge: "center"
-                spacingPx: Style.space(4)
-              }
-
-              SectionRow {
-                anchors.verticalCenter: parent.verticalCenter
-                entries: BarModel.sectionEntries(root.layoutConfig, "centerEnd")
+                entries: BarModel.sectionEntries(root.layoutConfig, "left")
                 sectionEdge: "start"
                 spacingPx: Style.space(4)
               }
-            }
 
-            SectionRow {
-              id: rightRow
-              anchors.right: parent.right
-              anchors.verticalCenter: parent.verticalCenter
-              entries: BarModel.sectionEntries(root.layoutConfig, "right")
-              sectionEdge: "end"
-              spacingPx: Style.space(4)
+              Row {
+                id: centerGroup
+                anchors.centerIn: parent
+                spacing: Style.space(6)
+
+                SectionRow {
+                  anchors.verticalCenter: parent.verticalCenter
+                  entries: BarModel.sectionEntries(root.layoutConfig, "centerBegin")
+                  sectionEdge: "end"
+                  spacingPx: Style.space(4)
+                }
+
+                SectionRow {
+                  anchors.verticalCenter: parent.verticalCenter
+                  entries: BarModel.sectionEntries(root.layoutConfig, "center")
+                  sectionEdge: "center"
+                  spacingPx: Style.space(4)
+                }
+
+                SectionRow {
+                  anchors.verticalCenter: parent.verticalCenter
+                  entries: BarModel.sectionEntries(root.layoutConfig, "centerEnd")
+                  sectionEdge: "start"
+                  spacingPx: Style.space(4)
+                }
+              }
+
+              SectionRow {
+                id: rightRow
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                entries: BarModel.sectionEntries(root.layoutConfig, "right")
+                sectionEdge: "end"
+                spacingPx: Style.space(4)
+              }
             }
           }
 
-          // Vertical bar layout (left / right positions)
-          Item {
-            anchors.fill: parent
-            anchors.topMargin: Style.space(8)
-            anchors.bottomMargin: Style.space(8)
-            visible: root.vertical
-
-            SectionRow {
-              anchors.top: parent.top
-              anchors.horizontalCenter: parent.horizontalCenter
-              entries: BarModel.sectionEntries(root.layoutConfig, "left")
-              sectionEdge: "start"
-              spacingPx: Style.space(4)
-            }
-
-            Column {
-              anchors.centerIn: parent
-              spacing: Style.space(6)
+          Component {
+            id: verticalBarLayout
+            Item {
+              anchors.fill: parent
+              anchors.topMargin: Style.space(8)
+              anchors.bottomMargin: Style.space(8)
 
               SectionRow {
+                anchors.top: parent.top
                 anchors.horizontalCenter: parent.horizontalCenter
-                entries: BarModel.sectionEntries(root.layoutConfig, "centerBegin")
-                sectionEdge: "end"
-                spacingPx: Style.space(4)
-              }
-
-              SectionRow {
-                anchors.horizontalCenter: parent.horizontalCenter
-                entries: BarModel.sectionEntries(root.layoutConfig, "center")
-                sectionEdge: "center"
-                spacingPx: Style.space(4)
-              }
-
-              SectionRow {
-                anchors.horizontalCenter: parent.horizontalCenter
-                entries: BarModel.sectionEntries(root.layoutConfig, "centerEnd")
+                entries: BarModel.sectionEntries(root.layoutConfig, "left")
                 sectionEdge: "start"
                 spacingPx: Style.space(4)
               }
-            }
 
-            SectionRow {
-              anchors.bottom: parent.bottom
-              anchors.horizontalCenter: parent.horizontalCenter
-              entries: BarModel.sectionEntries(root.layoutConfig, "right")
-              sectionEdge: "end"
-              spacingPx: Style.space(4)
+              Column {
+                anchors.centerIn: parent
+                spacing: Style.space(6)
+
+                SectionRow {
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  entries: BarModel.sectionEntries(root.layoutConfig, "centerBegin")
+                  sectionEdge: "end"
+                  spacingPx: Style.space(4)
+                }
+
+                SectionRow {
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  entries: BarModel.sectionEntries(root.layoutConfig, "center")
+                  sectionEdge: "center"
+                  spacingPx: Style.space(4)
+                }
+
+                SectionRow {
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  entries: BarModel.sectionEntries(root.layoutConfig, "centerEnd")
+                  sectionEdge: "start"
+                  spacingPx: Style.space(4)
+                }
+              }
+
+              SectionRow {
+                anchors.bottom: parent.bottom
+                anchors.horizontalCenter: parent.horizontalCenter
+                entries: BarModel.sectionEntries(root.layoutConfig, "right")
+                sectionEdge: "end"
+                spacingPx: Style.space(4)
+              }
             }
           }
         }
       }
     }
+  }
   }
 
   // Shared hover tooltip popup.
