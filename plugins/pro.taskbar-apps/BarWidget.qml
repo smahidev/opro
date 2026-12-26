@@ -117,10 +117,10 @@ BarWidget {
   function openLauncher() {
     if (!root.bar) return
     if (root.bar.shell && typeof root.bar.shell.toggle === "function"
-        && root.bar.shell.toggle("omarchy.menu", JSON.stringify({ menu: "apps" }))) {
+        && root.bar.shell.toggle("pro.launcher", "{}")) {
       return
     }
-    root.bar.run("omarchy-shell shell toggle omarchy.menu '{\"menu\":\"apps\"}'")
+    root.bar.run("omarchy-shell shell toggle pro.launcher")
   }
 
   function launchCmd(cmd) {

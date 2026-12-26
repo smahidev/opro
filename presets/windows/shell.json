@@ -45,6 +45,7 @@
     "omarchy.osd"
   ],
   "plugins": [
-    { "id": "pro.osd" }
+    { "id": "pro.osd" },
+    { "id": "pro.launcher" }
   ]
 }

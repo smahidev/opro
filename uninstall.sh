@@ -31,7 +31,7 @@ if [[ "$ASSUME_YES" != true ]]; then
 fi
 
 # 1. Remove pro.* plugins.
-for id in pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd; do
+for id in pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd pro.launcher; do
   rm -rf "$CONFIG_DIR/plugins/$id"
 done
 
@@ -46,7 +46,7 @@ if [[ -f "$CONFIG_DIR/themed/shell.toml.tpl" ]] && grep -q "Omarchy Pro global s
 fi
 
 # 4. Remove preset state, CLI tools, and shared data.
-rm -f "$CONFIG_DIR/pro-preset"
+rm -f "$CONFIG_DIR/pro-preset" "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/pro-launcher-recents.json"
 rm -f "$LOCAL_BIN/omarchy-pro-preset" "$LOCAL_BIN/omarchy-pro"
 rm -rf "$LOCAL_SHARE"
 

@@ -8,8 +8,9 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
 
 - **3 Switchable Desktop Presets** (`Hybrid`, `macOS`, `Windows 11`) with fluid bezier motion curves, workspace sliding, and frosted glass blur layer rules
 - **4 Curated Themes** (both **Frosted Glass** and **Minimal Pro** in Dark and Light modes) plus a global `themed/shell.toml.tpl` that upgrades typography, spacing, and hairline borders across stock themes too
-- **8 Validated Quickshell Plugins**:
+- **9 Validated Quickshell Plugins**:
   - `pro.bar` — Floating glassy status bar / taskbar with inner top-edge glass sheen and smooth transitions
+  - `pro.launcher` — Spotlight/Raycast-inspired frosted-glass overlay (`Super + Space`) with fuzzy app search, recents frecency, open window switcher (`w `), safe inline calculator (`=`), quick command palette (`>`), and web search fallback (`? `)
   - `pro.osd` — Frosted-glass pill overlay replacing stock `omarchy.osd` for volume, brightness, mic, and media feedback (auto-positions top-center on Windows 11 bottom taskbar)
   - `pro.clock` — Preset-aware clock trigger with frosted-glass Calendar popup, quick reminders (`+15m`, `+30m`, `+1h`), `12h/24h` toggle, and Do Not Disturb pill
   - `pro.taskbar-apps` — Windows 11 Search + Pinned/Live Open Windows with real desktop app icons and right-click context menu (Focus / Minimize / Maximize / Float / Close), or macOS Spotlight pill
@@ -81,7 +82,8 @@ omarchy-pro uninstall --restore-backup   # Cleanly uninstall & restore previous 
 
 | Shortcut | Action |
 |---|---|
-| `Super + Space` | Open Apps & Launcher |
+| `Super + Space` | Open Pro Launcher (Apps, Windows, Commands, Math) |
+| `Super + Alt + Space` | Open Omarchy System Menu |
 | `Super + I` / `Super + ,` | Open Pro Settings |
 | `Super + E` | Open File Manager |
 | `Super + L` | Lock Screen |

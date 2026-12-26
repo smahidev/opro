@@ -77,7 +77,7 @@ cmd_doctor() {
     err "shell.json missing or invalid JSON"
   fi
 
-  for id in pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd; do
+  for id in pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd pro.launcher; do
     if [[ -d "$CONFIG_DIR/plugins/$id" ]]; then
       if command -v omarchy >/dev/null 2>&1 && omarchy plugin validate "$CONFIG_DIR/plugins/$id" >/dev/null 2>&1; then
         pass "plugin $id"

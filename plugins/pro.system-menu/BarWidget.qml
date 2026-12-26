@@ -39,10 +39,10 @@ BarWidget {
   function openSearch() {
     popupOpen = false
     if (root.bar && root.bar.shell && typeof root.bar.shell.toggle === "function"
-        && root.bar.shell.toggle("omarchy.menu", JSON.stringify({ menu: "apps" }))) {
+        && root.bar.shell.toggle("pro.launcher", "{}")) {
       return
     }
-    if (root.bar) root.bar.run("omarchy-shell shell toggle omarchy.menu '{\"menu\":\"apps\"}'")
+    if (root.bar) root.bar.run("omarchy-shell shell toggle pro.launcher")
   }
 
   implicitWidth: root.isWindows ? winStartBtn.implicitWidth : trigger.implicitWidth

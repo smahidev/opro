@@ -69,12 +69,14 @@ hl.animation({ leaf = "workspaces", enabled = true, speed = 2.8, bezier = "proSm
 
 -- Frosted glass blur behind Omarchy shell surfaces
 hl.layer_rule({
-  match = { namespace = "^(omarchy-bar|omarchy-dock|omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-polkit|omarchy-reminders|omarchy-clipboard|omarchy-emojis|omarchy-image-selector|omarchy-keyboard-panel|omarchy-network-qr)$" },
+  match = { namespace = "^(omarchy-bar|omarchy-dock|omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-launcher|omarchy-polkit|omarchy-reminders|omarchy-clipboard|omarchy-emojis|omarchy-image-selector|omarchy-keyboard-panel|omarchy-network-qr)$" },
   blur = true,
   ignore_alpha = 0.25,
 })
 
 -- Windows 11-inspired shortcuts
+o.rebind("SUPER + SPACE", "Pro Launcher", "omarchy-shell shell toggle pro.launcher")
+o.bind("SUPER + ALT + SPACE", "Omarchy menu", { menu = "root" })
 o.bind("SUPER + I", "Pro Settings", { launch = "prosettings", focus = "^prosettings$" })
 o.rebind("SUPER + E", "File Explorer", { omarchy = "files" })
 o.rebind("SUPER + L", "Lock screen", "omarchy-system-lock")
