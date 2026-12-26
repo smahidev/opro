@@ -9,6 +9,10 @@ BarWidget {
   id: root
   moduleName: "pro.system-menu"
 
+  readonly property string styleMode: root.bar && root.bar.presetStyle ? root.bar.presetStyle : "hybrid"
+  readonly property bool isWindows: styleMode === "windows"
+  readonly property bool isMacos: styleMode === "macos"
+
   property bool popupOpen: false
   property string activePreset: "hybrid"
 
@@ -32,8 +36,17 @@ BarWidget {
     if (root.bar) root.bar.run(command)
   }
 
-  implicitWidth: trigger.implicitWidth
-  implicitHeight: trigger.implicitHeight
+  function openSearch() {
+    popupOpen = false
+    if (root.bar && root.bar.shell && typeof root.bar.shell.toggle === "function"
+        && root.bar.shell.toggle("omarchy.menu", JSON.stringify({ menu: "apps" }))) {
+      return
+    }
+    if (root.bar) root.bar.run("omarchy-shell shell toggle omarchy.menu '{\"menu\":\"apps\"}'")
+  }
+
+  implicitWidth: root.isWindows ? winStartBtn.implicitWidth : trigger.implicitWidth
+  implicitHeight: root.isWindows ? winStartBtn.implicitHeight : trigger.implicitHeight
 
   Translations {
     id: strings
@@ -161,19 +174,60 @@ BarWidget {
     }
   }
 
+  // Windows 11 crisp 4-square Start button (vector Grid, works in every font)
+  Rectangle {
+    id: winStartBtn
+    visible: root.isWindows
+    anchors.centerIn: parent
+    implicitWidth: Style.space(36)
+    implicitHeight: Style.space(34)
+    radius: Style.space(6)
+    color: root.popupOpen
+      ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.24)
+      : (startMouse.containsMouse ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14) : "transparent")
+    scale: startMouse.pressed ? 0.90 : 1.0
+    Behavior on scale {
+      NumberAnimation { duration: Style.duration(100); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+    }
+
+    Grid {
+      anchors.centerIn: parent
+      columns: 2
+      spacing: 2
+      Repeater {
+        model: 4
+        Rectangle {
+          width: Style.space(7)
+          height: Style.space(7)
+          radius: 1.5
+          color: Commons.Color.accent
+        }
+      }
+    }
+
+    MouseArea {
+      id: startMouse
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(winStartBtn, strings.t("menu.start"))
+      onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(winStartBtn)
+      onClicked: root.popupOpen = !root.popupOpen
+    }
+  }
+
+  // Hybrid & macOS Omarchy emblem trigger
   BarIconButton {
     id: trigger
+    visible: !root.isWindows
     anchors.fill: parent
     bar: root.bar
     text: "\ue900"
     fontFamily: "omarchy"
     tooltipText: strings.t("menu.tooltip")
     onPressed: function(button) {
-      if (button === Qt.RightButton) {
-        root.runAndClose("xdg-terminal-exec")
-      } else {
-        root.popupOpen = !root.popupOpen
-      }
+      if (button === Qt.RightButton) root.runAndClose("xdg-terminal-exec")
+      else root.popupOpen = !root.popupOpen
     }
   }
 
@@ -183,11 +237,208 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(264))
-    contentHeight: popup.fittedContentHeight(contentCol.implicitHeight)
+    contentWidth: popup.fittedContentWidth(root.isWindows ? Style.space(348) : Style.space(264))
+    contentHeight: popup.fittedContentHeight(root.isWindows ? winStartCol.implicitHeight : standardCol.implicitHeight)
 
+    // Windows 11 Start Menu layout
     Column {
-      id: contentCol
+      id: winStartCol
+      visible: root.isWindows
+      width: parent.width
+      spacing: Style.space(12)
+
+      // Search box button
+      Rectangle {
+        width: parent.width
+        height: Style.space(34)
+        radius: height / 2
+        color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08)
+        border.width: 1
+        border.color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14)
+
+        Row {
+          anchors.verticalCenter: parent.verticalCenter
+          anchors.left: parent.left
+          anchors.leftMargin: Style.space(14)
+          spacing: Style.space(8)
+          Text {
+            textFormat: Text.PlainText
+            text: "\u{F0349}"
+            color: Commons.Color.accent
+            font.family: Style.font.family
+            font.pixelSize: Style.font.bodySmall
+          }
+          Text {
+            textFormat: Text.PlainText
+            text: strings.t("menu.searchHint")
+            color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.65)
+            font.family: Style.font.family
+            font.pixelSize: Style.font.bodySmall
+          }
+        }
+
+        MouseArea {
+          anchors.fill: parent
+          cursorShape: Qt.PointingHandCursor
+          onClicked: root.openSearch()
+        }
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        text: strings.t("menu.pinned")
+        color: Commons.Color.popups.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+        font.bold: true
+        leftPadding: Style.space(4)
+      }
+
+      // 4x2 Pinned App Tile Grid
+      Grid {
+        width: parent.width
+        columns: 4
+        spacing: Style.space(8)
+
+        Repeater {
+          model: [
+            { icon: "\u{F024B}", label: strings.t("menu.files"), cmd: "omarchy-launch-files" },
+            { icon: "\u{F059F}", label: strings.t("menu.browser"), cmd: "omarchy-launch-browser" },
+            { icon: "\u{F018D}", label: strings.t("menu.terminal"), cmd: "xdg-terminal-exec" },
+            { icon: "\ue615", label: strings.t("menu.settings"), cmd: "prosettings" },
+            { icon: "\u{F03EB}", label: strings.t("menu.notes"), cmd: "omawrite" },
+            { icon: "\u{F00EC}", label: strings.t("menu.calc"), cmd: "omacalc" },
+            { icon: "\u{F04C5}", label: strings.t("menu.monitor"), cmd: "xdg-terminal-exec -e btop" },
+            { icon: "\u{F003B}", label: strings.t("menu.apps"), cmd: "omarchy-shell omarchy.dock apps" }
+          ]
+
+          delegate: Rectangle {
+            required property var modelData
+            width: Math.floor((winStartCol.width - Style.space(24)) / 4)
+            height: Style.space(62)
+            radius: Style.space(8)
+            color: tileM.containsMouse ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12) : "transparent"
+
+            Column {
+              anchors.centerIn: parent
+              spacing: Style.space(5)
+              Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                textFormat: Text.PlainText
+                text: parent.parent.modelData.icon
+                color: Commons.Color.accent
+                font.family: Style.font.family
+                font.pixelSize: Style.font.heading
+              }
+              Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                textFormat: Text.PlainText
+                text: parent.parent.modelData.label
+                color: Commons.Color.popups.text
+                font.family: Style.font.family
+                font.pixelSize: Style.font.caption
+                elide: Text.ElideRight
+              }
+            }
+
+            MouseArea {
+              id: tileM
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: root.runAndClose(parent.modelData.cmd)
+            }
+          }
+        }
+      }
+
+      // Preset switcher strip
+      Row {
+        width: parent.width
+        spacing: Style.space(4)
+        PresetChip { labelText: strings.t("menu.presetHybrid"); presetId: "hybrid" }
+        PresetChip { labelText: strings.t("menu.presetMacos"); presetId: "macos" }
+        PresetChip { labelText: strings.t("menu.presetWindows"); presetId: "windows" }
+      }
+
+      Rectangle {
+        width: parent.width
+        height: 1
+        color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
+      }
+
+      // Windows 11 Power Footer
+      Item {
+        width: parent.width
+        height: Style.space(32)
+
+        Row {
+          anchors.left: parent.left
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: Style.space(6)
+          Text {
+            textFormat: Text.PlainText
+            text: "\uea74"
+            color: Commons.Color.popups.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+          }
+          Text {
+            textFormat: Text.PlainText
+            text: strings.t("menu.about")
+            color: Commons.Color.popups.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+          MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.runAndClose("omarchy-launch-about")
+          }
+        }
+
+        Row {
+          anchors.right: parent.right
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: Style.space(4)
+          Repeater {
+            model: [
+              { icon: "\uf023", cmd: "omarchy-system-lock", urgent: false },
+              { icon: "\u{F04B2}", cmd: "systemctl suspend", urgent: false },
+              { icon: "\u{F0709}", cmd: "omarchy-system reboot", urgent: false },
+              { icon: "\u{F0425}", cmd: "omarchy-system shutdown", urgent: true }
+            ]
+            delegate: Rectangle {
+              required property var modelData
+              width: Style.space(28)
+              height: Style.space(28)
+              radius: Style.space(6)
+              color: pM.containsMouse ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14) : "transparent"
+              Text {
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: parent.modelData.icon
+                color: parent.modelData.urgent ? Commons.Color.urgent : Commons.Color.popups.text
+                font.family: Style.font.family
+                font.pixelSize: Style.font.bodySmall
+              }
+              MouseArea {
+                id: pM
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.runAndClose(parent.modelData.cmd)
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Hybrid & macOS Apple-style vertical menu
+    Column {
+      id: standardCol
+      visible: !root.isWindows
       width: parent.width
       spacing: Style.space(4)
 
@@ -202,31 +453,11 @@ BarWidget {
         bottomPadding: Style.space(2)
       }
 
-      MenuActionRow {
-        iconGlyph: "\uea74"
-        labelText: strings.t("menu.about")
-        onTriggered: root.runAndClose("omarchy-launch-about")
-      }
+      MenuActionRow { iconGlyph: "\uea74"; labelText: strings.t("menu.about"); onTriggered: root.runAndClose("omarchy-launch-about") }
+      MenuActionRow { iconGlyph: "\ue615"; labelText: strings.t("menu.settings"); shortcutHint: root.isMacos ? "Super+," : "Super+I"; onTriggered: root.runAndClose("prosettings") }
+      MenuActionRow { iconGlyph: "\u{F003B}"; labelText: strings.t("menu.apps"); shortcutHint: "Super+Space"; onTriggered: root.runAndClose("omarchy-shell omarchy.dock apps") }
 
-      MenuActionRow {
-        iconGlyph: "\ue615"
-        labelText: strings.t("menu.settings")
-        shortcutHint: "Super+I"
-        onTriggered: root.runAndClose("prosettings")
-      }
-
-      MenuActionRow {
-        iconGlyph: "\u{F003B}"
-        labelText: strings.t("menu.apps")
-        shortcutHint: "Super+Space"
-        onTriggered: root.runAndClose("omarchy-shell omarchy.dock apps")
-      }
-
-      Rectangle {
-        width: parent.width
-        height: 1
-        color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
-      }
+      Rectangle { width: parent.width; height: 1; color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12) }
 
       Text {
         textFormat: Text.PlainText
@@ -243,19 +474,9 @@ BarWidget {
       Row {
         width: parent.width
         spacing: Style.space(4)
-
-        PresetChip {
-          labelText: strings.t("menu.presetHybrid")
-          presetId: "hybrid"
-        }
-        PresetChip {
-          labelText: strings.t("menu.presetMacos")
-          presetId: "macos"
-        }
-        PresetChip {
-          labelText: strings.t("menu.presetWindows")
-          presetId: "windows"
-        }
+        PresetChip { labelText: strings.t("menu.presetHybrid"); presetId: "hybrid" }
+        PresetChip { labelText: strings.t("menu.presetMacos"); presetId: "macos" }
+        PresetChip { labelText: strings.t("menu.presetWindows"); presetId: "windows" }
       }
 
       Text {
@@ -273,7 +494,6 @@ BarWidget {
       Row {
         width: parent.width
         spacing: Style.space(4)
-
         Repeater {
           model: [
             { label: strings.t("menu.dark"), theme: "pro-glass-dark" },
@@ -281,7 +501,7 @@ BarWidget {
           ]
           delegate: Rectangle {
             required property var modelData
-            width: Math.floor((contentCol.width - Style.space(4)) / 2)
+            width: Math.floor((standardCol.width - Style.space(4)) / 2)
             height: Style.space(28)
             radius: Math.max(Style.space(6), Math.min(Style.cornerRadius, Style.space(8)))
             color: apMouse.containsMouse
@@ -289,63 +509,18 @@ BarWidget {
               : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.06)
             border.width: 1
             border.color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
-            scale: apMouse.pressed ? 0.96 : 1.0
-            Behavior on scale {
-              NumberAnimation { duration: Style.duration(110); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
-            }
-
-            Text {
-              anchors.centerIn: parent
-              textFormat: Text.PlainText
-              text: parent.modelData.label
-              color: Commons.Color.popups.text
-              font.family: Style.font.family
-              font.pixelSize: Style.font.caption
-              font.bold: true
-            }
-
-            MouseArea {
-              id: apMouse
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onClicked: root.runAndClose("omarchy theme set " + Util.shellQuote(parent.modelData.theme))
-            }
+            Text { anchors.centerIn: parent; textFormat: Text.PlainText; text: parent.modelData.label; color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.caption; font.bold: true }
+            MouseArea { id: apMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.runAndClose("omarchy theme set " + Util.shellQuote(parent.modelData.theme)) }
           }
         }
       }
 
-      Rectangle {
-        width: parent.width
-        height: 1
-        color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
-      }
+      Rectangle { width: parent.width; height: 1; color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12) }
 
-      MenuActionRow {
-        iconGlyph: "\uf023"
-        labelText: strings.t("menu.lock")
-        shortcutHint: "Super+L"
-        onTriggered: root.runAndClose("omarchy-system-lock")
-      }
-
-      MenuActionRow {
-        iconGlyph: "\u{F04B2}"
-        labelText: strings.t("menu.sleep")
-        onTriggered: root.runAndClose("systemctl suspend")
-      }
-
-      MenuActionRow {
-        iconGlyph: "\u{F0709}"
-        labelText: strings.t("menu.restart")
-        onTriggered: root.runAndClose("omarchy-system reboot")
-      }
-
-      MenuActionRow {
-        iconGlyph: "\u{F0425}"
-        labelText: strings.t("menu.shutdown")
-        destructive: true
-        onTriggered: root.runAndClose("omarchy-system shutdown")
-      }
+      MenuActionRow { iconGlyph: "\uf023"; labelText: strings.t("menu.lock"); shortcutHint: "Super+L"; onTriggered: root.runAndClose("omarchy-system-lock") }
+      MenuActionRow { iconGlyph: "\u{F04B2}"; labelText: strings.t("menu.sleep"); onTriggered: root.runAndClose("systemctl suspend") }
+      MenuActionRow { iconGlyph: "\u{F0709}"; labelText: strings.t("menu.restart"); onTriggered: root.runAndClose("omarchy-system reboot") }
+      MenuActionRow { iconGlyph: "\u{F0425}"; labelText: strings.t("menu.shutdown"); destructive: true; onTriggered: root.runAndClose("omarchy-system shutdown") }
     }
   }
 }

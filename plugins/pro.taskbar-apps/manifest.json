@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "pro.taskbar-apps",
+  "name": "Taskbar Apps & Search",
+  "version": "1.0.0",
+  "author": "omarchy-pro",
+  "description": "Preset-aware Search pill, pinned quick-launch apps, and live running windows (Windows 11 taskbar / macOS Spotlight)",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Taskbar Apps & Search",
+    "description": "Windows 11 Search + Pinned/Open Apps, or macOS Spotlight pill",
+    "category": "Windows",
+    "allowMultiple": false,
+    "defaultSection": "center"
+  }
+}

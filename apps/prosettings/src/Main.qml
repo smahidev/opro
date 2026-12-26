@@ -292,9 +292,9 @@ ApplicationWindow {
 
                                     Repeater {
                                         model: [
-                                            { id: "hybrid", title: qsTr("Hybrid"), desc: qsTr("Top glassy bar, auto-hide dock, and both Win/Mac shortcuts.") },
-                                            { id: "macos", title: qsTr("macOS"), desc: qsTr("Top glassy menu bar with an always-visible bottom dock.") },
-                                            { id: "windows", title: qsTr("Windows 11"), desc: qsTr("Unified bottom taskbar with Start menu and bottom-right clock.") }
+                                            { id: "hybrid", title: qsTr("Hybrid"), desc: qsTr("Floating Dynamic Island bar, expanding workspace pills, and auto-hide dock.") },
+                                            { id: "macos", title: qsTr("macOS"), desc: qsTr("Flush 30px top menu bar with traffic-light dots, Spotlight pill, right clock & dock.") },
+                                            { id: "windows", title: qsTr("Windows 11"), desc: qsTr("Centered 44px bottom taskbar with Start menu, Search, open apps & 2-line clock.") }
                                         ]
 
                                         delegate: Rectangle {
@@ -302,7 +302,7 @@ ApplicationWindow {
                                             readonly property bool selected: backend.activePreset === modelData.id
                                             objectName: "presetCard_" + modelData.id
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 148
+                                            Layout.preferredHeight: 164
                                             radius: win.cardRadius
                                             color: selected
                                                 ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.14)
@@ -319,39 +319,94 @@ ApplicationWindow {
 
                                                 Rectangle {
                                                     Layout.fillWidth: true
-                                                    Layout.preferredHeight: 42
+                                                    Layout.preferredHeight: 50
                                                     radius: 6
                                                     color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
 
+                                                    // Hybrid: floating top pill bar + center Dynamic Island + auto-hide dock
                                                     Rectangle {
-                                                        visible: modelData.id !== "windows"
+                                                        visible: modelData.id === "hybrid"
                                                         anchors.top: parent.top
                                                         anchors.left: parent.left
                                                         anchors.right: parent.right
-                                                        anchors.margins: 4
-                                                        height: 6
-                                                        radius: 3
-                                                        color: theme.accent
+                                                        anchors.margins: 5
+                                                        height: 9
+                                                        radius: 4.5
+                                                        color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.22)
+                                                        Rectangle {
+                                                            anchors.centerIn: parent
+                                                            width: 34; height: 5; radius: 2.5
+                                                            color: theme.accent
+                                                        }
                                                     }
                                                     Rectangle {
-                                                        visible: modelData.id !== "windows"
+                                                        visible: modelData.id === "hybrid"
                                                         anchors.bottom: parent.bottom
                                                         anchors.horizontalCenter: parent.horizontalCenter
                                                         anchors.bottomMargin: 4
-                                                        width: modelData.id === "macos" ? 56 : 38
-                                                        height: 7
-                                                        radius: 3.5
+                                                        width: 34; height: 5; radius: 2.5
+                                                        color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.42)
+                                                    }
+
+                                                    // macOS: flush edge-to-edge top bar with red/yellow/green dots + always-on dock
+                                                    Rectangle {
+                                                        visible: modelData.id === "macos"
+                                                        anchors.top: parent.top
+                                                        anchors.left: parent.left
+                                                        anchors.right: parent.right
+                                                        height: 8
+                                                        color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.28)
+                                                        Row {
+                                                            anchors.left: parent.left
+                                                            anchors.leftMargin: 5
+                                                            anchors.verticalCenter: parent.verticalCenter
+                                                            spacing: 2
+                                                            Rectangle { width: 4; height: 4; radius: 2; color: "#ff5f57" }
+                                                            Rectangle { width: 4; height: 4; radius: 2; color: "#febc2e" }
+                                                            Rectangle { width: 4; height: 4; radius: 2; color: "#28c840" }
+                                                        }
+                                                        Rectangle {
+                                                            anchors.right: parent.right
+                                                            anchors.rightMargin: 5
+                                                            anchors.verticalCenter: parent.verticalCenter
+                                                            width: 16; height: 3; radius: 1.5
+                                                            color: theme.foreground
+                                                            opacity: 0.7
+                                                        }
+                                                    }
+                                                    Rectangle {
+                                                        visible: modelData.id === "macos"
+                                                        anchors.bottom: parent.bottom
+                                                        anchors.horizontalCenter: parent.horizontalCenter
+                                                        anchors.bottomMargin: 4
+                                                        width: 62; height: 8; radius: 4
                                                         color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.55)
                                                     }
+
+                                                    // Windows 11: flush tall bottom taskbar with centered Start + app icons + right clock
                                                     Rectangle {
                                                         visible: modelData.id === "windows"
                                                         anchors.bottom: parent.bottom
                                                         anchors.left: parent.left
                                                         anchors.right: parent.right
-                                                        anchors.margins: 4
-                                                        height: 8
-                                                        radius: 3
-                                                        color: theme.accent
+                                                        height: 11
+                                                        color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.28)
+                                                        Row {
+                                                            anchors.centerIn: parent
+                                                            spacing: 3
+                                                            Rectangle { width: 6; height: 6; radius: 1.5; color: theme.accent }
+                                                            Rectangle { width: 16; height: 5; radius: 2.5; color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.45) }
+                                                            Rectangle { width: 5; height: 5; radius: 1.5; color: theme.foreground; opacity: 0.7 }
+                                                            Rectangle { width: 5; height: 5; radius: 1.5; color: theme.foreground; opacity: 0.7 }
+                                                        }
+                                                        Rectangle {
+                                                            anchors.right: parent.right
+                                                            anchors.rightMargin: 5
+                                                            anchors.verticalCenter: parent.verticalCenter
+                                                            width: 14; height: 5; radius: 1.5
+                                                            color: theme.foreground
+                                                            opacity: 0.7
+                                                        }
                                                     }
                                                 }
 

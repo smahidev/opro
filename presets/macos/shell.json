@@ -6,31 +6,29 @@
   },
   "bar": {
     "id": "pro.bar",
+    "style": "macos",
     "position": "top",
     "background": "glassy",
-    "floating": true,
+    "floating": false,
     "layout": {
       "left": [
         { "id": "pro.system-menu" },
         { "id": "pro.window-controls" }
       ],
-      "centerBegin": [
+      "centerBegin": [],
+      "center": [
+        { "id": "pro.taskbar-apps" },
         { "id": "pro.workspace-pills" }
       ],
-      "center": [
+      "centerEnd": [],
+      "right": [
+        { "id": "omarchy.tray" },
+        { "id": "pro.control-center" },
         {
           "id": "omarchy.clock",
           "format": "ddd d MMM  h:mm AP",
           "formatAlt": "dddd, d MMMM yyyy  HH:mm"
         }
-      ],
-      "centerEnd": [
-        { "id": "omarchy.media" },
-        { "id": "omarchy.system-update" }
-      ],
-      "right": [
-        { "id": "omarchy.tray" },
-        { "id": "pro.control-center" }
       ]
     }
   },

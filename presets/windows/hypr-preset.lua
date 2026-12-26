@@ -3,8 +3,8 @@
 
 hl.config({
   general = {
-    gaps_in = 5,
-    gaps_out = 8,
+    gaps_in = 4,
+    gaps_out = 6,
     border_size = 1,
     resize_on_border = true,
     extend_border_grab_area = 10,
@@ -12,13 +12,13 @@ hl.config({
   },
 
   decoration = {
-    rounding = 10,
+    rounding = 8,
     active_opacity = 0.98,
     inactive_opacity = 0.94,
 
     shadow = {
       enabled = true,
-      range = 18,
+      range = 14,
       render_power = 3,
     },
 

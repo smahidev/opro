@@ -9,6 +9,10 @@ BarWidget {
   id: root
   moduleName: "pro.workspace-pills"
 
+  readonly property string styleMode: root.bar && root.bar.presetStyle ? root.bar.presetStyle : "hybrid"
+  readonly property bool isMacos: styleMode === "macos"
+  readonly property bool isWindows: styleMode === "windows"
+
   readonly property var monitor: {
     var win = root.QsWindow ? root.QsWindow.window : null
     var scr = win ? win.screen : null
@@ -47,7 +51,7 @@ BarWidget {
     Hyprland.dispatch("workspace " + String(Math.max(1, Math.min(10, id))))
   }
 
-  implicitWidth: root.vertical ? root.barSize : row.implicitWidth
+  implicitWidth: root.vertical ? root.barSize : (isMacos ? macRow.implicitWidth : (isWindows ? winRow.implicitWidth : hybridRow.implicitWidth))
   implicitHeight: root.vertical ? col.implicitHeight : root.barSize
 
   Translations {
@@ -55,9 +59,126 @@ BarWidget {
     directory: Qt.resolvedUrl("i18n")
   }
 
+  // macOS minimal dot indicators
   Row {
-    id: row
-    visible: !root.vertical
+    id: macRow
+    visible: !root.vertical && root.isMacos
+    anchors.verticalCenter: parent.verticalCenter
+    spacing: Style.space(6)
+
+    Repeater {
+      model: root.workspaceList
+
+      delegate: Rectangle {
+        id: macDot
+        required property int modelData
+        readonly property bool isActive: modelData === root.activeId
+        readonly property bool occupied: root.isOccupied(modelData)
+
+        anchors.verticalCenter: parent.verticalCenter
+        width: isActive ? Style.space(16) : Style.space(6)
+        height: Style.space(6)
+        radius: height / 2
+        color: isActive
+          ? (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
+          : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, occupied ? 0.55 : 0.25)
+
+        Behavior on width {
+          NumberAnimation { duration: Style.duration(140); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+        }
+
+        MouseArea {
+          anchors.fill: parent
+          anchors.margins: -4
+          cursorShape: Qt.PointingHandCursor
+          onClicked: root.focusWorkspace(macDot.modelData)
+        }
+      }
+    }
+  }
+
+  // Windows 11 Task View / Desktop switcher pill
+  Row {
+    id: winRow
+    visible: !root.vertical && root.isWindows
+    anchors.verticalCenter: parent.verticalCenter
+    spacing: Style.space(4)
+
+    Rectangle {
+      id: taskViewBtn
+      anchors.verticalCenter: parent.verticalCenter
+      height: Style.space(32)
+      width: tvInner.implicitWidth + Style.space(16)
+      radius: Style.space(6)
+      color: tvMouse.containsMouse
+        ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
+        : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.06)
+
+      Row {
+        id: tvInner
+        anchors.centerIn: parent
+        spacing: Style.space(6)
+
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: "\u{F056F}"
+          color: Commons.Color.accent
+          font.family: Style.font.family
+          font.pixelSize: Style.font.bodySmall
+        }
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: strings.t("ws.taskView").arg(String(root.activeId))
+          color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+          font.bold: true
+        }
+      }
+
+      MouseArea {
+        id: tvMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.focusWorkspace(root.activeId < 5 ? root.activeId + 1 : 1)
+      }
+    }
+
+    Rectangle {
+      anchors.verticalCenter: parent.verticalCenter
+      width: Style.space(26)
+      height: Style.space(32)
+      radius: Style.space(6)
+      color: winAddMouse.containsMouse
+        ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
+        : "transparent"
+
+      Text {
+        anchors.centerIn: parent
+        textFormat: Text.PlainText
+        text: "+"
+        color: Commons.Color.bar.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+      }
+
+      MouseArea {
+        id: winAddMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.focusWorkspace(root.nextFreeWorkspace())
+      }
+    }
+  }
+
+  // Hybrid signature expanding workspace pills + Tile/Float pill
+  Row {
+    id: hybridRow
+    visible: !root.vertical && !root.isMacos && !root.isWindows
     anchors.verticalCenter: parent.verticalCenter
     spacing: Style.space(4)
 
@@ -117,7 +238,6 @@ BarWidget {
       }
     }
 
-    // Add / jump to next empty workspace
     Rectangle {
       id: addBtn
       anchors.verticalCenter: parent.verticalCenter
@@ -153,7 +273,6 @@ BarWidget {
       }
     }
 
-    // Friendly Tile / Float toggle pill
     Rectangle {
       id: layoutPill
       anchors.verticalCenter: parent.verticalCenter

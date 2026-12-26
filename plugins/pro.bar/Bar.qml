@@ -34,16 +34,20 @@ Item {
 
   readonly property string position: BarModel.normalizePosition(barConfig ? barConfig.position : "top")
   readonly property bool vertical: position === "left" || position === "right"
+  readonly property string presetStyle: BarModel.normalizeStyle(barConfig ? barConfig.style : "hybrid")
+  readonly property bool isMacos: presetStyle === "macos"
+  readonly property bool isWindows: presetStyle === "windows"
+  readonly property bool isHybrid: presetStyle === "hybrid"
   readonly property string backgroundMode: BarModel.normalizeBackground(barConfig ? barConfig.background : "glassy")
   readonly property bool transparent: backgroundMode === "none"
   readonly property bool glassy: backgroundMode === "glassy"
-  readonly property bool floatingStyle: !!(barConfig && barConfig.floating === true) || glassy
+  readonly property bool floatingStyle: isHybrid && !!(barConfig ? (barConfig.floating !== false) : true)
 
   readonly property int barSize: vertical
     ? Math.max(Style.bar.sizeVertical, Style.space(36))
-    : Math.max(Style.bar.sizeHorizontal, Style.space(34))
-  readonly property int outerMargin: floatingStyle && !barHidden ? Style.space(6) : 0
-  readonly property int pillRadius: floatingStyle ? Math.max(Style.space(10), Style.cornerRadius) : 0
+    : (isWindows ? Style.space(44) : (isMacos ? Style.space(30) : Style.space(36)))
+  readonly property int outerMargin: floatingStyle && !barHidden ? Style.space(8) : 0
+  readonly property int pillRadius: floatingStyle ? Style.space(14) : 0
 
   readonly property var layoutConfig: BarModel.normalizeLayout(barConfig ? barConfig.layout : null)
   property var screenBarSizes: ({})
@@ -271,6 +275,8 @@ Item {
 
     readonly property bool hasEntries: !!entries && entries.length > 0
     visible: hasEntries
+    width: item ? item.implicitWidth : 0
+    height: item ? item.implicitHeight : 0
 
     sourceComponent: root.vertical ? verticalSection : horizontalSection
 
@@ -359,23 +365,34 @@ Item {
             if (root.glassy) return Qt.rgba(Commons.Color.bar.background.r, Commons.Color.bar.background.g, Commons.Color.bar.background.b, Math.min(Commons.Color.bar.background.a, 0.78))
             return Commons.Color.bar.background
           }
-          border.width: root.transparent ? 0 : 1
-          border.color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.glassy ? 0.18 : 0.10)
+          border.width: root.transparent ? 0 : (root.floatingStyle ? 1 : 0)
+          border.color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.glassy ? 0.20 : 0.12)
 
           Behavior on color {
             ColorAnimation { duration: Style.duration(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
           }
 
-          // Subtle top-edge inner glass sheen for frosted depth.
+          // Edge-to-edge hairline divider for macOS (bottom) and Windows 11 (top)
           Rectangle {
-            visible: root.glassy && !root.transparent
+            visible: !root.transparent && !root.floatingStyle && !root.vertical
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: root.position === "bottom" ? parent.top : undefined
+            anchors.bottom: root.position === "top" ? parent.bottom : undefined
+            height: 1
+            color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.isWindows ? 0.18 : 0.14)
+          }
+
+          // Subtle top-edge inner glass sheen for floating Hybrid island bar.
+          Rectangle {
+            visible: root.glassy && root.floatingStyle && !root.transparent
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.leftMargin: root.pillRadius > 0 ? root.pillRadius : 1
             anchors.rightMargin: root.pillRadius > 0 ? root.pillRadius : 1
             height: 1
-            color: Qt.rgba(1, 1, 1, 0.12)
+            color: Qt.rgba(1, 1, 1, 0.14)
           }
 
           // Mount only the active orientation so widgets (and IPC handlers) never double-instantiate.
@@ -400,30 +417,44 @@ Item {
                 spacingPx: Style.space(4)
               }
 
-              Row {
-                id: centerGroup
+              // Center group with subtle Dynamic Island pill framing in Hybrid mode.
+              Rectangle {
+                id: centerIsland
                 anchors.centerIn: parent
-                spacing: Style.space(6)
+                width: centerGroup.implicitWidth + (root.isHybrid ? Style.space(22) : 0)
+                height: root.isHybrid ? Math.max(Style.space(26), root.barSize - Style.space(10)) : root.barSize
+                radius: height / 2
+                color: root.isHybrid
+                  ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.08)
+                  : "transparent"
+                border.width: root.isHybrid ? 1 : 0
+                border.color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
 
-                SectionRow {
-                  anchors.verticalCenter: parent.verticalCenter
-                  entries: BarModel.sectionEntries(root.layoutConfig, "centerBegin")
-                  sectionEdge: "end"
-                  spacingPx: Style.space(4)
-                }
+                Row {
+                  id: centerGroup
+                  anchors.centerIn: parent
+                  spacing: Style.space(6)
 
-                SectionRow {
-                  anchors.verticalCenter: parent.verticalCenter
-                  entries: BarModel.sectionEntries(root.layoutConfig, "center")
-                  sectionEdge: "center"
-                  spacingPx: Style.space(4)
-                }
+                  SectionRow {
+                    anchors.verticalCenter: parent.verticalCenter
+                    entries: BarModel.sectionEntries(root.layoutConfig, "centerBegin")
+                    sectionEdge: "end"
+                    spacingPx: Style.space(4)
+                  }
 
-                SectionRow {
-                  anchors.verticalCenter: parent.verticalCenter
-                  entries: BarModel.sectionEntries(root.layoutConfig, "centerEnd")
-                  sectionEdge: "start"
-                  spacingPx: Style.space(4)
+                  SectionRow {
+                    anchors.verticalCenter: parent.verticalCenter
+                    entries: BarModel.sectionEntries(root.layoutConfig, "center")
+                    sectionEdge: "center"
+                    spacingPx: Style.space(4)
+                  }
+
+                  SectionRow {
+                    anchors.verticalCenter: parent.verticalCenter
+                    entries: BarModel.sectionEntries(root.layoutConfig, "centerEnd")
+                    sectionEdge: "start"
+                    spacingPx: Style.space(4)
+                  }
                 }
               }
 

@@ -6,6 +6,7 @@
   },
   "bar": {
     "id": "pro.bar",
+    "style": "hybrid",
     "position": "top",
     "background": "glassy",
     "floating": true,

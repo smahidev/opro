@@ -6,22 +6,20 @@
   },
   "bar": {
     "id": "pro.bar",
+    "style": "windows",
     "position": "bottom",
     "background": "glassy",
-    "floating": true,
+    "floating": false,
     "layout": {
       "left": [
-        { "id": "pro.system-menu" },
-        { "id": "omarchy.menu" },
         { "id": "pro.workspace-pills" }
       ],
       "centerBegin": [],
       "center": [
-        { "id": "pro.window-controls" }
+        { "id": "pro.system-menu" },
+        { "id": "pro.taskbar-apps" }
       ],
-      "centerEnd": [
-        { "id": "omarchy.system-update" }
-      ],
+      "centerEnd": [],
       "right": [
         { "id": "omarchy.tray" },
         { "id": "pro.control-center" },

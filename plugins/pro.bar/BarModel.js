@@ -52,6 +52,11 @@ function normalizeBackground(value) {
   return /^(opaque|glassy|none)$/.test(next) ? next : "glassy"
 }
 
+function normalizeStyle(value) {
+  var next = String(value || "").trim().toLowerCase()
+  return /^(hybrid|macos|windows)$/.test(next) ? next : "hybrid"
+}
+
 function entryId(entry) {
   if (typeof entry === "string") return entry
   if (isPlainObject(entry) && entry.id !== undefined && entry.id !== null) {

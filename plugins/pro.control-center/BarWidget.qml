@@ -263,22 +263,29 @@ BarWidget {
     }
   }
 
-  // Compact grouped status pill in the bar.
+  readonly property string styleMode: root.bar && root.bar.presetStyle ? root.bar.presetStyle : "hybrid"
+  readonly property bool isMacos: styleMode === "macos"
+  readonly property bool isWindows: styleMode === "windows"
+
+  // Preset-aware status cluster in the bar.
   Rectangle {
     id: triggerPill
     anchors.centerIn: parent
-    implicitWidth: root.vertical ? root.barSize : pillRow.implicitWidth + Style.space(16)
-    implicitHeight: root.vertical ? Style.space(32) : Math.max(Style.space(24), root.barSize - Style.space(8))
-    radius: height / 2
-    color: root.popupOpen
-      ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.24)
-      : (pillMouse.containsMouse
-          ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
-          : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.08))
-    border.width: 1
+    implicitWidth: root.vertical ? root.barSize : pillRow.implicitWidth + (root.isMacos ? Style.space(10) : Style.space(16))
+    implicitHeight: root.vertical ? Style.space(32) : (root.isWindows ? Style.space(34) : (root.isMacos ? Style.space(24) : Math.max(Style.space(24), root.barSize - Style.space(8))))
+    radius: root.isWindows ? Style.space(6) : height / 2
+    color: {
+      if (root.popupOpen) return Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.24)
+      if (root.isMacos) return pillMouse.containsMouse ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.12) : "transparent"
+      if (root.isWindows) return pillMouse.containsMouse ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14) : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.06)
+      return pillMouse.containsMouse
+        ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
+        : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.08)
+    }
+    border.width: root.isMacos ? 0 : 1
     border.color: root.popupOpen
       ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
-      : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.12)
+      : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.isWindows ? 0.10 : 0.12)
 
     Row {
       id: pillRow
