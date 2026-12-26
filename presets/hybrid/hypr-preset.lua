@@ -83,6 +83,8 @@ o.rebind("SUPER + TAB", "Mission Control overview", "omarchy-shell shell toggle 
 o.rebind("SUPER + N", "Notifications & Widgets Drawer", "omarchy-shell shell toggle pro.drawer")
 o.rebind("SUPER + Z", "Snap Layouts HUD", "omarchy-shell shell toggle pro.snap")
 o.rebind("SUPER + ESCAPE", "Power & Session HUD", "omarchy-shell shell toggle pro.power")
+o.rebind("SUPER + CTRL + V", "Visual Clipboard Manager", "omarchy-shell shell toggle pro.clipboard")
+o.bind("SUPER + SHIFT + V", "Visual Clipboard Manager", "omarchy-shell shell toggle pro.clipboard")
 o.bind("SUPER + I", "Pro Settings", { launch = "prosettings", focus = "^prosettings$" })
 o.bind("SUPER + COMMA", "Pro Settings", { launch = "prosettings", focus = "^prosettings$" })
 o.rebind("SUPER + E", "Files", { omarchy = "files" })

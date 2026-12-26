@@ -394,6 +394,80 @@ private slots:
         QTRY_VERIFY(backend.errorMessage().contains("unsafe", Qt::CaseInsensitive));
     }
 
+    void backendPhaseEFeatures() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("config/themes/pro-glass-dark/backgrounds"));
+        QVERIFY(QDir(dir.path()).mkpath("hypr"));
+        QVERIFY(QDir(dir.path()).mkpath("state/current"));
+        QVERIFY(write(dir.path() + "/config/pro-preset", "hybrid\n"));
+        QVERIFY(write(dir.path() + "/config/shell.json", R"({"version":1})"));
+
+        // Generate a real vivid teal/emerald PNG wallpaper for accent extraction
+        QImage synth(64, 64, QImage::Format_RGB32);
+        synth.fill(QColor("#10b981"));
+        const QString pngPath = dir.path() + "/config/themes/pro-glass-dark/backgrounds/emerald.png";
+        QVERIFY(synth.save(pngPath, "PNG"));
+
+        const QString darkHex = Backend::computeAccentFromImage(synth, false);
+        const QColor darkC(darkHex);
+        QVERIFY(darkC.isValid());
+        QVERIFY(darkC.green() > darkC.red());
+        QVERIFY(darkC.lightnessF() >= 0.54f);
+
+        const QString lightHex = Backend::computeAccentFromImage(synth, true);
+        const QColor lightC(lightHex);
+        QVERIFY(lightC.isValid());
+        QVERIFY(lightC.lightnessF() <= 0.54f);
+
+        Backend::Paths paths{
+            dir.path() + "/config",
+            dir.path() + "/hypr",
+            dir.path() + "/state",
+            dir.path() + "/config/themes",
+            dir.path() + "/stock-themes",
+            "omarchy-pro-preset",
+            {dir.path() + "/apps"},
+            dir.path() + "/locales.json",
+            dir.path() + "/exports",
+        };
+        QStringList calls;
+        Backend backend(paths, [&](const QString &prog, const QStringList &args, const QString &, std::function<void(bool, const QString &)> done) {
+            calls << prog + " " + args.join(' ');
+            done(true, {});
+        });
+
+        const QString extracted = backend.extractAccentFromWallpaper(pngPath, "dark");
+        QCOMPARE(extracted, darkHex);
+        QCOMPARE(backend.extractedAccent(), darkHex);
+
+        backend.setAutoThemeSchedule(true, "pro-minimal-light", "pro-minimal-dark", 8, 20);
+        QCOMPARE(backend.autoThemeEnabled(), true);
+        QCOMPARE(backend.autoDayTheme(), QString("pro-minimal-light"));
+        QCOMPARE(backend.autoNightTheme(), QString("pro-minimal-dark"));
+        QCOMPARE(backend.autoDayHour(), 8);
+        QCOMPARE(backend.autoNightHour(), 20);
+        QVERIFY(calls.contains("omarchy-pro auto-theme enable --day pro-minimal-light --night pro-minimal-dark --day-hour 8 --night-hour 20"));
+
+        const QJsonObject autoObj = readCatalog(dir.path() + "/config/pro-auto-theme.json");
+        QCOMPARE(autoObj.value("enabled").toBool(), true);
+        QCOMPARE(autoObj.value("dayStartHour").toInt(), 8);
+        QCOMPARE(autoObj.value("nightStartHour").toInt(), 20);
+
+        backend.applyAutoThemeNow();
+        QVERIFY(calls.contains("omarchy-pro auto-theme apply"));
+
+        backend.setAutoThemeSchedule(false, "pro-glass-light", "pro-glass-dark", 7, 19);
+        QVERIFY(calls.contains("omarchy-pro auto-theme disable"));
+
+        // Verify persistence reloads into a fresh Backend instance
+        Backend reloaded(paths, [](const QString &, const QStringList &, const QString &, std::function<void(bool, const QString &)> done) {
+            done(true, {});
+        });
+        QCOMPARE(reloaded.autoThemeEnabled(), false);
+        QCOMPARE(reloaded.autoDayTheme(), QString("pro-glass-light"));
+        QCOMPARE(reloaded.autoDayHour(), 7);
+    }
+
     void themeFallsBack() {
         QTemporaryDir dir;
         Theme theme(dir.path());

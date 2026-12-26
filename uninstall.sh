@@ -31,7 +31,7 @@ if [[ "$ASSUME_YES" != true ]]; then
 fi
 
 # 1. Remove pro.* plugins.
-for id in pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd pro.dock pro.lock pro.launcher pro.switcher pro.overview pro.drawer pro.snap pro.power; do
+for id in pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd pro.dock pro.lock pro.launcher pro.switcher pro.overview pro.drawer pro.snap pro.power pro.clipboard; do
   rm -rf "$CONFIG_DIR/plugins/$id"
 done
 
@@ -45,8 +45,14 @@ if [[ -f "$CONFIG_DIR/themed/shell.toml.tpl" ]] && grep -q "Omarchy Pro global s
   rm -f "$CONFIG_DIR/themed/shell.toml.tpl"
 fi
 
-# 4. Remove preset state, CLI tools, and shared data.
-rm -f "$CONFIG_DIR/pro-preset" "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/pro-launcher-recents.json" "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/pro-drawer-notes.txt"
+# 4. Remove preset state, adaptive schedule, CLI tools, and shared data.
+systemctl --user disable --now omarchy-pro-auto-theme.timer >/dev/null 2>&1 || true
+rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/omarchy-pro-auto-theme.service" \
+      "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/omarchy-pro-auto-theme.timer"
+rm -f "$CONFIG_DIR/pro-preset" "$CONFIG_DIR/pro-auto-theme.json" \
+      "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/pro-launcher-recents.json" \
+      "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/pro-drawer-notes.txt" \
+      "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/pro-clipboard-pins.json"
 rm -f "$LOCAL_BIN/omarchy-pro-preset" "$LOCAL_BIN/omarchy-pro"
 rm -rf "$LOCAL_SHARE"
 

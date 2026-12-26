@@ -8,8 +8,9 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
 
 - **3 Switchable Desktop Presets** (`Hybrid`, `macOS`, `Windows 11`) with fluid bezier motion curves, workspace sliding, and frosted glass blur layer rules
 - **4 Curated Themes** (both **Frosted Glass** and **Minimal Pro** in Dark and Light modes) plus a global `themed/shell.toml.tpl` that upgrades typography, spacing, and hairline borders across stock themes too
-- **16 Validated Quickshell Plugins**:
+- **17 Validated Quickshell Plugins**:
   - `pro.bar` — Floating glassy status bar / taskbar with inner top-edge glass sheen and smooth transitions
+  - `pro.clipboard` — Frosted visual clipboard manager (`Super + Ctrl + V` / `Super + Shift + V`) with pinned clips, image previews, live hex color swatches, and link/text filters
   - `pro.dock` — Living Glass Dock with parabolic hover magnification (`1.0×` -> `1.36×`), live hover window thumbnail popovers, and a Downloads & Captures recent-files stack
   - `pro.lock` — Frosted glass lock screen replacing stock `omarchy.lock` with hero clock, user monogram card, battery/media pills, and full PAM + fingerprint unlock
   - `pro.power` — Centered frosted Power & Session HUD (`Super + Esc`) with quick shortcuts (`L / S / O / R / P`) and 5-second destructive countdown confirmation
@@ -27,7 +28,7 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
   - `pro.control-center` — Unified Control Center / Quick Settings card with live **MPRIS Now Playing** media card, live **UPower Battery** badge, expandable **Wi-Fi / Bluetooth** quick drawers, 2×3 toggle grid, Volume slider with Mute toggle, Brightness slider, Power Profile strip, and footer actions
 - **Standalone Qt Quick / C++ Settings App** (`prosettings`) — 8-section desktop app with live Omarchy theme & language support:
   1. **Desktop & Presets** (Hybrid / macOS / Windows 11 + Workspace Behavior)
-  2. **Appearance & Themes** (Color-swatch theme grid, **Custom Accent & Live Theme Studio**, Wallpaper gallery, Text Size)
+  2. **Appearance & Themes** (Color-swatch theme grid, **Custom Accent & Live Theme Studio** with **Match Wallpaper Accent**, **Auto Day / Night Theme Schedule**, Wallpaper gallery, Text Size)
   3. **Effects & Motion** (Animation Feel: Snappy/Fluid/Relaxed/Off, Frosted Glass Blur & Strength, Drop Shadows, Corner Radius, Window Gaps, Active/Inactive Opacity)
   4. **Bar & Dock** (Engine, Position, Background, Visibility, Shelf, **Visual Pinned Dock App Editor**)
   5. **Displays & Audio** (Connected Monitors, live Volume/Mute & Brightness sliders, Night Light)
@@ -64,6 +65,7 @@ Options:
 omarchy-pro status                       # Active preset, theme, effects & app status
 omarchy-pro preset hybrid|macos|windows  # Switch desktop layout preset
 omarchy-pro theme pro-glass-light        # Switch theme
+omarchy-pro auto-theme enable --day pro-glass-light --night pro-glass-dark --day-hour 7 --night-hour 19
 omarchy-pro settings                     # Launch Pro Settings
 omarchy-pro welcome                      # Open the 3-step First-Run Welcome Wizard
 omarchy-pro update                       # Pull & update while keeping custom effects/themes
@@ -98,6 +100,7 @@ omarchy-pro uninstall --restore-backup   # Cleanly uninstall & restore previous 
 | `Super + N` | Open Notifications & Widgets Drawer |
 | `Super + Z` | Open Snap Layouts HUD |
 | `Super + Esc` | Open Power & Session HUD |
+| `Super + Ctrl + V` / `Super + Shift + V` | Open Visual Clipboard Manager |
 | `Alt + Tab` | Live Visual Window Switcher Carousel |
 | `Super + I` / `Super + ,` | Open Pro Settings |
 | `Super + E` | Open File Manager |

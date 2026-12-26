@@ -421,6 +421,16 @@ function builtinCommands(tFn) {
       command: "omarchy-shell shell toggle pro.power"
     },
     {
+      id: "cmd:clipboard",
+      title: tr("pl.cmdClipboardTitle", "Visual Clipboard Manager"),
+      subtitle: tr("pl.cmdClipboardSub", "Search clipboard history, pin clips, preview images and colors"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F014C}",
+      keywords: "clipboard history paste pins colors images links copy",
+      command: "omarchy-shell shell toggle pro.clipboard"
+    },
+    {
       id: "cmd:preset-hybrid",
       title: tr("pl.cmdPresetHybridTitle", "Preset: Hybrid"),
       subtitle: tr("pl.cmdPresetHybridSub", "Top floating glassy bar with auto-hide dock"),

@@ -18,6 +18,8 @@ Commands:
   theme <slug>                  Switch theme (e.g. pro-glass-dark, pro-minimal-light)
   settings                      Launch the standalone Pro Settings app
   welcome                       Launch the 3-step First-Run Welcome Wizard
+  auto-theme <status|apply|enable|disable>
+                                Adaptive Day / Night theme schedule (--day, --night, --day-hour, --night-hour)
   update [--no-build] [--no-pull] [--repo <dir>]
                                 Pull latest repo and update while preserving custom tweaks
   doctor                        Validate plugins, shell.json, binaries, and Hyprland config
@@ -48,6 +50,22 @@ cmd_status() {
     echo "prosettings: installed"
   else
     echo "prosettings: not built"
+  fi
+
+  if [[ -f "$CONFIG_DIR/pro-auto-theme.json" ]] && command -v jq >/dev/null 2>&1; then
+    local at_en at_day at_night at_dh at_nh
+    at_en="$(jq -r '.enabled // false' "$CONFIG_DIR/pro-auto-theme.json")"
+    at_day="$(jq -r '.dayTheme // "pro-glass-light"' "$CONFIG_DIR/pro-auto-theme.json")"
+    at_night="$(jq -r '.nightTheme // "pro-glass-dark"' "$CONFIG_DIR/pro-auto-theme.json")"
+    at_dh="$(jq -r '.dayStartHour // 7' "$CONFIG_DIR/pro-auto-theme.json")"
+    at_nh="$(jq -r '.nightStartHour // 19' "$CONFIG_DIR/pro-auto-theme.json")"
+    if [[ "$at_en" == "true" ]]; then
+      echo "auto-theme: on (day=$at_day@${at_dh}h night=$at_night@${at_nh}h)"
+    else
+      echo "auto-theme: off"
+    fi
+  else
+    echo "auto-theme: off"
   fi
 }
 
@@ -80,7 +98,7 @@ cmd_doctor() {
     err "shell.json missing or invalid JSON"
   fi
 
-  for id in pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd pro.dock pro.lock pro.launcher pro.switcher pro.overview pro.drawer pro.snap pro.power; do
+  for id in pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd pro.dock pro.lock pro.launcher pro.switcher pro.overview pro.drawer pro.snap pro.power pro.clipboard; do
     if [[ -d "$CONFIG_DIR/plugins/$id" ]]; then
       if command -v omarchy >/dev/null 2>&1 && omarchy plugin validate "$CONFIG_DIR/plugins/$id" >/dev/null 2>&1; then
         pass "plugin $id"
@@ -177,10 +195,129 @@ cmd_update() {
   fi
 }
 
+cmd_auto_theme() {
+  local sub="${1:-status}"
+  shift || true
+
+  local auto_file="$CONFIG_DIR/pro-auto-theme.json"
+  local systemd_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+  local enabled="false"
+  local day_theme="pro-glass-light"
+  local night_theme="pro-glass-dark"
+  local day_hour="7"
+  local night_hour="19"
+
+  if [[ -f "$auto_file" ]] && command -v jq >/dev/null 2>&1; then
+    enabled="$(jq -r '.enabled // false' "$auto_file" 2>/dev/null || echo false)"
+    day_theme="$(jq -r '.dayTheme // "pro-glass-light"' "$auto_file" 2>/dev/null || echo pro-glass-light)"
+    night_theme="$(jq -r '.nightTheme // "pro-glass-dark"' "$auto_file" 2>/dev/null || echo pro-glass-dark)"
+    day_hour="$(jq -r '.dayStartHour // 7' "$auto_file" 2>/dev/null || echo 7)"
+    night_hour="$(jq -r '.nightStartHour // 19' "$auto_file" 2>/dev/null || echo 19)"
+  fi
+
+  case "$sub" in
+    status)
+      echo "auto-theme: enabled=$enabled day=$day_theme@${day_hour}h night=$night_theme@${night_hour}h"
+      ;;
+    apply)
+      local hour_str hour target
+      hour_str="$(date +%H)"
+      hour=$((10#$hour_str))
+      local is_day=false
+      if (( day_hour < night_hour )); then
+        if (( hour >= day_hour && hour < night_hour )); then is_day=true; fi
+      else
+        if (( hour >= day_hour || hour < night_hour )); then is_day=true; fi
+      fi
+      if [[ "$is_day" == true ]]; then
+        target="$day_theme"
+      else
+        target="$night_theme"
+      fi
+
+      local state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+      local cur_theme=""
+      [[ -f "$state_dir/current/theme.name" ]] && cur_theme="$(head -n 1 "$state_dir/current/theme.name" | tr -d '[:space:]')"
+      echo "auto-theme: target=$target (hour=$hour)"
+      if [[ "$target" != "$cur_theme" ]] && command -v omarchy >/dev/null 2>&1; then
+        omarchy theme set "$target" >/dev/null 2>&1 || true
+      fi
+      ;;
+    enable)
+      while [[ $# -gt 0 ]]; do
+        case "$1" in
+          --day) day_theme="${2:?--day needs a theme slug}"; shift 2 ;;
+          --night) night_theme="${2:?--night needs a theme slug}"; shift 2 ;;
+          --day-hour) day_hour="${2:?--day-hour needs 0-23}"; shift 2 ;;
+          --night-hour) night_hour="${2:?--night-hour needs 0-23}"; shift 2 ;;
+          *) echo "omarchy-pro auto-theme enable: unknown option '$1'" >&2; exit 1 ;;
+        esac
+      done
+      if ! [[ "$day_hour" =~ ^[0-9]+$ ]] || (( day_hour < 0 || day_hour > 23 )); then day_hour=7; fi
+      if ! [[ "$night_hour" =~ ^[0-9]+$ ]] || (( night_hour < 0 || night_hour > 23 )); then night_hour=19; fi
+
+      mkdir -p "$CONFIG_DIR" "$systemd_dir"
+      if command -v jq >/dev/null 2>&1; then
+        local tmp_json
+        tmp_json="$(mktemp "${auto_file}.XXXXXX")"
+        jq -n \
+          --argjson enabled true \
+          --arg dayTheme "$day_theme" \
+          --arg nightTheme "$night_theme" \
+          --argjson dayStartHour "$day_hour" \
+          --argjson nightStartHour "$night_hour" \
+          '{enabled: $enabled, dayTheme: $dayTheme, nightTheme: $nightTheme, dayStartHour: $dayStartHour, nightStartHour: $nightStartHour}' > "$tmp_json"
+        mv "$tmp_json" "$auto_file"
+      fi
+
+      cat > "$systemd_dir/omarchy-pro-auto-theme.service" <<'EOF'
+[Unit]
+Description=Omarchy Pro adaptive day/night theme switcher
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/omarchy-pro auto-theme apply
+EOF
+
+      cat > "$systemd_dir/omarchy-pro-auto-theme.timer" <<'EOF'
+[Unit]
+Description=Check Omarchy Pro day/night theme schedule
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
+      systemctl --user daemon-reload >/dev/null 2>&1 || true
+      systemctl --user enable --now omarchy-pro-auto-theme.timer >/dev/null 2>&1 || true
+      cmd_auto_theme apply
+      ;;
+    disable)
+      systemctl --user disable --now omarchy-pro-auto-theme.timer >/dev/null 2>&1 || true
+      rm -f "$systemd_dir/omarchy-pro-auto-theme.service" "$systemd_dir/omarchy-pro-auto-theme.timer"
+      systemctl --user daemon-reload >/dev/null 2>&1 || true
+      if [[ -f "$auto_file" ]] && command -v jq >/dev/null 2>&1; then
+        local tmp_json
+        tmp_json="$(mktemp "${auto_file}.XXXXXX")"
+        jq '.enabled = false' "$auto_file" > "$tmp_json" && mv "$tmp_json" "$auto_file"
+      fi
+      echo "auto-theme: disabled"
+      ;;
+    *)
+      echo "Usage: omarchy-pro auto-theme <status|apply|enable|disable>" >&2
+      exit 1
+      ;;
+  esac
+}
+
 case "${1:-status}" in
   status) shift || true; cmd_status "$@" ;;
   preset) shift || true; exec "$LOCAL_BIN/omarchy-pro-preset" apply "$@" ;;
   theme) shift || true; exec omarchy theme set "$@" ;;
+  auto-theme) shift || true; cmd_auto_theme "$@" ;;
   settings) shift || true; exec "${LOCAL_BIN}/prosettings" "$@" ;;
   welcome) shift || true; exec "${LOCAL_BIN}/prosettings" --welcome "$@" ;;
   update) shift || true; cmd_update "$@" ;;

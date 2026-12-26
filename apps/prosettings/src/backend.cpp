@@ -277,6 +277,30 @@ void Backend::loadLocalState() {
     m_nightLightEnabled = QFileInfo::exists(m_paths.stateDir + "/toggles/nightlight-on");
     m_stayAwakeEnabled = QFileInfo::exists(m_paths.stateDir + "/toggles/idle-off");
     loadEffectsState();
+    loadAutoThemeState();
+}
+
+void Backend::loadAutoThemeState() {
+    m_autoThemeEnabled = false;
+    m_autoDayTheme = QStringLiteral("pro-glass-light");
+    m_autoNightTheme = QStringLiteral("pro-glass-dark");
+    m_autoDayHour = 7;
+    m_autoNightHour = 19;
+
+    QFile f(m_paths.configDir + "/pro-auto-theme.json");
+    if (!f.open(QIODevice::ReadOnly))
+        return;
+
+    const QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
+    m_autoThemeEnabled = obj.value("enabled").toBool(false);
+    const QString dayT = obj.value("dayTheme").toString().trimmed();
+    if (!dayT.isEmpty())
+        m_autoDayTheme = dayT;
+    const QString nightT = obj.value("nightTheme").toString().trimmed();
+    if (!nightT.isEmpty())
+        m_autoNightTheme = nightT;
+    m_autoDayHour = qBound(0, obj.value("dayStartHour").toInt(7), 23);
+    m_autoNightHour = qBound(0, obj.value("nightStartHour").toInt(19), 23);
 }
 
 void Backend::loadEffectsState() {
@@ -1638,4 +1662,137 @@ void Backend::resetToOmarchyDefaults() {
     m_activeBarId = "omarchy.bar";
     emit stateChanged();
     runCommand("omarchy", {"refresh", "shell"}, tr("default Omarchy shell"));
+}
+
+QString Backend::computeAccentFromImage(const QImage &image, bool lightMode) {
+    const QString fallback = lightMode ? QStringLiteral("#1d63eb") : QStringLiteral("#5e9eff");
+    if (image.isNull())
+        return fallback;
+
+    const QImage scaled = image.scaled(96, 54, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                               .convertToFormat(QImage::Format_RGB32);
+    struct Bucket {
+        double weight = 0.0;
+        double sumR = 0.0;
+        double sumG = 0.0;
+        double sumB = 0.0;
+    };
+    constexpr int kBins = 36;
+    Bucket bins[kBins];
+
+    for (int y = 0; y < scaled.height(); ++y) {
+        const QRgb *line = reinterpret_cast<const QRgb *>(scaled.constScanLine(y));
+        for (int x = 0; x < scaled.width(); ++x) {
+            const QColor c(line[x]);
+            const float l = c.lightnessF();
+            const float s = c.hslSaturationF();
+            const float h = c.hslHueF();
+            if (h < 0.0f || s < 0.18f || l < 0.14f || l > 0.90f)
+                continue;
+
+            const double weight = static_cast<double>(s) * (1.0 - std::abs(static_cast<double>(l) - 0.5) * 0.8);
+            const int idx = qBound(0, static_cast<int>(h * kBins), kBins - 1);
+            bins[idx].weight += weight;
+            bins[idx].sumR += c.redF() * weight;
+            bins[idx].sumG += c.greenF() * weight;
+            bins[idx].sumB += c.blueF() * weight;
+        }
+    }
+
+    int bestIdx = -1;
+    double bestW = 0.0;
+    for (int i = 0; i < kBins; ++i) {
+        if (bins[i].weight > bestW) {
+            bestW = bins[i].weight;
+            bestIdx = i;
+        }
+    }
+    if (bestIdx < 0 || bestW <= 0.0)
+        return fallback;
+
+    const QColor avg = QColor::fromRgbF(
+        bins[bestIdx].sumR / bestW,
+        bins[bestIdx].sumG / bestW,
+        bins[bestIdx].sumB / bestW
+    );
+    const float hue = qMax(0.0f, avg.hslHueF());
+    const float sat = qBound(0.45f, avg.hslSaturationF(), 0.88f);
+    const float light = lightMode
+        ? qBound(0.38f, avg.lightnessF(), 0.52f)
+        : qBound(0.56f, avg.lightnessF(), 0.72f);
+
+    return QColor::fromHslF(hue, sat, light).name(QColor::HexRgb);
+}
+
+QString Backend::extractAccentFromWallpaper(const QString &wallpaperPath, const QString &mode) {
+    QString targetPath = wallpaperPath.trimmed();
+    if (targetPath.isEmpty()) {
+        const QFileInfo linkInfo(m_paths.stateDir + "/current/background");
+        if (linkInfo.exists())
+            targetPath = linkInfo.canonicalFilePath();
+    }
+    if (targetPath.isEmpty() && !m_availableWallpapers.isEmpty()) {
+        targetPath = m_availableWallpapers.first().toMap().value("path").toString();
+    }
+
+    const QImage img(targetPath);
+    if (img.isNull()) {
+        setError(tr("Could not read wallpaper image."));
+        return {};
+    }
+
+    const bool lightMode = (mode.trimmed().toLower() == "light");
+    m_extractedAccent = computeAccentFromImage(img, lightMode);
+    emit stateChanged();
+    setStatus(tr("Matched wallpaper accent %1").arg(m_extractedAccent));
+    return m_extractedAccent;
+}
+
+void Backend::setAutoThemeSchedule(bool enabled, const QString &dayTheme, const QString &nightTheme,
+                                   int dayHour, int nightHour) {
+    const QString cleanDay = dayTheme.trimmed().isEmpty() ? QStringLiteral("pro-glass-light") : dayTheme.trimmed();
+    const QString cleanNight = nightTheme.trimmed().isEmpty() ? QStringLiteral("pro-glass-dark") : nightTheme.trimmed();
+    const int cleanDayH = qBound(0, dayHour, 23);
+    const int cleanNightH = qBound(0, nightHour, 23);
+
+    m_autoThemeEnabled = enabled;
+    m_autoDayTheme = cleanDay;
+    m_autoNightTheme = cleanNight;
+    m_autoDayHour = cleanDayH;
+    m_autoNightHour = cleanNightH;
+
+    QJsonObject obj;
+    obj["enabled"] = m_autoThemeEnabled;
+    obj["dayTheme"] = m_autoDayTheme;
+    obj["nightTheme"] = m_autoNightTheme;
+    obj["dayStartHour"] = m_autoDayHour;
+    obj["nightStartHour"] = m_autoNightHour;
+
+    QString err;
+    if (!writeJsonAtomic(m_paths.configDir + "/pro-auto-theme.json", obj, &err)) {
+        setError(err);
+        return;
+    }
+
+    emit stateChanged();
+
+    const QString localBin = QDir::homePath() + "/.local/bin/omarchy-pro";
+    const QString cli = (!m_testMode && QFileInfo::exists(localBin)) ? localBin : QStringLiteral("omarchy-pro");
+    if (m_autoThemeEnabled) {
+        runCommand(cli, {
+            "auto-theme", "enable",
+            "--day", m_autoDayTheme,
+            "--night", m_autoNightTheme,
+            "--day-hour", QString::number(m_autoDayHour),
+            "--night-hour", QString::number(m_autoNightHour)
+        }, tr("auto day/night theme schedule"));
+    } else {
+        runCommand(cli, {"auto-theme", "disable"}, tr("auto day/night theme schedule"));
+    }
+}
+
+void Backend::applyAutoThemeNow() {
+    const QString localBin = QDir::homePath() + "/.local/bin/omarchy-pro";
+    const QString cli = (!m_testMode && QFileInfo::exists(localBin)) ? localBin : QStringLiteral("omarchy-pro");
+    runCommand(cli, {"auto-theme", "apply"}, tr("auto theme sync"));
 }

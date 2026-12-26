@@ -47,7 +47,8 @@
   "disabledPlugins": [
     "omarchy.osd",
     "omarchy.dock",
-    "omarchy.lock"
+    "omarchy.lock",
+    "omarchy.clipboard"
   ],
   "plugins": [
     { "id": "pro.osd" },
@@ -58,6 +59,7 @@
     { "id": "pro.overview" },
     { "id": "pro.drawer" },
     { "id": "pro.snap" },
-    { "id": "pro.power" }
+    { "id": "pro.power" },
+    { "id": "pro.clipboard" }
   ]
 }

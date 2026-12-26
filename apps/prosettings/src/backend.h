@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QImage>
 #include <QObject>
 #include <QProcess>
 #include <QString>
@@ -16,6 +17,12 @@ class Backend : public QObject {
     Q_PROPERTY(QString activeTheme READ activeTheme NOTIFY stateChanged)
     Q_PROPERTY(QVariantList availableThemes READ availableThemes NOTIFY stateChanged)
     Q_PROPERTY(QVariantList availableWallpapers READ availableWallpapers NOTIFY stateChanged)
+    Q_PROPERTY(bool autoThemeEnabled READ autoThemeEnabled NOTIFY stateChanged)
+    Q_PROPERTY(QString autoDayTheme READ autoDayTheme NOTIFY stateChanged)
+    Q_PROPERTY(QString autoNightTheme READ autoNightTheme NOTIFY stateChanged)
+    Q_PROPERTY(int autoDayHour READ autoDayHour NOTIFY stateChanged)
+    Q_PROPERTY(int autoNightHour READ autoNightHour NOTIFY stateChanged)
+    Q_PROPERTY(QString extractedAccent READ extractedAccent NOTIFY stateChanged)
 
     // Effects & Motion (persisted to omarchy-pro-effects.json + omarchy-pro-effects.lua)
     Q_PROPERTY(QString animationPreset READ animationPreset NOTIFY stateChanged)
@@ -100,6 +107,12 @@ public:
     QString activeTheme() const { return m_activeTheme; }
     QVariantList availableThemes() const { return m_availableThemes; }
     QVariantList availableWallpapers() const { return m_availableWallpapers; }
+    bool autoThemeEnabled() const { return m_autoThemeEnabled; }
+    QString autoDayTheme() const { return m_autoDayTheme; }
+    QString autoNightTheme() const { return m_autoNightTheme; }
+    int autoDayHour() const { return m_autoDayHour; }
+    int autoNightHour() const { return m_autoNightHour; }
+    QString extractedAccent() const { return m_extractedAccent; }
 
     QString animationPreset() const { return m_animationPreset; }
     bool blurEnabled() const { return m_blurEnabled; }
@@ -160,6 +173,9 @@ public:
     Q_INVOKABLE void applyPreset(const QString &preset);
     Q_INVOKABLE void setTheme(const QString &slug);
     Q_INVOKABLE void createAndApplyCustomTheme(const QString &accentHex, const QString &mode, const QString &surface);
+    Q_INVOKABLE QString extractAccentFromWallpaper(const QString &wallpaperPath = QString(), const QString &mode = QStringLiteral("dark"));
+    Q_INVOKABLE void setAutoThemeSchedule(bool enabled, const QString &dayTheme, const QString &nightTheme, int dayHour, int nightHour);
+    Q_INVOKABLE void applyAutoThemeNow();
     Q_INVOKABLE void setWallpaper(const QString &path);
     Q_INVOKABLE void nextWallpaper();
 
@@ -215,6 +231,7 @@ public:
 
     static Paths defaultPaths();
     static QString displayNameForSlug(const QString &slug);
+    static QString computeAccentFromImage(const QImage &image, bool lightMode = false);
 
 signals:
     void stateChanged();
@@ -224,6 +241,7 @@ signals:
 private:
     void loadLocalState();
     void loadEffectsState();
+    void loadAutoThemeState();
     bool saveEffectsAndReload(const QString &label);
     QString generateEffectsLua() const;
     void scanThemes();
@@ -249,6 +267,12 @@ private:
     QString m_activeTheme = "pro-glass-dark";
     QVariantList m_availableThemes;
     QVariantList m_availableWallpapers;
+    bool m_autoThemeEnabled = false;
+    QString m_autoDayTheme = "pro-glass-light";
+    QString m_autoNightTheme = "pro-glass-dark";
+    int m_autoDayHour = 7;
+    int m_autoNightHour = 19;
+    QString m_extractedAccent = "#5e9eff";
 
     QString m_animationPreset = "fluid";
     bool m_blurEnabled = true;

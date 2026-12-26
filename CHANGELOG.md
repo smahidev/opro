@@ -2,6 +2,15 @@
 
 All notable changes to **omarchy-pro** are documented in this file.
 
+## [1.5.0] - 2026-12-26
+
+### Added
+- **Visual Clipboard Manager (`pro.clipboard`, replaces `omarchy.clipboard`, `Super + Ctrl + V` / `Super + Shift + V`)**: Split master-detail frosted-glass overlay with category pills (`All`, `Pinned`, `Text`, `Images`, `Links`), persistent pinned clips, live `#RGB`/`#RRGGBB` color swatch & RGB preview cards, image previews, 1-click `Paste` / `Copy` / `Pin` / `Open` / `Delete`, inline Clear unpinned confirmation, and full preservation of Omarchy's `wl-paste` watcher, `0600` private storage, and orphan image sweep.
+- **Adaptive Appearance (`prosettings` `1.5.0` & `omarchy-pro auto-theme`)**:
+  - **Match Wallpaper Accent**: Extracts a contrast-calibrated dominant accent hue from the active wallpaper (`Backend::computeAccentFromImage()`) straight into Theme Studio.
+  - **Auto Day / Night Theme Schedule**: Configures a persistent `$XDG_CONFIG_HOME/omarchy/pro-auto-theme.json` schedule and 15-minute `systemd --user` timer (`omarchy-pro auto-theme <enable|disable|apply|status>`) alongside full UI controls in Pro Settings.
+- **Presets, Launcher, CLI & CI Wiring**: Disabled `omarchy.clipboard` and enabled `pro.clipboard` across all 3 presets, added `Visual Clipboard Manager` in `pro.launcher`, updated `omarchy-pro doctor` (21 checks), `uninstall.sh`, `README.md`, and CI unit tests (`ClipboardModel.js` + `backendPhaseEFeatures`).
+
 ## [1.4.0] - 2026-12-26
 
 ### Added

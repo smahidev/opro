@@ -31,9 +31,25 @@ ApplicationWindow {
     property string customAccentHex: "#5e9eff"
     property string customThemeMode: theme.light ? "light" : "dark"
     property string customThemeSurface: "glass"
+    property bool scheduleEnabled: backend.autoThemeEnabled
+    property string scheduleDayTheme: backend.autoDayTheme
+    property string scheduleNightTheme: backend.autoNightTheme
+    property int scheduleDayHour: backend.autoDayHour
+    property int scheduleNightHour: backend.autoNightHour
     readonly property bool typing: helpDialog.opened || resetDialog.opened || welcomeDialog.opened
                                    || shortcutFilter.activeFocus || customAccentField.activeFocus
                                    || dockAppFilter.activeFocus || importPathField.activeFocus
+
+    Connections {
+        target: backend
+        function onStateChanged() {
+            win.scheduleEnabled = backend.autoThemeEnabled
+            win.scheduleDayTheme = backend.autoDayTheme
+            win.scheduleNightTheme = backend.autoNightTheme
+            win.scheduleDayHour = backend.autoDayHour
+            win.scheduleNightHour = backend.autoNightHour
+        }
+    }
 
     Component.onCompleted: {
         if (typeof startInWelcome !== "undefined" && startInWelcome) {
@@ -575,9 +591,20 @@ ApplicationWindow {
 
                                     RowLayout {
                                         Layout.fillWidth: true
+                                        spacing: 8
                                         PrimaryButton {
                                             text: qsTr("Create & Apply Custom Theme")
                                             onClicked: backend.createAndApplyCustomTheme(win.customAccentHex, win.customThemeMode, win.customThemeSurface)
+                                        }
+                                        ChoiceButton {
+                                            text: qsTr("Match Wallpaper Accent")
+                                            onClicked: {
+                                                var hex = backend.extractAccentFromWallpaper("", win.customThemeMode)
+                                                if (hex && hex.length > 0) {
+                                                    win.customAccentHex = hex
+                                                    customAccentField.text = hex
+                                                }
+                                            }
                                         }
                                         Item { Layout.fillWidth: true }
                                     }
@@ -707,6 +734,82 @@ ApplicationWindow {
                                             value: backend.textSize
                                             onMoved: backend.setTextSize(Math.round(value))
                                         }
+                                    }
+                                }
+
+                                SectionCard {
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label { text: qsTr("Auto Day / Night Theme"); font.pixelSize: 15; font.bold: true }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Automatically switch between Light and Dark themes on a 15-minute user timer.")
+                                                wrapMode: Text.Wrap
+                                                color: win.mutedText
+                                                font.pixelSize: 12
+                                            }
+                                        }
+                                        Switch {
+                                            checked: win.scheduleEnabled
+                                            onToggled: win.scheduleEnabled = checked
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label { Layout.preferredWidth: 92; text: qsTr("Day Theme"); color: win.mutedText }
+                                        ChoiceButton { text: qsTr("Pro Glass Light"); activeChoice: win.scheduleDayTheme === "pro-glass-light"; onClicked: win.scheduleDayTheme = "pro-glass-light" }
+                                        ChoiceButton { text: qsTr("Pro Minimal Light"); activeChoice: win.scheduleDayTheme === "pro-minimal-light"; onClicked: win.scheduleDayTheme = "pro-minimal-light" }
+                                        Item { Layout.preferredWidth: 8 }
+                                        Label { text: qsTr("Start"); color: win.mutedText }
+                                        Repeater {
+                                            model: [6, 7, 8]
+                                            delegate: ChoiceButton {
+                                                required property int modelData
+                                                text: (modelData < 10 ? "0" : "") + modelData + ":00"
+                                                activeChoice: win.scheduleDayHour === modelData
+                                                onClicked: win.scheduleDayHour = modelData
+                                            }
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label { Layout.preferredWidth: 92; text: qsTr("Night Theme"); color: win.mutedText }
+                                        ChoiceButton { text: qsTr("Pro Glass Dark"); activeChoice: win.scheduleNightTheme === "pro-glass-dark"; onClicked: win.scheduleNightTheme = "pro-glass-dark" }
+                                        ChoiceButton { text: qsTr("Pro Minimal Dark"); activeChoice: win.scheduleNightTheme === "pro-minimal-dark"; onClicked: win.scheduleNightTheme = "pro-minimal-dark" }
+                                        Item { Layout.preferredWidth: 8 }
+                                        Label { text: qsTr("Start"); color: win.mutedText }
+                                        Repeater {
+                                            model: [18, 19, 20, 21]
+                                            delegate: ChoiceButton {
+                                                required property int modelData
+                                                text: modelData + ":00"
+                                                activeChoice: win.scheduleNightHour === modelData
+                                                onClicked: win.scheduleNightHour = modelData
+                                            }
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        PrimaryButton {
+                                            text: qsTr("Save Schedule")
+                                            onClicked: backend.setAutoThemeSchedule(win.scheduleEnabled, win.scheduleDayTheme, win.scheduleNightTheme, win.scheduleDayHour, win.scheduleNightHour)
+                                        }
+                                        ChoiceButton {
+                                            text: qsTr("Apply Now")
+                                            onClicked: backend.applyAutoThemeNow()
+                                        }
+                                        Item { Layout.fillWidth: true }
                                     }
                                 }
 
@@ -1362,6 +1465,7 @@ ApplicationWindow {
                                         { keys: "Super + N", action: qsTr("Open Notifications & Widgets Drawer") },
                                         { keys: "Super + Z", action: qsTr("Open Snap Layouts HUD") },
                                         { keys: "Super + Esc", action: qsTr("Open Power & Session HUD") },
+                                        { keys: "Super + Ctrl + V / Super + Shift + V", action: qsTr("Open Visual Clipboard Manager") },
                                         { keys: "Super + I / Super + ,", action: qsTr("Open Pro Settings") },
                                         { keys: "Super + E", action: qsTr("Open File Manager") },
                                         { keys: "Super + L", action: qsTr("Lock Screen") },
