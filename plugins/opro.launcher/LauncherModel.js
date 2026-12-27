@@ -630,7 +630,7 @@ function builtinCommands(tFn) {
       badge: tr("pl.badgeCommand", "Command"),
       badgeAccent: true,
       glyph: "\u{F018D}",
-      keywords: "com serial ttyusb ttyacm uart baud monitor arduino esp32",
+      keywords: "opro devices com serial ttyusb ttyacm uart baud monitor arduino esp32",
       command: "opro-devices --serial"
     },
     {
@@ -682,6 +682,36 @@ function builtinCommands(tFn) {
       glyph: "\u{F01BC}",
       keywords: "opro backup desktop config archive tar zstd restore schedule export",
       command: "opro-backup --desktop"
+    },
+    {
+      id: "cmd:opro-network",
+      title: tr("pl.cmdNetworkTitle", "Opro Network, VPN & Firewall"),
+      subtitle: tr("pl.cmdNetworkSub", "Manage Wi-Fi, Hotspot, DNS, Static IPv4, WireGuard/OpenVPN, Tailscale & UFW"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F05A9}",
+      keywords: "opro network wifi ethernet dns ip hotspot vpn wireguard openvpn tailscale firewall ufw",
+      command: "opro-network"
+    },
+    {
+      id: "cmd:opro-network-vpn",
+      title: tr("pl.cmdNetworkVpnTitle", "VPN Tunnels & Tailscale"),
+      subtitle: tr("pl.cmdNetworkVpnSub", "Import or toggle WireGuard/OpenVPN profiles and manage Tailscale tailnet"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F0582}",
+      keywords: "opro network vpn wireguard openvpn tailscale exit node tunnel",
+      command: "opro-network --vpn"
+    },
+    {
+      id: "cmd:opro-network-firewall",
+      title: tr("pl.cmdNetworkFirewallTitle", "UFW Firewall Rules"),
+      subtitle: tr("pl.cmdNetworkFirewallSub", "Inspect, unlock, and configure UFW firewall profiles and port rules"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F0498}",
+      keywords: "opro network firewall ufw security ports allow deny rules",
+      command: "opro-network --firewall"
     },
     {
       id: "cmd:omarchy-menu",
@@ -1042,6 +1072,7 @@ function buildResults(opts) {
     var matchedOproDevicesApp = false
     var matchedOproMonitorApp = false
     var matchedOproBackupApp = false
+    var matchedOproNetworkApp = false
     for (var chk = 0; chk < items.length; chk++) {
       if (items[chk].kind === "app" && items[chk].payload) {
         var chkAppId = String(items[chk].payload.id || "").toLowerCase()
@@ -1050,6 +1081,7 @@ function buildResults(opts) {
         if (chkAppId === "opro-devices") matchedOproDevicesApp = true
         if (chkAppId === "opro-monitor") matchedOproMonitorApp = true
         if (chkAppId === "opro-backup") matchedOproBackupApp = true
+        if (chkAppId === "opro-network") matchedOproNetworkApp = true
       }
     }
     if (cat === "all" || cat === "commands") {
@@ -1061,6 +1093,7 @@ function buildResults(opts) {
         if (cat === "all" && matchedOproDevicesApp && cmd.id === "cmd:opro-devices") continue
         if (cat === "all" && matchedOproMonitorApp && cmd.id === "cmd:opro-monitor") continue
         if (cat === "all" && matchedOproBackupApp && cmd.id === "cmd:opro-backup") continue
+        if (cat === "all" && matchedOproNetworkApp && cmd.id === "cmd:opro-network") continue
         var cScore = term
           ? scoreMatch(term, cmd.title, cmd.subtitle, cmd.keywords, 0)
           : (cat === "commands" ? 40 - ci * 0.01 : 20 - ci * 0.01)
@@ -1080,7 +1113,7 @@ function buildResults(opts) {
         }
       }
       sortItems(cmdMatches)
-      var cmdCap = cat === "commands" ? 40 : (term ? 10 : 6)
+      var cmdCap = cat === "commands" ? 40 : (term ? 16 : 6)
       for (var cx = 0; cx < cmdMatches.length && cx < cmdCap; cx++) {
         items.push(cmdMatches[cx])
       }

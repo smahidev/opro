@@ -940,7 +940,14 @@ BarWidget {
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
-              onClicked: root.openPanel(drawerCard.isWifi ? "omarchy.network" : "omarchy.bluetooth")
+              onClicked: {
+                if (drawerCard.isWifi) {
+                  root.close()
+                  root.runCmd("opro-network --wifi")
+                } else {
+                  root.openPanel("omarchy.bluetooth")
+                }
+              }
             }
           }
         }

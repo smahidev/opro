@@ -94,5 +94,11 @@
   "pl.cmdBackupTitle": "Copias e Instantáneas Opro",
   "pl.cmdBackupSub": "Gestionar instantáneas Btrfs, archivos de configuración y sincronización",
   "pl.cmdBackupDesktopTitle": "Copias de escritorio y config",
-  "pl.cmdBackupDesktopSub": "Crear, inspeccionar, restaurar o programar archivos comprimidos de configuración"
+  "pl.cmdBackupDesktopSub": "Crear, inspeccionar, restaurar o programar archivos comprimidos de configuración",
+  "pl.cmdNetworkTitle": "Red, VPN y Cortafuegos Opro",
+  "pl.cmdNetworkSub": "Gestionar Wi-Fi, Hotspot, DNS, IPv4 estática, WireGuard/OpenVPN, Tailscale y UFW",
+  "pl.cmdNetworkVpnTitle": "Túneles VPN y Tailscale",
+  "pl.cmdNetworkVpnSub": "Importar o activar perfiles WireGuard/OpenVPN y gestionar la red Tailscale",
+  "pl.cmdNetworkFirewallTitle": "Reglas del cortafuegos UFW",
+  "pl.cmdNetworkFirewallSub": "Inspeccionar, desbloquear y configurar perfiles y puertos del cortafuegos UFW"
 }

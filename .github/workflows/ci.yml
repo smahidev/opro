@@ -100,6 +100,9 @@ jobs:
             assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-displays").length, 1);
             assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-backup").length, 1);
             assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-backup-desktop").length, 1);
+            assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-network").length, 1);
+            assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-network-vpn").length, 1);
+            assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-network-firewall").length, 1);
             const w = M.buildResults({ query: "w test", category: "all", apps, windows: [{ address: "1", appId: "term", title: "Test Window", active: true }], commands: [], recentIds: [] });
             assert.strictEqual(w.effectiveCategory, "windows");
             assert.strictEqual(w.items.length, 1);
@@ -237,6 +240,8 @@ jobs:
             assert.strictEqual(WC.fallbackGlyphFor("opro-monitor", "Opro Monitor"), "\u{F04C5}");
             assert.strictEqual(WC.formatAppName("opro-backup", "Opro Backup"), "Opro Backup");
             assert.strictEqual(WC.fallbackGlyphFor("opro-backup", "Opro Backup"), "\u{F006F}");
+            assert.strictEqual(WC.formatAppName("opro-network", "Opro Network"), "Opro Network");
+            assert.strictEqual(WC.fallbackGlyphFor("opro-network", "Opro Network"), "\u{F05A9}");
             assert.strictEqual(WC.formatAppName("code-oss", "main.cpp"), "Code OSS");
             assert.strictEqual(WC.formatAppName("", "Docs - LibreOffice"), "LibreOffice");
             assert.strictEqual(WC.formatAppName("", "", "Desktop"), "Desktop");
@@ -254,7 +259,7 @@ jobs:
           rm -rf /tmp/ci-dist
 
   build-and-test-opro-apps:
-    name: Build & test Opro Settings, Opro Store, Opro Devices & Opro Monitor (Arch Linux / Qt 6)
+    name: Build & test all 6 Opro desktop apps (Arch Linux / Qt 6)
     runs-on: ubuntu-latest
     container:
       image: archlinux:latest
@@ -292,5 +297,11 @@ jobs:
       - name: Build and run Opro Backup QtTest suite
         run: |
           cd apps/opro-backup
+          ./bin/build
+          ./bin/test -V
+
+      - name: Build and run Opro Network QtTest suite
+        run: |
+          cd apps/opro-network
           ./bin/build
           ./bin/test -V

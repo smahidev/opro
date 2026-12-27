@@ -48,6 +48,14 @@
     "important": true,
     "action": "opro-backup"
   },
+  "setup.opro-network": {
+    "icon": "󰖩",
+    "label": "Network, VPN & Firewall",
+    "description": "Manage Wi-Fi, Hotspot, DNS, Static IPv4, WireGuard/OpenVPN, Tailscale & UFW",
+    "aliases": ["network", "wifi", "vpn", "wireguard", "openvpn", "tailscale", "firewall", "ufw", "dns"],
+    "important": true,
+    "action": "opro-network"
+  },
   "setup.desktop-preset": {
     "icon": "󰕮",
     "label": "Desktop Layout",

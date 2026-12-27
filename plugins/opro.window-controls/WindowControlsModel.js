@@ -17,6 +17,7 @@ function fallbackGlyphFor(appId, title) {
   if (/opro-devices|opro devices/.test(hay)) return "\u{F0322}"
   if (/opro-monitor|opro monitor/.test(hay)) return "\u{F04C5}"
   if (/opro-backup|opro backup/.test(hay)) return "\u{F006F}"
+  if (/opro-network|opro network/.test(hay)) return "\u{F05A9}"
   if (/code|vscode|editor|nvim|neovim|omawrite/.test(hay)) return "\u{F0A1E}"
   if (/spotify|music|vlc|mpv|media|rhythmbox/.test(hay)) return "\u{F0387}"
   return "\u{F05AF}"
@@ -92,6 +93,8 @@ function formatAppName(appId, title, desktopFallback) {
     "opro monitor": "Opro Monitor",
     "opro-backup": "Opro Backup",
     "opro backup": "Opro Backup",
+    "opro-network": "Opro Network",
+    "opro network": "Opro Network",
     "omarchy terminal": "Terminal",
     "omarchy browser": "Browser",
     "omawrite": "Omawrite",

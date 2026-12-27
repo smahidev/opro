@@ -94,5 +94,11 @@
   "pl.cmdBackupTitle": "نسخ Opro واللقطات",
   "pl.cmdBackupSub": "إدارة لقطات Btrfs وأرشيفات إعدادات المكتب ومزامنة المجلدات",
   "pl.cmdBackupDesktopTitle": "نسخ سطح المكتب والإعدادات",
-  "pl.cmdBackupDesktopSub": "إنشاء وفحص واستعادة وجدولة أرشيفات الإعدادات المضغوطة"
+  "pl.cmdBackupDesktopSub": "إنشاء وفحص واستعادة وجدولة أرشيفات الإعدادات المضغوطة",
+  "pl.cmdNetworkTitle": "شبكة وVPN وجدار حماية Opro",
+  "pl.cmdNetworkSub": "إدارة Wi-Fi ونقطة الاتصال وDNS وIPv4 الثابت وWireGuard/OpenVPN وTailscale وUFW",
+  "pl.cmdNetworkVpnTitle": "أنفاق VPN وTailscale",
+  "pl.cmdNetworkVpnSub": "استيراد وتفعيل ملفات WireGuard/OpenVPN وإدارة شبكة Tailscale",
+  "pl.cmdNetworkFirewallTitle": "قواعد جدار الحماية UFW",
+  "pl.cmdNetworkFirewallSub": "فحص وفتح وتهيئة أوضاع ومنافذ جدار الحماية UFW"
 }

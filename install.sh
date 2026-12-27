@@ -25,7 +25,7 @@ Usage: ./install.sh [options]
 Options:
   --preset <hybrid|macos|windows>   Desktop layout preset (default: hybrid)
   --theme <slug>                    Initial theme slug (default: opro-glass-dark)
-  --no-build                        Skip building/installing standalone apps (opro-settings, opro-store, opro-devices, opro-monitor, opro-backup)
+  --no-build                        Skip building/installing standalone apps (opro-settings, opro-store, opro-devices, opro-monitor, opro-backup, opro-network)
   --welcome                         Launch the 3-step Welcome Wizard after install
   --yes                             Do not prompt for confirmation
   -h, --help                        Show this help
@@ -73,7 +73,7 @@ if [[ "$ASSUME_YES" != true && -t 0 && -z "$PRESET" && -z "$THEME" ]]; then
   esac
 
   echo
-  read -r -p "Build standalone Opro apps (opro-settings, opro-store, opro-devices, opro-monitor, opro-backup)? [Y/n]: " bchoice
+  read -r -p "Build standalone Opro apps (opro-settings, opro-store, opro-devices, opro-monitor, opro-backup, opro-network)? [Y/n]: " bchoice
   [[ "${bchoice:-Y}" =~ ^[Nn]$ ]] && BUILD_APP=false
 fi
 
@@ -95,7 +95,7 @@ if [[ "$ASSUME_YES" != true ]]; then
   echo "Summary:"
   echo "  Preset: $PRESET"
   echo "  Theme:  $THEME"
-  echo "  Apps:   $([[ "$BUILD_APP" == true ]] && echo "build & install opro-settings + opro-store + opro-devices + opro-monitor + opro-backup" || echo "skip")"
+  echo "  Apps:   $([[ "$BUILD_APP" == true ]] && echo "build & install opro-settings + opro-store + opro-devices + opro-monitor + opro-backup + opro-network" || echo "skip")"
   echo "  Paths:  $CONFIG_DIR, $HYPR_DIR, $LOCAL_BIN, $LOCAL_SHARE"
   read -r -p "Proceed? [Y/n] " reply
   [[ "${reply:-Y}" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
@@ -218,7 +218,7 @@ fi
 
 if [[ "$BUILD_APP" == true ]]; then
   echo "[5/6] Building and installing standalone Opro apps..."
-  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup; do
+  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network; do
     if [[ -d "$REPO_DIR/apps/$app_dir" ]]; then
       (cd "$REPO_DIR/apps/$app_dir" && ./bin/build && cmake --install build --prefix "$HOME/.local")
     fi
@@ -251,5 +251,5 @@ fi
 
 echo
 echo "opro installed successfully!"
-echo "  Manage anytime:   opro status | doctor | settings | store | devices | monitor | backup | welcome | update | preset <mode> | theme <slug>"
+echo "  Manage anytime:   opro status | doctor | settings | store | devices | monitor | backup | network | welcome | update | preset <mode> | theme <slug>"
 echo "  Uninstall anytime: opro uninstall [--restore-backup]"

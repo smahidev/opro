@@ -1,0 +1,19 @@
+[Desktop Entry]
+Name=Opro Network
+Name[da]=Opro Netværk
+Name[fr]=Réseau Opro
+Name[es]=Red Opro
+Name[ar]=شبكة Opro
+Comment=Wi-Fi, hotspot, DNS, static IP, WireGuard/OpenVPN/Tailscale VPN, and UFW firewall manager
+Comment[da]=Wi-Fi, hotspot, DNS, statisk IP, WireGuard/OpenVPN/Tailscale VPN og UFW-firewall
+Comment[fr]=Gestionnaire Wi-Fi, point d'accès, DNS, IP statique, VPN WireGuard/OpenVPN/Tailscale et pare-feu UFW
+Comment[es]=Gestor de Wi-Fi, zona Wi-Fi, DNS, IP estática, VPN WireGuard/OpenVPN/Tailscale y cortafuegos UFW
+Comment[ar]=إدارة الواي فاي ونقطة الاتصال و DNS و IP الثابت و VPN و جدار الحماية UFW
+Exec=opro-network
+Icon=opro-network
+Terminal=false
+Type=Application
+Categories=Settings;Network;System;
+Keywords=network;wifi;hotspot;ethernet;dns;vpn;wireguard;openvpn;tailscale;firewall;ufw;
+StartupNotify=true
+StartupWMClass=opro-network

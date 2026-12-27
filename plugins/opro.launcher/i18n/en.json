@@ -94,5 +94,11 @@
   "pl.cmdBackupTitle": "Opro Backup & Snapshots",
   "pl.cmdBackupSub": "Manage Btrfs system snapshots, desktop config archives, and folder sync",
   "pl.cmdBackupDesktopTitle": "Desktop & Config Backups",
-  "pl.cmdBackupDesktopSub": "Create, inspect, restore, or schedule compressed desktop configuration archives"
+  "pl.cmdBackupDesktopSub": "Create, inspect, restore, or schedule compressed desktop configuration archives",
+  "pl.cmdNetworkTitle": "Opro Network, VPN & Firewall",
+  "pl.cmdNetworkSub": "Manage Wi-Fi, Hotspot, DNS, Static IPv4, WireGuard/OpenVPN, Tailscale & UFW",
+  "pl.cmdNetworkVpnTitle": "VPN Tunnels & Tailscale",
+  "pl.cmdNetworkVpnSub": "Import or toggle WireGuard/OpenVPN profiles and manage Tailscale tailnet",
+  "pl.cmdNetworkFirewallTitle": "UFW Firewall Rules",
+  "pl.cmdNetworkFirewallSub": "Inspect, unlock, and configure UFW firewall profiles and port rules"
 }

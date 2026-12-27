@@ -61,7 +61,13 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
   2. **System Snapshots** (Btrfs / Snapper snapshot timeline, create numbered snapshots, delete selected snapshots, inspect metadata & file diffs, and one-click restore via `limine-snapper-restore` or `snapper undochange` + `omarchy-boot-sync`)
   3. **Desktop & Config Backups** (Atomic `.tar.zst` / `.tar.gz` archives of `~/.config/omarchy`, `~/.config/hypr`, terminal configs (`foot`/`alacritty`/`kitty`/`ghostty`), and `~/.bashrc` / `~/.zshrc` under `~/.local/share/opro/backups/` with SHA-256 verification, pre-restore safety snapshots, retention pruning, and automated `systemd --user` schedules)
   4. **Folder Sync** (Saved `rsync` mirror/archive jobs with dry-run preview, delete-extraneous guard, exclude filters, and collapsible live command output)
-- **Unified `opro` CLI** for status, preset switching, settings/store/devices/monitor/backup launching, health checks, and one-command uninstall from anywhere
+- **Standalone Qt Quick / C++ Network, VPN & Firewall Manager** (`apps/opro-network`, `opro network`) — Unified connectivity & security manager across 5 views:
+  1. **Overview** (Connectivity state badge, active primary adapter/IPv4/Wi-Fi signal summary, active VPN & UFW firewall status cards, and quick actions)
+  2. **Wi-Fi & Hotspot** (Live NetworkManager Wi-Fi scanner with security badges, saved profile connect/forget controls, hidden network join, and native WPA2 Wi-Fi hotspot creation)
+  3. **Interfaces & DNS** (Adapter & IPv4 inspector paired with one-click DNS presets — Auto DHCP, Cloudflare `1.1.1.1`, Quad9 `9.9.9.9`, Google `8.8.8.8`, Custom — and Static CIDR IPv4 configuration)
+  4. **VPN & Tailscale** (Native WireGuard `.conf` & OpenVPN `.ovpn`/`.conf` import via Desktop Portal file picker, tunnel connect/disconnect/delete controls, and optional Tailscale tailnet status & peer explorer)
+  5. **Firewall (UFW)** (Polkit unlock guard that never auto-elevates on launch, quick safety profiles — Home, Office, Strict — active rule search & deletion, and custom port/protocol/CIDR rule builder)
+- **Unified `opro` CLI** for status, preset switching, settings/store/devices/monitor/backup/network launching, health checks, and one-command uninstall from anywhere
 
 ## Quick Install
 
@@ -81,7 +87,7 @@ Or one-line non-interactive install:
 Options:
 - `--preset <hybrid|macos|windows>` (default: `hybrid`)
 - `--theme <opro-glass-dark|opro-glass-light|opro-minimal-dark|opro-minimal-light>` (default: `opro-glass-dark`)
-- `--no-build` — skip building/installing the standalone `opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, and `opro-backup` apps
+- `--no-build` — skip building/installing the standalone `opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`, and `opro-network` apps
 - `--welcome` — launch the 3-step First-Run Welcome Wizard after installing
 - `--yes` — skip confirmation prompt
 
@@ -98,6 +104,7 @@ opro store [--updates]            # Launch Opro Store (Arch, AUR, Flatpak, Snap)
 opro devices [--serial]           # Launch Opro Devices (Hardware & COM/Serial Monitor)
 opro monitor [--services|--ports] # Launch Opro Monitor (Tasks, Telemetry, Services & Ports)
 opro backup [--snapshots|--desktop|--sync] # Launch Opro Backup (Btrfs Snapshots, Config Archives & Rsync)
+opro network [--wifi|--ethernet|--vpn|--firewall] # Launch Opro Network (Wi-Fi, DNS, VPN & UFW Firewall)
 opro welcome                      # Open the 3-step First-Run Welcome Wizard
 opro update                       # Pull & update while keeping custom effects/themes
 opro doctor                       # Validate plugins, JSON, binaries & Hyprland config
@@ -143,7 +150,7 @@ opro uninstall --restore-backup   # Cleanly uninstall & restore previous configs
 | `Super + T` | Toggle Floating / Tiling on Active Window |
 | `Ctrl + Shift + Esc` | Open Opro Monitor (Tasks, Telemetry, Services & Ports) |
 
-## Build & Test Standalone Apps (`opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`)
+## Build & Test Standalone Apps (`opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`, `opro-network`)
 
 ```bash
 cd apps/opro-settings && ./bin/build && ./bin/test -V
@@ -151,6 +158,7 @@ cd ../opro-store && ./bin/build && ./bin/test -V
 cd ../opro-devices && ./bin/build && ./bin/test -V
 cd ../opro-monitor && ./bin/build && ./bin/test -V
 cd ../opro-backup && ./bin/build && ./bin/test -V
+cd ../opro-network && ./bin/build && ./bin/test -V
 ```
 
 **Opro Store Keyboard Shortcuts:** `1`–`5` switch tabs (`Discover`, `Search`, `Installed`, `Updates`, `Sources`), `/` or `Ctrl+F` focuses search, `R` refreshes, `U` opens Updates, `L` toggles live build/task output log, `?` shows shortcuts, `Q` / `Ctrl+Q` quits.
@@ -161,12 +169,14 @@ cd ../opro-backup && ./bin/build && ./bin/test -V
 
 **Opro Backup Keyboard Shortcuts:** `1`–`4` switch views (`Overview`, `Snapshots`, `Desktop`, `Folder Sync`), `/` or `Ctrl+F` focuses the active search filter, `N` creates a desktop backup, `S` creates a system snapshot, `R` refreshes all views, `L` toggles live command output, `?` shows shortcuts, `Q` / `Ctrl+Q` quits.
 
+**Opro Network Keyboard Shortcuts:** `1`–`5` switch views (`Overview`, `Wi-Fi & Hotspot`, `Interfaces & DNS`, `VPN & Tailscale`, `Firewall (UFW)`), `/` or `Ctrl+F` focuses the active filter field, `L` toggles the live command output drawer, `R` refreshes network, VPN, and firewall state, `?` shows shortcuts, `Q` / `Ctrl+Q` quits, `Esc` closes an active dialog, the log drawer, or clears field focus.
+
 ## Release Packaging & Arch PKGBUILD
 
 Create a reproducible tarball + `SHA256SUMS`:
 
 ```bash
-bash scripts/package-release.sh v1.12.0 dist
+bash scripts/package-release.sh v1.13.0 dist
 ```
 
 Or build an Arch package using [packaging/PKGBUILD](packaging/PKGBUILD).

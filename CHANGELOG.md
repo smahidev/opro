@@ -2,6 +2,18 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [1.13.0] - 2026-12-27
+
+### Added
+- **Opro Network, VPN & Firewall Manager (`apps/opro-network`, `opro network`)**: Native Qt Quick / C++ connectivity, VPN tunnel, Tailscale, DNS, IPv4, & UFW firewall manager built on `OproUi 1.0` and `PortalFilePicker`:
+  - **Overview & Quick Controls**: Live connectivity badge, primary interface/IPv4/Wi-Fi signal card, active VPN and firewall status summaries, quick jump actions, and collapsible live command output drawer (`--wifi`, `--ethernet`, `--vpn`, `--firewall`, `--status`, `--demo`).
+  - **Wi-Fi & Hotspot**: Async NetworkManager Wi-Fi scanner with signal/security indicators, saved profile switching/removal, hidden network connection, WPA2 Wi-Fi hotspot creation, and automatic secret redaction in live logs.
+  - **Interfaces & DNS**: Device & IPv4 inspector paired with one-click DNS presets (Auto DHCP, Cloudflare, Quad9, Google, or validated custom list) and Static CIDR IPv4 configuration.
+  - **VPN & Tailscale**: Native desktop portal chooser for WireGuard (`.conf`) and OpenVPN (`.ovpn`/`.conf`) profile import via `nmcli`, tunnel connect/disconnect/delete controls, and optional Tailscale tailnet status, exit-node awareness, and peer table.
+  - **Firewall (UFW)**: Polkit unlock guard that never auto-elevates on startup, confirmed Home/Office/Strict security profiles, live rule filter & deletion, and validated port/protocol/CIDR rule builder.
+  - **Localization & Keyboard Control**: Full `en/da/fr/es/ar` catalogs (including CLDR plurals and RTL mirroring) and keyboard shortcuts (`1–5`, `/` / `Ctrl+F`, `L`, `R`, `?`, `Q` / `Ctrl+Q`, `Esc`).
+- **Ecosystem Wiring**: Wired `opro network`, `opro status` / `opro doctor` (27 checks), `opro.control-center` Wi-Fi drawer action (`opro-network --wifi`), `opro.system-menu`, `extensions/omarchy-menu.jsonc` (`setup.opro-network`), `opro.launcher` (`cmd:opro-network`, `cmd:opro-network-vpn`, `cmd:opro-network-firewall` across `en/fr/es/ar`), `opro.window-controls`, `opro.dock`, `install.sh`, `uninstall.sh`, Arch `PKGBUILD`, CI, and release scripts (`v1.13.0`).
+
 ## [1.12.0] - 2026-12-27
 
 ### Added
