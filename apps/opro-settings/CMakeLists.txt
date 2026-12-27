@@ -11,6 +11,8 @@ endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 DBus Test)
 
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../common ${CMAKE_CURRENT_BINARY_DIR}/opro_common)
+
 # Everything but main.cpp, shared by the app and the tests, so each source
 # compiles once and a new file in src/ needs no line here.
 file(GLOB opro_settings_sources CONFIGURE_DEPENDS src/*.cpp src/*.h)
@@ -18,7 +20,7 @@ list(REMOVE_ITEM opro_settings_sources ${CMAKE_SOURCE_DIR}/src/main.cpp)
 add_library(opro_settings_core STATIC ${opro_settings_sources})
 target_include_directories(opro_settings_core PUBLIC src)
 target_link_libraries(opro_settings_core PUBLIC
-  Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus)
+  opro_common Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus)
 target_compile_options(opro_settings_core PUBLIC -Wall -Wextra)
 
 add_executable(opro-settings src/main.cpp src/resources.qrc)

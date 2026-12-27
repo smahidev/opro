@@ -25,7 +25,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ "$ASSUME_YES" != true ]]; then
-  echo "This will remove opro plugins, themes, preset CLI, hypr overrides, and Opro Settings app."
+  echo "This will remove opro plugins, themes, preset CLI, hypr overrides, Opro Settings, and Opro Store."
   [[ "$RESTORE_BACKUP" == true ]] && echo "The most recent config backups (*.bak.*) will also be restored."
   read -r -p "Continue? [y/N] " reply
   [[ "$reply" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
@@ -94,15 +94,21 @@ if [[ "$RESTORE_BACKUP" == true ]]; then
   done
 fi
 
-# 7. Remove opro-settings installed files if present.
-if [[ -f "$REPO_DIR/apps/opro-settings/build/install_manifest.txt" ]]; then
-  while IFS= read -r installed_path; do
-    [[ -n "$installed_path" ]] && rm -f "$installed_path"
-  done < "$REPO_DIR/apps/opro-settings/build/install_manifest.txt"
-fi
+# 7. Remove opro-settings and opro-store installed files if present.
+for manifest in "$REPO_DIR/apps/opro-settings/build/install_manifest.txt" \
+                "$REPO_DIR/apps/opro-store/build/install_manifest.txt"; do
+  if [[ -f "$manifest" ]]; then
+    while IFS= read -r installed_path; do
+      [[ -n "$installed_path" ]] && rm -f "$installed_path"
+    done < "$manifest"
+  fi
+done
 rm -f "$HOME/.local/bin/opro-settings" \
       "$HOME/.local/share/applications/opro-settings.desktop" \
       "$HOME/.local/share/icons/hicolor/scalable/apps/opro-settings.svg" \
+      "$HOME/.local/bin/opro-store" \
+      "$HOME/.local/share/applications/opro-store.desktop" \
+      "$HOME/.local/share/icons/hicolor/scalable/apps/opro-store.svg" \
       "$HOME/.local/bin/prosettings" \
       "$HOME/.local/share/applications/prosettings.desktop" \
       "$HOME/.local/share/icons/hicolor/scalable/apps/prosettings.svg"

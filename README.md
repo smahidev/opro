@@ -35,7 +35,13 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
   6. **Network & Power** (Power Mode, Stay Awake, Screensaver & Lock timeouts, **Lock Screen Media & Power Confirmation** controls, Quick Panels)
   7. **Input & Shortcuts** (**Display Language `en/fr/es/ar` + RTL Support & Multi-Keyboard Layout Manager**, Touchpad Natural Scroll & Speed, Default Browser/Terminal/Editor pickers, searchable shortcut table)
   8. **System & Reset** (Version, Update, live **Health Check / Doctor**, **Backup / Export / Restore Profile**, Reset to Defaults)
-- **Unified `opro` CLI** for status, preset switching, health checks, and one-command uninstall from anywhere
+- **Standalone Qt Quick / C++ Software Center** (`opro-store`) — Unified native App Store spanning **Arch Repos (`pacman`)**, **AUR (`yay`/`paru` + AUR RPC v5 + PKGBUILD Inspector)**, **Flatpak & Flathub** (with 1-click enablement), and **Snap (`snapd`)** (with 1-click enablement):
+  1. **Discover** (Curated catalog across Browsers, Dev Tools, AI Tools, Creative, Gaming, Media, Productivity with multi-source switching)
+  2. **Search** (`/` or `Ctrl+F`, live multi-source search with Arch/AUR/Flatpak/Snap source filters & installed badges)
+  3. **Installed** (Filterable list of Arch, AUR, Flatpak, and Snap packages with details & removal)
+  4. **Updates** (One-click Update All + Orphan package & cache cleanup)
+  5. **Sources** (Live availability status & 1-click **Enable Flatpak & Flathub** / **Enable Snap (`snapd`)** setup)
+- **Unified `opro` CLI** for status, preset switching, settings/store launching, health checks, and one-command uninstall from anywhere
 
 ## Quick Install
 
@@ -55,7 +61,7 @@ Or one-line non-interactive install:
 Options:
 - `--preset <hybrid|macos|windows>` (default: `hybrid`)
 - `--theme <opro-glass-dark|opro-glass-light|opro-minimal-dark|opro-minimal-light>` (default: `opro-glass-dark`)
-- `--no-build` — skip building/installing the standalone `opro-settings` app
+- `--no-build` — skip building/installing the standalone `opro-settings` and `opro-store` apps
 - `--welcome` — launch the 3-step First-Run Welcome Wizard after installing
 - `--yes` — skip confirmation prompt
 
@@ -67,6 +73,7 @@ opro preset hybrid|macos|windows  # Switch desktop layout preset
 opro theme opro-glass-light       # Switch theme
 opro auto-theme enable --day opro-glass-light --night opro-glass-dark --day-hour 7 --night-hour 19
 opro settings                     # Launch Opro Settings
+opro store [--updates]            # Launch Opro Store (Arch, AUR, Flatpak, Snap)
 opro welcome                      # Open the 3-step First-Run Welcome Wizard
 opro update                       # Pull & update while keeping custom effects/themes
 opro doctor                       # Validate plugins, JSON, binaries & Hyprland config
@@ -112,20 +119,21 @@ opro uninstall --restore-backup   # Cleanly uninstall & restore previous configs
 | `Super + T` | Toggle Floating / Tiling on Active Window |
 | `Ctrl + Shift + Esc` | Open System Monitor (`btop`) |
 
-## Build & Test `opro-settings`
+## Build & Test Standalone Apps (`opro-settings` & `opro-store`)
 
 ```bash
-cd apps/opro-settings
-./bin/build
-./bin/test -V
+cd apps/opro-settings && ./bin/build && ./bin/test -V
+cd ../opro-store && ./bin/build && ./bin/test -V
 ```
+
+**Opro Store Keyboard Shortcuts:** `1`–`5` switch tabs (`Discover`, `Search`, `Installed`, `Updates`, `Sources`), `/` or `Ctrl+F` focuses search, `R` refreshes, `U` opens Updates, `L` toggles live build/task output log, `?` shows shortcuts, `Q` / `Ctrl+Q` quits.
 
 ## Release Packaging & Arch PKGBUILD
 
 Create a reproducible tarball + `SHA256SUMS`:
 
 ```bash
-bash scripts/package-release.sh v1.6.0 dist
+bash scripts/package-release.sh v1.7.0 dist
 ```
 
 Or build an Arch package using [packaging/PKGBUILD](packaging/PKGBUILD).

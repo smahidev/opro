@@ -349,7 +349,7 @@ BarWidget {
             { icon: "\u{F059F}", label: strings.t("menu.browser"), cmd: "omarchy-launch-browser" },
             { icon: "\u{F018D}", label: strings.t("menu.terminal"), cmd: "xdg-terminal-exec" },
             { icon: "\ue615", label: strings.t("menu.settings"), cmd: "opro-settings" },
-            { icon: "\u{F03EB}", label: strings.t("menu.notes"), cmd: "omawrite" },
+            { icon: "\u{F03D7}", label: strings.t("menu.store"), cmd: "opro-store" },
             { icon: "\u{F00EC}", label: strings.t("menu.calc"), cmd: "omacalc" },
             { icon: "\u{F04C5}", label: strings.t("menu.monitor"), cmd: "xdg-terminal-exec -e btop" },
             { icon: "\u{F003B}", label: strings.t("menu.apps"), cmd: "omarchy-shell omarchy.dock apps" }
@@ -498,6 +498,7 @@ BarWidget {
 
       MenuActionRow { iconGlyph: "\uea74"; labelText: strings.t("menu.about"); onTriggered: root.runAndClose("omarchy-launch-about") }
       MenuActionRow { iconGlyph: "\ue615"; labelText: strings.t("menu.settings"); shortcutHint: root.isMacos ? "Super+," : "Super+I"; onTriggered: root.runAndClose("opro-settings") }
+      MenuActionRow { iconGlyph: "\u{F03D7}"; labelText: strings.t("menu.store"); onTriggered: root.runAndClose("opro-store") }
       MenuActionRow { iconGlyph: "\u{F003B}"; labelText: strings.t("menu.apps"); shortcutHint: "Super+Space"; onTriggered: root.runAndClose("omarchy-shell omarchy.dock apps") }
 
       Rectangle { width: parent.width; height: 1; color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12) }

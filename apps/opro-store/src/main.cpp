@@ -1,0 +1,102 @@
+// opro-store — native Software Center (Arch, AUR, Flatpak, Snap) for Opro.
+
+#include <QGuiApplication>
+#include <QIcon>
+#include <QKeySequence>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QTimer>
+#include <QUrl>
+
+#include "storebackend.h"
+#include "theme.h"
+#include "translator.h"
+
+int main(int argc, char *argv[]) {
+    QGuiApplication app(argc, argv);
+    app.setApplicationName("opro-store");
+    app.setApplicationVersion("1.7.0");
+
+    // Matches the window to opro-store.desktop so Hyprland and app launchers
+    // pick up the installed SVG icon; the bundled icon covers build/ runs.
+    app.setDesktopFileName("opro-store");
+    app.setWindowIcon(QIcon::fromTheme("opro-store", QIcon(":/opro-store.svg")));
+
+    QQuickStyle::setStyle("Material");
+
+    Translator translator;
+    app.installTranslator(&translator);
+
+    Theme theme;
+
+    const QStringList args = app.arguments();
+    int initialSection = 0;
+    QString initialQuery;
+    bool offlineMode = false;
+
+    for (int i = 1; i < args.size(); ++i) {
+        const QString &arg = args.at(i);
+        if (arg == "--updates")
+            initialSection = 3;
+        else if (arg == "--sources")
+            initialSection = 4;
+        else if (arg == "--installed")
+            initialSection = 2;
+        else if (arg == "--offline")
+            offlineMode = true;
+        else if (arg == "--search" && i + 1 < args.size()) {
+            initialSection = 1;
+            initialQuery = args.at(++i);
+        }
+    }
+
+    StoreBackend backend;
+    if (offlineMode)
+        backend.setOfflineMode(true);
+    if (!initialQuery.isEmpty())
+        backend.search(initialQuery, "all");
+
+    QQmlApplicationEngine engine;
+    QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
+    engine.rootContext()->setContextProperty("translator", &translator);
+    engine.rootContext()->setContextProperty("theme", &theme);
+    engine.rootContext()->setContextProperty("backend", &backend);
+    engine.rootContext()->setContextProperty("initialSection", initialSection);
+    engine.rootContext()->setContextProperty("initialQuery", initialQuery);
+    engine.load(QUrl("qrc:/Main.qml"));
+    if (engine.rootObjects().isEmpty())
+        return 1;
+
+    // Offscreen verification harness used by `omarchy agent look app`.
+    if (const QString shot = qEnvironmentVariable("OMARCHY_LOOK_SCREENSHOT"); !shot.isEmpty()) {
+        const QStringList size = qEnvironmentVariable("OMARCHY_LOOK_SIZE").split('x');
+        if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+            window && size.size() == 2)
+            window->resize(size[0].toInt(), size[1].toInt());
+        const QStringList keys = qEnvironmentVariable("OMARCHY_LOOK_KEYS").split(' ', Qt::SkipEmptyParts);
+        for (int i = 0; i < keys.size(); ++i) {
+            QTimer::singleShot(800 + i * 300, &app, [&engine, key = QKeySequence(keys[i])] {
+                for (QObject *shortcut : engine.rootObjects().constFirst()->findChildren<QObject *>()) {
+                    if (qstrcmp(shortcut->metaObject()->className(), "QQuickShortcut") == 0
+                        && shortcut->property("enabled").toBool()
+                        && QKeySequence(shortcut->property("sequence").toString()) == key) {
+                        QMetaObject::invokeMethod(shortcut, "activated");
+                        break;
+                    }
+                }
+            });
+        }
+        const int delay = qEnvironmentVariableIsSet("OMARCHY_LOOK_DELAY_MS")
+                              ? qEnvironmentVariableIntValue("OMARCHY_LOOK_DELAY_MS")
+                              : 1500;
+        QTimer::singleShot(800 + keys.size() * 300 + delay, &app, [&engine, shot] {
+            if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()))
+                window->grabWindow().save(shot);
+            QCoreApplication::quit();
+        });
+    }
+
+    return app.exec();
+}

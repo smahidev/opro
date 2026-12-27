@@ -371,6 +371,26 @@ function builtinCommands(tFn) {
       command: "opro-settings"
     },
     {
+      id: "cmd:opro-store",
+      title: tr("pl.cmdStoreTitle", "Opro Store"),
+      subtitle: tr("pl.cmdStoreSub", "Browse, install, and update Arch, AUR, Flatpak, and Snap packages"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F03D7}",
+      keywords: "store software packages install aur flatpak snap",
+      command: "opro-store"
+    },
+    {
+      id: "cmd:opro-store-updates",
+      title: tr("pl.cmdUpdatesTitle", "Opro Store: Updates"),
+      subtitle: tr("pl.cmdUpdatesSub", "Check and install Arch, AUR, Flatpak, and Snap updates"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F0450}",
+      keywords: "updates upgrade packages pacman aur flatpak snap",
+      command: "opro-store --updates"
+    },
+    {
       id: "cmd:omarchy-menu",
       title: tr("pl.cmdMenuTitle", "Omarchy Menu"),
       subtitle: tr("pl.cmdMenuSub", "Open the full system command menu"),
@@ -722,10 +742,12 @@ function buildResults(opts) {
 
     // Quick Commands
     var matchedOproSettingsApp = false
+    var matchedOproStoreApp = false
     for (var chk = 0; chk < items.length; chk++) {
-      if (items[chk].kind === "app" && items[chk].payload && String(items[chk].payload.id || "").toLowerCase() === "opro-settings") {
-        matchedOproSettingsApp = true
-        break
+      if (items[chk].kind === "app" && items[chk].payload) {
+        var chkAppId = String(items[chk].payload.id || "").toLowerCase()
+        if (chkAppId === "opro-settings") matchedOproSettingsApp = true
+        if (chkAppId === "opro-store") matchedOproStoreApp = true
       }
     }
     if (cat === "all" || cat === "commands") {
@@ -733,6 +755,7 @@ function buildResults(opts) {
       for (var ci = 0; ci < commands.length; ci++) {
         var cmd = commands[ci]
         if (cat === "all" && matchedOproSettingsApp && cmd.id === "cmd:opro-settings") continue
+        if (cat === "all" && matchedOproStoreApp && cmd.id === "cmd:opro-store") continue
         var cScore = term
           ? scoreMatch(term, cmd.title, cmd.subtitle, cmd.keywords, 0)
           : (cat === "commands" ? 40 - ci * 0.01 : 20 - ci * 0.01)

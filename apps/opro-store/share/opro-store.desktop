@@ -1,0 +1,26 @@
+[Desktop Entry]
+Type=Application
+Name=Opro Store
+Name[da]=Opro Store
+Name[fr]=Boutique Opro
+Name[es]=Tienda Opro
+Name[ar]=متجر Opro
+Comment=Browse, install, and update Arch, AUR, Flatpak, and Snap software
+Comment[da]=Gennemse, installer og opdater Arch-, AUR-, Flatpak- og Snap-programmer
+Comment[fr]=Parcourir, installer et mettre à jour les paquets Arch, AUR, Flatpak et Snap
+Comment[es]=Explorar, instalar y actualizar paquetes Arch, AUR, Flatpak y Snap
+Comment[ar]=تصفح وتثبيت وتحديث حزم Arch و AUR و Flatpak و Snap
+Exec=opro-store %f
+Icon=opro-store
+Terminal=false
+Categories=System;PackageManager;
+StartupWMClass=opro-store
+Actions=updates;
+
+[Desktop Action updates]
+Name=Check for Updates
+Name[da]=Søg efter opdateringer
+Name[fr]=Rechercher des mises à jour
+Name[es]=Buscar actualizaciones
+Name[ar]=التحقق من التحديثات
+Exec=opro-store --updates

@@ -8,6 +8,14 @@
     "important": true,
     "action": "opro-settings"
   },
+  "setup.opro-store": {
+    "icon": "󰏗",
+    "label": "Opro Store",
+    "description": "Browse, install, and update Arch, AUR, Flatpak, and Snap software",
+    "aliases": ["opro-store", "store", "software", "packages", "aur", "flatpak", "snap"],
+    "important": true,
+    "action": "opro-store"
+  },
   "setup.desktop-preset": {
     "icon": "󰕮",
     "label": "Desktop Layout",

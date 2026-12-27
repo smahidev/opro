@@ -224,6 +224,10 @@ Item {
       Util.execArgv(["opro-settings"])
       return
     }
+    if (id === "opro-store") {
+      Util.execArgv(["opro-store"])
+      return
+    }
     var ent = DesktopEntries.byId(id)
     if (!ent && typeof DesktopEntries.heuristicLookup === "function") ent = DesktopEntries.heuristicLookup(id)
     if (ent && ent.runInTerminal && ent.command) {

@@ -2,7 +2,12 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
-## [Unreleased]
+## [1.7.0] - 2026-12-27
+
+### Added
+- **Shared App Core (`apps/common/`)**: Extracted shared live Omarchy `Theme` and `Translator` C++ components into reusable `opro_common` static CMake library linked by both `opro-settings` and `opro-store`.
+- **Opro Store (`apps/opro-store`, `opro store`)**: Native Qt Quick / C++ multi-source Software Center supporting **Arch Repositories (`pacman`)**, **AUR (`yay`/`paru` + AUR RPC v5 + PKGBUILD Review sheet)**, **Flatpak & Flathub** (with 1-click enablement), and **Snap (`snapd`)** (with 1-click enablement), featuring Curated Discover categories, unified multi-source search & source switcher, installed packages manager, Update All + Orphan/Cache cleanup, collapsible live streaming task output drawer, full `en/da/fr/es/ar` localization + RTL support, and keyboard shortcuts (`1–5`, `/`, `Ctrl+F`, `R`, `U`, `L`, `?`, `Q`).
+- **Ecosystem Wiring**: Added `opro store`, `opro status` / `opro doctor` binary checks, `install.sh` / `uninstall.sh` support, `omarchy-menu.jsonc` entry, `opro.launcher`, `opro.system-menu`, `opro.window-controls`, `opro.dock`, Arch `PKGBUILD`, and CI/release pipeline updates.
 
 ### Changed
 - **Project-Wide Rename to `opro`**: Renamed repository (`~/Work/opro`), CLI tools (`opro`, `opro-preset`), settings app (`opro-settings`), all 17 plugins (`opro.*`), themes (`opro-*`), config/state paths (`opro-*`, `hypr/opro.lua`), Arch `PKGBUILD`, release archives (`opro-*.tar.gz`), and added automatic legacy `omarchy-pro` -> `opro` migration in `install.sh`.

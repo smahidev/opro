@@ -18,7 +18,7 @@ jobs:
 
       - name: Validate JSON files & plugin i18n parity
         run: |
-          jq empty presets/*/shell.json plugins/*/manifest.json plugins/*/i18n/*.json apps/opro-settings/src/i18n/*.json
+          jq empty presets/*/shell.json plugins/*/manifest.json plugins/*/i18n/*.json apps/*/src/i18n/*.json
           python3 - <<'PY'
           import json, pathlib, re
           def ph(s):
@@ -81,6 +81,8 @@ jobs:
             const apps = [{ id: "opro-settings", name: "Opro Settings", subtitle: "Desktop Preferences", keywords: "config" }];
             const r = M.buildResults({ query: "opro", category: "all", apps, windows: [], commands: M.builtinCommands(), recentIds: [] });
             assert.strictEqual(r.items.filter(x => x.title === "Opro Settings").length, 1);
+            assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-store").length, 1);
+            assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-store-updates").length, 1);
             const w = M.buildResults({ query: "w test", category: "all", apps, windows: [{ address: "1", appId: "term", title: "Test Window", active: true }], commands: [], recentIds: [] });
             assert.strictEqual(w.effectiveCategory, "windows");
             assert.strictEqual(w.items.length, 1);
@@ -204,6 +206,8 @@ jobs:
             assert.strictEqual(WC.formatAppName("org.gnome.Nautilus", "Home"), "Nautilus");
             assert.strictEqual(WC.formatAppName("chrome-github.com__-Default", "Pull Requests — GitHub"), "GitHub");
             assert.strictEqual(WC.formatAppName("opro-settings", "Opro Settings"), "Opro Settings");
+            assert.strictEqual(WC.formatAppName("opro-store", "Opro Store"), "Opro Store");
+            assert.strictEqual(WC.fallbackGlyphFor("opro-store", "Opro Store"), "\u{F03D7}");
             assert.strictEqual(WC.formatAppName("code-oss", "main.cpp"), "Code OSS");
             assert.strictEqual(WC.formatAppName("", "Docs - LibreOffice"), "LibreOffice");
             assert.strictEqual(WC.formatAppName("", "", "Desktop"), "Desktop");
@@ -220,8 +224,8 @@ jobs:
           bash scripts/package-release.sh ci-check /tmp/ci-dist
           rm -rf /tmp/ci-dist
 
-  build-and-test-opro-settings:
-    name: Build & test Opro Settings (Arch Linux / Qt 6)
+  build-and-test-opro-apps:
+    name: Build & test Opro Settings & Opro Store (Arch Linux / Qt 6)
     runs-on: ubuntu-latest
     container:
       image: archlinux:latest
@@ -232,8 +236,14 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      - name: Build and run QtTest suite
+      - name: Build and run Opro Settings QtTest suite
         run: |
           cd apps/opro-settings
+          ./bin/build
+          ./bin/test -V
+
+      - name: Build and run Opro Store QtTest suite
+        run: |
+          cd apps/opro-store
           ./bin/build
           ./bin/test -V

@@ -1,0 +1,2015 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Controls.Material
+import QtQuick.Layouts
+
+ApplicationWindow {
+    id: win
+    width: 1120
+    height: 740
+    minimumWidth: 820
+    minimumHeight: 540
+    visible: true
+    title: qsTr("Opro Store")
+    color: theme.background
+
+    Material.theme: theme.light ? Material.Light : Material.Dark
+    Material.accent: theme.accent
+    Material.background: theme.background
+    Material.foreground: theme.foreground
+
+    readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
+    readonly property color surfaceColor: theme.colors.lighter_background || theme.background
+    readonly property color sidebarColor: theme.colors.dark_background || theme.background
+    readonly property color mutedText: theme.colors.dark_foreground || theme.foreground
+    readonly property color hairlineColor: theme.colors.selection || theme.muted || theme.foreground
+    readonly property int cardRadius: theme.radius
+    readonly property int smallRadius: Math.min(6, theme.radius)
+    readonly property int chipRadius: Math.min(4, theme.radius)
+
+    property int section: typeof initialSection === "number" ? Math.max(0, Math.min(4, initialSection)) : 0
+    property string curatedCategory: "all"
+    property string installedFilterText: ""
+
+    readonly property bool modalOpen: detailDialog.opened || pkgbuildDialog.opened || helpDialog.opened
+    readonly property bool typing: modalOpen || searchField.activeFocus || installedFilterField.activeFocus
+
+    Component.onCompleted: {
+        if (typeof initialQuery === "string" && initialQuery.length > 0)
+            searchField.text = initialQuery
+    }
+
+    function sourceLabel(src) {
+        if (src === "arch") return "Arch"
+        if (src === "aur") return "AUR"
+        if (src === "flatpak") return "Flatpak"
+        if (src === "snap") return "Snap"
+        return src || ""
+    }
+
+    function sourceColor(src) {
+        if (src === "arch") return theme.colors.blue || theme.accent
+        if (src === "aur") return theme.colors.magenta || theme.colors.yellow || theme.accent
+        if (src === "flatpak") return theme.colors.cyan || theme.colors.blue || theme.accent
+        if (src === "snap") return theme.colors.orange || theme.colors.green || theme.accent
+        return theme.accent
+    }
+
+    function statusBannerText() {
+        var code = backend.statusCode
+        var arg = backend.statusArg
+        if (code === "installOk") return qsTr("Installed %1").arg(arg)
+        if (code === "removeOk") return qsTr("Removed %1").arg(arg)
+        if (code === "updateOk") return qsTr("Updated %1").arg(arg)
+        if (code === "updateAllOk") return qsTr("All sources are updated")
+        if (code === "enableFlatpakOk") return qsTr("Flatpak and Flathub are enabled")
+        if (code === "enableSnapOk") return qsTr("Snap (snapd) is enabled")
+        if (code === "cleanOrphansOk") return qsTr("%Ln orphan packages removed", "", parseInt(arg) || 0)
+        if (code === "cleanCacheOk") return qsTr("Package cache cleaned")
+        if (code === "opFailed") return qsTr("Operation failed (exit code %1)").arg(arg)
+        if (code === "opCancelled") return qsTr("Operation cancelled")
+        if (code === "invalidPkg") return qsTr("Invalid package name: %1").arg(arg)
+        if (code === "backendMissing") return qsTr("Missing tool: %1").arg(arg)
+        if (code === "aurRequiredForSnap") return qsTr("Install yay or paru before enabling Snap")
+        if (code === "noOrphans") return qsTr("No orphan packages to remove")
+        if (code === "busy") return qsTr("Another package task is currently running")
+        return ""
+    }
+
+    function pkgbuildErrorText(errCode) {
+        if (errCode === "offlinePkgbuild") return qsTr("AUR PKGBUILD lookup is disabled in offline mode")
+        if (errCode === "invalidPkg") return qsTr("Invalid package name: %1").arg(backend.pkgbuildPackage)
+        if (errCode === "pkgbuildFetchFailed") return qsTr("Unable to fetch PKGBUILD from aur.archlinux.org")
+        return ""
+    }
+
+    function openPackage(pkg) {
+        var target = {
+            source: pkg.installed && pkg.installedSource ? pkg.installedSource : pkg.source,
+            name: pkg.installed && pkg.installedName ? pkg.installedName : pkg.name,
+            title: pkg.title || pkg.name,
+            repo: pkg.repo || sourceLabel(pkg.source),
+            version: pkg.version || "",
+            summary: pkg.summary || "",
+            url: pkg.url || "",
+            maintainer: pkg.maintainer || "",
+            license: pkg.license || "",
+            size: pkg.size || "",
+            depends: pkg.depends || "",
+            packageBase: pkg.packageBase || pkg.name,
+            alternatives: pkg.alternatives || [],
+            installed: !!pkg.installed
+        }
+        backend.loadPackageDetails(target)
+        detailDialog.open()
+    }
+
+    function filteredCuratedList() {
+        var list = backend.curatedApps || []
+        if (win.curatedCategory === "all")
+            return list
+        var out = []
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].category === win.curatedCategory)
+                out.push(list[i])
+        }
+        return out
+    }
+
+    function filteredInstalledList() {
+        const list = backend.installedPackages || []
+        const q = win.installedFilterText.trim().toLowerCase()
+        const src = backend.sourceFilter
+        const out = []
+        for (let i = 0; i < list.length; i++) {
+            const item = list[i]
+            if (src !== "all" && item.source !== src)
+                continue
+            if (q.length > 0) {
+                const nameMatch = (item.name || "").toLowerCase().indexOf(q) >= 0
+                const titleMatch = (item.title || "").toLowerCase().indexOf(q) >= 0
+                const sumMatch = (item.summary || "").toLowerCase().indexOf(q) >= 0
+                if (!nameMatch && !titleMatch && !sumMatch)
+                    continue
+            }
+            out.push(item)
+        }
+        return out
+    }
+
+    function filteredSearchList() {
+        const list = backend.searchResults || []
+        const src = backend.sourceFilter
+        if (src === "all")
+            return list
+        const out = []
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].source === src)
+                out.push(list[i])
+        }
+        return out
+    }
+
+    Shortcut { sequence: "1"; enabled: !win.typing; onActivated: win.section = 0 }
+    Shortcut { sequence: "2"; enabled: !win.typing; onActivated: win.section = 1 }
+    Shortcut { sequence: "3"; enabled: !win.typing; onActivated: win.section = 2 }
+    Shortcut { sequence: "4"; enabled: !win.typing; onActivated: win.section = 3 }
+    Shortcut { sequence: "5"; enabled: !win.typing; onActivated: win.section = 4 }
+    Shortcut { sequence: "/"; enabled: !win.typing; onActivated: searchField.forceActiveFocus() }
+    Shortcut { sequence: "Ctrl+F"; enabled: !win.modalOpen; onActivated: searchField.forceActiveFocus() }
+    Shortcut { sequence: "R"; enabled: !win.typing; onActivated: backend.refreshAll() }
+    Shortcut { sequence: "U"; enabled: !win.typing; onActivated: { win.section = 3; backend.checkUpdates() } }
+    Shortcut { sequence: "L"; enabled: !win.typing; onActivated: backend.logDrawerOpen = !backend.logDrawerOpen }
+    Shortcut { sequence: "?"; enabled: !win.typing; onActivated: helpDialog.open() }
+    Shortcut { sequence: "Q"; enabled: !win.typing; onActivated: Qt.quit() }
+    Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+    Shortcut {
+        sequence: "Escape"
+        enabled: !win.modalOpen && (searchField.activeFocus || installedFilterField.activeFocus)
+        onActivated: win.contentItem.forceActiveFocus()
+    }
+
+    component StoreCard: Rectangle {
+        id: cardRoot
+        default property alias body: cardCol.data
+        Layout.fillWidth: true
+        implicitHeight: cardCol.implicitHeight + 28
+        radius: win.cardRadius
+        color: win.surfaceColor
+        border.width: 1
+        border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, theme.light ? 0.55 : 0.42)
+
+        ColumnLayout {
+            id: cardCol
+            anchors.fill: parent
+            anchors.margins: 14
+            spacing: 10
+        }
+    }
+
+    component PillChip: Button {
+        id: chipBtn
+        property bool selected: false
+        flat: !selected
+        highlighted: selected
+        leftPadding: 11
+        rightPadding: 11
+        topPadding: 0
+        bottomPadding: 0
+        Material.roundedScale: theme.radius
+        contentItem: Label {
+            id: chipLbl
+            text: chipBtn.text
+            color: chipBtn.selected ? theme.accentForeground : theme.foreground
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            font.pixelSize: 12
+            font.bold: chipBtn.selected
+            elide: Text.ElideRight
+        }
+        background: Rectangle {
+            implicitHeight: 30
+            implicitWidth: Math.max(54, chipLbl.implicitWidth + 22)
+            radius: win.smallRadius
+            color: chipBtn.selected
+                ? theme.accent
+                : (chipBtn.hovered ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
+                                   : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.04))
+            border.width: chipBtn.selected ? 0 : 1
+            border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.14)
+        }
+    }
+
+    component AccentButton: Button {
+        id: actBtn
+        highlighted: true
+        leftPadding: 12
+        rightPadding: 12
+        topPadding: 0
+        bottomPadding: 0
+        Material.roundedScale: theme.radius
+        contentItem: Label {
+            id: actLbl
+            text: actBtn.text
+            color: theme.accentForeground
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            font.pixelSize: 13
+            font.bold: true
+            elide: Text.ElideRight
+        }
+        background: Rectangle {
+            implicitHeight: 34
+            implicitWidth: Math.max(88, actLbl.implicitWidth + 24)
+            radius: win.smallRadius
+            opacity: actBtn.enabled ? 1.0 : 0.45
+            color: actBtn.down ? Qt.darker(theme.accent, 1.12)
+                               : (actBtn.hovered ? Qt.lighter(theme.accent, 1.08) : theme.accent)
+        }
+    }
+
+    component OutlineButton: Button {
+        id: outBtn
+        property bool destructive: false
+        leftPadding: 10
+        rightPadding: 10
+        topPadding: 0
+        bottomPadding: 0
+        Material.roundedScale: theme.radius
+        contentItem: Label {
+            id: outLbl
+            text: outBtn.text
+            color: outBtn.destructive ? (theme.colors.red || "#f7768e") : theme.foreground
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            font.pixelSize: 12
+            font.bold: true
+            elide: Text.ElideRight
+        }
+        background: Rectangle {
+            implicitHeight: 32
+            implicitWidth: Math.max(36, outLbl.implicitWidth + 20)
+            radius: win.smallRadius
+            opacity: outBtn.enabled ? 1.0 : 0.45
+            color: outBtn.hovered ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
+                                  : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.03)
+            border.width: 1
+            border.color: outBtn.destructive
+                ? Qt.rgba((theme.colors.red || "#f7768e").r, (theme.colors.red || "#f7768e").g, (theme.colors.red || "#f7768e").b, 0.45)
+                : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.16)
+        }
+    }
+
+    component SourceBadge: Rectangle {
+        id: badgeRoot
+        required property string src
+        implicitWidth: badgeLbl.implicitWidth + 12
+        implicitHeight: 20
+        radius: win.chipRadius
+        color: Qt.rgba(win.sourceColor(src).r, win.sourceColor(src).g, win.sourceColor(src).b, theme.light ? 0.16 : 0.22)
+        border.width: 1
+        border.color: Qt.rgba(win.sourceColor(src).r, win.sourceColor(src).g, win.sourceColor(src).b, 0.48)
+
+        Label {
+            id: badgeLbl
+            anchors.centerIn: parent
+            text: win.sourceLabel(badgeRoot.src)
+            textFormat: Text.PlainText
+            font.pixelSize: 10
+            font.bold: true
+            color: win.sourceColor(badgeRoot.src)
+        }
+    }
+
+    Item {
+        anchors.fill: parent
+        LayoutMirroring.enabled: win.rightToLeft
+        LayoutMirroring.childrenInherit: true
+
+        RowLayout {
+            anchors.fill: parent
+            spacing: 0
+
+            // Left Navigation Sidebar
+            Rectangle {
+                Layout.preferredWidth: 236
+                Layout.fillHeight: true
+                color: win.sidebarColor
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 14
+                    spacing: 8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+
+                        Rectangle {
+                            Layout.preferredWidth: 36
+                            Layout.preferredHeight: 36
+                            radius: win.smallRadius
+                            color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.18)
+                            border.width: 1
+                            border.color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.45)
+
+                            Label {
+                                anchors.centerIn: parent
+                                text: "\u{F03D7}"
+                                font.pixelSize: 18
+                                color: theme.accent
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 1
+                            Label {
+                                Layout.fillWidth: true
+                                text: qsTr("Opro Store")
+                                font.pixelSize: 16
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: "\u2066v1.7.0\u2069"
+                                font.pixelSize: 11
+                                color: win.mutedText
+                            }
+                        }
+                    }
+
+                    // Active sources mini status bar
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 28
+                        radius: win.smallRadius
+                        color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.04)
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
+                            spacing: 8
+
+                            Repeater {
+                                model: [
+                                    { label: "Arch", on: backend.archAvailable },
+                                    { label: "AUR", on: backend.aurAvailable },
+                                    { label: "Flatpak", on: backend.flatpakAvailable && backend.flathubConfigured },
+                                    { label: "Snap", on: backend.snapAvailable }
+                                ]
+                                delegate: RowLayout {
+                                    required property var modelData
+                                    spacing: 4
+                                    Rectangle {
+                                        Layout.preferredWidth: 6
+                                        Layout.preferredHeight: 6
+                                        radius: 3
+                                        color: modelData.on ? (theme.colors.green || "#9ece6a") : win.mutedText
+                                        opacity: modelData.on ? 1.0 : 0.45
+                                    }
+                                    Label {
+                                        text: modelData.label
+                                        font.pixelSize: 10
+                                        color: modelData.on ? theme.foreground : win.mutedText
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 1
+                        color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.35)
+                    }
+
+                    Repeater {
+                        id: navRepeater
+                        model: {
+                            var _lang = translator.language
+                            return [
+                                { idx: 0, title: qsTr("Discover"), icon: "\u2726", key: "1", count: 0, highlight: false },
+                                { idx: 1, title: qsTr("Search"), icon: "\u2315", key: "2", count: 0, highlight: false },
+                                { idx: 2, title: qsTr("Installed"), icon: "\u25a3", key: "3", count: backend.installedCount, highlight: false },
+                                { idx: 3, title: qsTr("Updates"), icon: "\u21bb", key: "4", count: backend.updatesCount, highlight: backend.updatesCount > 0 },
+                                { idx: 4, title: qsTr("Sources"), icon: "\u2699", key: "5", count: backend.enabledSourceCount, highlight: false }
+                            ]
+                        }
+
+                        delegate: Rectangle {
+                            required property var modelData
+                            readonly property bool active: win.section === modelData.idx
+                            Layout.fillWidth: true
+                            implicitHeight: 40
+                            radius: win.smallRadius
+                            color: active
+                                ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, theme.light ? 0.16 : 0.22)
+                                : (navMouse.containsMouse ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.06) : "transparent")
+                            border.width: active ? 1 : 0
+                            border.color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.45)
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                spacing: 8
+
+                                Label {
+                                    text: modelData.icon
+                                    font.pixelSize: 14
+                                    color: active ? theme.accent : win.mutedText
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: modelData.title
+                                    font.pixelSize: 13
+                                    font.bold: active
+                                    elide: Text.ElideRight
+                                    horizontalAlignment: Text.AlignLeft
+                                }
+                                Rectangle {
+                                    visible: modelData.count > 0
+                                    implicitWidth: Math.max(20, cntLbl.implicitWidth + 10)
+                                    implicitHeight: 18
+                                    radius: 9
+                                    color: modelData.highlight
+                                        ? theme.accent
+                                        : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.12)
+                                    Label {
+                                        id: cntLbl
+                                        anchors.centerIn: parent
+                                        text: Number(modelData.count).toLocaleString(Qt.locale(), 'f', 0)
+                                        font.pixelSize: 10
+                                        font.bold: true
+                                        color: modelData.highlight ? theme.accentForeground : theme.foreground
+                                    }
+                                }
+                                Label {
+                                    text: modelData.key
+                                    font.pixelSize: 10
+                                    color: win.mutedText
+                                    opacity: 0.7
+                                }
+                            }
+
+                            MouseArea {
+                                id: navMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: win.section = modelData.idx
+                            }
+                        }
+                    }
+
+                    Item { Layout.fillHeight: true }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        OutlineButton {
+                            Layout.fillWidth: true
+                            text: backend.operationRunning ? qsTr("Running...") : qsTr("Build Log")
+                            onClicked: backend.logDrawerOpen = !backend.logDrawerOpen
+                        }
+                        OutlineButton {
+                            Layout.preferredWidth: 40
+                            leftPadding: 6
+                            rightPadding: 6
+                            text: "?"
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Shortcuts")
+                            onClicked: helpDialog.open()
+                        }
+                    }
+
+                    OutlineButton {
+                        Layout.fillWidth: true
+                        text: qsTr("Refresh") + " (R)"
+                        onClicked: backend.refreshAll()
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.preferredWidth: 1
+                Layout.fillHeight: true
+                color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.4)
+            }
+
+            // Right Main Workspace + Log Drawer
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: 0
+
+                // Top Unified Search & Source Filter Bar
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: topBarCol.implicitHeight + 20
+                    color: win.surfaceColor
+
+                    ColumnLayout {
+                        id: topBarCol
+                        anchors.fill: parent
+                        anchors.margins: 14
+                        spacing: 10
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            TextField {
+                                id: searchField
+                                objectName: "searchField"
+                                Layout.fillWidth: true
+                                placeholderText: qsTr("Search Arch, AUR, Flatpak, and Snap packages…")
+                                horizontalAlignment: Text.AlignLeft
+                                Material.roundedScale: theme.radius
+                                onAccepted: {
+                                    win.section = 1
+                                    backend.search(text, backend.sourceFilter)
+                                }
+                            }
+
+                            OutlineButton {
+                                visible: searchField.text.length > 0 || backend.searchQuery.length > 0
+                                text: qsTr("Clear")
+                                onClicked: {
+                                    searchField.text = ""
+                                    backend.clearSearch()
+                                }
+                            }
+
+                            AccentButton {
+                                text: qsTr("Search")
+                                onClicked: {
+                                    win.section = 1
+                                    backend.search(searchField.text, backend.sourceFilter)
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Repeater {
+                                model: {
+                                    var _lang = translator.language
+                                    return [
+                                        { id: "all", label: qsTr("All") },
+                                        { id: "arch", label: "Arch" },
+                                        { id: "aur", label: "AUR" },
+                                        { id: "flatpak", label: "Flatpak" },
+                                        { id: "snap", label: "Snap" }
+                                    ]
+                                }
+                                delegate: PillChip {
+                                    required property var modelData
+                                    text: modelData.label
+                                    selected: backend.sourceFilter === modelData.id
+                                    onClicked: {
+                                        backend.sourceFilter = modelData.id
+                                        if (win.section === 1 && searchField.text.trim().length > 0)
+                                            backend.search(searchField.text, modelData.id)
+                                    }
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            BusyIndicator {
+                                running: backend.searching || backend.loadingInstalled || backend.checkingUpdates
+                                visible: running
+                                Layout.preferredWidth: 22
+                                Layout.preferredHeight: 22
+                            }
+                        }
+
+                        // Dismissible operation status banner
+                        Rectangle {
+                            visible: backend.statusCode.length > 0
+                            Layout.fillWidth: true
+                            implicitHeight: bannerRow.implicitHeight + 12
+                            radius: win.smallRadius
+                            color: {
+                                var c = backend.statusKind === "error"
+                                        ? (theme.colors.red || "#f7768e")
+                                        : (backend.statusKind === "ok" ? (theme.colors.green || "#9ece6a") : theme.accent)
+                                return Qt.rgba(c.r, c.g, c.b, 0.14)
+                            }
+                            border.width: 1
+                            border.color: {
+                                var c = backend.statusKind === "error"
+                                        ? (theme.colors.red || "#f7768e")
+                                        : (backend.statusKind === "ok" ? (theme.colors.green || "#9ece6a") : theme.accent)
+                                return Qt.rgba(c.r, c.g, c.b, 0.45)
+                            }
+
+                            RowLayout {
+                                id: bannerRow
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                spacing: 8
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: {
+                                        var _l = translator.language
+                                        return win.statusBannerText()
+                                    }
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                    horizontalAlignment: Text.AlignLeft
+                                }
+
+                                OutlineButton {
+                                    text: "\u2715"
+                                    Layout.preferredWidth: 36
+                                    leftPadding: 6
+                                    rightPadding: 6
+                                    onClicked: backend.dismissStatus()
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.35)
+                }
+
+                // 5-Section Content Stack
+                StackLayout {
+                    id: pages
+                    objectName: "pages"
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    currentIndex: win.section
+
+                    // 0. Discover
+                    Item {
+                        Flickable {
+                            id: discoverFlick
+                            anchors.fill: parent
+                            anchors.margins: 18
+                            clip: true
+                            contentWidth: width
+                            contentHeight: discoverCol.implicitHeight + 16
+                            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                            ColumnLayout {
+                                id: discoverCol
+                                width: discoverFlick.width
+                                spacing: 16
+
+                                StoreCard {
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 16
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 4
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Software Center")
+                                                font.pixelSize: 22
+                                                font.bold: true
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Curated apps plus full Arch, AUR, Flatpak, and Snap search")
+                                                color: win.mutedText
+                                                wrapMode: Text.Wrap
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                            RowLayout {
+                                                spacing: 12
+                                                Label {
+                                                    text: {
+                                                        var _l = translator.language
+                                                        return qsTr("%Ln installed", "", backend.installedCount)
+                                                    }
+                                                    font.pixelSize: 12
+                                                    font.bold: true
+                                                    color: theme.accent
+                                                }
+                                                Label {
+                                                    text: {
+                                                        var _l = translator.language
+                                                        return qsTr("%Ln updates", "", backend.updatesCount)
+                                                    }
+                                                    font.pixelSize: 12
+                                                    font.bold: true
+                                                    color: backend.updatesCount > 0 ? (theme.colors.yellow || theme.accent) : win.mutedText
+                                                }
+                                                Label {
+                                                    text: {
+                                                        var _l = translator.language
+                                                        return qsTr("%Ln sources active", "", backend.enabledSourceCount)
+                                                    }
+                                                    font.pixelSize: 12
+                                                    color: win.mutedText
+                                                }
+                                            }
+                                        }
+
+                                        AccentButton {
+                                            text: qsTr("Check Updates")
+                                            onClicked: {
+                                                win.section = 3
+                                                backend.checkUpdates()
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Flow {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Repeater {
+                                        model: {
+                                            var _l = translator.language
+                                            return [
+                                                { id: "all", label: qsTr("All") },
+                                                { id: "browsers", label: qsTr("Browsers") },
+                                                { id: "dev", label: qsTr("Dev Tools") },
+                                                { id: "ai", label: qsTr("AI Tools") },
+                                                { id: "creative", label: qsTr("Creative") },
+                                                { id: "gaming", label: qsTr("Gaming") },
+                                                { id: "media", label: qsTr("Media") },
+                                                { id: "productivity", label: qsTr("Productivity") }
+                                            ]
+                                        }
+                                        delegate: PillChip {
+                                            required property var modelData
+                                            text: modelData.label
+                                            selected: win.curatedCategory === modelData.id
+                                            onClicked: win.curatedCategory = modelData.id
+                                        }
+                                    }
+                                }
+
+                                GridLayout {
+                                    Layout.fillWidth: true
+                                    columns: Math.max(1, Math.min(3, Math.floor((discoverFlick.width + 12) / 310)))
+                                    columnSpacing: 12
+                                    rowSpacing: 12
+
+                                    Repeater {
+                                        model: {
+                                            var _c = backend.curatedApps
+                                            var _cat = win.curatedCategory
+                                            return win.filteredCuratedList()
+                                        }
+
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 162
+                                            radius: win.cardRadius
+                                            color: win.surfaceColor
+                                            border.width: 1
+                                            border.color: cardMouse.containsMouse
+                                                ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.6)
+                                                : Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, theme.light ? 0.5 : 0.4)
+
+                                            MouseArea {
+                                                id: cardMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: win.openPackage(modelData)
+                                            }
+
+                                            ColumnLayout {
+                                                anchors.fill: parent
+                                                anchors.margins: 14
+                                                spacing: 8
+
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 10
+
+                                                    Rectangle {
+                                                        Layout.preferredWidth: 36
+                                                        Layout.preferredHeight: 36
+                                                        radius: win.smallRadius
+                                                        color: Qt.rgba(win.sourceColor(modelData.source).r, win.sourceColor(modelData.source).g, win.sourceColor(modelData.source).b, 0.16)
+                                                        Label {
+                                                            anchors.centerIn: parent
+                                                            text: modelData.glyph || "\u{F03D7}"
+                                                            font.pixelSize: 18
+                                                            color: win.sourceColor(modelData.source)
+                                                        }
+                                                    }
+
+                                                    ColumnLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 2
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: modelData.title
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 14
+                                                            font.bold: true
+                                                            elide: Text.ElideRight
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: "\u2066" + modelData.name + "\u2069"
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 11
+                                                            color: win.mutedText
+                                                            elide: Text.ElideRight
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                    }
+                                                }
+
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    Layout.fillHeight: true
+                                                    text: modelData.summary
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedText
+                                                    wrapMode: Text.Wrap
+                                                    maximumLineCount: 2
+                                                    elide: Text.ElideRight
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 6
+
+                                                    SourceBadge {
+                                                        src: modelData.installed && modelData.installedSource ? modelData.installedSource : modelData.source
+                                                    }
+
+                                                    Item { Layout.fillWidth: true }
+
+                                                    OutlineButton {
+                                                        visible: !!modelData.installed
+                                                        text: qsTr("Installed")
+                                                        onClicked: win.openPackage(modelData)
+                                                    }
+
+                                                    AccentButton {
+                                                        visible: !modelData.installed
+                                                        enabled: !backend.operationRunning
+                                                        text: qsTr("Install")
+                                                        onClicked: backend.installPackage(modelData.source, modelData.name)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 1. Unified Search
+                    Item {
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 18
+                            spacing: 12
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: {
+                                        var _l = translator.language
+                                        if (backend.searching)
+                                            return qsTr("Searching across enabled sources…")
+                                        var items = win.filteredSearchList()
+                                        if (backend.searchQuery.length === 0)
+                                            return qsTr("Search")
+                                        return qsTr("%Ln results", "", items.length)
+                                    }
+                                    font.pixelSize: 15
+                                    font.bold: true
+                                    horizontalAlignment: Text.AlignLeft
+                                }
+                            }
+
+                            Item {
+                                id: searchResultsArea
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+
+                                readonly property var activeResults: {
+                                    const _r = backend.searchResults
+                                    const _f = backend.sourceFilter
+                                    return win.filteredSearchList()
+                                }
+
+                                ListView {
+                                    id: searchList
+                                    anchors.fill: parent
+                                    clip: true
+                                    spacing: 8
+                                    visible: searchResultsArea.activeResults.length > 0
+                                    model: searchResultsArea.activeResults
+                                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        width: ListView.view.width
+                                        implicitHeight: sRow.implicitHeight + 20
+                                        radius: win.cardRadius
+                                        color: win.surfaceColor
+                                        border.width: 1
+                                        border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.42)
+
+                                        RowLayout {
+                                            id: sRow
+                                            anchors.fill: parent
+                                            anchors.margins: 10
+                                            spacing: 12
+
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 3
+
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 8
+                                                    Label {
+                                                        text: modelData.title || modelData.name
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 14
+                                                        font.bold: true
+                                                        elide: Text.ElideRight
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    SourceBadge { src: modelData.source }
+                                                    Label {
+                                                        visible: (modelData.version || "").length > 0
+                                                        text: "\u2066" + (modelData.version || "") + "\u2069"
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedText
+                                                    }
+                                                    Label {
+                                                        visible: !!modelData.installed
+                                                        text: qsTr("Installed")
+                                                        font.pixelSize: 11
+                                                        font.bold: true
+                                                        color: theme.colors.green || theme.accent
+                                                    }
+                                                    Item { Layout.fillWidth: true }
+                                                }
+
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: modelData.summary || ""
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedText
+                                                    elide: Text.ElideRight
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                            }
+
+                                            OutlineButton {
+                                                text: qsTr("Details")
+                                                onClicked: win.openPackage(modelData)
+                                            }
+
+                                            OutlineButton {
+                                                visible: !!modelData.installed
+                                                destructive: true
+                                                enabled: !backend.operationRunning
+                                                text: qsTr("Remove")
+                                                onClicked: backend.removePackage(modelData.source, modelData.name)
+                                            }
+
+                                            AccentButton {
+                                                visible: !modelData.installed
+                                                enabled: !backend.operationRunning
+                                                text: qsTr("Install")
+                                                onClicked: backend.installPackage(modelData.source, modelData.name)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Label {
+                                    anchors.centerIn: parent
+                                    width: Math.min(parent.width - 48, 460)
+                                    visible: !backend.searching && searchResultsArea.activeResults.length === 0
+                                    horizontalAlignment: Text.AlignHCenter
+                                    wrapMode: Text.Wrap
+                                    color: win.mutedText
+                                    font.pixelSize: 14
+                                    text: {
+                                        var _l = translator.language
+                                        if (backend.searchQuery.length === 0)
+                                            return qsTr("Type a package name or keyword above and press Enter")
+                                        return qsTr("No packages matched \"%1\"").arg(backend.searchQuery)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. Installed Packages
+                    Item {
+                        ColumnLayout {
+                            id: installedCol
+                            anchors.fill: parent
+                            anchors.margins: 18
+                            spacing: 12
+
+                            readonly property var activeInstalled: {
+                                const _i = backend.installedPackages
+                                const _f = backend.sourceFilter
+                                const _q = win.installedFilterText
+                                return win.filteredInstalledList()
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+
+                                TextField {
+                                    id: installedFilterField
+                                    objectName: "installedFilterField"
+                                    Layout.fillWidth: true
+                                    placeholderText: qsTr("Filter installed packages by name or summary…")
+                                    horizontalAlignment: Text.AlignLeft
+                                    Material.roundedScale: theme.radius
+                                    onTextChanged: win.installedFilterText = text
+                                }
+
+                                Label {
+                                    text: {
+                                        const _l = translator.language
+                                        return qsTr("%Ln packages installed", "", installedCol.activeInstalled.length)
+                                    }
+                                    font.pixelSize: 12
+                                    color: win.mutedText
+                                }
+                            }
+
+                            Item {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+
+                                ListView {
+                                    id: installedList
+                                    anchors.fill: parent
+                                    clip: true
+                                    spacing: 8
+                                    visible: installedCol.activeInstalled.length > 0
+                                    model: installedCol.activeInstalled
+                                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        width: ListView.view.width
+                                        implicitHeight: iRow.implicitHeight + 18
+                                        radius: win.cardRadius
+                                        color: win.surfaceColor
+                                        border.width: 1
+                                        border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.4)
+
+                                        RowLayout {
+                                            id: iRow
+                                            anchors.fill: parent
+                                            anchors.margins: 10
+                                            spacing: 12
+
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 2
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 8
+                                                    Label {
+                                                        text: modelData.title || modelData.name
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 13
+                                                        font.bold: true
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    SourceBadge { src: modelData.source }
+                                                    Label {
+                                                        text: "\u2066" + (modelData.version || "") + "\u2069"
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedText
+                                                    }
+                                                    Label {
+                                                        visible: (modelData.size || "").length > 0
+                                                        text: "\u2066" + (modelData.size || "") + "\u2069"
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedText
+                                                    }
+                                                    Item { Layout.fillWidth: true }
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: modelData.summary || ""
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedText
+                                                    elide: Text.ElideRight
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                            }
+
+                                            OutlineButton {
+                                                text: qsTr("Details")
+                                                onClicked: win.openPackage(modelData)
+                                            }
+                                            OutlineButton {
+                                                destructive: true
+                                                enabled: !backend.operationRunning
+                                                text: qsTr("Remove")
+                                                onClicked: backend.removePackage(modelData.source, modelData.name)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Label {
+                                    anchors.centerIn: parent
+                                    visible: !backend.loadingInstalled && installedCol.activeInstalled.length === 0
+                                    color: win.mutedText
+                                    font.pixelSize: 14
+                                    text: qsTr("No installed packages match the current filter")
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Updates & Maintenance
+                    Item {
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 18
+                            spacing: 12
+
+                            StoreCard {
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 12
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: qsTr("System Updates")
+                                            font.pixelSize: 18
+                                            font.bold: true
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: {
+                                                var _l = translator.language
+                                                return backend.updatesCount > 0
+                                                    ? qsTr("%Ln updates available", "", backend.updatesCount)
+                                                    : qsTr("Everything is up to date")
+                                            }
+                                            font.pixelSize: 13
+                                            color: win.mutedText
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                    }
+
+                                    OutlineButton {
+                                        enabled: !backend.checkingUpdates && !backend.operationRunning
+                                        text: qsTr("Check Updates")
+                                        onClicked: backend.checkUpdates()
+                                    }
+                                    AccentButton {
+                                        enabled: !backend.operationRunning
+                                        text: qsTr("Update All")
+                                        onClicked: backend.updateAll()
+                                    }
+                                }
+                            }
+
+                            Item {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+
+                                ListView {
+                                    anchors.fill: parent
+                                    clip: true
+                                    spacing: 8
+                                    visible: backend.updatesCount > 0
+                                    model: backend.updates
+                                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        width: ListView.view.width
+                                        implicitHeight: uRow.implicitHeight + 18
+                                        radius: win.cardRadius
+                                        color: win.surfaceColor
+                                        border.width: 1
+                                        border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.42)
+
+                                        RowLayout {
+                                            id: uRow
+                                            anchors.fill: parent
+                                            anchors.margins: 10
+                                            spacing: 12
+
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 2
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 8
+                                                    Label {
+                                                        text: modelData.title || modelData.name
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 13
+                                                        font.bold: true
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    SourceBadge { src: modelData.source }
+                                                    Item { Layout.fillWidth: true }
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: modelData.currentVersion
+                                                        ? ("\u2066" + modelData.currentVersion + " -> " + (modelData.version || "") + "\u2069")
+                                                        : ("\u2066" + (modelData.version || "") + "\u2069")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedText
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                            }
+
+                                            AccentButton {
+                                                enabled: !backend.operationRunning
+                                                text: qsTr("Update")
+                                                onClicked: backend.updatePackage(modelData.source, modelData.name)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Label {
+                                    anchors.centerIn: parent
+                                    visible: !backend.checkingUpdates && backend.updatesCount === 0
+                                    font.pixelSize: 14
+                                    color: win.mutedText
+                                    text: qsTr("Everything is up to date")
+                                }
+                            }
+
+                            StoreCard {
+                                Label {
+                                    text: qsTr("System Maintenance")
+                                    font.pixelSize: 15
+                                    font.bold: true
+                                    horizontalAlignment: Text.AlignLeft
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 12
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: qsTr("Orphan Packages")
+                                            font.pixelSize: 13
+                                            font.bold: true
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: {
+                                                var _l = translator.language
+                                                return backend.orphanCount > 0
+                                                    ? qsTr("%Ln unused dependencies found", "", backend.orphanCount)
+                                                    : qsTr("No unused dependencies")
+                                            }
+                                            font.pixelSize: 12
+                                            color: win.mutedText
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                    }
+                                    OutlineButton {
+                                        enabled: backend.orphanCount > 0 && !backend.operationRunning
+                                        text: qsTr("Remove Orphans")
+                                        onClicked: backend.cleanOrphans()
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 12
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        Label {
+                                            text: qsTr("Package Cache")
+                                            font.pixelSize: 13
+                                            font.bold: true
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                        Label {
+                                            text: qsTr("Keep only the latest 2 cached versions to reclaim disk space")
+                                            font.pixelSize: 12
+                                            color: win.mutedText
+                                            wrapMode: Text.Wrap
+                                            Layout.fillWidth: true
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                    }
+                                    OutlineButton {
+                                        enabled: backend.archAvailable && !backend.operationRunning
+                                        text: qsTr("Clean Cache")
+                                        onClicked: backend.cleanCache()
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 4. Sources Configuration & 1-Click Enablement
+                    Item {
+                        Flickable {
+                            id: sourcesFlick
+                            anchors.fill: parent
+                            anchors.margins: 18
+                            clip: true
+                            contentWidth: width
+                            contentHeight: sourcesCol.implicitHeight + 16
+                            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                            ColumnLayout {
+                                id: sourcesCol
+                                width: sourcesFlick.width
+                                spacing: 12
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 4
+                                    Label {
+                                        text: qsTr("Package Sources")
+                                        font.pixelSize: 20
+                                        font.bold: true
+                                        horizontalAlignment: Text.AlignLeft
+                                    }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("Configure which package repositories Opro Store searches, installs, and updates.")
+                                        color: win.mutedText
+                                        wrapMode: Text.Wrap
+                                        horizontalAlignment: Text.AlignLeft
+                                    }
+                                }
+
+                                StoreCard {
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 12
+                                        SourceBadge { src: "arch" }
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label {
+                                                text: qsTr("Arch Repositories (pacman)")
+                                                font.pixelSize: 15
+                                                font.bold: true
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Official core, extra, and multilib Arch Linux packages.")
+                                                font.pixelSize: 12
+                                                color: win.mutedText
+                                                wrapMode: Text.Wrap
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                        }
+                                        Label {
+                                            text: backend.archAvailable ? qsTr("Active") : qsTr("Not installed")
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                            color: backend.archAvailable ? (theme.colors.green || theme.accent) : win.mutedText
+                                        }
+                                    }
+                                }
+
+                                StoreCard {
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 12
+                                        SourceBadge { src: "aur" }
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label {
+                                                text: qsTr("AUR (Arch User Repository)")
+                                                font.pixelSize: 15
+                                                font.bold: true
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: {
+                                                    const _l = translator.language
+                                                    if (backend.aurAvailable) {
+                                                        const parts = backend.aurHelper.split("/")
+                                                        return qsTr("Community-maintained PKGBUILDs built with %1.").arg(parts[parts.length - 1] || "yay")
+                                                    }
+                                                    return qsTr("Community-maintained PKGBUILDs; install yay or paru to build AUR packages.")
+                                                }
+                                                font.pixelSize: 12
+                                                color: win.mutedText
+                                                wrapMode: Text.Wrap
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                        }
+                                        Label {
+                                            text: backend.aurAvailable ? qsTr("Active") : qsTr("Not installed")
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                            color: backend.aurAvailable ? (theme.colors.green || theme.accent) : win.mutedText
+                                        }
+                                    }
+                                }
+
+                                StoreCard {
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 12
+                                        SourceBadge { src: "flatpak" }
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label {
+                                                text: qsTr("Flatpak & Flathub")
+                                                font.pixelSize: 15
+                                                font.bold: true
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Sandboxed desktop applications from Flathub with zero system conflicts.")
+                                                font.pixelSize: 12
+                                                color: win.mutedText
+                                                wrapMode: Text.Wrap
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                        }
+                                        Label {
+                                            text: !backend.flatpakAvailable
+                                                ? qsTr("Not installed")
+                                                : (backend.flathubConfigured ? qsTr("Ready") : qsTr("Repository missing"))
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                            color: (backend.flatpakAvailable && backend.flathubConfigured)
+                                                ? (theme.colors.green || theme.accent)
+                                                : win.mutedText
+                                        }
+                                        AccentButton {
+                                            visible: !backend.flatpakAvailable || !backend.flathubConfigured
+                                            enabled: backend.archAvailable && !backend.operationRunning
+                                            text: qsTr("Enable Flatpak & Flathub")
+                                            onClicked: backend.enableFlatpak()
+                                        }
+                                    }
+                                }
+
+                                StoreCard {
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 12
+                                        SourceBadge { src: "snap" }
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label {
+                                                text: qsTr("Snap (snapd)")
+                                                font.pixelSize: 15
+                                                font.bold: true
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Universal containerized applications managed by Snapcraft.")
+                                                font.pixelSize: 12
+                                                color: win.mutedText
+                                                wrapMode: Text.Wrap
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                        }
+                                        Label {
+                                            text: !backend.snapAvailable
+                                                ? qsTr("Not installed")
+                                                : (backend.snapServiceActive ? qsTr("Ready") : qsTr("Service inactive"))
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                            color: (backend.snapAvailable && backend.snapServiceActive)
+                                                ? (theme.colors.green || theme.accent)
+                                                : win.mutedText
+                                        }
+                                        AccentButton {
+                                            visible: !backend.snapAvailable || !backend.snapServiceActive
+                                            enabled: backend.aurAvailable && !backend.operationRunning
+                                            text: qsTr("Enable Snap (snapd)")
+                                            onClicked: backend.enableSnap()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Collapsible Live Streaming Task Output Drawer
+                Rectangle {
+                    id: logDrawer
+                    objectName: "logDrawer"
+                    visible: backend.logDrawerOpen
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 196
+                    color: win.sidebarColor
+
+                    Rectangle {
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: 1
+                        color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.5)
+                    }
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 6
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Label {
+                                text: qsTr("Task Output") + (backend.operationTarget ? " \u2022 \u2066" + backend.operationTarget + "\u2069" : "")
+                                font.pixelSize: 12
+                                font.bold: true
+                                horizontalAlignment: Text.AlignLeft
+                            }
+
+                            Label {
+                                text: backend.operationRunning
+                                    ? qsTr("Running")
+                                    : (backend.operationExitCode === 0 ? qsTr("Completed") : qsTr("Failed"))
+                                font.pixelSize: 11
+                                font.bold: true
+                                color: backend.operationRunning
+                                    ? theme.accent
+                                    : (backend.operationExitCode === 0 ? (theme.colors.green || theme.accent) : (theme.colors.red || "#f7768e"))
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            OutlineButton {
+                                visible: backend.operationRunning
+                                destructive: true
+                                text: qsTr("Cancel")
+                                onClicked: backend.cancelOperation()
+                            }
+                            OutlineButton {
+                                text: qsTr("Clear")
+                                onClicked: backend.clearLog()
+                            }
+                            OutlineButton {
+                                text: qsTr("Hide")
+                                onClicked: backend.logDrawerOpen = false
+                            }
+                        }
+
+                        ScrollView {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            LayoutMirroring.enabled: false
+
+                            TextArea {
+                                id: logOutputArea
+                                readOnly: true
+                                text: backend.operationLog
+                                textFormat: TextEdit.PlainText
+                                font.family: "monospace"
+                                font.pixelSize: 11
+                                wrapMode: TextEdit.Wrap
+                                onTextChanged: cursorPosition = length
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Package Details Dialog
+    Dialog {
+        id: detailDialog
+        objectName: "detailDialog"
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        Material.roundedScale: theme.radius
+        background: Rectangle {
+            color: theme.background
+            border.color: win.hairlineColor
+            border.width: 1
+            radius: win.cardRadius
+        }
+
+        contentItem: ColumnLayout {
+            id: detailContent
+            implicitWidth: 560
+            spacing: 12
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+
+            readonly property var pkg: backend.selectedPackage || ({})
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                Label {
+                    Layout.fillWidth: true
+                    text: detailContent.pkg.title || detailContent.pkg.name || ""
+                    textFormat: Text.PlainText
+                    font.pixelSize: 20
+                    font.bold: true
+                    elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignLeft
+                }
+                SourceBadge {
+                    visible: (detailContent.pkg.source || "").length > 0
+                    src: detailContent.pkg.source || "arch"
+                }
+            }
+
+            Label {
+                Layout.fillWidth: true
+                text: detailContent.pkg.summary || ""
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: win.mutedText
+                horizontalAlignment: Text.AlignLeft
+            }
+
+            // Source variant switcher when curated package exists in multiple backends
+            RowLayout {
+                Layout.fillWidth: true
+                visible: (detailContent.pkg.alternatives || []).length > 1
+                spacing: 6
+
+                Label {
+                    text: qsTr("Also available from:")
+                    font.pixelSize: 12
+                    color: win.mutedText
+                }
+                Repeater {
+                    model: detailContent.pkg.alternatives || []
+                    delegate: PillChip {
+                        required property var modelData
+                        text: win.sourceLabel(modelData.source)
+                        selected: (detailContent.pkg.source || "") === modelData.source
+                        onClicked: backend.switchSelectedSource(modelData.source, modelData.name)
+                    }
+                }
+            }
+
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: 16
+                rowSpacing: 6
+
+                Label { text: qsTr("Repository"); font.bold: true; font.pixelSize: 12; color: win.mutedText }
+                Label { Layout.fillWidth: true; text: "\u2066" + (detailContent.pkg.repo || "") + "\u2069"; textFormat: Text.PlainText; font.pixelSize: 12; horizontalAlignment: Text.AlignLeft }
+
+                Label { text: qsTr("Version"); font.bold: true; font.pixelSize: 12; color: win.mutedText }
+                Label { Layout.fillWidth: true; text: "\u2066" + (detailContent.pkg.version || "-") + "\u2069"; textFormat: Text.PlainText; font.pixelSize: 12; horizontalAlignment: Text.AlignLeft }
+
+                Label { text: qsTr("License"); font.bold: true; font.pixelSize: 12; color: win.mutedText }
+                Label { Layout.fillWidth: true; text: "\u2066" + (detailContent.pkg.license || "-") + "\u2069"; textFormat: Text.PlainText; font.pixelSize: 12; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignLeft }
+
+                Label { text: qsTr("Size"); font.bold: true; font.pixelSize: 12; color: win.mutedText }
+                Label { Layout.fillWidth: true; text: "\u2066" + (detailContent.pkg.size || "-") + "\u2069"; textFormat: Text.PlainText; font.pixelSize: 12; horizontalAlignment: Text.AlignLeft }
+
+                Label { text: qsTr("Maintainer"); font.bold: true; font.pixelSize: 12; color: win.mutedText }
+                Label { Layout.fillWidth: true; text: "\u2066" + (detailContent.pkg.maintainer || "-") + "\u2069"; textFormat: Text.PlainText; font.pixelSize: 12; elide: Text.ElideRight; horizontalAlignment: Text.AlignLeft }
+
+                Label { text: qsTr("Homepage"); font.bold: true; font.pixelSize: 12; color: win.mutedText }
+                Label { Layout.fillWidth: true; text: "\u2066" + (detailContent.pkg.url || "-") + "\u2069"; textFormat: Text.PlainText; font.pixelSize: 12; elide: Text.ElideRight; horizontalAlignment: Text.AlignLeft }
+
+                Label { text: qsTr("Dependencies"); font.bold: true; font.pixelSize: 12; color: win.mutedText }
+                Label { Layout.fillWidth: true; text: "\u2066" + (detailContent.pkg.depends || "-") + "\u2069"; textFormat: Text.PlainText; font.pixelSize: 12; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; horizontalAlignment: Text.AlignLeft }
+            }
+        }
+
+        footer: Item {
+            implicitHeight: 54
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 20
+                anchors.rightMargin: 20
+                anchors.bottomMargin: 12
+                spacing: 8
+
+                OutlineButton {
+                    objectName: "inspectPkgbuildButton"
+                    visible: (detailContent.pkg.source || "") === "aur"
+                    text: qsTr("Inspect PKGBUILD")
+                    onClicked: {
+                        backend.fetchPkgbuild(detailContent.pkg.packageBase || detailContent.pkg.name)
+                        pkgbuildDialog.open()
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                OutlineButton {
+                    text: qsTr("Close")
+                    onClicked: detailDialog.close()
+                }
+
+                OutlineButton {
+                    visible: !!detailContent.pkg.installed
+                    destructive: true
+                    enabled: !backend.operationRunning
+                    text: qsTr("Remove")
+                    onClicked: {
+                        backend.removePackage(detailContent.pkg.source, detailContent.pkg.name)
+                        detailDialog.close()
+                    }
+                }
+
+                AccentButton {
+                    visible: !detailContent.pkg.installed
+                    enabled: !backend.operationRunning
+                    text: qsTr("Install")
+                    onClicked: {
+                        backend.installPackage(detailContent.pkg.source, detailContent.pkg.name)
+                        detailDialog.close()
+                    }
+                }
+            }
+        }
+    }
+
+    // AUR PKGBUILD Inspection Dialog
+    Dialog {
+        id: pkgbuildDialog
+        objectName: "pkgbuildDialog"
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        Material.roundedScale: theme.radius
+        background: Rectangle {
+            color: theme.background
+            border.color: win.hairlineColor
+            border.width: 1
+            radius: win.cardRadius
+        }
+
+        contentItem: ColumnLayout {
+            implicitWidth: 660
+            implicitHeight: 440
+            spacing: 10
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("PKGBUILD Review") + " \u2022 \u2066" + backend.pkgbuildPackage + "\u2069"
+                    textFormat: Text.PlainText
+                    font.pixelSize: 16
+                    font.bold: true
+                    horizontalAlignment: Text.AlignLeft
+                }
+                BusyIndicator {
+                    running: backend.pkgbuildLoading
+                    visible: running
+                    Layout.preferredWidth: 22
+                    Layout.preferredHeight: 22
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                radius: win.smallRadius
+                color: win.sidebarColor
+                border.width: 1
+                border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.4)
+
+                Label {
+                    anchors.centerIn: parent
+                    width: parent.width - 32
+                    visible: backend.pkgbuildLoading || backend.pkgbuildError.length > 0
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    color: backend.pkgbuildError.length > 0 ? (theme.colors.red || "#f7768e") : win.mutedText
+                    text: backend.pkgbuildLoading
+                        ? qsTr("Loading PKGBUILD…")
+                        : win.pkgbuildErrorText(backend.pkgbuildError)
+                }
+
+                ScrollView {
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    clip: true
+                    visible: !backend.pkgbuildLoading && backend.pkgbuildError.length === 0
+                    LayoutMirroring.enabled: false
+
+                    TextArea {
+                        readOnly: true
+                        text: backend.pkgbuildContent
+                        textFormat: TextEdit.PlainText
+                        wrapMode: TextEdit.Wrap
+                        font.family: "monospace"
+                        font.pixelSize: 12
+                    }
+                }
+            }
+        }
+
+        footer: Item {
+            implicitHeight: 50
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 20
+                anchors.rightMargin: 20
+                anchors.bottomMargin: 12
+                Item { Layout.fillWidth: true }
+                OutlineButton {
+                    text: qsTr("Close")
+                    onClicked: pkgbuildDialog.close()
+                }
+            }
+        }
+    }
+
+    // Keyboard Shortcuts Reference Dialog
+    Dialog {
+        id: helpDialog
+        objectName: "helpDialog"
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        Material.roundedScale: theme.radius
+        background: Rectangle {
+            color: theme.background
+            border.color: win.hairlineColor
+            border.width: 1
+            radius: win.cardRadius
+        }
+
+        contentItem: ColumnLayout {
+            implicitWidth: 420
+            spacing: 10
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+
+            Label {
+                text: qsTr("Keyboard Shortcuts")
+                font.pixelSize: 18
+                font.bold: true
+                horizontalAlignment: Text.AlignLeft
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Repeater {
+                    model: {
+                        const _l = translator.language
+                        return [
+                            { k: "1", d: qsTr("Discover tab") },
+                            { k: "2", d: qsTr("Search tab") },
+                            { k: "3", d: qsTr("Installed tab") },
+                            { k: "4", d: qsTr("Updates tab") },
+                            { k: "5", d: qsTr("Sources tab") },
+                            { k: "/ , Ctrl+F", d: qsTr("Focus search box") },
+                            { k: "R", d: qsTr("Refresh packages & updates") },
+                            { k: "U", d: qsTr("Check Updates") },
+                            { k: "L", d: qsTr("Toggle build log drawer") },
+                            { k: "?", d: qsTr("Show keyboard shortcuts") },
+                            { k: "Q , Ctrl+Q", d: qsTr("Quit Opro Store") }
+                        ]
+                    }
+
+                    delegate: RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: 12
+
+                        Rectangle {
+                            Layout.preferredWidth: 90
+                            implicitHeight: 24
+                            radius: win.chipRadius
+                            color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
+                            border.width: 1
+                            border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.16)
+                            Label {
+                                anchors.centerIn: parent
+                                text: "\u2066" + modelData.k + "\u2069"
+                                font.family: "monospace"
+                                font.pixelSize: 11
+                                font.bold: true
+                            }
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: modelData.d
+                            font.pixelSize: 13
+                            horizontalAlignment: Text.AlignLeft
+                        }
+                    }
+                }
+            }
+        }
+
+        footer: Item {
+            implicitHeight: 50
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 20
+                anchors.rightMargin: 20
+                anchors.bottomMargin: 12
+                Item { Layout.fillWidth: true }
+                OutlineButton {
+                    text: qsTr("Close")
+                    onClicked: helpDialog.close()
+                }
+            }
+        }
+    }
+}

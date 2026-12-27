@@ -17,6 +17,7 @@ Commands:
   preset <hybrid|macos|windows> Switch desktop layout preset
   theme <slug>                  Switch theme (e.g. opro-glass-dark, opro-minimal-light)
   settings                      Launch the standalone Opro Settings app
+  store [--updates]             Launch Opro Store (Arch, AUR, Flatpak, Snap software center)
   welcome                       Launch the 3-step First-Run Welcome Wizard
   auto-theme <status|apply|enable|disable>
                                 Adaptive Day / Night theme schedule (--day, --night, --day-hour, --night-hour)
@@ -50,6 +51,12 @@ cmd_status() {
     echo "opro-settings: installed"
   else
     echo "opro-settings: not built"
+  fi
+
+  if command -v opro-store >/dev/null 2>&1 || [[ -x "$LOCAL_BIN/opro-store" ]]; then
+    echo "opro-store: installed"
+  else
+    echo "opro-store: not built"
   fi
 
   if [[ -f "$CONFIG_DIR/opro-auto-theme.json" ]] && command -v jq >/dev/null 2>&1; then
@@ -90,6 +97,12 @@ cmd_doctor() {
     pass "binary opro-settings"
   else
     echo "[WARN] opro-settings not built (run install.sh without --no-build)"
+  fi
+
+  if [[ -x "$LOCAL_BIN/opro-store" ]] || command -v opro-store >/dev/null 2>&1; then
+    pass "binary opro-store"
+  else
+    echo "[WARN] opro-store not built (run install.sh without --no-build)"
   fi
 
   if [[ -f "$CONFIG_DIR/shell.json" ]] && jq empty "$CONFIG_DIR/shell.json" >/dev/null 2>&1; then
@@ -318,7 +331,16 @@ case "${1:-status}" in
   preset) shift || true; exec "$LOCAL_BIN/opro-preset" apply "$@" ;;
   theme) shift || true; exec omarchy theme set "$@" ;;
   auto-theme) shift || true; cmd_auto_theme "$@" ;;
-  settings) shift || true; exec "${LOCAL_BIN}/opro-settings" "$@" ;;
+  settings)
+    shift || true
+    if [[ -x "${LOCAL_BIN}/opro-settings" ]]; then exec "${LOCAL_BIN}/opro-settings" "$@"; fi
+    exec opro-settings "$@"
+    ;;
+  store)
+    shift || true
+    if [[ -x "${LOCAL_BIN}/opro-store" ]]; then exec "${LOCAL_BIN}/opro-store" "$@"; fi
+    exec opro-store "$@"
+    ;;
   welcome) shift || true; exec "${LOCAL_BIN}/opro-settings" --welcome "$@" ;;
   update) shift || true; cmd_update "$@" ;;
   doctor) shift || true; cmd_doctor "$@" ;;

@@ -25,7 +25,7 @@ Usage: ./install.sh [options]
 Options:
   --preset <hybrid|macos|windows>   Desktop layout preset (default: hybrid)
   --theme <slug>                    Initial theme slug (default: opro-glass-dark)
-  --no-build                        Skip building/installing standalone opro-settings app
+  --no-build                        Skip building/installing standalone apps (opro-settings, opro-store)
   --welcome                         Launch the 3-step Welcome Wizard after install
   --yes                             Do not prompt for confirmation
   -h, --help                        Show this help
@@ -73,7 +73,7 @@ if [[ "$ASSUME_YES" != true && -t 0 && -z "$PRESET" && -z "$THEME" ]]; then
   esac
 
   echo
-  read -r -p "Build standalone Opro Settings app (opro-settings)? [Y/n]: " bchoice
+  read -r -p "Build standalone Opro apps (opro-settings & opro-store)? [Y/n]: " bchoice
   [[ "${bchoice:-Y}" =~ ^[Nn]$ ]] && BUILD_APP=false
 fi
 
@@ -95,7 +95,7 @@ if [[ "$ASSUME_YES" != true ]]; then
   echo "Summary:"
   echo "  Preset: $PRESET"
   echo "  Theme:  $THEME"
-  echo "  App:    $([[ "$BUILD_APP" == true ]] && echo "build & install opro-settings" || echo "skip")"
+  echo "  Apps:   $([[ "$BUILD_APP" == true ]] && echo "build & install opro-settings + opro-store" || echo "skip")"
   echo "  Paths:  $CONFIG_DIR, $HYPR_DIR, $LOCAL_BIN, $LOCAL_SHARE"
   read -r -p "Proceed? [Y/n] " reply
   [[ "${reply:-Y}" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
@@ -216,11 +216,16 @@ pcall(require, "hypr.opro")
 LUA
 fi
 
-if [[ "$BUILD_APP" == true && -d "$REPO_DIR/apps/opro-settings" ]]; then
-  echo "[5/6] Building and installing Opro Settings app..."
-  (cd "$REPO_DIR/apps/opro-settings" && ./bin/build && cmake --install build --prefix "$HOME/.local")
+if [[ "$BUILD_APP" == true ]]; then
+  echo "[5/6] Building and installing standalone Opro apps..."
+  if [[ -d "$REPO_DIR/apps/opro-settings" ]]; then
+    (cd "$REPO_DIR/apps/opro-settings" && ./bin/build && cmake --install build --prefix "$HOME/.local")
+  fi
+  if [[ -d "$REPO_DIR/apps/opro-store" ]]; then
+    (cd "$REPO_DIR/apps/opro-store" && ./bin/build && cmake --install build --prefix "$HOME/.local")
+  fi
 else
-  echo "[5/6] Skipping Opro Settings build (--no-build)."
+  echo "[5/6] Skipping standalone app builds (--no-build)."
 fi
 
 echo "[6/6] Applying preset '$PRESET' and theme '$THEME'..."
@@ -247,5 +252,5 @@ fi
 
 echo
 echo "opro installed successfully!"
-echo "  Manage anytime:   opro status | doctor | settings | welcome | update | preset <mode> | theme <slug>"
+echo "  Manage anytime:   opro status | doctor | settings | store | welcome | update | preset <mode> | theme <slug>"
 echo "  Uninstall anytime: opro uninstall [--restore-backup]"

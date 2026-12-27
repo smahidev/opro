@@ -1,0 +1,651 @@
+#include <QDir>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickItem>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QRegularExpression>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include "storebackend.h"
+#include "theme.h"
+#include "translator.h"
+
+namespace {
+
+bool writeFile(const QString &path, const QByteArray &contents) {
+    QFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size();
+}
+
+QJsonObject readCatalog(const QString &path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(file.readAll()).object() : QJsonObject();
+}
+
+QStringList placeholders(const QString &text) {
+    static const QRegularExpression placeholder("%L?(?:[1-9][0-9]?|n)");
+    QStringList found;
+    for (auto it = placeholder.globalMatch(text); it.hasNext();)
+        found << it.next().captured();
+    found.sort();
+    return found;
+}
+
+QMap<QString, bool> translatables(const QString &folder, QStringList *problems) {
+    QMap<QString, bool> found;
+    for (const QFileInfo &info : QDir(folder).entryInfoList({"*.qml", "*.js", "*.cpp", "*.h"}, QDir::Files)) {
+        QFile file(info.filePath());
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        const QString code = QString::fromUtf8(file.readAll());
+        qsizetype i = 0;
+        auto literal = [&](QString *text) {
+            const QChar quote = code[i++];
+            for (; i < code.size() && code[i] != quote; ++i) {
+                if (code[i] == '\\' && i + 1 < code.size()) {
+                    const QChar escaped = code[++i];
+                    const int digits = escaped == 'u' ? 4 : escaped == 'x' ? 2 : 0;
+                    bool hex = false;
+                    const ushort unit = code.mid(i + 1, digits).toUShort(&hex, 16);
+                    if (digits && hex) {
+                        *text += QChar(unit);
+                        i += digits;
+                    } else {
+                        *text += escaped == 'n' ? QChar('\n') : escaped == 't' ? QChar('\t') : escaped;
+                    }
+                } else {
+                    *text += code[i];
+                }
+            }
+            ++i;
+        };
+        auto skipSpace = [&] {
+            while (i < code.size() && code[i].isSpace())
+                ++i;
+        };
+        while (i < code.size()) {
+            const QChar c = code[i];
+            if (code.mid(i, 2) == "//") {
+                i = code.indexOf('\n', i);
+                if (i < 0)
+                    break;
+            } else if (code.mid(i, 2) == "/*") {
+                i = code.indexOf("*/", i + 2);
+                if (i < 0)
+                    break;
+                i += 2;
+            } else if (c == '"' || c == '\'') {
+                QString skipped;
+                literal(&skipped);
+            } else if (c.isLetter() || c == '_') {
+                const qsizetype start = i;
+                while (i < code.size() && (code[i].isLetterOrNumber() || code[i] == '_'))
+                    ++i;
+                const QString word = code.mid(start, i - start);
+                skipSpace();
+                if ((word != "qsTr" && word != "tr") || i >= code.size() || code[i] != '(')
+                    continue;
+                ++i;
+                skipSpace();
+                if (i >= code.size() || (code[i] != '"' && code[i] != '\'')) {
+                    *problems << info.fileName() + ": not a literal: " + code.mid(start, 40);
+                    continue;
+                }
+                QString text;
+                do {
+                    literal(&text);
+                    skipSpace();
+                } while (i < code.size() && code[i] == '"');
+                int depth = 0, commas = 0;
+                while (i < code.size()) {
+                    const QChar d = code[i];
+                    if (d == '"' || d == '\'') {
+                        QString skipped;
+                        literal(&skipped);
+                        continue;
+                    }
+                    if (d == '(' || d == '[' || d == '{')
+                        ++depth;
+                    else if ((d == ')' || d == ']' || d == '}') && depth-- == 0)
+                        break;
+                    else if (d == ',' && depth == 0)
+                        ++commas;
+                    ++i;
+                }
+                found[text] = found.value(text) || commas >= 2;
+            } else {
+                ++i;
+            }
+        }
+    }
+    return found;
+}
+
+QQuickItem *findItem(QQuickItem *from, const QString &name) {
+    for (auto *child : from->childItems()) {
+        if (child->objectName() == name)
+            return child;
+        if (auto *found = findItem(child, name))
+            return found;
+    }
+    return nullptr;
+}
+
+struct RecordedOp {
+    QString program;
+    QStringList args;
+};
+
+StoreBackend::Dependencies makeStubDeps(const QSet<QString> &executables,
+                                        std::function<StoreBackend::CommandResult(const QString &, const QStringList &)> onCmd,
+                                        std::function<StoreBackend::HttpResponse(const QString &)> onHttp,
+                                        QList<RecordedOp> *streamCalls = nullptr) {
+    StoreBackend::Dependencies deps;
+    deps.autoLoadOnStart = false;
+    deps.keepAliveDuringOps = false;
+    deps.findExecutable = [executables](const QString &bin) {
+        return executables.contains(bin) ? "/mock/bin/" + bin : QString();
+    };
+    deps.runAsync = [onCmd](const QString &prog, const QStringList &args,
+                            std::function<void(const StoreBackend::CommandResult &)> done) {
+        done(onCmd(prog, args));
+    };
+    deps.runStreaming = [streamCalls](const QString &prog, const QStringList &args,
+                                      std::function<void(const QString &)> onLine,
+                                      std::function<void(int, const QString &)> onDone) {
+        if (streamCalls)
+            streamCalls->append({prog, args});
+        onLine("Running " + prog + " " + args.join(' '));
+        onDone(0, {});
+    };
+    deps.cancelStreaming = [] {};
+    deps.httpGet = [onHttp](const QString &url, std::function<void(const StoreBackend::HttpResponse &)> done) {
+        done(onHttp(url));
+    };
+    deps.notifyPolkit = [](const QStringList &, const QString &) {};
+    return deps;
+}
+
+} // namespace
+
+class OproStoreTests : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase() { QQuickStyle::setStyle("Material"); }
+
+    void packageNameValidation() {
+        QVERIFY(StoreBackend::isValidPackageName("firefox"));
+        QVERIFY(StoreBackend::isValidPackageName("visual-studio-code-bin"));
+        QVERIFY(StoreBackend::isValidPackageName("org.mozilla.firefox"));
+        QVERIFY(StoreBackend::isValidPackageName("python3_12+extra@1.0"));
+
+        QVERIFY(!StoreBackend::isValidPackageName(""));
+        QVERIFY(!StoreBackend::isValidPackageName("-rf"));
+        QVERIFY(!StoreBackend::isValidPackageName("foo bar"));
+        QVERIFY(!StoreBackend::isValidPackageName("foo;rm"));
+        QVERIFY(!StoreBackend::isValidPackageName("foo../bar"));
+        QVERIFY(!StoreBackend::isValidPackageName("$(whoami)"));
+    }
+
+    void parsesPacmanSearchInstalledAndUpdates() {
+        const QString searchOut =
+            "extra/firefox 134.0-1 [installed]\n"
+            "    Fast, Private & Safe Web Browser\n"
+            "extra/chromium 132.0-1 (95.4 MiB 310.0 MiB)\n"
+            "    Browser built for speed\n";
+        const QVariantList sr = StoreBackend::parsePacmanSearch(searchOut);
+        QCOMPARE(sr.size(), 2);
+        QCOMPARE(sr[0].toMap().value("name").toString(), QString("firefox"));
+        QCOMPARE(sr[0].toMap().value("repo").toString(), QString("extra"));
+        QCOMPARE(sr[0].toMap().value("installed").toBool(), true);
+        QCOMPARE(sr[1].toMap().value("installed").toBool(), false);
+        QCOMPARE(sr[1].toMap().value("source").toString(), QString("arch"));
+
+        const QString qiOut =
+            "Name            : firefox\n"
+            "Version         : 134.0-1\n"
+            "Description     : Fast Web Browser\n"
+            "URL             : https://mozilla.org\n"
+            "Licenses        : MPL-2.0\n"
+            "Depends On      : gtk3  nss\n"
+            "Installed Size  : 260.4 MiB\n"
+            "\n"
+            "Name            : brave-bin\n"
+            "Version         : 1.74-1\n"
+            "Description     : Privacy browser\n"
+            "Licenses        : MPL-2.0\n"
+            "Installed Size  : 410.0 MiB\n";
+        const QVariantList inst = StoreBackend::parsePacmanInstalled(qiOut, {"brave-bin"});
+        QCOMPARE(inst.size(), 2);
+        QCOMPARE(inst[0].toMap().value("name").toString(), QString("brave-bin"));
+        QCOMPARE(inst[0].toMap().value("source").toString(), QString("aur"));
+        QCOMPARE(inst[1].toMap().value("name").toString(), QString("firefox"));
+        QCOMPARE(inst[1].toMap().value("source").toString(), QString("arch"));
+
+        const QString updOut = ":: Starting check\nfirefox 134.0-1 -> 134.0.1-1\nlinux 6.12.1-1 -> 6.12.2-1\n";
+        const QVariantList upds = StoreBackend::parsePacmanUpdates(updOut, "arch");
+        QCOMPARE(upds.size(), 2);
+        QCOMPARE(upds[0].toMap().value("currentVersion").toString(), QString("134.0-1"));
+        QCOMPARE(upds[0].toMap().value("version").toString(), QString("134.0.1-1"));
+
+        const QVariantMap info = StoreBackend::parsePacmanInfo("Repository : extra\nName : vlc\nVersion : 3.0.21-1\n", "arch");
+        QCOMPARE(info.value("repo").toString(), QString("extra"));
+        QCOMPARE(info.value("name").toString(), QString("vlc"));
+    }
+
+    void parsesAurRpcSearchAndInfo() {
+        const QByteArray searchJson =
+            "{\"version\":5,\"type\":\"search\",\"results\":["
+            "{\"Name\":\"app-low\",\"PackageBase\":\"app-low\",\"Version\":\"1.0\","
+            "\"Description\":\"Low votes\",\"NumVotes\":5,\"Popularity\":0.2},"
+            "{\"Name\":\"visual-studio-code-bin\",\"PackageBase\":\"visual-studio-code-bin\","
+            "\"Version\":\"1.96-1\",\"Description\":\"VS Code\",\"NumVotes\":4200,"
+            "\"Popularity\":45.1,\"Maintainer\":\"dcelasun\"}"
+            "]}";
+        const QVariantList aur = StoreBackend::parseAurRpcSearch(searchJson);
+        QCOMPARE(aur.size(), 2);
+        QCOMPARE(aur[0].toMap().value("name").toString(), QString("visual-studio-code-bin"));
+        QCOMPARE(aur[0].toMap().value("votes").toInt(), 4200);
+        QCOMPARE(aur[0].toMap().value("source").toString(), QString("aur"));
+
+        const QByteArray infoJson =
+            "{\"version\":5,\"type\":\"info\",\"results\":[{"
+            "\"Name\":\"visual-studio-code-bin\",\"PackageBase\":\"visual-studio-code-bin\","
+            "\"Version\":\"1.96-1\",\"Description\":\"Editor\","
+            "\"URL\":\"https://code.visualstudio.com/\",\"Maintainer\":\"dcelasun\","
+            "\"NumVotes\":4200,\"License\":[\"custom\"],\"Depends\":[\"libxkbfile\",\"gnupg\"]"
+            "}]}";
+        const QVariantMap info = StoreBackend::parseAurRpcInfo(infoJson);
+        QCOMPARE(info.value("license").toString(), QString("custom"));
+        QVERIFY(info.value("depends").toString().contains("gnupg"));
+    }
+
+    void parsesFlatpakAndSnapOutputs() {
+        const QString fpSearch = "Name\tDescription\tApplication ID\tVersion\tRemotes\nFirefox\tWeb browser\torg.mozilla.firefox\t134.0\tflathub\n";
+        const QVariantList fps = StoreBackend::parseFlatpakSearch(fpSearch);
+        QCOMPARE(fps.size(), 1);
+        QCOMPARE(fps[0].toMap().value("name").toString(), QString("org.mozilla.firefox"));
+        QCOMPARE(fps[0].toMap().value("source").toString(), QString("flatpak"));
+
+        const QVariantList fpi = StoreBackend::parseFlatpakInstalled("Obsidian\tmd.obsidian.Obsidian\t1.7.7\tflathub\t420 MB\n");
+        QCOMPARE(fpi.size(), 1);
+        QCOMPARE(fpi[0].toMap().value("installed").toBool(), true);
+        QCOMPARE(fpi[0].toMap().value("size").toString(), QString("420 MB"));
+
+        const QVariantList fpu = StoreBackend::parseFlatpakUpdates("Obsidian\tmd.obsidian.Obsidian\t1.8.0\tflathub\n");
+        QCOMPARE(fpu.size(), 1);
+        QCOMPARE(fpu[0].toMap().value("version").toString(), QString("1.8.0"));
+
+        const QString snapSearchOut =
+            "Name     Version  Publisher  Notes  Summary\n"
+            "spotify  1.2.50   spotify*   -      Music for everyone\n";
+        const QVariantList ss = StoreBackend::parseSnapSearch(snapSearchOut);
+        QCOMPARE(ss.size(), 1);
+        QCOMPARE(ss[0].toMap().value("name").toString(), QString("spotify"));
+        QCOMPARE(ss[0].toMap().value("summary").toString(), QString("Music for everyone"));
+
+        const QString snapListOut =
+            "Name     Version  Rev  Tracking       Publisher  Notes\n"
+            "spotify  1.2.50   78   latest/stable  spotify*   -\n";
+        const QVariantList si = StoreBackend::parseSnapInstalled(snapListOut);
+        QCOMPARE(si.size(), 1);
+        QCOMPARE(si[0].toMap().value("source").toString(), QString("snap"));
+
+        const QVariantList suNone = StoreBackend::parseSnapUpdates("All snaps up to date.\n");
+        QCOMPARE(suNone.size(), 0);
+        const QVariantList suOne = StoreBackend::parseSnapUpdates("Name  Version  Rev  Size  Publisher  Notes\nvlc  3.0.21  3777  320MB  videolan*  -\n");
+        QCOMPARE(suOne.size(), 1);
+        QCOMPARE(suOne[0].toMap().value("name").toString(), QString("vlc"));
+    }
+
+    void detectsSourcesAndRunsOneClickEnablement() {
+        QList<RecordedOp> ops;
+        auto deps = makeStubDeps(
+            {"pacman", "yay", "pkexec"},
+            [](const QString &, const QStringList &) { return StoreBackend::CommandResult{0, {}, {}, {}}; },
+            [](const QString &) { return StoreBackend::HttpResponse{200, {}, {}}; },
+            &ops);
+        StoreBackend backend(deps);
+
+        QVERIFY(backend.archAvailable());
+        QVERIFY(backend.aurAvailable());
+        QVERIFY(!backend.flatpakAvailable());
+        QVERIFY(!backend.snapAvailable());
+        QCOMPARE(backend.enabledSourceCount(), 2);
+
+        backend.enableFlatpak();
+        QCOMPARE(ops.size(), 1);
+        QCOMPARE(ops[0].program, QString("/mock/bin/pkexec"));
+        QVERIFY(ops[0].args.join(' ').contains("pacman -S --noconfirm --needed flatpak"));
+        QVERIFY(ops[0].args.join(' ').contains("flathub"));
+
+        ops.clear();
+        backend.enableSnap();
+        QCOMPARE(ops.size(), 2);
+        QCOMPARE(ops[0].program, QString("/mock/bin/yay"));
+        QVERIFY(ops[0].args.contains("snapd"));
+        QCOMPARE(ops[1].program, QString("/mock/bin/pkexec"));
+        QVERIFY(ops[1].args.join(' ').contains("snapd.socket"));
+    }
+
+    void unifiedSearchMergesAllEnabledSources() {
+        auto deps = makeStubDeps(
+            {"pacman", "yay", "flatpak", "snap", "systemctl", "pkexec"},
+            [](const QString &prog, const QStringList &args) {
+                StoreBackend::CommandResult res;
+                res.exitCode = 0;
+                if (prog.endsWith("/pacman") && args.contains("-Ss")) {
+                    res.stdoutText = "extra/firefox 134.0-1 [installed]\n    Fast Web Browser\n";
+                } else if (prog.endsWith("/pacman") && args.contains("-Qm")) {
+                    res.stdoutText = "zen-browser-bin 1.0-1\n";
+                } else if (prog.endsWith("/pacman") && args.contains("-Qi")) {
+                    res.stdoutText = "Name : firefox\nVersion : 134.0-1\nDescription : Fast Web Browser\n";
+                } else if (prog.endsWith("/flatpak") && args.contains("remotes")) {
+                    res.stdoutText = "flathub\n";
+                } else if (prog.endsWith("/flatpak") && args.contains("search")) {
+                    res.stdoutText = "Firefox\tWeb browser\torg.mozilla.firefox\t134.0\tflathub\n";
+                } else if (prog.endsWith("/snap") && args.contains("find")) {
+                    res.stdoutText = "firefox 134.0 mozilla* - Mozilla Firefox snap\n";
+                }
+                return res;
+            },
+            [](const QString &url) {
+                StoreBackend::HttpResponse r;
+                r.statusCode = 200;
+                if (url.contains("/rpc/v5/search/")) {
+                    r.body = "{\"results\":[{\"Name\":\"firefox-bin\",\"PackageBase\":\"firefox-bin\","
+                             "\"Version\":\"134.0-1\",\"Description\":\"AUR bin\",\"NumVotes\":15}]}";
+                } else if (url.contains("PKGBUILD")) {
+                    r.body = "pkgname=firefox-bin\npkgver=134.0\n";
+                }
+                return r;
+            });
+
+        StoreBackend backend(deps);
+        backend.refreshAll();
+        QCOMPARE(backend.enabledSourceCount(), 4);
+
+        backend.search("firefox", "all");
+        const QVariantList results = backend.searchResults();
+        QCOMPARE(results.size(), 4);
+        QStringList sources;
+        for (const QVariant &v : results)
+            sources << v.toMap().value("source").toString();
+        QVERIFY(sources.contains("arch"));
+        QVERIFY(sources.contains("aur"));
+        QVERIFY(sources.contains("flatpak"));
+        QVERIFY(sources.contains("snap"));
+
+        backend.fetchPkgbuild("firefox-bin");
+        QVERIFY(backend.pkgbuildContent().contains("pkgname=firefox-bin"));
+        QCOMPARE(backend.pkgbuildError(), QString());
+    }
+
+    void installRemoveUpdateAndOrphanCleanupDispatch() {
+        QList<RecordedOp> ops;
+        auto deps = makeStubDeps(
+            {"pacman", "yay", "flatpak", "snap", "pkexec", "paccache", "checkupdates"},
+            [](const QString &prog, const QStringList &args) {
+                StoreBackend::CommandResult r;
+                r.exitCode = 0;
+                if (prog.endsWith("/pacman") && args.contains("-Qdtq"))
+                    r.stdoutText = "unused-lib\nold-dep\n";
+                else if (prog.endsWith("/checkupdates"))
+                    r.stdoutText = "firefox 134.0-1 -> 134.1-1\n";
+                return r;
+            },
+            [](const QString &) { return StoreBackend::HttpResponse{404, {}, "Not found"}; },
+            &ops);
+
+        StoreBackend backend(deps);
+        backend.refreshInstalled();
+        backend.checkUpdates();
+        QCOMPARE(backend.orphanCount(), 2);
+        QCOMPARE(backend.updatesCount(), 1);
+
+        backend.installPackage("arch", "neovim");
+        QCOMPARE(ops.last().program, QString("/mock/bin/pkexec"));
+        QVERIFY(ops.last().args.contains("-S"));
+        QVERIFY(ops.last().args.contains("neovim"));
+
+        backend.installPackage("aur", "spotify");
+        QCOMPARE(ops.last().program, QString("/mock/bin/yay"));
+        QVERIFY(ops.last().args.contains("--sudo"));
+        QVERIFY(ops.last().args.contains("pkexec"));
+
+        backend.installPackage("flatpak", "com.spotify.Client");
+        QCOMPARE(ops.last().program, QString("/mock/bin/flatpak"));
+        QVERIFY(ops.last().args.contains("install"));
+
+        backend.removePackage("snap", "vlc");
+        QCOMPARE(ops.last().program, QString("/mock/bin/pkexec"));
+        QVERIFY(ops.last().args.contains("remove"));
+
+        ops.clear();
+        backend.updateAll();
+        QCOMPARE(ops.size(), 3);
+        QCOMPARE(ops[0].program, QString("/mock/bin/yay"));
+        QCOMPARE(ops[1].program, QString("/mock/bin/flatpak"));
+        QCOMPARE(ops[2].program, QString("/mock/bin/pkexec"));
+
+        ops.clear();
+        backend.cleanOrphans();
+        QCOMPARE(ops.size(), 1);
+        QVERIFY(ops[0].args.contains("unused-lib"));
+        QVERIFY(ops[0].args.contains("old-dep"));
+
+        ops.clear();
+        backend.installPackage("arch", "bad;pkg");
+        QCOMPARE(ops.size(), 0);
+        QCOMPARE(backend.statusCode(), QString("invalidPkg"));
+    }
+
+    void themeAndTranslatorSmoke() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("theme"));
+        QVERIFY(writeFile(dir.path() + "/theme/colors.toml", "mode = \"light\"\naccent = \"#1d63eb\"\nbackground = \"#f5f7fb\"\nforeground = \"#1a1f2c\"\n"));
+        Theme theme(dir.path());
+        QCOMPARE(theme.light(), true);
+        QCOMPARE(theme.accent(), QColor("#1d63eb"));
+
+        QVERIFY(writeFile(dir.path() + "/language", "ar\n"));
+        Translator translator(dir.path() + "/language");
+        QCOMPARE(translator.language(), QString("ar"));
+        QVERIFY(!translator.translate("Main", "Discover").isEmpty());
+    }
+
+    void englishCatalogListsEveryString() {
+        const QString sources = QFileInfo(QFINDTESTDATA("../src/Main.qml")).absolutePath();
+        QStringList problems;
+        const QMap<QString, bool> used = translatables(sources, &problems);
+        const QJsonObject english = readCatalog(sources + "/i18n/en.json");
+        for (auto it = used.begin(); it != used.end(); ++it) {
+            const QJsonValue value = english.value(it.key());
+            if (value.isUndefined())
+                problems << "missing from en.json: " + it.key();
+            else if (it.value() && (value.toObject().keys() != QStringList{"one", "other"}
+                                    || value.toObject().value("other").toString() != it.key()))
+                problems << "counted, so needs its one and other forms: " + it.key();
+            else if (!it.value() && value.toString() != it.key())
+                problems << "should be itself: " + it.key();
+        }
+        for (const QString &key : english.keys())
+            if (!used.contains(key))
+                problems << "in en.json but no source translates it: " + key;
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
+    }
+
+    void catalogsMatchTheEnglishOne() {
+        const QString folder = QFileInfo(QFINDTESTDATA("../src/i18n/en.json")).absolutePath();
+        const QJsonObject english = readCatalog(folder + "/en.json");
+        QStringList problems;
+        for (const QFileInfo &file : QDir(folder).entryInfoList({"*.json"}, QDir::Files)) {
+            const QString code = file.completeBaseName();
+            const QJsonObject catalog = readCatalog(file.filePath());
+            if (catalog.isEmpty())
+                problems << code + ": not a JSON object, or empty";
+            QSet<QString> categories{"other", Translator::pluralCategory(code, 1000000)};
+            for (long long n = 0; n <= 1000; ++n)
+                categories << Translator::pluralCategory(code, n);
+            for (auto it = catalog.begin(); it != catalog.end(); ++it) {
+                const QString where = code + ": " + it.key() + ": ";
+                const QJsonValue source = english.value(it.key());
+                if (source.isUndefined()) {
+                    problems << where + "not in en.json";
+                } else if (source.isString()) {
+                    if (!it.value().isString() || it.value().toString().isEmpty())
+                        problems << where + "needs a translation";
+                    else if (placeholders(it.value().toString()) != placeholders(it.key()))
+                        problems << where + "has other placeholders than the English";
+                } else {
+                    const QJsonObject forms = it.value().toObject();
+                    const QStringList wanted = placeholders(source.toObject().value("other").toString());
+                    for (const QString &category : categories)
+                        if (forms.value(category).toString().isEmpty())
+                            problems << where + "needs its " + category + " form";
+                    for (auto form = forms.begin(); form != forms.end(); ++form) {
+                        const QStringList has = placeholders(form.value().toString());
+                        QStringList needed = wanted;
+                        if (form.key() != "other")
+                            needed.removeIf([&](const QString &p) { return p.endsWith('n') && !has.contains(p); });
+                        if (has != needed)
+                            problems << where + form.key() + " has other placeholders than the English";
+                    }
+                }
+            }
+        }
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
+    }
+
+    void windowLoadsNavigatesAndOpensDialogsWithoutWarnings() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("theme"));
+        QVERIFY(writeFile(dir.path() + "/theme/colors.toml", "mode = \"dark\"\naccent = \"#5e9eff\"\nbackground = \"#11131a\"\nforeground = \"#eef2f9\"\n"));
+        QVERIFY(writeFile(dir.path() + "/language", "en\n"));
+
+        Translator translator(dir.path() + "/language");
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path());
+
+        auto deps = makeStubDeps(
+            {"pacman", "yay", "pkexec"},
+            [](const QString &prog, const QStringList &args) {
+                StoreBackend::CommandResult r;
+                r.exitCode = 0;
+                if (prog.endsWith("/pacman") && args.contains("-Qi"))
+                    r.stdoutText = "Name : firefox\nVersion : 134.0-1\nDescription : Fast Web Browser\n";
+                else if (prog.endsWith("/pacman") && args.contains("-Qu"))
+                    r.stdoutText = "firefox 134.0-1 -> 134.1-1\n";
+                return r;
+            },
+            [](const QString &url) {
+                StoreBackend::HttpResponse r;
+                r.statusCode = 200;
+                if (url.contains("PKGBUILD"))
+                    r.body = "pkgname=visual-studio-code-bin\npkgver=1.96\n";
+                else
+                    r.body = "{\"results\":[{\"Name\":\"visual-studio-code-bin\","
+                             "\"PackageBase\":\"visual-studio-code-bin\",\"Version\":\"1.96\","
+                             "\"Description\":\"Editor\"}]}";
+                return r;
+            });
+        StoreBackend backend(deps);
+        backend.refreshAll();
+
+        QQmlApplicationEngine engine;
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("initialSection", 0);
+        engine.rootContext()->setContextProperty("initialQuery", "");
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        auto *pages = findItem(window->contentItem(), "pages");
+        QVERIFY(pages);
+        for (int i = 0; i < 5; ++i) {
+            QTest::keyClick(window, Qt::Key_1 + i);
+            QTRY_COMPARE(pages->property("currentIndex").toInt(), i);
+        }
+        QTest::keyClick(window, Qt::Key_1);
+        QTRY_COMPARE(pages->property("currentIndex").toInt(), 0);
+
+        auto *help = window->findChild<QObject *>("helpDialog");
+        QVERIFY(help);
+        QTest::keyClick(window, '?');
+        QTRY_VERIFY(help->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!help->property("visible").toBool());
+
+        // Toggle live log drawer with L.
+        auto *drawer = findItem(window->contentItem(), "logDrawer");
+        QVERIFY(drawer);
+        QVERIFY(!backend.logDrawerOpen());
+        QTest::keyClick(window, Qt::Key_L);
+        QTRY_VERIFY(backend.logDrawerOpen());
+        QVERIFY(drawer->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_L);
+        QTRY_VERIFY(!backend.logDrawerOpen());
+
+        // Single-key shortcuts remain inactive while typing in searchField.
+        auto *searchField = findItem(window->contentItem(), "searchField");
+        QVERIFY(searchField);
+        QTest::keyClick(window, '/');
+        QTRY_VERIFY(searchField->property("activeFocus").toBool());
+        QTest::keyClick(window, Qt::Key_R);
+        QTest::keyClick(window, Qt::Key_3);
+        QTest::keyClick(window, Qt::Key_Q);
+        QCOMPARE(pages->property("currentIndex").toInt(), 0);
+        QCOMPARE(searchField->property("text").toString(), QString("r3q"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!searchField->property("activeFocus").toBool());
+
+        // Open an AUR package detail dialog and inspect its PKGBUILD.
+        backend.loadPackageDetails({{"source", "aur"}, {"name", "visual-studio-code-bin"}, {"packageBase", "visual-studio-code-bin"}, {"title", "VS Code"}});
+        auto *detailDlg = window->findChild<QObject *>("detailDialog");
+        QVERIFY(detailDlg);
+        QMetaObject::invokeMethod(detailDlg, "open");
+        QTRY_VERIFY(detailDlg->property("opened").toBool());
+
+        auto *pkgbuildDlg = window->findChild<QObject *>("pkgbuildDialog");
+        QVERIFY(pkgbuildDlg);
+        backend.fetchPkgbuild("visual-studio-code-bin");
+        QMetaObject::invokeMethod(pkgbuildDlg, "open");
+        QTRY_VERIFY(pkgbuildDlg->property("opened").toBool());
+        QVERIFY(backend.pkgbuildContent().contains("pkgname=visual-studio-code-bin"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!pkgbuildDlg->property("visible").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!detailDlg->property("visible").toBool());
+
+        // Live RTL language switch emits zero QML warnings.
+        QVERIFY(writeFile(dir.path() + "/language", "ar\n"));
+        QTRY_COMPARE(translator.language(), QString("ar"));
+        QVERIFY(window->property("rightToLeft").toBool());
+
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QCoreApplication::removeTranslator(&translator);
+    }
+};
+
+QTEST_MAIN(OproStoreTests)
+#include "opro_store_tests.moc"

@@ -13,6 +13,7 @@ function fallbackGlyphFor(appId, title) {
   if (/chrom|firefox|brave|zen|vivaldi|browser|web/.test(hay)) return "\u{F059F}"
   if (/folio|nautilus|dolphin|thunar|files/.test(hay)) return "\u{F024B}"
   if (/opro-settings|settings/.test(hay)) return "\ue615"
+  if (/opro-store|opro store/.test(hay)) return "\u{F03D7}"
   if (/code|vscode|editor|nvim|neovim|omawrite/.test(hay)) return "\u{F0A1E}"
   if (/spotify|music|vlc|mpv|media|rhythmbox/.test(hay)) return "\u{F0387}"
   return "\u{F05AF}"
@@ -79,6 +80,9 @@ function formatAppName(appId, title, desktopFallback) {
     "vscode": "VS Code",
     "code": "VS Code",
     "opro-settings": "Opro Settings",
+    "opro settings": "Opro Settings",
+    "opro-store": "Opro Store",
+    "opro store": "Opro Store",
     "omarchy terminal": "Terminal",
     "omarchy browser": "Browser",
     "omawrite": "Omawrite",
