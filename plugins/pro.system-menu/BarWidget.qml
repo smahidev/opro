@@ -45,8 +45,8 @@ BarWidget {
     if (root.bar) root.bar.run("omarchy-shell shell toggle pro.launcher")
   }
 
-  implicitWidth: root.isWindows ? winStartBtn.implicitWidth : trigger.implicitWidth
-  implicitHeight: root.isWindows ? winStartBtn.implicitHeight : trigger.implicitHeight
+  implicitWidth: root.isWindows ? winStartBtn.implicitWidth : emblemTrigger.implicitWidth
+  implicitHeight: root.barSize
 
   Translations {
     id: strings
@@ -216,18 +216,61 @@ BarWidget {
     }
   }
 
-  // Hybrid & macOS Omarchy emblem trigger
-  BarIconButton {
-    id: trigger
+  // Hybrid frosted-glass emblem pill & macOS clean emblem trigger
+  Rectangle {
+    id: emblemTrigger
     visible: !root.isWindows
-    anchors.fill: parent
-    bar: root.bar
-    text: "\ue900"
-    fontFamily: "omarchy"
-    tooltipText: strings.t("menu.tooltip")
-    onPressed: function(button) {
-      if (button === Qt.RightButton) root.runAndClose("xdg-terminal-exec")
-      else root.popupOpen = !root.popupOpen
+    anchors.centerIn: parent
+    implicitWidth: root.isMacos ? Style.space(28) : Style.space(32)
+    implicitHeight: root.isMacos
+      ? Style.space(22)
+      : Math.max(Style.space(26), root.barSize - Style.space(8))
+    width: implicitWidth
+    height: implicitHeight
+    radius: root.isMacos ? Style.space(6) : height / 2
+    color: {
+      if (root.popupOpen) return Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.24)
+      if (root.isMacos) return emblemMouse.containsMouse ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14) : "transparent"
+      return emblemMouse.containsMouse
+        ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.15)
+        : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.08)
+    }
+    border.width: root.isMacos ? 0 : 1
+    border.color: root.popupOpen
+      ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.50)
+      : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.13)
+    scale: emblemMouse.pressed ? 0.92 : 1.0
+
+    Behavior on color {
+      ColorAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
+    }
+    Behavior on scale {
+      NumberAnimation { duration: Style.duration(100); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+    }
+
+    Text {
+      anchors.centerIn: parent
+      textFormat: Text.PlainText
+      text: "\ue900"
+      color: root.popupOpen
+        ? Commons.Color.accent
+        : (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
+      font.family: "omarchy"
+      font.pixelSize: Style.space(14)
+    }
+
+    MouseArea {
+      id: emblemMouse
+      anchors.fill: parent
+      acceptedButtons: Qt.LeftButton | Qt.RightButton
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(emblemTrigger, strings.t("menu.tooltip"))
+      onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(emblemTrigger)
+      onClicked: function(mouse) {
+        if (mouse.button === Qt.RightButton) root.runAndClose("xdg-terminal-exec")
+        else root.popupOpen = !root.popupOpen
+      }
     }
   }
 

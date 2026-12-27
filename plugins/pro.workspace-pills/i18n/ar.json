@@ -3,7 +3,7 @@
   "ws.overview": "نظرة شاملة (Super + Tab)",
   "ws.tooltip": "مساحة العمل %1",
   "ws.taskView": "سطح المكتب %1",
-  "ws.layoutToggle": "التبديل بين التجانب والعائم",
+  "ws.layoutToggle": "تبديل التخطيط: متجانب، عائم، تمرير (النقر الأيمن للسابق)",
   "ws.floating": "عائم",
   "ws.tiling": "متجانب",
   "ws.scrolling": "تمرير"

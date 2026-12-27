@@ -221,7 +221,7 @@ Item {
         return
       }
       var cleanAddr = sanitizeAddress(win.address)
-      if (cleanAddr) Hyprland.dispatch("focuswindow address:0x" + cleanAddr)
+      if (cleanAddr) Hyprland.dispatch("hl.dsp.focus({ window = \"address:0x" + cleanAddr + "\" })")
       return
     }
 

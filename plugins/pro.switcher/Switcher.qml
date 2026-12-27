@@ -151,13 +151,13 @@ Item {
       return
     }
     var cleanAddr = sanitizeAddress(item.address)
-    if (cleanAddr) Hyprland.dispatch("focuswindow address:0x" + cleanAddr)
+    if (cleanAddr) Hyprland.dispatch("hl.dsp.focus({ window = \"address:0x" + cleanAddr + "\" })")
   }
 
   function closeWindow(item) {
     if (!item) return
     var cleanAddr = sanitizeAddress(item.address)
-    if (cleanAddr) Hyprland.dispatch("closewindow address:0x" + cleanAddr)
+    if (cleanAddr) Hyprland.dispatch("hl.dsp.window.close({ window = \"address:0x" + cleanAddr + "\" })")
     var next = []
     for (var i = 0; i < root.windowSnapshot.length; i++) {
       if (String(root.windowSnapshot[i].address) !== String(item.address)) {

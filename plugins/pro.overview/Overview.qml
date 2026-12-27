@@ -109,13 +109,13 @@ Item {
       return
     }
     var cleanAddr = sanitizeAddress(item.address)
-    if (cleanAddr) Hyprland.dispatch("focuswindow address:0x" + cleanAddr)
+    if (cleanAddr) Hyprland.dispatch("hl.dsp.focus({ window = \"address:0x" + cleanAddr + "\" })")
   }
 
   function switchWorkspace(wsId) {
     root.close()
     var target = Math.max(1, Math.min(10, wsId || 1))
-    Hyprland.dispatch("workspace " + String(target))
+    Hyprland.dispatch("o.workspaces.focus(" + target + ")")
   }
 
   function moveWindowByDelta(item, delta) {
@@ -125,14 +125,14 @@ Item {
     if (target === cur) return
     var cleanAddr = sanitizeAddress(item.address)
     if (cleanAddr) {
-      Hyprland.dispatch("movetoworkspacesilent " + String(target) + ",address:0x" + cleanAddr)
+      Hyprland.dispatch("hl.dsp.window.move({ workspace = \"" + target + "\", follow = false, window = \"address:0x" + cleanAddr + "\" })")
     }
   }
 
   function closeWindow(item) {
     if (!item) return
     var cleanAddr = sanitizeAddress(item.address)
-    if (cleanAddr) Hyprland.dispatch("closewindow address:0x" + cleanAddr)
+    if (cleanAddr) Hyprland.dispatch("hl.dsp.window.close({ window = \"address:0x" + cleanAddr + "\" })")
   }
 
   function openLauncher() {

@@ -3,7 +3,7 @@
   "ws.overview": "Mission Control (Super + Tab)",
   "ws.tooltip": "Espace %1",
   "ws.taskView": "Bureau %1",
-  "ws.layoutToggle": "Basculer pavage / flottant",
+  "ws.layoutToggle": "Changer la disposition : pavage, flottant, défilement (clic droit : précédent)",
   "ws.floating": "Flottant",
   "ws.tiling": "Pavé",
   "ws.scrolling": "Défil."

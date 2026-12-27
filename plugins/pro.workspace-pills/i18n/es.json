@@ -3,7 +3,7 @@
   "ws.overview": "Mission Control (Super + Tab)",
   "ws.tooltip": "Espacio %1",
   "ws.taskView": "Escritorio %1",
-  "ws.layoutToggle": "Cambiar entre mosaico y flotante",
+  "ws.layoutToggle": "Cambiar diseño: mosaico, flotante, desplazamiento (clic derecho: anterior)",
   "ws.floating": "Flotante",
   "ws.tiling": "Mosaico",
   "ws.scrolling": "Desplaz."

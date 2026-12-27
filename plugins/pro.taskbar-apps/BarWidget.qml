@@ -135,7 +135,7 @@ BarWidget {
     }
     var clean = sanitizeAddress(entry.address)
     if (clean) {
-      Hyprland.dispatch("focuswindow address:0x" + clean)
+      Hyprland.dispatch("hl.dsp.focus({ window = \"address:0x" + clean + "\" })")
     }
   }
 
@@ -146,21 +146,23 @@ BarWidget {
     if (action === "focus") {
       focusWindow(entry)
     } else if (action === "minimize") {
-      if (clean && root.bar) {
-        root.bar.run("hyprctl dispatch movetoworkspacesilent " + Util.shellQuote("special:minimized,address:0x" + clean))
+      if (clean) {
+        Util.execArgv(["omarchy-hyprland-window-minimize", "0x" + clean])
       }
     } else if (action === "maximize") {
       focusWindow(entry)
-      if (root.bar) {
-        root.bar.run("hyprctl dispatch fullscreen 1")
+      if (clean) {
+        Hyprland.dispatch("hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", window = \"address:0x" + clean + "\" })")
+      } else {
+        Hyprland.dispatch("hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\" })")
       }
     } else if (action === "float") {
-      if (clean && root.bar) {
-        root.bar.run("hyprctl dispatch togglefloating " + Util.shellQuote("address:0x" + clean))
+      if (clean) {
+        Hyprland.dispatch("hl.dsp.window.float({ action = \"toggle\", window = \"address:0x" + clean + "\" })")
       }
     } else if (action === "close") {
-      if (clean && root.bar) {
-        root.bar.run("hyprctl dispatch closewindow " + Util.shellQuote("address:0x" + clean))
+      if (clean) {
+        Hyprland.dispatch("hl.dsp.window.close({ window = \"address:0x" + clean + "\" })")
       }
     }
   }
@@ -544,13 +546,13 @@ BarWidget {
       }
 
       CtxMenuItem {
-        glyph: "\u{F034A}"
+        glyph: "\u{F05AF}"
         labelText: strings.t("tb.ctxMaximize")
         onTriggered: root.runWindowAction("maximize", root.ctxWindow)
       }
 
       CtxMenuItem {
-        glyph: "\u{F0570}"
+        glyph: "\u{F05B2}"
         labelText: strings.t("tb.ctxToggleFloat")
         onTriggered: root.runWindowAction("float", root.ctxWindow)
       }

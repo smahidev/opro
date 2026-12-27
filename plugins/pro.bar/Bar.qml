@@ -172,7 +172,7 @@ Item {
   function run(command) {
     var cmd = String(command || "").trim()
     if (!cmd) return
-    Quickshell.execDetached(["bash", "-lc", cmd])
+    Util.execDetached(cmd)
   }
 
   function resolvedComponent(entry) {
@@ -214,6 +214,7 @@ Item {
     required property var entry
     required property string fixedEdge
     required property bool inTraySection
+    property real maxSlotWidth: -1
 
     readonly property string moduleName: BarModel.canonicalWidgetId(BarModel.entryId(entry))
     readonly property var moduleSettings: BarModel.entrySettings(entry)
@@ -254,6 +255,7 @@ Item {
     onModuleSettingsChanged: inject()
     onFixedEdgeChanged: inject()
     onInTraySectionChanged: inject()
+    onMaxSlotWidthChanged: inject()
 
     function inject() {
       var target = loader.item
@@ -263,6 +265,7 @@ Item {
       if ("bar" in target) target.bar = root
       if ("moduleName" in target) target.moduleName = slot.moduleName
       if ("settings" in target) target.settings = slot.moduleSettings
+      if ("maxSlotWidth" in target) target.maxSlotWidth = slot.maxSlotWidth
     }
   }
 
@@ -272,10 +275,12 @@ Item {
     required property string sectionEdge
     property bool usePillBg: false
     property real spacingPx: Style.space(4)
+    property real maxSectionWidth: -1
 
     readonly property bool hasEntries: !!entries && entries.length > 0
     visible: hasEntries
-    width: item ? item.implicitWidth : 0
+    clip: maxSectionWidth > 0
+    width: item ? (maxSectionWidth > 0 ? Math.min(item.implicitWidth, maxSectionWidth) : item.implicitWidth) : 0
     height: item ? item.implicitHeight : 0
 
     sourceComponent: root.vertical ? verticalSection : horizontalSection
@@ -283,8 +288,10 @@ Item {
     Component {
       id: horizontalSection
       Row {
+        id: hRow
         spacing: sectionLoader.spacingPx
         Repeater {
+          id: hRep
           model: sectionLoader.entries
           delegate: WidgetSlot {
             required property var modelData
@@ -292,6 +299,16 @@ Item {
             entry: modelData
             fixedEdge: BarModel.slotEdge(sectionLoader.entries.length, index, sectionLoader.sectionEdge, "end", "start")
             inTraySection: false
+            maxSlotWidth: {
+              var _count = hRep.count
+              if (sectionLoader.maxSectionWidth <= 0) return -1
+              var used = 0
+              for (var i = 0; i < index; i++) {
+                var prev = hRep.itemAt(i)
+                if (prev && prev.visible) used += prev.implicitWidth + hRow.spacing
+              }
+              return Math.max(0, Math.floor(sectionLoader.maxSectionWidth - used))
+            }
           }
         }
       }
@@ -340,6 +357,7 @@ Item {
 
       WlrLayershell.namespace: "omarchy-bar"
       WlrLayershell.layer: WlrLayer.Top
+      WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
       Item {
         id: barFrame
@@ -404,25 +422,31 @@ Item {
           Component {
             id: horizontalBarLayout
             Item {
+              id: barLayout
               anchors.fill: parent
               anchors.leftMargin: Style.space(8)
               anchors.rightMargin: Style.space(8)
 
+              readonly property real sideBudget: Math.max(Style.space(80), Math.floor((barLayout.width - centerIsland.width) / 2 - Style.space(12)))
+
               SectionRow {
                 id: leftRow
+                z: 1
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 entries: BarModel.sectionEntries(root.layoutConfig, "left")
                 sectionEdge: "start"
-                spacingPx: Style.space(4)
+                spacingPx: Style.space(6)
+                maxSectionWidth: barLayout.sideBudget
               }
 
               // Center group with subtle Dynamic Island pill framing in Hybrid mode.
               Rectangle {
                 id: centerIsland
+                z: 2
                 anchors.centerIn: parent
                 width: centerGroup.implicitWidth + (root.isHybrid ? Style.space(22) : 0)
-                height: root.isHybrid ? Math.max(Style.space(26), root.barSize - Style.space(10)) : root.barSize
+                height: root.isHybrid ? Math.max(Style.space(26), root.barSize - Style.space(8)) : root.barSize
                 radius: height / 2
                 color: root.isHybrid
                   ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.08)
@@ -460,6 +484,7 @@ Item {
 
               SectionRow {
                 id: rightRow
+                z: 1
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 entries: BarModel.sectionEntries(root.layoutConfig, "right")

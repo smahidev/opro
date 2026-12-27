@@ -3,7 +3,7 @@
   "ws.overview": "Mission Control (Super + Tab)",
   "ws.tooltip": "Workspace %1",
   "ws.taskView": "Desktop %1",
-  "ws.layoutToggle": "Switch between tiling and floating layout",
+  "ws.layoutToggle": "Cycle layout: tiling, floating, scrolling (right-click for previous)",
   "ws.floating": "Float",
   "ws.tiling": "Tile",
   "ws.scrolling": "Scroll"
