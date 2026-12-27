@@ -203,6 +203,29 @@ jobs:
             assert.strictEqual(dItems[0].running, true);
             assert.strictEqual(dItems[0].pinned, true);
             assert.strictEqual(dItems[1].running, false);
+            assert.strictEqual(DK.sanitizeId("Game Vibes"), "Game Vibes");
+            assert.strictEqual(DK.sanitizeId("foo/../bar;rm"), "foo..barrm");
+            assert.strictEqual(DK.isVirtualBuiltinId("omarchy-browser.desktop"), true);
+            assert.strictEqual(DK.isVirtualBuiltinId("omawrite"), false);
+            const dFiltered = DK.buildDockItems(
+              ["omarchy-terminal", "omarchy-browser", "omawrite", "omacalc"],
+              [
+                { id: "foot", name: "Foot", iconSource: "", categories: ["System", "TerminalEmulator"], hasEntry: true },
+                { id: "google-chrome", name: "Chrome", iconSource: "", categories: ["Network", "WebBrowser"], hasEntry: true },
+                { id: "ai.arcode", name: "Arcode", iconSource: "", categories: ["Development"], hasEntry: true }
+              ],
+              [
+                { address: "0x111", appId: "foot", title: "zsh", active: true },
+                { address: "0x222", appId: "google-chrome", title: "Terminal - Arch Wiki", active: false },
+                { address: "0x333", appId: "code", title: "README.md", active: false }
+              ]
+            );
+            assert.strictEqual(dFiltered.filter(x => x.key === "omawrite" || x.key === "omacalc").length, 0);
+            assert.strictEqual(dFiltered.find(x => x.key === "omarchy-terminal").windows.length, 1);
+            assert.strictEqual(dFiltered.find(x => x.key === "omarchy-browser").windows.length, 1);
+            assert.strictEqual(dFiltered.filter(x => x.key === "foot").length, 0);
+            assert.strictEqual(dFiltered.some(x => x.key === "code"), true);
+            assert.strictEqual(dFiltered.some(x => x.key === "ai.arcode"), false);
             const recents = DK.parseRecentFiles("1766781540.0\t/home/u/Downloads/shot.png\n1766781000.0\t/home/u/Downloads/archive.tar.gz\n", 1766781600000);
             assert.strictEqual(recents.length, 2);
             assert.strictEqual(recents[0].kind, "image");

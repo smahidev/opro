@@ -100,11 +100,19 @@ Item {
       var ent = raw[i]
       if (!ent || !ent.id) continue
       var resolved = ent.icon ? Quickshell.iconPath(ent.icon, true) : ""
+      var cats = []
+      if (ent.categories) {
+        for (var c = 0; c < ent.categories.length; c++) {
+          var cat = String(ent.categories[c] || "").trim()
+          if (cat) cats.push(cat)
+        }
+      }
       out.push({
         id: String(ent.id),
         name: String(ent.name || ent.id),
         iconSource: resolved || "",
         startupClass: String(ent.startupClass || ""),
+        categories: cats,
         runInTerminal: !!ent.runInTerminal,
         glyph: Model.fallbackGlyphFor(ent.id, ent.name),
         hasEntry: true
@@ -209,14 +217,14 @@ Item {
     var id = Model.sanitizeId(item.key)
     if (!id) return
     if (id === "omarchy-terminal") {
-      Util.execArgv(["xdg-terminal-exec"])
+      Util.execArgv(["omarchy-launch-terminal"])
       return
     }
     if (id === "omarchy-browser") {
       Util.execArgv(["omarchy-launch-browser"])
       return
     }
-    if (id === "omarchy-files") {
+    if (id === "omarchy-files" || id === "folio") {
       Util.execArgv(["omarchy-launch-files"])
       return
     }
@@ -254,7 +262,8 @@ Item {
     }
     var ent = DesktopEntries.byId(id)
     if (!ent && typeof DesktopEntries.heuristicLookup === "function") ent = DesktopEntries.heuristicLookup(id)
-    if (ent && ent.runInTerminal && ent.command) {
+    if (!ent) return
+    if (ent.runInTerminal && ent.command) {
       var cmdArr = []
       for (var c = 0; c < ent.command.length; c++) {
         var word = String(ent.command[c] || "")
@@ -265,7 +274,7 @@ Item {
         return
       }
     }
-    var desktopBase = (ent && ent.id ? String(ent.id) : id).replace(/\.desktop$/i, "")
+    var desktopBase = String(ent.id || id).replace(/\.desktop$/i, "")
     Util.execArgv(["uwsm-app", "--", "gtk-launch", "--", desktopBase + ".desktop"])
   }
 
@@ -328,12 +337,17 @@ Item {
   }
 
   function openDownloadsFolder() {
-    var home = Quickshell.env("HOME") || ""
-    Util.execArgv(["xdg-open", home + "/Downloads"])
+    Util.execArgv([
+      "bash", "-c",
+      "dl_dir=\"$HOME/Downloads\"; mkdir -p \"$dl_dir\"; if command -v folio >/dev/null 2>&1; then exec setsid uwsm-app -- folio \"$dl_dir\"; else exec xdg-open \"$dl_dir\"; fi"
+    ])
   }
 
   function openTrash() {
-    Util.execArgv(["xdg-open", "trash:///"])
+    Util.execArgv([
+      "bash", "-c",
+      "trash_dir=\"${XDG_DATA_HOME:-$HOME/.local/share}/Trash/files\"; mkdir -p \"$trash_dir\"; if command -v folio >/dev/null 2>&1; then exec setsid uwsm-app -- folio \"$trash_dir\"; else exec xdg-open \"$trash_dir\"; fi"
+    ])
   }
 
   function openSettings() {
@@ -420,52 +434,12 @@ Item {
       implicitHeight: isVertical ? 0 : Math.round(shelf.pillRect.height + shelf.popoverGap + popupRoom)
 
       readonly property bool sensorActive: !win.dockVisible && !win.hasFullscreen
-      readonly property int maskPillX: win.dockVisible
-        ? Math.max(0, Math.round(shelf.x + shelf.pillRect.x - (root.dockPosition === "right" ? win.magPad : 0)))
-        : 0
-      readonly property int maskPillY: win.dockVisible
-        ? Math.max(0, Math.round(shelf.y + shelf.pillRect.y - (root.dockPosition === "bottom" ? win.magPad : 0)))
-        : 0
-      readonly property int maskPillW: win.dockVisible
-        ? Math.round(shelf.pillRect.width + (win.isVertical ? win.magPad : 0))
-        : 0
-      readonly property int maskPillH: win.dockVisible
-        ? Math.round(shelf.pillRect.height + (win.isVertical ? 0 : win.magPad))
-        : 0
-
-      readonly property bool maskPopoverActive: win.dockVisible && shelf.activePopover !== ""
-      readonly property int maskPopoverX: maskPopoverActive
-        ? Math.max(0, Math.round(shelf.x + shelf.popoverCardItem.x - (root.dockPosition === "left" ? shelf.popoverGap : 0)))
-        : 0
-      readonly property int maskPopoverY: maskPopoverActive
-        ? Math.max(0, Math.round(shelf.y + shelf.popoverCardItem.y - (root.dockPosition === "top" ? shelf.popoverGap : 0)))
-        : 0
-      readonly property int maskPopoverW: maskPopoverActive
-        ? Math.round(shelf.popoverCardItem.width + (win.isVertical ? shelf.popoverGap : 0))
-        : 0
-      readonly property int maskPopoverH: maskPopoverActive
-        ? Math.round(shelf.popoverCardItem.height + (win.isVertical ? 0 : shelf.popoverGap))
-        : 0
 
       mask: Region {
-        x: win.maskPillX
-        y: win.maskPillY
-        width: win.maskPillW
-        height: win.maskPillH
+        item: win.dockVisible ? shelf.pillMaskBox : null
 
-        Region {
-          x: win.sensorActive ? Math.round(edgeSensor.x) : 0
-          y: win.sensorActive ? Math.round(edgeSensor.y) : 0
-          width: win.sensorActive ? Math.round(edgeSensor.width) : 0
-          height: win.sensorActive ? Math.round(edgeSensor.height) : 0
-        }
-
-        Region {
-          x: win.maskPopoverX
-          y: win.maskPopoverY
-          width: win.maskPopoverW
-          height: win.maskPopoverH
-        }
+        Region { item: win.sensorActive ? edgeSensor : null }
+        Region { item: win.dockVisible && shelf.activePopover !== "" ? shelf.popoverMaskBox : null }
       }
 
       Timer {

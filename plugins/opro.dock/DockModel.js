@@ -23,7 +23,12 @@ function normalizeBackground(bg) {
 }
 
 function sanitizeId(raw) {
-  return String(raw || "").replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 128)
+  return String(raw || "").replace(/[^a-zA-Z0-9._ -]/g, "").replace(/\s+/g, " ").trim().slice(0, 128)
+}
+
+function isVirtualBuiltinId(id) {
+  var norm = stripDesktopSuffix(id)
+  return norm === "omarchy-terminal" || norm === "omarchy-browser" || norm === "omarchy-files"
 }
 
 function sanitizeAddress(addr) {
@@ -65,29 +70,49 @@ function fallbackGlyphFor(appId, title) {
   return "\u{F05AF}"
 }
 
+function hasCategory(ent, categoryName) {
+  if (!ent || !Array.isArray(ent.categories)) return false
+  for (var i = 0; i < ent.categories.length; i++) {
+    if (String(ent.categories[i] || "") === categoryName) return true
+  }
+  return false
+}
+
 function matchKeyForWindow(winAppId, winTitle, entriesByNorm, pinnedKeys) {
   var raw = stripDesktopSuffix(winAppId)
-  if (raw && entriesByNorm[raw]) return entriesByNorm[raw].id
-  var hay = (String(winAppId || "") + " " + String(winTitle || "")).toLowerCase()
+  var pinnedNormMap = {}
   if (pinnedKeys && pinnedKeys.length) {
     for (var i = 0; i < pinnedKeys.length; i++) {
       var pk = String(pinnedKeys[i] || "")
       var normPk = stripDesktopSuffix(pk)
-      if (!normPk) continue
-      if (raw && (raw === normPk || raw.indexOf(normPk) >= 0 || normPk.indexOf(raw) >= 0)) {
-        return pk
-      }
-      if (normPk === "omarchy-terminal" && /term|ghostty|kitty|alacritty|foot|wezterm/.test(hay)) {
-        return pk
-      }
-      if (normPk === "omarchy-browser" && /chrom|firefox|brave|zen|edge/.test(hay)) {
-        return pk
-      }
-      if (normPk === "omarchy-files" && /folio|nautilus|dolphin|thunar/.test(hay)) {
-        return pk
-      }
+      if (normPk && !pinnedNormMap[normPk]) pinnedNormMap[normPk] = pk
     }
   }
+
+  var ent = raw && entriesByNorm ? entriesByNorm[raw] : null
+  if (ent) {
+    var entNorm = stripDesktopSuffix(ent.id)
+    if (entNorm && pinnedNormMap[entNorm]) return pinnedNormMap[entNorm]
+    if (hasCategory(ent, "TerminalEmulator") && pinnedNormMap["omarchy-terminal"]) return pinnedNormMap["omarchy-terminal"]
+    if (hasCategory(ent, "WebBrowser") && pinnedNormMap["omarchy-browser"]) return pinnedNormMap["omarchy-browser"]
+    if (hasCategory(ent, "FileManager") && pinnedNormMap["omarchy-files"]) return pinnedNormMap["omarchy-files"]
+    return ent.id
+  }
+
+  if (raw && pinnedNormMap[raw]) return pinnedNormMap[raw]
+
+  if (raw) {
+    if (pinnedNormMap["omarchy-terminal"] && /^(com\.mitchellh\.ghostty|ghostty|kitty|alacritty|foot|footclient|org\.wezfurlong\.wezterm|wezterm)$/.test(raw)) {
+      return pinnedNormMap["omarchy-terminal"]
+    }
+    if (pinnedNormMap["omarchy-browser"] && /^(google-chrome|com\.google\.chrome|chromium|firefox|brave-browser|zen|zen-browser|microsoft-edge|vivaldi(-stable)?)$/.test(raw)) {
+      return pinnedNormMap["omarchy-browser"]
+    }
+    if (pinnedNormMap["omarchy-files"] && /^(folio|org\.gnome\.nautilus|nautilus|dolphin|thunar)$/.test(raw)) {
+      return pinnedNormMap["omarchy-files"]
+    }
+  }
+
   return raw || sanitizeId(winTitle) || "window"
 }
 
@@ -124,9 +149,12 @@ function buildDockItems(pinnedIds, entriesList, liveWindows) {
 
   function pushItem(key, isPinned) {
     if (!key || usedKeys[key]) return
-    usedKeys[key] = true
     var ent = entriesById[key] || entriesByNorm[stripDesktopSuffix(key)] || null
     var wList = windowsByKey[key] || []
+    if (isPinned && !(ent && ent.hasEntry) && wList.length === 0 && !isVirtualBuiltinId(key)) {
+      return
+    }
+    usedKeys[key] = true
     var anyActive = false
     var firstIcon = (ent && ent.iconSource) ? ent.iconSource : ""
     for (var k = 0; k < wList.length; k++) {
@@ -222,9 +250,11 @@ if (typeof module !== "undefined" && module.exports) {
     normalizeVisibility: normalizeVisibility,
     normalizeBackground: normalizeBackground,
     sanitizeId: sanitizeId,
+    isVirtualBuiltinId: isVirtualBuiltinId,
     sanitizeAddress: sanitizeAddress,
     parabolicScale: parabolicScale,
     fallbackGlyphFor: fallbackGlyphFor,
+    matchKeyForWindow: matchKeyForWindow,
     buildDockItems: buildDockItems,
     classifyFileKind: classifyFileKind,
     formatAgeParts: formatAgeParts,

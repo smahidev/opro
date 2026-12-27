@@ -36,6 +36,9 @@ Item {
   // Slot hover state for parabolic magnification (-1 when pointer is outside slots row)
   property real hoveredSlotFloat: -1
   property real maxMagScale: 1.36
+  property string hoveredLabel: ""
+  property real hoveredCenterX: 0
+  property real hoveredCenterY: 0
 
   signal launchAppRequested(var item)
   signal focusWindowRequested(var winObj)
@@ -52,9 +55,21 @@ Item {
 
   readonly property bool isVertical: position === "left" || position === "right"
   readonly property int baseIconSize: Style.space(40)
-  readonly property int slotStep: Style.space(48)
+  readonly property int slotStep: Style.space(50)
   readonly property int padOuter: Style.space(10)
   readonly property int popoverGap: Style.space(18)
+
+  function setHoveredTooltip(label, item) {
+    hoveredLabel = label ? String(label) : ""
+    if (!hoveredLabel || !item) return
+    var pt = item.mapToItem(shelfRoot, item.width / 2, item.height / 2)
+    hoveredCenterX = pt.x
+    hoveredCenterY = pt.y
+  }
+
+  function clearHoveredTooltip() {
+    hoveredLabel = ""
+  }
 
   readonly property var previewItem: {
     if (!previewKey) return null
@@ -77,6 +92,7 @@ Item {
     activePopover = ""
     previewKey = ""
     hoveredSlotFloat = -1
+    hoveredLabel = ""
     popoverInteracted(false)
   }
 
@@ -123,6 +139,8 @@ Item {
 
   readonly property alias pillRect: pill
   readonly property alias popoverCardItem: popoverCard
+  readonly property alias pillMaskBox: pillMask
+  readonly property alias popoverMaskBox: popoverMask
   readonly property bool pointerActive: pillHoverHandler.hovered || popoverHoverHandler.hovered
 
   implicitWidth: isVertical
@@ -140,6 +158,73 @@ Item {
       if (shelfRoot.activePopover === "preview" && !pillHoverHandler.hovered && !popoverHoverHandler.hovered) {
         shelfRoot.closePopovers()
       }
+    }
+  }
+
+  Item {
+    id: pillMask
+    x: shelfRoot.isVertical
+      ? (shelfRoot.position === "left" ? 0 : Math.max(0, pill.x - Style.space(18)))
+      : Math.max(0, pill.x - Style.space(12))
+    y: shelfRoot.isVertical
+      ? Math.max(0, pill.y - Style.space(12))
+      : (shelfRoot.position === "top" ? 0 : Math.max(0, pill.y - Style.space(18)))
+    width: shelfRoot.isVertical
+      ? Math.min(shelfRoot.width - x, pill.width + Style.space(24))
+      : Math.min(shelfRoot.width - x, pill.width + Style.space(24))
+    height: shelfRoot.isVertical
+      ? Math.min(shelfRoot.height - y, pill.height + Style.space(24))
+      : Math.min(shelfRoot.height - y, pill.height + Style.space(24))
+  }
+
+  Item {
+    id: popoverMask
+    x: shelfRoot.position === "left"
+      ? Math.max(0, popoverCard.x - shelfRoot.popoverGap - Style.space(6))
+      : Math.max(0, popoverCard.x - Style.space(4))
+    y: shelfRoot.position === "top"
+      ? Math.max(0, popoverCard.y - shelfRoot.popoverGap - Style.space(6))
+      : Math.max(0, popoverCard.y - Style.space(4))
+    width: shelfRoot.isVertical
+      ? Math.min(shelfRoot.width - x, popoverCard.width + shelfRoot.popoverGap + Style.space(10))
+      : Math.min(shelfRoot.width - x, popoverCard.width + Style.space(8))
+    height: shelfRoot.isVertical
+      ? Math.min(shelfRoot.height - y, popoverCard.height + Style.space(8))
+      : Math.min(shelfRoot.height - y, popoverCard.height + shelfRoot.popoverGap + Style.space(10))
+  }
+
+  // Lightweight hover tooltip pill
+  Rectangle {
+    id: hoverTip
+    visible: shelfRoot.hoveredLabel !== "" && shelfRoot.activePopover === ""
+    width: hoverTipLbl.implicitWidth + Style.space(16)
+    height: Style.space(26)
+    radius: Style.space(8)
+    color: Util.alpha(Commons.Color.popups.background, 0.94)
+    border.width: Style.normalBorderWidth
+    border.color: Util.alpha(Commons.Color.popups.border, 0.55)
+    z: 30
+
+    x: {
+      if (shelfRoot.position === "left") return pill.x + pill.width + Style.space(10)
+      if (shelfRoot.position === "right") return pill.x - width - Style.space(10)
+      return Math.max(Style.space(8), Math.min(shelfRoot.width - width - Style.space(8), Math.round(shelfRoot.hoveredCenterX - width / 2)))
+    }
+    y: {
+      if (shelfRoot.position === "top") return pill.y + pill.height + Style.space(10)
+      if (shelfRoot.position === "bottom") return Math.max(Style.space(4), pill.y - height - Style.space(12))
+      return Math.max(Style.space(8), Math.min(shelfRoot.height - height - Style.space(8), Math.round(shelfRoot.hoveredCenterY - height / 2)))
+    }
+
+    Text {
+      id: hoverTipLbl
+      anchors.centerIn: parent
+      textFormat: Text.PlainText
+      text: shelfRoot.hoveredLabel
+      color: Commons.Color.popups.text
+      font.family: Style.font.family
+      font.pixelSize: Style.font.bodySmall
+      font.bold: true
     }
   }
 
@@ -830,6 +915,7 @@ Item {
 
       // 1. Applications Launcher Button
       Item {
+        id: appsBtnItem
         width: shelfRoot.isVertical ? shelfRoot.baseIconSize + Style.space(6) : shelfRoot.baseIconSize
         height: shelfRoot.isVertical ? shelfRoot.baseIconSize : shelfRoot.baseIconSize + Style.space(6)
 
@@ -851,16 +937,18 @@ Item {
             font.family: Style.font.family
             font.pixelSize: Style.space(22)
           }
+        }
 
-          MouseArea {
-            id: appsBtnMa
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-              shelfRoot.closePopovers()
-              shelfRoot.launcherRequested()
-            }
+        MouseArea {
+          id: appsBtnMa
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onEntered: shelfRoot.setHoveredTooltip(shelfRoot.appsTooltipText, appsBtnItem)
+          onExited: if (shelfRoot.hoveredLabel === shelfRoot.appsTooltipText) shelfRoot.clearHoveredTooltip()
+          onClicked: {
+            shelfRoot.closePopovers()
+            shelfRoot.launcherRequested()
           }
         }
       }
@@ -907,12 +995,13 @@ Item {
             required property var modelData
             required property int index
 
+            readonly property real effMaxMag: Math.min(shelfRoot.maxMagScale, 1.24)
             readonly property real targetMag: {
               if (shelfRoot.hoveredSlotFloat >= 0) {
-                return Model.parabolicScale(index - shelfRoot.hoveredSlotFloat, shelfRoot.maxMagScale, 2.2)
+                return Model.parabolicScale(index - shelfRoot.hoveredSlotFloat, effMaxMag, 2.2)
               }
               if (shelfRoot.activePopover === "preview" && shelfRoot.previewKey === modelData.key) {
-                return Math.min(shelfRoot.maxMagScale, 1.24)
+                return Math.min(effMaxMag, 1.18)
               }
               return 1.0
             }
@@ -924,6 +1013,7 @@ Item {
 
             readonly property int liftPx: Math.round((magScale - 1.0) * shelfRoot.baseIconSize * 0.56)
 
+            z: slotMa.containsMouse ? 20 : (modelData.active ? 2 : 1)
             width: shelfRoot.isVertical ? shelfRoot.baseIconSize + Style.space(6) : shelfRoot.baseIconSize
             height: shelfRoot.isVertical ? shelfRoot.baseIconSize : shelfRoot.baseIconSize + Style.space(6)
 
@@ -1001,51 +1091,69 @@ Item {
                   }
                 }
               }
+            }
 
-              Timer {
-                id: hoverPreviewTimer
-                interval: 150
-                repeat: false
-                onTriggered: {
-                  if (slotMa.containsMouse && modelData.running) {
-                    shelfRoot.showPreviewFor(modelData.key)
-                  }
+            Timer {
+              id: hoverPreviewTimer
+              interval: 260
+              repeat: false
+              onTriggered: {
+                if (slotMa.containsMouse && modelData.running) {
+                  shelfRoot.showPreviewFor(modelData.key)
                 }
               }
+            }
 
-              MouseArea {
-                id: slotMa
-                anchors.fill: parent
-                hoverEnabled: true
-                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-                cursorShape: Qt.PointingHandCursor
-                onEntered: {
-                  previewDismissTimer.stop()
-                  if (modelData.running) hoverPreviewTimer.restart()
-                  else if (shelfRoot.activePopover === "preview") shelfRoot.closePopovers()
+            // Dedicated non-overlapping slot hitbox covering both resting slot and upward lift
+            MouseArea {
+              id: slotMa
+              x: shelfRoot.isVertical
+                ? (shelfRoot.position === "right" ? -slotItem.liftPx - Style.space(2) : 0)
+                : -Math.floor((shelfRoot.slotStep - shelfRoot.baseIconSize) / 2)
+              y: shelfRoot.isVertical
+                ? -Math.floor((shelfRoot.slotStep - shelfRoot.baseIconSize) / 2)
+                : (shelfRoot.position === "top" ? 0 : -slotItem.liftPx - Style.space(4))
+              width: shelfRoot.isVertical
+                ? slotItem.width + slotItem.liftPx + Style.space(2)
+                : shelfRoot.slotStep
+              height: shelfRoot.isVertical
+                ? shelfRoot.slotStep
+                : slotItem.height + slotItem.liftPx + Style.space(4)
+              hoverEnabled: true
+              acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+              cursorShape: Qt.PointingHandCursor
+              onEntered: {
+                previewDismissTimer.stop()
+                shelfRoot.setHoveredTooltip(modelData.name, slotItem)
+                if (modelData.running) hoverPreviewTimer.restart()
+                else if (shelfRoot.activePopover === "preview") shelfRoot.closePopovers()
+              }
+              onExited: {
+                hoverPreviewTimer.stop()
+                if (shelfRoot.hoveredLabel === modelData.name) shelfRoot.clearHoveredTooltip()
+              }
+              onPressed: hoverPreviewTimer.stop()
+              onClicked: function(mouse) {
+                hoverPreviewTimer.stop()
+                if (mouse.button === Qt.RightButton) {
+                  shelfRoot.showContextFor(modelData.key)
+                  return
                 }
-                onExited: hoverPreviewTimer.stop()
-                onClicked: function(mouse) {
-                  if (mouse.button === Qt.RightButton) {
-                    shelfRoot.showContextFor(modelData.key)
-                    return
-                  }
-                  if (mouse.button === Qt.MiddleButton) {
-                    shelfRoot.launchAppRequested(modelData)
-                    shelfRoot.closePopovers()
-                    return
-                  }
-                  if (modelData.windows && modelData.windows.length > 0) {
-                    if (modelData.windows.length > 1 && shelfRoot.activePopover !== "preview") {
-                      shelfRoot.showPreviewFor(modelData.key)
-                    } else {
-                      shelfRoot.focusWindowRequested(modelData.windows[0])
-                      shelfRoot.closePopovers()
-                    }
+                if (mouse.button === Qt.MiddleButton) {
+                  shelfRoot.launchAppRequested(modelData)
+                  shelfRoot.closePopovers()
+                  return
+                }
+                if (modelData.windows && modelData.windows.length > 0) {
+                  if (modelData.windows.length > 1 && shelfRoot.activePopover !== "preview") {
+                    shelfRoot.showPreviewFor(modelData.key)
                   } else {
-                    shelfRoot.launchAppRequested(modelData)
+                    shelfRoot.focusWindowRequested(modelData.windows[0])
                     shelfRoot.closePopovers()
                   }
+                } else {
+                  shelfRoot.launchAppRequested(modelData)
+                  shelfRoot.closePopovers()
                 }
               }
             }
@@ -1096,6 +1204,7 @@ Item {
 
       // 3. Downloads & Captures Stack Button
       Item {
+        id: dlBtnItem
         width: shelfRoot.isVertical ? shelfRoot.baseIconSize + Style.space(6) : shelfRoot.baseIconSize
         height: shelfRoot.isVertical ? shelfRoot.baseIconSize : shelfRoot.baseIconSize + Style.space(6)
 
@@ -1146,19 +1255,22 @@ Item {
               font.bold: true
             }
           }
+        }
 
-          MouseArea {
-            id: dlBtnMa
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: shelfRoot.toggleDownloadsPopover()
-          }
+        MouseArea {
+          id: dlBtnMa
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onEntered: shelfRoot.setHoveredTooltip(shelfRoot.downloadsTooltipText, dlBtnItem)
+          onExited: if (shelfRoot.hoveredLabel === shelfRoot.downloadsTooltipText) shelfRoot.clearHoveredTooltip()
+          onClicked: shelfRoot.toggleDownloadsPopover()
         }
       }
 
       // 4. Opro Settings Quick Launch Button
       Item {
+        id: cfgBtnItem
         width: shelfRoot.isVertical ? shelfRoot.baseIconSize + Style.space(6) : shelfRoot.baseIconSize
         height: shelfRoot.isVertical ? shelfRoot.baseIconSize : shelfRoot.baseIconSize + Style.space(6)
 
@@ -1180,22 +1292,25 @@ Item {
             font.family: Style.font.family
             font.pixelSize: Style.space(19)
           }
+        }
 
-          MouseArea {
-            id: cfgBtnMa
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-              shelfRoot.closePopovers()
-              shelfRoot.settingsRequested()
-            }
+        MouseArea {
+          id: cfgBtnMa
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onEntered: shelfRoot.setHoveredTooltip(shelfRoot.settingsTooltipText, cfgBtnItem)
+          onExited: if (shelfRoot.hoveredLabel === shelfRoot.settingsTooltipText) shelfRoot.clearHoveredTooltip()
+          onClicked: {
+            shelfRoot.closePopovers()
+            shelfRoot.settingsRequested()
           }
         }
       }
 
       // 5. Trash Folder Button
       Item {
+        id: trashBtnItem
         width: shelfRoot.isVertical ? shelfRoot.baseIconSize + Style.space(6) : shelfRoot.baseIconSize
         height: shelfRoot.isVertical ? shelfRoot.baseIconSize : shelfRoot.baseIconSize + Style.space(6)
 
@@ -1217,16 +1332,18 @@ Item {
             font.family: Style.font.family
             font.pixelSize: Style.space(19)
           }
+        }
 
-          MouseArea {
-            id: trashBtnMa
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-              shelfRoot.closePopovers()
-              shelfRoot.trashRequested()
-            }
+        MouseArea {
+          id: trashBtnMa
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onEntered: shelfRoot.setHoveredTooltip(shelfRoot.trashTooltipText, trashBtnItem)
+          onExited: if (shelfRoot.hoveredLabel === shelfRoot.trashTooltipText) shelfRoot.clearHoveredTooltip()
+          onClicked: {
+            shelfRoot.closePopovers()
+            shelfRoot.trashRequested()
           }
         }
       }

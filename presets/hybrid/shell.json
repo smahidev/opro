@@ -41,8 +41,8 @@
       "folio",
       "omarchy-browser",
       "omarchy-terminal",
-      "omawrite",
-      "omacalc"
+      "opro-store",
+      "opro-monitor"
     ]
   },
   "disabledPlugins": [
