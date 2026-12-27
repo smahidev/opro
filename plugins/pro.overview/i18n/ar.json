@@ -1,0 +1,21 @@
+{
+  "ov.title": "نظرة شاملة",
+  "ov.allWorkspaces": "الكل",
+  "ov.desktopLabel": "سطح المكتب %1",
+  "ov.newWorkspace": "جديد",
+  "ov.searchPlaceholder": "تصفية النوافذ…",
+  "ov.windowCount": "%1 مفتوحة",
+  "ov.emptyTitle": "مساحة العمل هذه فارغة",
+  "ov.emptySub": "افتح المشغل الذكي أو انتقل لمساحة أخرى",
+  "ov.openLauncher": "فتح المشغل الذكي",
+  "ov.active": "نشط",
+  "ov.workspaceTag": "مساحة %1",
+  "ov.movePrev": "نقل لمساحة العمل السابقة",
+  "ov.moveNext": "نقل لمساحة العمل التالية",
+  "ov.hintNav": "تنقل",
+  "ov.hintFocus": "تركيز",
+  "ov.hintDesktop": "سطح المكتب",
+  "ov.hintMove": "نقل",
+  "ov.hintClose": "إغلاق",
+  "ov.hintDone": "تم"
+}

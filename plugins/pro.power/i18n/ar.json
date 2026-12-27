@@ -1,0 +1,22 @@
+{
+  "pw.title": "الطاقة والجلسة",
+  "pw.uptime": "التشغيل %1",
+  "pw.battery": "%1%",
+  "pw.lock": "قفل",
+  "pw.lockSub": "تأمين الجلسة",
+  "pw.suspend": "سكون",
+  "pw.suspendSub": "سكون للذاكرة",
+  "pw.logout": "خروج",
+  "pw.logoutSub": "إنهاء الجلسة",
+  "pw.restart": "إعادة تشغيل",
+  "pw.restartSub": "إعادة التشغيل",
+  "pw.shutdown": "إيقاف",
+  "pw.shutdownSub": "إيقاف التشغيل",
+  "pw.confirmBanner": "تنفيذ %1 تلقائياً خلال %2 ث…",
+  "pw.confirmNow": "تنفيذ الآن",
+  "pw.cancel": "إلغاء",
+  "pw.hintKeys": "L/S/O/R/P إجراء سريع",
+  "pw.hintNav": "الأسهم تنقل",
+  "pw.hintEnter": "Enter تأكيد",
+  "pw.hintEsc": "Esc إلغاء"
+}

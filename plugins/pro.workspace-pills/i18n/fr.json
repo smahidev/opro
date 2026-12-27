@@ -1,0 +1,10 @@
+{
+  "ws.new": "Nouvel espace",
+  "ws.overview": "Mission Control (Super + Tab)",
+  "ws.tooltip": "Espace %1",
+  "ws.taskView": "Bureau %1",
+  "ws.layoutToggle": "Basculer pavage / flottant",
+  "ws.floating": "Flottant",
+  "ws.tiling": "Pavé",
+  "ws.scrolling": "Défil."
+}

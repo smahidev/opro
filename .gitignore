@@ -1,6 +1,7 @@
 # Build artifacts
 apps/prosettings/build/
 apps/prosettings/CMakeFiles/
+dist/
 
 # Backups and temporary files
 *.bak.*

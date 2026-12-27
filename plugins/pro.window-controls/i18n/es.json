@@ -1,0 +1,7 @@
+{
+  "win.desktop": "Escritorio",
+  "win.minimize": "Minimizar ventana",
+  "win.maximize": "Maximizar o restaurar",
+  "win.float": "Alternar flotante / mosaico",
+  "win.close": "Cerrar ventana"
+}

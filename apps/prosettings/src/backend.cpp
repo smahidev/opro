@@ -278,6 +278,85 @@ void Backend::loadLocalState() {
     m_stayAwakeEnabled = QFileInfo::exists(m_paths.stateDir + "/toggles/idle-off");
     loadEffectsState();
     loadAutoThemeState();
+    loadFeaturesState();
+}
+
+void Backend::loadFeaturesState() {
+    m_dockMagnification = 1.36;
+    m_snapOuterGap = 14;
+    m_islandMedia = true;
+    m_islandReminders = true;
+    m_islandRecording = true;
+    m_lockShowMedia = true;
+    m_powerConfirmSeconds = 5;
+
+    QFile f(m_paths.configDir + "/pro-features.json");
+    if (!f.open(QIODevice::ReadOnly))
+        return;
+
+    const QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
+    if (obj.contains("dockMagnification"))
+        m_dockMagnification = qBound(1.0, obj.value("dockMagnification").toDouble(1.36), 1.5);
+    if (obj.contains("snapOuterGap"))
+        m_snapOuterGap = qBound(4, obj.value("snapOuterGap").toInt(14), 36);
+    if (obj.contains("islandMedia"))
+        m_islandMedia = obj.value("islandMedia").toBool(true);
+    if (obj.contains("islandReminders"))
+        m_islandReminders = obj.value("islandReminders").toBool(true);
+    if (obj.contains("islandRecording"))
+        m_islandRecording = obj.value("islandRecording").toBool(true);
+    if (obj.contains("lockShowMedia"))
+        m_lockShowMedia = obj.value("lockShowMedia").toBool(true);
+    if (obj.contains("powerConfirmSeconds"))
+        m_powerConfirmSeconds = qBound(0, obj.value("powerConfirmSeconds").toInt(5), 15);
+}
+
+bool Backend::saveFeaturesState(const QString &label) {
+    QJsonObject obj;
+    obj["dockMagnification"] = QString::number(m_dockMagnification, 'f', 2).toDouble();
+    obj["snapOuterGap"] = m_snapOuterGap;
+    obj["islandMedia"] = m_islandMedia;
+    obj["islandReminders"] = m_islandReminders;
+    obj["islandRecording"] = m_islandRecording;
+    obj["lockShowMedia"] = m_lockShowMedia;
+    obj["powerConfirmSeconds"] = m_powerConfirmSeconds;
+
+    QString err;
+    if (!writeJsonAtomic(m_paths.configDir + "/pro-features.json", obj, &err)) {
+        setError(err);
+        return false;
+    }
+    emit stateChanged();
+    setStatus(tr("Updated %1").arg(label));
+    return true;
+}
+
+void Backend::setDockMagnification(double scale) {
+    const double bounded = qBound(1.0, scale, 1.5);
+    m_dockMagnification = QString::number(bounded, 'f', 2).toDouble();
+    saveFeaturesState(tr("dock magnification"));
+}
+
+void Backend::setSnapOuterGap(int px) {
+    m_snapOuterGap = qBound(4, px, 36);
+    saveFeaturesState(tr("snap outer gap"));
+}
+
+void Backend::setIslandFlags(bool media, bool reminders, bool recording) {
+    m_islandMedia = media;
+    m_islandReminders = reminders;
+    m_islandRecording = recording;
+    saveFeaturesState(tr("Dynamic Island options"));
+}
+
+void Backend::setLockShowMedia(bool show) {
+    m_lockShowMedia = show;
+    saveFeaturesState(tr("lock screen media toggle"));
+}
+
+void Backend::setPowerConfirmSeconds(int seconds) {
+    m_powerConfirmSeconds = qBound(0, seconds, 15);
+    saveFeaturesState(tr("Power HUD confirmation"));
 }
 
 void Backend::loadAutoThemeState() {
@@ -1476,7 +1555,7 @@ void Backend::exportProfile(const QString &destinationDir) {
     QString err;
     writeJsonAtomic(stageRoot + "/manifest.json", manifest, &err);
 
-    for (const char *name : {"pro-preset", "shell.json", "language"}) {
+    for (const char *name : {"pro-preset", "shell.json", "language", "pro-features.json", "pro-auto-theme.json"}) {
         const QString src = m_paths.configDir + "/" + QLatin1String(name);
         if (QFileInfo::exists(src))
             copyFileAtomic(src, stageRoot + "/config/" + QLatin1String(name), &err);
@@ -1585,7 +1664,7 @@ void Backend::importProfile(const QString &archivePath) {
                             }
 
                             QString err;
-                            for (const char *name : {"pro-preset", "shell.json", "language"}) {
+                            for (const char *name : {"pro-preset", "shell.json", "language", "pro-features.json", "pro-auto-theme.json"}) {
                                 const QString src = rootPath + "/config/" + QLatin1String(name);
                                 if (QFileInfo::exists(src))
                                     copyFileAtomic(src, m_paths.configDir + "/" + QLatin1String(name), &err);

@@ -1,0 +1,11 @@
+{
+  "sw.title": "Cambiar ventana",
+  "sw.workspace": "ESP %1",
+  "sw.minimized": "Minimizada",
+  "sw.active": "Activa",
+  "sw.empty": "No hay ventanas abiertas",
+  "sw.hintCycle": "Recorrer",
+  "sw.hintSelect": "Enfocar",
+  "sw.hintClose": "Cerrar",
+  "sw.hintCancel": "Cancelar"
+}

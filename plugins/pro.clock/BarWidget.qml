@@ -31,6 +31,26 @@ BarWidget {
   property string previewReminderLabel: ""
   property bool recordingActive: false
   property string activeReminderShort: ""
+  property bool islandMedia: true
+  property bool islandReminders: true
+  property bool islandRecording: true
+
+  FileView {
+    id: featuresFile
+    path: (Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")) + "/omarchy/pro-features.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      try {
+        var f = JSON.parse(String(text() || "{}") || "{}")
+        if (f && typeof f.islandMedia === "boolean") root.islandMedia = f.islandMedia
+        if (f && typeof f.islandReminders === "boolean") root.islandReminders = f.islandReminders
+        if (f && typeof f.islandRecording === "boolean") root.islandRecording = f.islandRecording
+      } catch (e) {
+      }
+    }
+  }
 
   readonly property var activePlayer: {
     var players = Mpris.players ? Mpris.players.values : []
@@ -49,9 +69,9 @@ BarWidget {
     ? (previewReminderLabel || "15m")
     : activeReminderShort
 
-  readonly property bool showRecording: isHybrid && (recordingActive || previewActivity === "recording")
-  readonly property bool showReminder: isHybrid && !showRecording && effectiveReminder !== ""
-  readonly property bool showMedia: isHybrid && !showRecording && !showReminder && mediaPlaying && mediaTitle !== ""
+  readonly property bool showRecording: isHybrid && islandRecording && (recordingActive || previewActivity === "recording")
+  readonly property bool showReminder: isHybrid && islandReminders && !showRecording && effectiveReminder !== ""
+  readonly property bool showMedia: isHybrid && islandMedia && !showRecording && !showReminder && mediaPlaying && mediaTitle !== ""
   readonly property bool islandExpanded: showRecording || showReminder || showMedia
 
   readonly property var activeLocale: Qt.locale(Commons.I18n.formatLocale)

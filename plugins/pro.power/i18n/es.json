@@ -1,0 +1,22 @@
+{
+  "pw.title": "Energía y Sesión",
+  "pw.uptime": "Activo %1",
+  "pw.battery": "%1%",
+  "pw.lock": "Bloquear",
+  "pw.lockSub": "Bloquear sesión",
+  "pw.suspend": "Suspender",
+  "pw.suspendSub": "Suspender a RAM",
+  "pw.logout": "Cerrar sesión",
+  "pw.logoutSub": "Terminar sesión",
+  "pw.restart": "Reiniciar",
+  "pw.restartSub": "Reiniciar equipo",
+  "pw.shutdown": "Apagar",
+  "pw.shutdownSub": "Apagar equipo",
+  "pw.confirmBanner": "%1 automáticamente en %2s…",
+  "pw.confirmNow": "Ejecutar ahora",
+  "pw.cancel": "Cancelar",
+  "pw.hintKeys": "L/S/O/R/P Acción rápida",
+  "pw.hintNav": "Flechas Navegar",
+  "pw.hintEnter": "Enter Confirmar",
+  "pw.hintEsc": "Esc Cancelar"
+}

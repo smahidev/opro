@@ -1,0 +1,18 @@
+{
+  "clock.tooltip": "Ouvrir le calendrier",
+  "clock.today": "Aujourd'hui",
+  "clock.prevMonth": "Mois précédent",
+  "clock.nextMonth": "Mois suivant",
+  "clock.quickReminder": "Rappel rapide",
+  "clock.rem15": "+15m",
+  "clock.rem30": "+30m",
+  "clock.rem60": "+1h",
+  "clock.format24h": "24h",
+  "clock.format12h": "12h",
+  "clock.dnd": "Ne pas déranger",
+  "clock.reminderTitle": "Rappel rapide",
+  "clock.rec": "ENREG",
+  "clock.recordingTip": "Enregistrement actif — cliquer pour arrêter",
+  "clock.mediaTip": "Cliquer pour lecture/pause",
+  "clock.reminderTip": "Rappel actif"
+}

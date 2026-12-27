@@ -1,0 +1,11 @@
+{
+  "sw.title": "Changer de fenêtre",
+  "sw.workspace": "ESP %1",
+  "sw.minimized": "Réduite",
+  "sw.active": "Active",
+  "sw.empty": "Aucune fenêtre ouverte",
+  "sw.hintCycle": "Parcourir",
+  "sw.hintSelect": "Afficher",
+  "sw.hintClose": "Fermer",
+  "sw.hintCancel": "Annuler"
+}

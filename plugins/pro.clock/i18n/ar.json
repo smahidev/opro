@@ -1,0 +1,18 @@
+{
+  "clock.tooltip": "فتح التقويم",
+  "clock.today": "اليوم",
+  "clock.prevMonth": "الشهر السابق",
+  "clock.nextMonth": "الشهر التالي",
+  "clock.quickReminder": "تذكير سريع",
+  "clock.rem15": "+15 د",
+  "clock.rem30": "+30 د",
+  "clock.rem60": "+1 س",
+  "clock.format24h": "24 س",
+  "clock.format12h": "12 س",
+  "clock.dnd": "عدم الإزعاج",
+  "clock.reminderTitle": "تذكير سريع",
+  "clock.rec": "تسجيل",
+  "clock.recordingTip": "التسجيل نشط — انقر للإيقاف",
+  "clock.mediaTip": "انقر للتشغيل أو الإيقاف",
+  "clock.reminderTip": "تذكير نشط"
+}

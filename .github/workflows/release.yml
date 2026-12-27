@@ -1,0 +1,61 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag label (e.g. v1.6.0)"
+        required: false
+        default: "v1.6.0"
+
+jobs:
+  build-and-publish:
+    name: Build, Verify & Package Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate scripts, JSON, manifests & i18n parity
+        run: |
+          bash -n install.sh uninstall.sh bin/omarchy-pro bin/omarchy-pro-preset scripts/package-release.sh packaging/PKGBUILD
+          jq empty presets/*/shell.json plugins/*/manifest.json plugins/*/i18n/*.json apps/prosettings/src/i18n/*.json
+          python3 - <<'PY'
+          import json, pathlib, re
+          def ph(s):
+              return re.findall(r"%[0-9]+", str(s))
+          for en_path in sorted(pathlib.Path("plugins").glob("pro.*/i18n/en.json")):
+              en = json.loads(en_path.read_text(encoding="utf-8"))
+              for code in ("fr", "es", "ar"):
+                  cand_path = en_path.parent / f"{code}.json"
+                  assert cand_path.is_file(), f"Missing {cand_path}"
+                  cand = json.loads(cand_path.read_text(encoding="utf-8"))
+                  assert set(cand.keys()) == set(en.keys()), f"Key mismatch in {cand_path}"
+                  for k, ev in en.items():
+                      cv = cand[k]
+                      if isinstance(ev, dict):
+                          assert isinstance(cv, dict) and cv.get("other")
+                          for form, txt in cv.items():
+                              assert ph(txt) == ph(ev["other"]), f"Plural placeholder mismatch {cand_path}:{k}.{form}"
+                      else:
+                          assert isinstance(cv, str) and cv
+                          assert ph(cv) == ph(ev), f"Placeholder mismatch {cand_path}:{k}"
+          print("All release localization parity checks passed.")
+          PY
+
+      - name: Package release tarball and SHA256SUMS
+        run: |
+          TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.6.0' }}"
+          bash scripts/package-release.sh "$TAG_NAME" dist
+
+      - name: Publish GitHub Release assets
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/omarchy-pro-*.tar.gz
+            dist/SHA256SUMS

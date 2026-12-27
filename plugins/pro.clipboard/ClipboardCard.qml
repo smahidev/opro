@@ -174,6 +174,7 @@ Item {
               TextInput {
                 id: searchInput
                 anchors.fill: parent
+                horizontalAlignment: TextInput.AlignLeft
                 verticalAlignment: TextInput.AlignVCenter
                 clip: true
                 color: Commons.Color.popups.text
@@ -225,6 +226,7 @@ Item {
 
               Text {
                 anchors.fill: parent
+                horizontalAlignment: Text.AlignLeft
                 verticalAlignment: Text.AlignVCenter
                 visible: searchInput.text.length === 0
                 textFormat: Text.PlainText
@@ -649,6 +651,7 @@ Item {
 
                       Text {
                         width: parent.width
+                        horizontalAlignment: Text.AlignLeft
                         textFormat: Text.PlainText
                         text: String(modelData.title || "")
                         color: Commons.Color.popups.text
@@ -660,6 +663,7 @@ Item {
 
                       Text {
                         width: parent.width
+                        horizontalAlignment: Text.AlignLeft
                         textFormat: Text.PlainText
                         text: String(modelData.subtitle || "")
                         color: Util.alpha(Commons.Color.popups.text, 0.62)

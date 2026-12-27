@@ -1,0 +1,22 @@
+{
+  "pw.title": "Alimentation et Session",
+  "pw.uptime": "Actif %1",
+  "pw.battery": "%1%",
+  "pw.lock": "Verrouiller",
+  "pw.lockSub": "Sécuriser la session",
+  "pw.suspend": "Veille",
+  "pw.suspendSub": "Veille en RAM",
+  "pw.logout": "Déconnexion",
+  "pw.logoutSub": "Quitter le bureau",
+  "pw.restart": "Redémarrer",
+  "pw.restartSub": "Relancer le système",
+  "pw.shutdown": "Éteindre",
+  "pw.shutdownSub": "Couper l'alimentation",
+  "pw.confirmBanner": "%1 automatiquement dans %2s…",
+  "pw.confirmNow": "Exécuter",
+  "pw.cancel": "Annuler",
+  "pw.hintKeys": "L/S/O/R/P Action rapide",
+  "pw.hintNav": "Flèches Naviguer",
+  "pw.hintEnter": "Entrée Confirmer",
+  "pw.hintEsc": "Échap Annuler"
+}

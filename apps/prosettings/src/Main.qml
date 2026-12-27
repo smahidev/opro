@@ -1039,6 +1039,24 @@ ApplicationWindow {
                                         ChoiceButton { text: qsTr("None"); activeChoice: backend.dockBackground === "none"; onClicked: backend.setDockBackground("none") }
                                         Item { Layout.fillWidth: true }
                                     }
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 8
+                                        Label {
+                                            Layout.preferredWidth: 150
+                                            text: backend.dockMagnification <= 1.01
+                                                ? qsTr("Magnification (Off)")
+                                                : qsTr("Magnification (%1x)").arg(backend.dockMagnification.toFixed(2))
+                                            color: win.mutedText
+                                        }
+                                        Slider {
+                                            Layout.fillWidth: true
+                                            from: 1.0
+                                            to: 1.5
+                                            stepSize: 0.02
+                                            value: backend.dockMagnification
+                                            onMoved: backend.setDockMagnification(value)
+                                        }
+                                    }
                                 }
 
                                 SectionCard {
@@ -1145,6 +1163,41 @@ ApplicationWindow {
                                                     onClicked: backend.pinDockApp(modelData.id)
                                                 }
                                             }
+                                        }
+                                    }
+                                }
+
+                                SectionCard {
+                                    Label { Layout.fillWidth: true; text: qsTr("Dynamic Island & Snap HUD"); font.pixelSize: 15; font.bold: true }
+
+                                    Switch {
+                                        checked: backend.islandMedia
+                                        text: qsTr("Dynamic Island: Media Equalizer")
+                                        Material.roundedScale: theme.radius
+                                        onToggled: backend.setIslandFlags(checked, backend.islandReminders, backend.islandRecording)
+                                    }
+                                    Switch {
+                                        checked: backend.islandReminders
+                                        text: qsTr("Dynamic Island: Reminder Countdown")
+                                        Material.roundedScale: theme.radius
+                                        onToggled: backend.setIslandFlags(backend.islandMedia, checked, backend.islandRecording)
+                                    }
+                                    Switch {
+                                        checked: backend.islandRecording
+                                        text: qsTr("Dynamic Island: Recording Indicator")
+                                        Material.roundedScale: theme.radius
+                                        onToggled: backend.setIslandFlags(backend.islandMedia, backend.islandReminders, checked)
+                                    }
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 8
+                                        Label { Layout.preferredWidth: 180; text: qsTr("Snap Layouts Outer Gap (%1 px)").arg(backend.snapOuterGap); color: win.mutedText }
+                                        Slider {
+                                            Layout.fillWidth: true
+                                            from: 6
+                                            to: 28
+                                            stepSize: 1
+                                            value: backend.snapOuterGap
+                                            onMoved: backend.setSnapOuterGap(Math.round(value))
                                         }
                                     }
                                 }
@@ -1299,6 +1352,21 @@ ApplicationWindow {
                                         ChoiceButton { text: qsTr("10 min"); activeChoice: backend.idleLockSeconds === 600; onClicked: backend.setIdleTimeouts(backend.idleScreensaverSeconds, 600) }
                                         ChoiceButton { text: qsTr("15 min"); activeChoice: backend.idleLockSeconds === 900; onClicked: backend.setIdleTimeouts(backend.idleScreensaverSeconds, 900) }
                                         ChoiceButton { text: qsTr("30 min"); activeChoice: backend.idleLockSeconds === 1800; onClicked: backend.setIdleTimeouts(backend.idleScreensaverSeconds, 1800) }
+                                        Item { Layout.fillWidth: true }
+                                    }
+                                    Switch {
+                                        checked: backend.lockShowMedia
+                                        text: qsTr("Show Media Controls on Lock Screen")
+                                        Material.roundedScale: theme.radius
+                                        onToggled: backend.setLockShowMedia(checked)
+                                    }
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 8
+                                        Label { Layout.preferredWidth: 150; text: qsTr("Power HUD Confirmation"); color: win.mutedText }
+                                        ChoiceButton { text: qsTr("Off"); activeChoice: backend.powerConfirmSeconds === 0; onClicked: backend.setPowerConfirmSeconds(0) }
+                                        ChoiceButton { text: qsTr("3 s"); activeChoice: backend.powerConfirmSeconds === 3; onClicked: backend.setPowerConfirmSeconds(3) }
+                                        ChoiceButton { text: qsTr("5 s"); activeChoice: backend.powerConfirmSeconds === 5; onClicked: backend.setPowerConfirmSeconds(5) }
+                                        ChoiceButton { text: qsTr("8 s"); activeChoice: backend.powerConfirmSeconds === 8; onClicked: backend.setPowerConfirmSeconds(8) }
                                         Item { Layout.fillWidth: true }
                                     }
                                 }

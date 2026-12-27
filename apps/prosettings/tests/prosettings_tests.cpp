@@ -468,6 +468,76 @@ private slots:
         QCOMPARE(reloaded.autoDayHour(), 7);
     }
 
+    void backendPhaseFFeatures() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("config"));
+        QVERIFY(QDir(dir.path()).mkpath("hypr"));
+        QVERIFY(QDir(dir.path()).mkpath("state"));
+        QVERIFY(QDir(dir.path()).mkpath("exports"));
+        QVERIFY(write(dir.path() + "/config/pro-preset", "hybrid\n"));
+        QVERIFY(write(dir.path() + "/config/shell.json", R"({"version":1})"));
+
+        Backend::Paths paths{
+            dir.path() + "/config",
+            dir.path() + "/hypr",
+            dir.path() + "/state",
+            dir.path() + "/config/themes",
+            dir.path() + "/stock-themes",
+            "omarchy-pro-preset",
+            {dir.path() + "/apps"},
+            dir.path() + "/locales.json",
+            dir.path() + "/exports",
+        };
+        Backend backend(paths, [](const QString &, const QStringList &, const QString &, std::function<void(bool, const QString &)> done) {
+            done(true, {});
+        });
+
+        QCOMPARE(backend.dockMagnification(), 1.36);
+        QCOMPARE(backend.snapOuterGap(), 14);
+        QCOMPARE(backend.islandMedia(), true);
+        QCOMPARE(backend.lockShowMedia(), true);
+        QCOMPARE(backend.powerConfirmSeconds(), 5);
+
+        backend.setDockMagnification(2.4); // clamped to 1.5
+        backend.setSnapOuterGap(2); // clamped to 4
+        backend.setIslandFlags(false, true, false);
+        backend.setLockShowMedia(false);
+        backend.setPowerConfirmSeconds(3);
+
+        QCOMPARE(backend.dockMagnification(), 1.5);
+        QCOMPARE(backend.snapOuterGap(), 4);
+        QCOMPARE(backend.islandMedia(), false);
+        QCOMPARE(backend.islandReminders(), true);
+        QCOMPARE(backend.islandRecording(), false);
+        QCOMPARE(backend.lockShowMedia(), false);
+        QCOMPARE(backend.powerConfirmSeconds(), 3);
+
+        const QJsonObject fObj = readCatalog(dir.path() + "/config/pro-features.json");
+        QCOMPARE(fObj.value("dockMagnification").toDouble(), 1.5);
+        QCOMPARE(fObj.value("snapOuterGap").toInt(), 4);
+        QCOMPARE(fObj.value("islandMedia").toBool(), false);
+        QCOMPARE(fObj.value("lockShowMedia").toBool(), false);
+        QCOMPARE(fObj.value("powerConfirmSeconds").toInt(), 3);
+
+        // Verify export -> mutate -> import restores pro-features.json
+        backend.exportProfile(dir.path() + "/exports");
+        QTRY_VERIFY(!backend.lastExportPath().isEmpty());
+        const QString exported = backend.lastExportPath();
+
+        backend.setDockMagnification(1.1);
+        backend.setPowerConfirmSeconds(8);
+        backend.importProfile(exported);
+        QTRY_COMPARE(backend.dockMagnification(), 1.5);
+        QCOMPARE(backend.powerConfirmSeconds(), 3);
+
+        // Reload fresh Backend instance
+        Backend reloaded(paths, [](const QString &, const QStringList &, const QString &, std::function<void(bool, const QString &)> done) {
+            done(true, {});
+        });
+        QCOMPARE(reloaded.dockMagnification(), 1.5);
+        QCOMPARE(reloaded.powerConfirmSeconds(), 3);
+    }
+
     void themeFallsBack() {
         QTemporaryDir dir;
         Theme theme(dir.path());

@@ -1,0 +1,11 @@
+{
+  "sw.title": "تبديل النافذة",
+  "sw.workspace": "مساحة %1",
+  "sw.minimized": "مصغرة",
+  "sw.active": "نشطة",
+  "sw.empty": "لا توجد نوافذ مفتوحة",
+  "sw.hintCycle": "تنقل",
+  "sw.hintSelect": "تركيز",
+  "sw.hintClose": "إغلاق",
+  "sw.hintCancel": "إلغاء"
+}

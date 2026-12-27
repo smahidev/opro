@@ -1,0 +1,55 @@
+# Maintainer: omarchy-pro contributors
+pkgname=omarchy-pro
+pkgver=1.6.0
+pkgrel=1
+pkgdesc="Premium frosted-glass desktop override suite (17 Quickshell plugins, themes, presets, and Pro Settings) for Omarchy"
+arch=('x86_64')
+url="https://github.com/omarchy-pro/omarchy-pro"
+license=('MIT')
+depends=(
+  'qt6-base'
+  'qt6-declarative'
+  'qt6-5compat'
+  'jq'
+  'hyprland'
+  'quickshell'
+)
+makedepends=(
+  'cmake'
+  'ninja'
+  'gcc'
+)
+source=("${pkgname}-${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  cmake -S apps/prosettings -B apps/prosettings/build \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build apps/prosettings/build --parallel
+}
+
+check() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  QT_QPA_PLATFORM=offscreen ctest --test-dir apps/prosettings/build --output-on-failure
+}
+
+package() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+
+  DESTDIR="${pkgdir}" cmake --install apps/prosettings/build
+
+  install -Dm755 bin/omarchy-pro "${pkgdir}/usr/bin/omarchy-pro"
+  install -Dm755 bin/omarchy-pro-preset "${pkgdir}/usr/bin/omarchy-pro-preset"
+  install -Dm755 install.sh "${pkgdir}/usr/share/omarchy-pro/install.sh"
+  install -Dm755 uninstall.sh "${pkgdir}/usr/share/omarchy-pro/uninstall.sh"
+
+  install -dm755 "${pkgdir}/usr/share/omarchy-pro"
+  cp -a presets themes themed extensions "${pkgdir}/usr/share/omarchy-pro/"
+  cp -a plugins "${pkgdir}/usr/share/omarchy-pro/"
+
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 README.md "${pkgdir}/usr/share/doc/${pkgname}/README.md"
+  install -Dm644 CHANGELOG.md "${pkgdir}/usr/share/doc/${pkgname}/CHANGELOG.md"
+}

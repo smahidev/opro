@@ -14,11 +14,40 @@ jobs:
 
       - name: Check shell script syntax
         run: |
-          bash -n install.sh uninstall.sh bin/omarchy-pro bin/omarchy-pro-preset
+          bash -n install.sh uninstall.sh bin/omarchy-pro bin/omarchy-pro-preset scripts/package-release.sh packaging/PKGBUILD
 
-      - name: Validate JSON files
+      - name: Validate JSON files & plugin i18n parity
         run: |
-          jq empty presets/*/shell.json plugins/*/manifest.json plugins/*/i18n/en.json apps/prosettings/src/i18n/en.json
+          jq empty presets/*/shell.json plugins/*/manifest.json plugins/*/i18n/*.json apps/prosettings/src/i18n/*.json
+          python3 - <<'PY'
+          import json, pathlib, re
+          def ph(s):
+              return re.findall(r"%[0-9]+", str(s))
+          plugins = sorted(pathlib.Path("plugins").glob("pro.*"))
+          for p in plugins:
+              en = json.loads((p / "i18n/en.json").read_text(encoding="utf-8"))
+              for code in ("fr", "es", "ar"):
+                  cat_path = p / "i18n" / f"{code}.json"
+                  assert cat_path.is_file(), f"Missing {cat_path}"
+                  cat = json.loads(cat_path.read_text(encoding="utf-8"))
+                  assert set(cat.keys()) == set(en.keys()), f"Key mismatch in {cat_path}"
+                  for k, ev in en.items():
+                      cv = cat[k]
+                      if isinstance(ev, dict):
+                          assert isinstance(cv, dict) and cv.get("other")
+                          if code == "ar":
+                              for f in ("zero", "one", "two", "few", "many", "other"):
+                                  assert cv.get(f), f"Arabic plural {f} missing in {cat_path}:{k}"
+                          else:
+                              for f in ("one", "many", "other"):
+                                  assert cv.get(f), f"Plural {f} missing in {cat_path}:{k}"
+                          for form, txt in cv.items():
+                              assert ph(txt) == ph(ev["other"]), f"Plural placeholder mismatch {cat_path}:{k}.{form}"
+                      else:
+                          assert isinstance(cv, str) and cv
+                          assert ph(cv) == ph(ev), f"Placeholder mismatch {cat_path}:{k}"
+          print(f"Verified i18n parity across {len(plugins)} plugins (fr, es, ar).")
+          PY
 
       - name: Verify plugin manifests and entry points
         run: |
@@ -169,6 +198,11 @@ jobs:
             assert.strictEqual(CB.clearUnpinned(cbHist, { "text:#38bdf8": true }).length, 1);
             console.log("All plugin JS model tests passed.");
           '
+
+      - name: Verify release tarball packaging
+        run: |
+          bash scripts/package-release.sh ci-check /tmp/ci-dist
+          rm -rf /tmp/ci-dist
 
   build-and-test-prosettings:
     name: Build & test Pro Settings (Arch Linux / Qt 6)

@@ -1,0 +1,29 @@
+{
+  "pd.appsTooltip": "مشغل التطبيقات",
+  "pd.downloadsTooltip": "التنزيلات واللقطات",
+  "pd.downloadsTitle": "التنزيلات ولقطات الشاشة",
+  "pd.openFolder": "فتح المجلد",
+  "pd.refreshFiles": "تحديث",
+  "pd.emptyFiles": "لا توجد ملفات أو لقطات حديثة",
+  "pd.settingsTooltip": "إعدادات Pro",
+  "pd.trashTooltip": "سلة المهملات",
+  "pd.windowCount": {
+    "zero": "%1 نافذة",
+    "one": "%1 نافذة",
+    "two": "%1 نافذتان",
+    "few": "%1 نوافذ",
+    "many": "%1 نافذة",
+    "other": "%1 نافذة"
+  },
+  "pd.notRunning": "انقر للتشغيل",
+  "pd.previewHint": "انقر على المعاينة للتركيز",
+  "pd.launchNew": "نافذة جديدة",
+  "pd.focusWindow": "تركيز",
+  "pd.closeAll": "إغلاق الكل",
+  "pd.pinApp": "إبقاء في الشريط",
+  "pd.unpinApp": "إزالة من الشريط",
+  "pd.justNow": "الآن",
+  "pd.minutesAgo": "منذ %1 د",
+  "pd.hoursAgo": "منذ %1 س",
+  "pd.daysAgo": "منذ %1 ي"
+}

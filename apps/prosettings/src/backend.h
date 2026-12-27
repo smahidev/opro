@@ -24,6 +24,15 @@ class Backend : public QObject {
     Q_PROPERTY(int autoNightHour READ autoNightHour NOTIFY stateChanged)
     Q_PROPERTY(QString extractedAccent READ extractedAccent NOTIFY stateChanged)
 
+    // Deep Feature Controls (persisted to ~/.config/omarchy/pro-features.json)
+    Q_PROPERTY(double dockMagnification READ dockMagnification NOTIFY stateChanged)
+    Q_PROPERTY(int snapOuterGap READ snapOuterGap NOTIFY stateChanged)
+    Q_PROPERTY(bool islandMedia READ islandMedia NOTIFY stateChanged)
+    Q_PROPERTY(bool islandReminders READ islandReminders NOTIFY stateChanged)
+    Q_PROPERTY(bool islandRecording READ islandRecording NOTIFY stateChanged)
+    Q_PROPERTY(bool lockShowMedia READ lockShowMedia NOTIFY stateChanged)
+    Q_PROPERTY(int powerConfirmSeconds READ powerConfirmSeconds NOTIFY stateChanged)
+
     // Effects & Motion (persisted to omarchy-pro-effects.json + omarchy-pro-effects.lua)
     Q_PROPERTY(QString animationPreset READ animationPreset NOTIFY stateChanged)
     Q_PROPERTY(bool blurEnabled READ blurEnabled NOTIFY stateChanged)
@@ -114,6 +123,14 @@ public:
     int autoNightHour() const { return m_autoNightHour; }
     QString extractedAccent() const { return m_extractedAccent; }
 
+    double dockMagnification() const { return m_dockMagnification; }
+    int snapOuterGap() const { return m_snapOuterGap; }
+    bool islandMedia() const { return m_islandMedia; }
+    bool islandReminders() const { return m_islandReminders; }
+    bool islandRecording() const { return m_islandRecording; }
+    bool lockShowMedia() const { return m_lockShowMedia; }
+    int powerConfirmSeconds() const { return m_powerConfirmSeconds; }
+
     QString animationPreset() const { return m_animationPreset; }
     bool blurEnabled() const { return m_blurEnabled; }
     int blurStrength() const { return m_blurStrength; }
@@ -197,6 +214,11 @@ public:
     Q_INVOKABLE void pinDockApp(const QString &desktopId);
     Q_INVOKABLE void unpinDockApp(const QString &desktopId);
     Q_INVOKABLE void moveDockPin(const QString &desktopId, int delta);
+    Q_INVOKABLE void setDockMagnification(double scale);
+    Q_INVOKABLE void setSnapOuterGap(int px);
+    Q_INVOKABLE void setIslandFlags(bool media, bool reminders, bool recording);
+    Q_INVOKABLE void setLockShowMedia(bool show);
+    Q_INVOKABLE void setPowerConfirmSeconds(int seconds);
     Q_INVOKABLE void setWindowCorners(const QString &mode);
     Q_INVOKABLE void setWindowTransparency(const QString &mode);
     Q_INVOKABLE void setWorkspaceLayout(const QString &layout);
@@ -242,6 +264,8 @@ private:
     void loadLocalState();
     void loadEffectsState();
     void loadAutoThemeState();
+    void loadFeaturesState();
+    bool saveFeaturesState(const QString &label);
     bool saveEffectsAndReload(const QString &label);
     QString generateEffectsLua() const;
     void scanThemes();
@@ -273,6 +297,14 @@ private:
     int m_autoDayHour = 7;
     int m_autoNightHour = 19;
     QString m_extractedAccent = "#5e9eff";
+
+    double m_dockMagnification = 1.36;
+    int m_snapOuterGap = 14;
+    bool m_islandMedia = true;
+    bool m_islandReminders = true;
+    bool m_islandRecording = true;
+    bool m_lockShowMedia = true;
+    int m_powerConfirmSeconds = 5;
 
     QString m_animationPreset = "fluid";
     bool m_blurEnabled = true;

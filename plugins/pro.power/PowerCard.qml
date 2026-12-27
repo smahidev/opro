@@ -17,6 +17,7 @@ Item {
   property bool batteryCharging: false
 
   property var pendingAction: null
+  property int confirmDurationSeconds: 5
   property int confirmSecondsLeft: 5
 
   Translations {
@@ -34,16 +35,16 @@ Item {
   function resetState() {
     confirmTimer.stop()
     pendingAction = null
-    confirmSecondsLeft = 5
+    confirmSecondsLeft = confirmDurationSeconds
     selectedIndex = 0
     hoveredIndex = -1
   }
 
   function beginOrExecute(actionObj) {
     if (!actionObj) return
-    if (actionObj.confirm) {
+    if (actionObj.confirm && confirmDurationSeconds > 0) {
       pendingAction = actionObj
-      confirmSecondsLeft = 5
+      confirmSecondsLeft = confirmDurationSeconds
       confirmTimer.restart()
     } else {
       confirmTimer.stop()
@@ -55,7 +56,7 @@ Item {
   function cancelPending() {
     confirmTimer.stop()
     pendingAction = null
-    confirmSecondsLeft = 5
+    confirmSecondsLeft = confirmDurationSeconds
   }
 
   function confirmNow() {
@@ -201,6 +202,7 @@ Item {
 
           Text {
             width: parent.width
+            horizontalAlignment: Text.AlignLeft
             textFormat: Text.PlainText
             text: powerStrings.t("pw.title")
             color: Commons.Color.popups.text
@@ -212,8 +214,9 @@ Item {
 
           Text {
             width: parent.width
+            horizontalAlignment: Text.AlignLeft
             textFormat: Text.PlainText
-            text: cardRoot.userLabel + " · " + powerStrings.t("pw.uptime").replace("%1", cardRoot.uptimeFormatted)
+            text: "\u2066" + cardRoot.userLabel + "\u2069 · " + powerStrings.t("pw.uptime").replace("%1", "\u2066" + cardRoot.uptimeFormatted + "\u2069")
             color: Util.alpha(Commons.Color.popups.text, 0.70)
             font.family: Style.font.family
             font.pixelSize: Style.font.bodySmall
@@ -451,7 +454,7 @@ Item {
           anchors.left: parent.left
           anchors.bottom: parent.bottom
           height: 3
-          width: Math.max(0, Math.round(parent.width * Math.max(0, Math.min(5, cardRoot.confirmSecondsLeft)) / 5))
+          width: Math.max(0, Math.round(parent.width * Math.max(0, cardRoot.confirmSecondsLeft) / Math.max(1, cardRoot.confirmDurationSeconds)))
           color: Commons.Color.urgent
 
           Behavior on width {

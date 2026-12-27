@@ -1,0 +1,9 @@
+{
+  "lk.enterPassword": "Contraseña",
+  "lk.checking": "Desbloqueando...",
+  "lk.unlockHint": "Pulsa Enter para desbloquear",
+  "lk.fingerprintHint": "Toca el sensor o escribe tu contraseña",
+  "lk.fingerprintUnavailable": "Lector de huellas no disponible — usa tu contraseña",
+  "lk.lockedBadge": "Bloqueado",
+  "lk.charging": "Cargando"
+}

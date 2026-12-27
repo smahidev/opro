@@ -1,0 +1,9 @@
+{
+  "lk.enterPassword": "أدخل كلمة المرور",
+  "lk.checking": "جارٍ الفتح...",
+  "lk.unlockHint": "اضغط Enter لإلغاء القفل",
+  "lk.fingerprintHint": "المس المستشعر أو أدخل كلمة المرور",
+  "lk.fingerprintUnavailable": "قارئ البصمة غير متاح — استخدم كلمة المرور",
+  "lk.lockedBadge": "مقفل",
+  "lk.charging": "قيد الشحن"
+}

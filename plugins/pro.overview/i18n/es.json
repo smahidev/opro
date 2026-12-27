@@ -1,0 +1,21 @@
+{
+  "ov.title": "Mission Control",
+  "ov.allWorkspaces": "Todos",
+  "ov.desktopLabel": "Escritorio %1",
+  "ov.newWorkspace": "Nuevo",
+  "ov.searchPlaceholder": "Filtrar ventanas…",
+  "ov.windowCount": "%1 abiertas",
+  "ov.emptyTitle": "Este espacio está vacío",
+  "ov.emptySub": "Abre Pro Launcher o cambia de escritorio",
+  "ov.openLauncher": "Abrir Pro Launcher",
+  "ov.active": "Activa",
+  "ov.workspaceTag": "ESP %1",
+  "ov.movePrev": "Mover al escritorio anterior",
+  "ov.moveNext": "Mover al escritorio siguiente",
+  "ov.hintNav": "Navegar",
+  "ov.hintFocus": "Enfocar",
+  "ov.hintDesktop": "Escritorio",
+  "ov.hintMove": "Mover",
+  "ov.hintClose": "Cerrar",
+  "ov.hintDone": "Listo"
+}

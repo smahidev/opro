@@ -1,0 +1,13 @@
+{
+  "tb.search": "Buscar",
+  "tb.spotlight": "Spotlight",
+  "tb.files": "Archivos",
+  "tb.browser": "Navegador",
+  "tb.terminal": "Terminal",
+  "tb.settings": "Ajustes Pro",
+  "tb.ctxFocus": "Enfocar ventana",
+  "tb.ctxMinimize": "Minimizar",
+  "tb.ctxMaximize": "Maximizar / Restaurar",
+  "tb.ctxToggleFloat": "Alternar Flotante / Mosaico",
+  "tb.ctxClose": "Cerrar ventana"
+}

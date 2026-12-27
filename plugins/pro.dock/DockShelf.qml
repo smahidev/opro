@@ -35,6 +35,7 @@ Item {
 
   // Slot hover state for parabolic magnification (-1 when pointer is outside slots row)
   property real hoveredSlotFloat: -1
+  property real maxMagScale: 1.36
 
   signal launchAppRequested(var item)
   signal focusWindowRequested(var winObj)
@@ -908,10 +909,10 @@ Item {
 
             readonly property real targetMag: {
               if (shelfRoot.hoveredSlotFloat >= 0) {
-                return Model.parabolicScale(index - shelfRoot.hoveredSlotFloat, 1.36, 2.2)
+                return Model.parabolicScale(index - shelfRoot.hoveredSlotFloat, shelfRoot.maxMagScale, 2.2)
               }
               if (shelfRoot.activePopover === "preview" && shelfRoot.previewKey === modelData.key) {
-                return 1.24
+                return Math.min(shelfRoot.maxMagScale, 1.24)
               }
               return 1.0
             }

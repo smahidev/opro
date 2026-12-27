@@ -18,6 +18,7 @@ Item {
   property string dockPosition: "bottom"
   property string dockVisibility: "first-app"
   property string dockBackground: "glassy"
+  property real dockMagnification: 1.36
   property var pinnedIds: ["omarchy-files", "omarchy-browser", "omarchy-terminal", "prosettings"]
   property var pendingPins: null
   property var workspaceModes: ({})
@@ -69,6 +70,23 @@ Item {
     printErrors: false
     onFileChanged: reload()
     onLoaded: root.applyShellJsonText(text())
+  }
+
+  FileView {
+    id: featuresFile
+    path: root.configDir + "/pro-features.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      try {
+        var f = JSON.parse(String(text() || "{}") || "{}")
+        if (f && typeof f.dockMagnification === "number" && isFinite(f.dockMagnification)) {
+          root.dockMagnification = Math.max(1.0, Math.min(1.5, Math.round(f.dockMagnification * 100) / 100))
+        }
+      } catch (e) {
+      }
+    }
   }
 
   readonly property var activePinnedIds: root.pendingPins || root.pinnedIds
@@ -492,6 +510,7 @@ Item {
         recentFiles: root.recentFiles
         position: root.dockPosition
         glassy: root.dockBackground !== "clear"
+        maxMagScale: root.dockMagnification
         enableLiveCapture: true
 
         downloadsLabel: strings.t("pd.downloadsTitle")

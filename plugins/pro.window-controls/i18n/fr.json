@@ -1,0 +1,7 @@
+{
+  "win.desktop": "Bureau",
+  "win.minimize": "Réduire la fenêtre",
+  "win.maximize": "Agrandir ou restaurer",
+  "win.float": "Basculer flottant / pavé",
+  "win.close": "Fermer la fenêtre"
+}

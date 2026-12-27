@@ -2,6 +2,17 @@
 
 All notable changes to **omarchy-pro** are documented in this file.
 
+## [1.6.0] - 2026-12-27
+
+### Added
+- **Deep Feature Controls (`prosettings` `1.6.0` & `~/.config/omarchy/pro-features.json`)**:
+  - Live `FileView` integration across `pro.dock` (parabolic hover magnification strength `1.0×`–`1.5×`), `pro.snap` (work-area outer gap `4–36 px`), `pro.clock` (Dynamic Island toggles for Media Equalizer, Reminder Countdown, and Recording Indicator), `pro.lock` (Lock Screen Media Controls toggle), and `pro.power` (Power HUD destructive confirmation countdown `0–15 s`, including immediate execution when `0`).
+  - Added GUI controls in Pro Settings (`Bar & Dock` + `Network & Power`), persistence, profile Export/Import support, `uninstall.sh` cleanup, and `backendPhaseFFeatures` CTest coverage.
+- **Full Multi-Language & RTL Localization (`fr`, `es`, `ar`)**:
+  - Added French (`fr`), Spanish (`es`), and Arabic RTL (`ar`) translation catalogs across **Pro Settings** (`apps/prosettings/src/i18n/`) and all **17 Quickshell plugins** (with full CLDR plural forms and RTL physical monitor zone preservation in `SnapCard.qml`).
+- **Distribution & Release Packaging**:
+  - Added Arch Linux [packaging/PKGBUILD](packaging/PKGBUILD), reproducible tarball + SHA-256 generator [scripts/package-release.sh](scripts/package-release.sh), GitHub tag release workflow [.github/workflows/release.yml](.github/workflows/release.yml), CI i18n parity & tarball checks, and updated docs.
+
 ## [1.5.0] - 2026-12-26
 
 ### Added

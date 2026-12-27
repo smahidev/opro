@@ -337,6 +337,8 @@ Item {
 
                 Item {
                   id: zonesContainer
+                  LayoutMirroring.enabled: false
+                  LayoutMirroring.childrenInherit: true
                   anchors.fill: parent
                   anchors.topMargin: cardRoot.barPosition === "top" ? Style.space(9) : Style.space(5)
                   anchors.bottomMargin: cardRoot.barPosition === "bottom" ? Style.space(9) : Style.space(5)

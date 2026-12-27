@@ -49,7 +49,7 @@ fi
 systemctl --user disable --now omarchy-pro-auto-theme.timer >/dev/null 2>&1 || true
 rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/omarchy-pro-auto-theme.service" \
       "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/omarchy-pro-auto-theme.timer"
-rm -f "$CONFIG_DIR/pro-preset" "$CONFIG_DIR/pro-auto-theme.json" \
+rm -f "$CONFIG_DIR/pro-preset" "$CONFIG_DIR/pro-auto-theme.json" "$CONFIG_DIR/pro-features.json" \
       "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/pro-launcher-recents.json" \
       "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/pro-drawer-notes.txt" \
       "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/pro-clipboard-pins.json"

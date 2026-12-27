@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Mpris
 import Quickshell.Services.UPower
 import qs.Commons
@@ -33,6 +34,22 @@ Item {
   property string previewUser: ""
   property var previewBattery: null
   property var previewMedia: null
+  property bool lockShowMedia: true
+
+  FileView {
+    id: lockFeaturesFile
+    path: (Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")) + "/omarchy/pro-features.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      try {
+        var f = JSON.parse(String(text() || "{}") || "{}")
+        if (f && typeof f.lockShowMedia === "boolean") root.lockShowMedia = f.lockShowMedia
+      } catch (e) {
+      }
+    }
+  }
 
   Translations {
     id: lockStrings
@@ -72,7 +89,7 @@ Item {
     }
     return firstWithTrack || players[0] || null
   }
-  readonly property bool hasMedia: !!(previewMedia || (activePlayer && (activePlayer.trackTitle || activePlayer.isPlaying)))
+  readonly property bool hasMedia: !!(previewMedia || (lockShowMedia && activePlayer && (activePlayer.trackTitle || activePlayer.isPlaying)))
   readonly property string mediaTitle: Model.sanitizeText(
     previewMedia ? previewMedia.title : (activePlayer ? activePlayer.trackTitle : ""),
     72

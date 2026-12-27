@@ -30,10 +30,10 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
   1. **Desktop & Presets** (Hybrid / macOS / Windows 11 + Workspace Behavior)
   2. **Appearance & Themes** (Color-swatch theme grid, **Custom Accent & Live Theme Studio** with **Match Wallpaper Accent**, **Auto Day / Night Theme Schedule**, Wallpaper gallery, Text Size)
   3. **Effects & Motion** (Animation Feel: Snappy/Fluid/Relaxed/Off, Frosted Glass Blur & Strength, Drop Shadows, Corner Radius, Window Gaps, Active/Inactive Opacity)
-  4. **Bar & Dock** (Engine, Position, Background, Visibility, Shelf, **Visual Pinned Dock App Editor**)
+  4. **Bar & Dock** (Engine, Position, Background, Visibility, Shelf, **Dock Magnification**, **Visual Pinned Dock App Editor**, **Dynamic Island & Snap HUD** toggles)
   5. **Displays & Audio** (Connected Monitors, live Volume/Mute & Brightness sliders, Night Light)
-  6. **Network & Power** (Power Mode, Stay Awake, Screensaver & Lock timeouts, Quick Panels)
-  7. **Input & Shortcuts** (**Display Language & Multi-Keyboard Layout Manager**, Touchpad Natural Scroll & Speed, Default Browser/Terminal/Editor pickers, searchable shortcut table)
+  6. **Network & Power** (Power Mode, Stay Awake, Screensaver & Lock timeouts, **Lock Screen Media & Power Confirmation** controls, Quick Panels)
+  7. **Input & Shortcuts** (**Display Language `en/fr/es/ar` + RTL Support & Multi-Keyboard Layout Manager**, Touchpad Natural Scroll & Speed, Default Browser/Terminal/Editor pickers, searchable shortcut table)
   8. **System & Reset** (Version, Update, live **Health Check / Doctor**, **Backup / Export / Restore Profile**, Reset to Defaults)
 - **Unified `omarchy-pro` CLI** for status, preset switching, health checks, and one-command uninstall from anywhere
 
@@ -119,6 +119,16 @@ cd apps/prosettings
 ./bin/build
 ./bin/test -V
 ```
+
+## Release Packaging & Arch PKGBUILD
+
+Create a reproducible tarball + `SHA256SUMS`:
+
+```bash
+bash scripts/package-release.sh v1.6.0 dist
+```
+
+Or build an Arch package using [packaging/PKGBUILD](packaging/PKGBUILD).
 
 ## Easy Uninstall & Rollback
 

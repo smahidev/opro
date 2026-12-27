@@ -57,6 +57,23 @@ Item {
     }
   }
 
+  FileView {
+    id: featuresFile
+    path: root.configDir + "/pro-features.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      try {
+        var f = JSON.parse(String(text() || "{}") || "{}")
+        if (f && typeof f.snapOuterGap === "number" && isFinite(f.snapOuterGap)) {
+          root.outerGapPx = Math.max(4, Math.min(36, Math.round(f.snapOuterGap)))
+        }
+      } catch (e) {
+      }
+    }
+  }
+
   function captureTargetWindow() {
     var active = Hyprland.activeToplevel
     var picked = null

@@ -1,0 +1,26 @@
+{
+  "pd.appsTooltip": "Lanceur d'applications",
+  "pd.downloadsTooltip": "Téléchargements et captures",
+  "pd.downloadsTitle": "Téléchargements et captures",
+  "pd.openFolder": "Ouvrir le dossier",
+  "pd.refreshFiles": "Actualiser",
+  "pd.emptyFiles": "Aucun fichier récent",
+  "pd.settingsTooltip": "Paramètres Pro",
+  "pd.trashTooltip": "Corbeille",
+  "pd.windowCount": {
+    "one": "%1 fenêtre",
+    "many": "%1 de fenêtres",
+    "other": "%1 fenêtres"
+  },
+  "pd.notRunning": "Cliquer pour lancer",
+  "pd.previewHint": "Cliquer sur un aperçu",
+  "pd.launchNew": "Nouvelle fenêtre",
+  "pd.focusWindow": "Afficher",
+  "pd.closeAll": "Tout quitter",
+  "pd.pinApp": "Garder dans le Dock",
+  "pd.unpinApp": "Retirer du Dock",
+  "pd.justNow": "À l'instant",
+  "pd.minutesAgo": "il y a %1m",
+  "pd.hoursAgo": "il y a %1h",
+  "pd.daysAgo": "il y a %1j"
+}

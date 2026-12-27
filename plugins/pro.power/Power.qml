@@ -15,6 +15,13 @@ Item {
   property var shell: null
   property var manifest: null
   property string uptimeFormatted: "0m"
+  property int powerConfirmSeconds: 5
+
+  readonly property string configDir: {
+    var cfg = Quickshell.env("XDG_CONFIG_HOME")
+    if (cfg && cfg.length > 0) return cfg + "/omarchy"
+    return (Quickshell.env("HOME") || "") + "/.config/omarchy"
+  }
 
   readonly property string userLabel: Quickshell.env("USER") || Quickshell.env("LOGNAME") || "user"
 
@@ -35,6 +42,23 @@ Item {
     onLoaded: {
       var secs = Model.parseUptimeText(String(text() || "0"))
       root.uptimeFormatted = Model.formatUptime(secs)
+    }
+  }
+
+  FileView {
+    id: featuresFile
+    path: root.configDir + "/pro-features.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      try {
+        var f = JSON.parse(String(text() || "{}") || "{}")
+        if (f && typeof f.powerConfirmSeconds === "number" && isFinite(f.powerConfirmSeconds)) {
+          root.powerConfirmSeconds = Math.max(0, Math.min(15, Math.round(f.powerConfirmSeconds)))
+        }
+      } catch (e) {
+      }
     }
   }
 
@@ -101,6 +125,7 @@ Item {
       batteryPresent: root.batteryPresent
       batteryPercent: root.batteryPercent
       batteryCharging: root.batteryCharging
+      confirmDurationSeconds: root.powerConfirmSeconds
 
       opacity: root.opened ? 1 : 0
       scale: root.opened ? 1.0 : 0.96

@@ -1,0 +1,9 @@
+{
+  "lk.enterPassword": "Mot de passe",
+  "lk.checking": "Déverrouillage...",
+  "lk.unlockHint": "Appuyez sur Entrée pour déverrouiller",
+  "lk.fingerprintHint": "Touchez le capteur ou entrez le mot de passe",
+  "lk.fingerprintUnavailable": "Lecteur d'empreintes indisponible — utilisez le mot de passe",
+  "lk.lockedBadge": "Verrouillé",
+  "lk.charging": "En charge"
+}
