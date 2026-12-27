@@ -16,6 +16,14 @@
     "important": true,
     "action": "opro-store"
   },
+  "setup.opro-devices": {
+    "icon": "󰌢",
+    "label": "Opro Devices",
+    "description": "Inspect hardware, COM/serial ports, USB, drives, PCI drivers, audio, and sensors",
+    "aliases": ["opro-devices", "devices", "hardware", "serial", "com", "usb", "drives", "pci", "drivers"],
+    "important": true,
+    "action": "opro-devices"
+  },
   "setup.desktop-preset": {
     "icon": "󰕮",
     "label": "Desktop Layout",

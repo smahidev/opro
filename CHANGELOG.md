@@ -2,6 +2,14 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [1.8.0] - 2026-12-27
+
+### Added
+- **Opro Devices (`apps/opro-devices`, `opro devices`)**: Native Qt Quick / C++ Hardware, Drivers, & COM/Serial Manager linked against `apps/common/` (`opro_common`):
+  - **COM & Serial Ports + Built-in POSIX Serial Monitor**: Enumerates `/dev/ttyUSB*`, `/dev/ttyACM*`, `/dev/ttyS*` (filtering phantom UARTs with `type == 0`), `/dev/serial/by-id/*`, USB VID:PID chip decoders (FTDI, Silicon Labs CP210x, WCH CH340/CH9102, Prolific PL2303, Espressif ESP32, Arduino, ST-Link, Raspberry Pi Pico, Samsung CDC), Arch `uucp` permission fixer & single-port ACL unlocker, busy-PID checker (`lsof`/`fuser`), and integrated `termios` + `QSocketNotifier` Serial Console supporting `9600–921600` baud, `8N1/8E1/8O1/7E1/8N2`, LF/CRLF/CR/None, Hex View & Hex TX, timestamps, live DTR/RTS modem toggles, `Reset Pulse`, and live RX/TX byte counters.
+  - **USB, Storage, PCI, Audio/Input, Network/BT, Firmware & Sensors**: Live `udevadm` hotplug stream, USB bus inspector & port re-authorization reset, `lsblk` drive & partition mounter/unmounter/eject, `lspci -nnk` driver & module filter, PipeWire Audio node default switcher + cameras + HID inputs, Network/`rfkill`/Bluetooth toggles, `hwmon` thermals/fans, `fwupd` metadata, Markdown diagnostics export (`QSaveFile`), full `en/da/fr/es/ar` RTL localization, and keyboard shortcuts (`1–8`, `M`, `/`, `R`, `?`, `Q`).
+- **Ecosystem Wiring**: Added `opro devices`, `opro status` / `opro doctor` checks (24/24), `install.sh` / `uninstall.sh`, `omarchy-menu.jsonc`, `opro.launcher`, `opro.system-menu`, `opro.window-controls`, `opro.dock`, Arch `PKGBUILD`, CI, and release scripts.
+
 ## [1.7.0] - 2026-12-27
 
 ### Added

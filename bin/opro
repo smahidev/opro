@@ -18,6 +18,7 @@ Commands:
   theme <slug>                  Switch theme (e.g. opro-glass-dark, opro-minimal-light)
   settings                      Launch the standalone Opro Settings app
   store [--updates]             Launch Opro Store (Arch, AUR, Flatpak, Snap software center)
+  devices [--serial]            Launch Opro Devices (Hardware, Drivers & COM/Serial Monitor)
   welcome                       Launch the 3-step First-Run Welcome Wizard
   auto-theme <status|apply|enable|disable>
                                 Adaptive Day / Night theme schedule (--day, --night, --day-hour, --night-hour)
@@ -57,6 +58,12 @@ cmd_status() {
     echo "opro-store: installed"
   else
     echo "opro-store: not built"
+  fi
+
+  if command -v opro-devices >/dev/null 2>&1 || [[ -x "$LOCAL_BIN/opro-devices" ]]; then
+    echo "opro-devices: installed"
+  else
+    echo "opro-devices: not built"
   fi
 
   if [[ -f "$CONFIG_DIR/opro-auto-theme.json" ]] && command -v jq >/dev/null 2>&1; then
@@ -103,6 +110,12 @@ cmd_doctor() {
     pass "binary opro-store"
   else
     echo "[WARN] opro-store not built (run install.sh without --no-build)"
+  fi
+
+  if [[ -x "$LOCAL_BIN/opro-devices" ]] || command -v opro-devices >/dev/null 2>&1; then
+    pass "binary opro-devices"
+  else
+    echo "[WARN] opro-devices not built (run install.sh without --no-build)"
   fi
 
   if [[ -f "$CONFIG_DIR/shell.json" ]] && jq empty "$CONFIG_DIR/shell.json" >/dev/null 2>&1; then
@@ -340,6 +353,11 @@ case "${1:-status}" in
     shift || true
     if [[ -x "${LOCAL_BIN}/opro-store" ]]; then exec "${LOCAL_BIN}/opro-store" "$@"; fi
     exec opro-store "$@"
+    ;;
+  devices)
+    shift || true
+    if [[ -x "${LOCAL_BIN}/opro-devices" ]]; then exec "${LOCAL_BIN}/opro-devices" "$@"; fi
+    exec opro-devices "$@"
     ;;
   welcome) shift || true; exec "${LOCAL_BIN}/opro-settings" --welcome "$@" ;;
   update) shift || true; cmd_update "$@" ;;

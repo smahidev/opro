@@ -499,6 +499,7 @@ BarWidget {
       MenuActionRow { iconGlyph: "\uea74"; labelText: strings.t("menu.about"); onTriggered: root.runAndClose("omarchy-launch-about") }
       MenuActionRow { iconGlyph: "\ue615"; labelText: strings.t("menu.settings"); shortcutHint: root.isMacos ? "Super+," : "Super+I"; onTriggered: root.runAndClose("opro-settings") }
       MenuActionRow { iconGlyph: "\u{F03D7}"; labelText: strings.t("menu.store"); onTriggered: root.runAndClose("opro-store") }
+      MenuActionRow { iconGlyph: "\u{F0322}"; labelText: strings.t("menu.devices"); onTriggered: root.runAndClose("opro-devices") }
       MenuActionRow { iconGlyph: "\u{F003B}"; labelText: strings.t("menu.apps"); shortcutHint: "Super+Space"; onTriggered: root.runAndClose("omarchy-shell omarchy.dock apps") }
 
       Rectangle { width: parent.width; height: 1; color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12) }

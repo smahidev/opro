@@ -1,0 +1,26 @@
+[Desktop Entry]
+Type=Application
+Name=Opro Devices
+Name[da]=Opro Enheder
+Name[fr]=Périphériques Opro
+Name[es]=Dispositivos Opro
+Name[ar]=أجهزة Opro
+Comment=Inspect hardware, COM/serial ports, USB, storage, PCI drivers, audio, network, and sensors
+Comment[da]=Inspicer hardware, COM/serielle porte, USB, lager, PCI-drivere, lyd, netværk og sensorer
+Comment[fr]=Inspecter le matériel, ports COM/série, USB, disques, pilotes PCI, audio, réseau et capteurs
+Comment[es]=Inspeccionar hardware, puertos COM/serie, USB, discos, controladores PCI, audio, red y sensores
+Comment[ar]=فحص العتاد ومنافذ COM التسلسلية و USB والأقراص والتعريفات والصوت والشبكة والمستشعرات
+Exec=opro-devices %f
+Icon=opro-devices
+Terminal=false
+Categories=System;HardwareSettings;
+StartupWMClass=opro-devices
+Actions=serial;
+
+[Desktop Action serial]
+Name=COM & Serial Monitor
+Name[da]=COM- og seriel monitor
+Name[fr]=Moniteur COM & Série
+Name[es]=Monitor COM y Serie
+Name[ar]=مراقب المنافذ التسلسلية COM
+Exec=opro-devices --serial

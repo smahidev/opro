@@ -55,6 +55,7 @@ function fallbackGlyphFor(appId, title) {
   if (/folio|nautilus|dolphin|thunar|files/.test(hay)) return "\u{F024B}"
   if (/opro-settings|settings/.test(hay)) return "\ue615"
   if (/opro-store|opro store/.test(hay)) return "\u{F03D7}"
+  if (/opro-devices|opro devices/.test(hay)) return "\u{F0322}"
   if (/code|vscode|editor|nvim|omawrite/.test(hay)) return "\u{F0A1E}"
   return "\u{F05AF}"
 }
