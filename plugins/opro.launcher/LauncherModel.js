@@ -714,6 +714,36 @@ function builtinCommands(tFn) {
       command: "opro-network --firewall"
     },
     {
+      id: "cmd:opro-disks",
+      title: tr("pl.cmdDisksTitle", "Opro Disks & Storage Analyzer"),
+      subtitle: tr("pl.cmdDisksSub", "Manage drives, partitions, LUKS encryption, storage usage, SMART health & USB flasher"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F02CA}",
+      keywords: "opro disks storage drives partitions mount luks smart nvme trim btrfs usb iso flash",
+      command: "opro-disks"
+    },
+    {
+      id: "cmd:opro-disks-analyzer",
+      title: tr("pl.cmdDisksAnalyzerTitle", "Storage Usage Analyzer"),
+      subtitle: tr("pl.cmdDisksAnalyzerSub", "Inspect largest folders and caches across your drives with safe Trash cleanup"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F012A}",
+      keywords: "opro disks storage analyzer folder usage space cache trash",
+      command: "opro-disks --analyzer"
+    },
+    {
+      id: "cmd:opro-disks-flasher",
+      title: tr("pl.cmdDisksFlasherTitle", "Bootable USB ISO Flasher"),
+      subtitle: tr("pl.cmdDisksFlasherSub", "Verify SHA-256 and write .iso or .img images safely to removable USB drives"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F0553}",
+      keywords: "opro disks usb iso img flasher bootable write dd",
+      command: "opro-disks --flasher"
+    },
+    {
       id: "cmd:omarchy-menu",
       title: tr("pl.cmdMenuTitle", "Omarchy Menu"),
       subtitle: tr("pl.cmdMenuSub", "Open the full system command menu"),
@@ -1073,6 +1103,7 @@ function buildResults(opts) {
     var matchedOproMonitorApp = false
     var matchedOproBackupApp = false
     var matchedOproNetworkApp = false
+    var matchedOproDisksApp = false
     for (var chk = 0; chk < items.length; chk++) {
       if (items[chk].kind === "app" && items[chk].payload) {
         var chkAppId = String(items[chk].payload.id || "").toLowerCase()
@@ -1082,6 +1113,7 @@ function buildResults(opts) {
         if (chkAppId === "opro-monitor") matchedOproMonitorApp = true
         if (chkAppId === "opro-backup") matchedOproBackupApp = true
         if (chkAppId === "opro-network") matchedOproNetworkApp = true
+        if (chkAppId === "opro-disks") matchedOproDisksApp = true
       }
     }
     if (cat === "all" || cat === "commands") {
@@ -1094,6 +1126,7 @@ function buildResults(opts) {
         if (cat === "all" && matchedOproMonitorApp && cmd.id === "cmd:opro-monitor") continue
         if (cat === "all" && matchedOproBackupApp && cmd.id === "cmd:opro-backup") continue
         if (cat === "all" && matchedOproNetworkApp && cmd.id === "cmd:opro-network") continue
+        if (cat === "all" && matchedOproDisksApp && cmd.id === "cmd:opro-disks") continue
         var cScore = term
           ? scoreMatch(term, cmd.title, cmd.subtitle, cmd.keywords, 0)
           : (cat === "commands" ? 40 - ci * 0.01 : 20 - ci * 0.01)
@@ -1113,7 +1146,7 @@ function buildResults(opts) {
         }
       }
       sortItems(cmdMatches)
-      var cmdCap = cat === "commands" ? 40 : (term ? 16 : 6)
+      var cmdCap = cat === "commands" ? 40 : (term ? 20 : 6)
       for (var cx = 0; cx < cmdMatches.length && cx < cmdCap; cx++) {
         items.push(cmdMatches[cx])
       }

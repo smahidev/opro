@@ -244,6 +244,10 @@ Item {
       Util.execArgv(["opro-network"])
       return
     }
+    if (id === "opro-disks") {
+      Util.execArgv(["opro-disks"])
+      return
+    }
     var ent = DesktopEntries.byId(id)
     if (!ent && typeof DesktopEntries.heuristicLookup === "function") ent = DesktopEntries.heuristicLookup(id)
     if (ent && ent.runInTerminal && ent.command) {

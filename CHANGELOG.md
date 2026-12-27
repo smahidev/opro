@@ -2,6 +2,18 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [1.14.0] - 2026-12-27
+
+### Added
+- **Opro Disks & Storage Analyzer (`apps/opro-disks`, `opro disks`)**: Native Qt Quick / C++ block storage, partition, LUKS, folder usage analyzer, SMART telemetry, and USB ISO flasher built on `OproUi 1.0` and `PortalFilePicker`:
+  - **Overview**: Root volume capacity %, physical drive & mounted volume counters, NVMe/hwmon thermal summary, removable USB readiness, and connected drive cards.
+  - **Drives & Partitions**: Proportional partition map strip, nested LUKS `crypt` hierarchy support (`lsblk -J`), unprivileged `udisksctl` mount/unmount/eject & stdin-safe LUKS unlock/lock (passphrases never in argv or logs), and typed-name-confirmed formatting (`ext4`/`btrfs`/`exfat`/`vfat`) blocking mounted/system partitions.
+  - **Storage Analyzer**: Async cancellable `du -x -B1 -d 1` folder usage explorer with breadcrumb bar, filter, user/package cache insight strip, and protected move-to-Trash cleanup (`~/.config`, `~/.local`, `~/.ssh`, `~/.gnupg` blocked).
+  - **Health & SMART**: Sysfs NVMe firmware/scheduler/TRIM/temperature telemetry (`hwmon`), on-demand `pkexec smartctl -j -a` inspection (never auto-elevates on launch), SSD TRIM (`fstrim -av`), and Btrfs filesystem usage inspector.
+  - **USB Flasher**: Strict removable USB target guard filtering out NVMe/system disks and zero-media card readers, async `QThread` SHA-256 verification, and typed-name-confirmed `dd` ISO/IMG writing with live progress/speed tracking (`--drives`, `--analyzer`, `--health`, `--flasher`, `--path <dir>`, `--status`, `--demo`).
+  - **Localization & Keyboard Control**: Full `en/da/fr/es/ar` catalogs (including CLDR plurals and RTL mirroring) and keyboard shortcuts (`1–5`, `/` / `Ctrl+F`, `L`, `R`, `?`, `Q` / `Ctrl+Q`, `Esc`).
+- **Ecosystem Wiring**: Wired `opro disks`, `opro status` / `opro doctor` (28 checks), `opro.system-menu`, `extensions/omarchy-menu.jsonc` (`setup.opro-disks`), `opro.launcher` (`cmd:opro-disks`, `cmd:opro-disks-analyzer`, `cmd:opro-disks-flasher` across `en/fr/es/ar`, `cmdCap` raised to `20`), `opro.window-controls`, `opro.dock`, `install.sh`, `uninstall.sh`, Arch `PKGBUILD`, CI, and release scripts (`v1.14.0`).
+
 ## [1.13.0] - 2026-12-27
 
 ### Added

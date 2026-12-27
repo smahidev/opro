@@ -100,5 +100,11 @@
   "pl.cmdNetworkVpnTitle": "Tunnels VPN & Tailscale",
   "pl.cmdNetworkVpnSub": "Importer ou activer des profils WireGuard/OpenVPN et gérer Tailscale",
   "pl.cmdNetworkFirewallTitle": "Règles du pare-feu UFW",
-  "pl.cmdNetworkFirewallSub": "Inspecter, déverrouiller et configurer les profils et ports du pare-feu UFW"
+  "pl.cmdNetworkFirewallSub": "Inspecter, déverrouiller et configurer les profils et ports du pare-feu UFW",
+  "pl.cmdDisksTitle": "Disques & Analyseur Opro",
+  "pl.cmdDisksSub": "Gérer disques, partitions, chiffrement LUKS, espace disque, SMART et flash USB",
+  "pl.cmdDisksAnalyzerTitle": "Analyseur d'utilisation disque",
+  "pl.cmdDisksAnalyzerSub": "Explorer les dossiers et caches volumineux avec suppression vers la corbeille",
+  "pl.cmdDisksFlasherTitle": "Créateur USB bootable ISO",
+  "pl.cmdDisksFlasherSub": "Vérifier SHA-256 et écrire des images .iso ou .img sur clé USB amovible"
 }

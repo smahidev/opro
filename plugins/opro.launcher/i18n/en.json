@@ -100,5 +100,11 @@
   "pl.cmdNetworkVpnTitle": "VPN Tunnels & Tailscale",
   "pl.cmdNetworkVpnSub": "Import or toggle WireGuard/OpenVPN profiles and manage Tailscale tailnet",
   "pl.cmdNetworkFirewallTitle": "UFW Firewall Rules",
-  "pl.cmdNetworkFirewallSub": "Inspect, unlock, and configure UFW firewall profiles and port rules"
+  "pl.cmdNetworkFirewallSub": "Inspect, unlock, and configure UFW firewall profiles and port rules",
+  "pl.cmdDisksTitle": "Opro Disks & Storage Analyzer",
+  "pl.cmdDisksSub": "Manage drives, partitions, LUKS encryption, storage usage, SMART health & USB flasher",
+  "pl.cmdDisksAnalyzerTitle": "Storage Usage Analyzer",
+  "pl.cmdDisksAnalyzerSub": "Inspect largest folders and caches across your drives with safe Trash cleanup",
+  "pl.cmdDisksFlasherTitle": "Bootable USB ISO Flasher",
+  "pl.cmdDisksFlasherSub": "Verify SHA-256 and write .iso or .img images safely to removable USB drives"
 }

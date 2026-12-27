@@ -67,7 +67,13 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
   3. **Interfaces & DNS** (Adapter & IPv4 inspector paired with one-click DNS presets — Auto DHCP, Cloudflare `1.1.1.1`, Quad9 `9.9.9.9`, Google `8.8.8.8`, Custom — and Static CIDR IPv4 configuration)
   4. **VPN & Tailscale** (Native WireGuard `.conf` & OpenVPN `.ovpn`/`.conf` import via Desktop Portal file picker, tunnel connect/disconnect/delete controls, and optional Tailscale tailnet status & peer explorer)
   5. **Firewall (UFW)** (Polkit unlock guard that never auto-elevates on launch, quick safety profiles — Home, Office, Strict — active rule search & deletion, and custom port/protocol/CIDR rule builder)
-- **Unified `opro` CLI** for status, preset switching, settings/store/devices/monitor/backup/network launching, health checks, and one-command uninstall from anywhere
+- **Standalone Qt Quick / C++ Disks & Storage Analyzer** (`apps/opro-disks`, `opro disks`) — Unified storage & disk utility across 5 views:
+  1. **Overview** (Root volume usage %, physical drive & mounted volume counters, NVMe/hwmon thermal card, removable USB summary, and quick actions)
+  2. **Drives & Partitions** (Interactive drive strip with proportional partition map, mount/unmount via `udisksctl`, stdin-safe LUKS unlock/lock, safe removable USB eject, and confirmation-guarded non-system partition formatting)
+  3. **Storage Analyzer** (Async folder usage explorer with breadcrumb navigation, cache insight strip, and protected move-to-Trash cleanup)
+  4. **Health & SMART** (Sysfs NVMe/block scheduler & temperature telemetry, on-demand `pkexec smartctl` reports, SSD TRIM, and Btrfs filesystem allocation viewer)
+  5. **USB Flasher** (Removable-only USB target filter blocking internal/system disks, async SHA-256 verification, and confirmation-guarded `.iso`/`.img` writing with live `dd` progress)
+- **Unified `opro` CLI** for status, preset switching, settings/store/devices/monitor/backup/network/disks launching, health checks, and one-command uninstall from anywhere
 
 ## Quick Install
 
@@ -87,7 +93,7 @@ Or one-line non-interactive install:
 Options:
 - `--preset <hybrid|macos|windows>` (default: `hybrid`)
 - `--theme <opro-glass-dark|opro-glass-light|opro-minimal-dark|opro-minimal-light>` (default: `opro-glass-dark`)
-- `--no-build` — skip building/installing the standalone `opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`, and `opro-network` apps
+- `--no-build` — skip building/installing the standalone `opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`, `opro-network`, and `opro-disks` apps
 - `--welcome` — launch the 3-step First-Run Welcome Wizard after installing
 - `--yes` — skip confirmation prompt
 
@@ -105,6 +111,7 @@ opro devices [--serial]           # Launch Opro Devices (Hardware & COM/Serial M
 opro monitor [--services|--ports] # Launch Opro Monitor (Tasks, Telemetry, Services & Ports)
 opro backup [--snapshots|--desktop|--sync] # Launch Opro Backup (Btrfs Snapshots, Config Archives & Rsync)
 opro network [--wifi|--ethernet|--vpn|--firewall] # Launch Opro Network (Wi-Fi, DNS, VPN & UFW Firewall)
+opro disks [--drives|--analyzer|--health|--flasher] # Launch Opro Disks (Partitions, Analyzer, SMART & USB Flasher)
 opro welcome                      # Open the 3-step First-Run Welcome Wizard
 opro update                       # Pull & update while keeping custom effects/themes
 opro doctor                       # Validate plugins, JSON, binaries & Hyprland config
@@ -150,7 +157,7 @@ opro uninstall --restore-backup   # Cleanly uninstall & restore previous configs
 | `Super + T` | Toggle Floating / Tiling on Active Window |
 | `Ctrl + Shift + Esc` | Open Opro Monitor (Tasks, Telemetry, Services & Ports) |
 
-## Build & Test Standalone Apps (`opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`, `opro-network`)
+## Build & Test Standalone Apps (`opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`, `opro-network`, `opro-disks`)
 
 ```bash
 cd apps/opro-settings && ./bin/build && ./bin/test -V
@@ -159,6 +166,7 @@ cd ../opro-devices && ./bin/build && ./bin/test -V
 cd ../opro-monitor && ./bin/build && ./bin/test -V
 cd ../opro-backup && ./bin/build && ./bin/test -V
 cd ../opro-network && ./bin/build && ./bin/test -V
+cd ../opro-disks && ./bin/build && ./bin/test -V
 ```
 
 **Opro Store Keyboard Shortcuts:** `1`–`5` switch tabs (`Discover`, `Search`, `Installed`, `Updates`, `Sources`), `/` or `Ctrl+F` focuses search, `R` refreshes, `U` opens Updates, `L` toggles live build/task output log, `?` shows shortcuts, `Q` / `Ctrl+Q` quits.
@@ -171,12 +179,14 @@ cd ../opro-network && ./bin/build && ./bin/test -V
 
 **Opro Network Keyboard Shortcuts:** `1`–`5` switch views (`Overview`, `Wi-Fi & Hotspot`, `Interfaces & DNS`, `VPN & Tailscale`, `Firewall (UFW)`), `/` or `Ctrl+F` focuses the active filter field, `L` toggles the live command output drawer, `R` refreshes network, VPN, and firewall state, `?` shows shortcuts, `Q` / `Ctrl+Q` quits, `Esc` closes an active dialog, the log drawer, or clears field focus.
 
+**Opro Disks Keyboard Shortcuts:** `1`–`5` switch views (`Overview`, `Drives & Partitions`, `Storage Analyzer`, `Health & SMART`, `USB Flasher`), `/` or `Ctrl+F` focuses drive or folder filters, `L` toggles the live command output drawer, `R` refreshes drives, usage, and health, `?` shows shortcuts, `Q` / `Ctrl+Q` quits, `Esc` closes an active dialog, the log drawer, or clears field focus.
+
 ## Release Packaging & Arch PKGBUILD
 
 Create a reproducible tarball + `SHA256SUMS`:
 
 ```bash
-bash scripts/package-release.sh v1.13.0 dist
+bash scripts/package-release.sh v1.14.0 dist
 ```
 
 Or build an Arch package using [packaging/PKGBUILD](packaging/PKGBUILD).

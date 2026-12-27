@@ -1,0 +1,19 @@
+[Desktop Entry]
+Name=Opro Disks
+Name[da]=Opro Diske
+Name[fr]=Disques Opro
+Name[es]=Discos Opro
+Name[ar]=أقراص Opro
+Comment=Disk manager, partition inspector, LUKS/mount controls, storage analyzer, drive health, and USB ISO flasher
+Comment[da]=Diskstyring, partitionsoversigt, LUKS/montering, lageranalyse, SMART-sundhed og USB ISO-skriver
+Comment[fr]=Gestionnaire de disques, partitions, montage/LUKS, analyseur d'espace, santé SMART et flash USB ISO
+Comment[es]=Gestor de discos, particiones, montaje/LUKS, analizador de espacio, salud SMART y grabador USB ISO
+Comment[ar]=إدارة الأقراص والتقسيمات وتشفير LUKS ومحلل المساحة وحالة SMART وحرق أقراص USB
+Exec=opro-disks
+Icon=opro-disks
+Terminal=false
+Type=Application
+Categories=System;Utility;
+Keywords=disks;storage;analyzer;partitions;mount;luks;smart;nvme;trim;btrfs;usb;iso;flasher;
+StartupNotify=true
+StartupWMClass=opro-disks

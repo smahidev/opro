@@ -4,7 +4,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TAG="${1:-v1.13.0}"
+TAG="${1:-v1.14.0}"
 VER="${TAG#v}"
 OUT_DIR="${2:-$ROOT_DIR/dist}"
 ARCHIVE_NAME="opro-${VER}.tar.gz"
@@ -30,6 +30,8 @@ tar -C "$ROOT_DIR" \
   --exclude='apps/opro-backup/CMakeFiles' \
   --exclude='apps/opro-network/build' \
   --exclude='apps/opro-network/CMakeFiles' \
+  --exclude='apps/opro-disks/build' \
+  --exclude='apps/opro-disks/CMakeFiles' \
   --exclude='dist' \
   --exclude='*.bak.*' \
   --exclude='*.tmp' \

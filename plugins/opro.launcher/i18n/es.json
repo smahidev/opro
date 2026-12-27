@@ -100,5 +100,11 @@
   "pl.cmdNetworkVpnTitle": "Túneles VPN y Tailscale",
   "pl.cmdNetworkVpnSub": "Importar o activar perfiles WireGuard/OpenVPN y gestionar la red Tailscale",
   "pl.cmdNetworkFirewallTitle": "Reglas del cortafuegos UFW",
-  "pl.cmdNetworkFirewallSub": "Inspeccionar, desbloquear y configurar perfiles y puertos del cortafuegos UFW"
+  "pl.cmdNetworkFirewallSub": "Inspeccionar, desbloquear y configurar perfiles y puertos del cortafuegos UFW",
+  "pl.cmdDisksTitle": "Discos y Analizador Opro",
+  "pl.cmdDisksSub": "Gestionar discos, particiones, LUKS, análisis de espacio, SMART y grabador USB",
+  "pl.cmdDisksAnalyzerTitle": "Analizador de uso de disco",
+  "pl.cmdDisksAnalyzerSub": "Explorar carpetas y cachés más grandes con envío seguro a la papelera",
+  "pl.cmdDisksFlasherTitle": "Grabador USB ISO de arranque",
+  "pl.cmdDisksFlasherSub": "Verificar SHA-256 y escribir imágenes .iso o .img en unidades USB extraíbles"
 }

@@ -100,5 +100,11 @@
   "pl.cmdNetworkVpnTitle": "أنفاق VPN وTailscale",
   "pl.cmdNetworkVpnSub": "استيراد وتفعيل ملفات WireGuard/OpenVPN وإدارة شبكة Tailscale",
   "pl.cmdNetworkFirewallTitle": "قواعد جدار الحماية UFW",
-  "pl.cmdNetworkFirewallSub": "فحص وفتح وتهيئة أوضاع ومنافذ جدار الحماية UFW"
+  "pl.cmdNetworkFirewallSub": "فحص وفتح وتهيئة أوضاع ومنافذ جدار الحماية UFW",
+  "pl.cmdDisksTitle": "أقراص ومحلل تخزين Opro",
+  "pl.cmdDisksSub": "إدارة الأقراص والتقسيمات وتشفير LUKS وتحليل المساحة وفحص SMART وحرق USB",
+  "pl.cmdDisksAnalyzerTitle": "محلل استخدام المساحة",
+  "pl.cmdDisksAnalyzerSub": "فحص أكبر المجلدات والذاكرة المؤقتة مع النقل الآمن إلى سلة المهملات",
+  "pl.cmdDisksFlasherTitle": "حارق أقراص USB القابلة للإقلاع",
+  "pl.cmdDisksFlasherSub": "التحقق من SHA-256 وكتابة صور .iso أو .img بأمان على محركات USB القابلة للإزالة"
 }

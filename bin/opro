@@ -26,6 +26,8 @@ Commands:
                                 Launch Opro Backup (Btrfs Snapshots, Config Archives & Rsync)
   network [--wifi|--ethernet|--vpn|--firewall]
                                 Launch Opro Network (Wi-Fi, DNS, VPN, Tailscale & UFW Firewall)
+  disks [--drives|--analyzer|--health|--flasher]
+                                Launch Opro Disks (Partitions, LUKS, Analyzer, SMART & USB Flasher)
   welcome                       Launch the 3-step First-Run Welcome Wizard
   auto-theme <status|apply|enable|disable>
                                 Adaptive Day / Night theme schedule (--day, --night, --day-hour, --night-hour)
@@ -87,6 +89,11 @@ cmd_status() {
     echo "opro-network: installed"
   else
     echo "opro-network: not built"
+  fi
+  if command -v opro-disks >/dev/null 2>&1 || [[ -x "$LOCAL_BIN/opro-disks" ]]; then
+    echo "opro-disks: installed"
+  else
+    echo "opro-disks: not built"
   fi
 
   if [[ -f "$CONFIG_DIR/opro-auto-theme.json" ]] && command -v jq >/dev/null 2>&1; then
@@ -155,6 +162,11 @@ cmd_doctor() {
     pass "binary opro-network"
   else
     echo "[WARN] opro-network not built (run install.sh without --no-build)"
+  fi
+  if [[ -x "$LOCAL_BIN/opro-disks" ]] || command -v opro-disks >/dev/null 2>&1; then
+    pass "binary opro-disks"
+  else
+    echo "[WARN] opro-disks not built (run install.sh without --no-build)"
   fi
 
   if [[ -f "$CONFIG_DIR/shell.json" ]] && jq empty "$CONFIG_DIR/shell.json" >/dev/null 2>&1; then
@@ -417,6 +429,11 @@ case "${1:-status}" in
     shift || true
     if [[ -x "${LOCAL_BIN}/opro-network" ]]; then exec "${LOCAL_BIN}/opro-network" "$@"; fi
     exec opro-network "$@"
+    ;;
+  disks)
+    shift || true
+    if [[ -x "${LOCAL_BIN}/opro-disks" ]]; then exec "${LOCAL_BIN}/opro-disks" "$@"; fi
+    exec opro-disks "$@"
     ;;
   welcome) shift || true; exec "${LOCAL_BIN}/opro-settings" --welcome "$@" ;;
   update) shift || true; cmd_update "$@" ;;

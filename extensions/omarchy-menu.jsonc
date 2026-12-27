@@ -56,6 +56,14 @@
     "important": true,
     "action": "opro-network"
   },
+  "setup.opro-disks": {
+    "icon": "󰋊",
+    "label": "Disks & Storage Analyzer",
+    "description": "Manage drives, partitions, LUKS, folder usage analyzer, SMART health, and USB ISO flasher",
+    "aliases": ["disks", "storage", "partitions", "luks", "mount", "analyzer", "smart", "usb", "iso", "flasher"],
+    "important": true,
+    "action": "opro-disks"
+  },
   "setup.desktop-preset": {
     "icon": "󰕮",
     "label": "Desktop Layout",
