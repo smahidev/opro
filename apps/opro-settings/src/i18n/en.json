@@ -405,5 +405,12 @@
   "automatic backups": "automatic backups",
   "firewall safety profile": "firewall safety profile",
   "systemd reload": "systemd reload",
-  "ufw is not installed on this system.": "ufw is not installed on this system."
+  "ufw is not installed on this system.": "ufw is not installed on this system.",
+  "Opro Flagship Themes": "Opro Flagship Themes",
+  "Omarchy Themes": "Omarchy Themes",
+  "All Omarchy themes automatically use Opro's frosted glass bar, popups, and tooltips.": "All Omarchy themes automatically use Opro's frosted glass bar, popups, and tooltips.",
+  "Opro Aurora": "Opro Aurora",
+  "Opro Sunset": "Opro Sunset",
+  "Aurora glass • Nordic": "Aurora glass • Nordic",
+  "Sunset glass • Warm": "Sunset glass • Warm"
 }

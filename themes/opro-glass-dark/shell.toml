@@ -1,9 +1,9 @@
-# Pro Glass Dark — Frosted glass surfaces with airy spacing.
+# Opro Glass Dark — Frosted midnight surfaces with electric sapphire glass refraction.
 
 [bar]
-background       = "#11131a"
+background       = "#0f121a"
 background-alpha = 0.72
-text             = "#eef2f9"
+text             = "#eef2fa"
 active           = "#5e9eff"
 scale-with-font  = true
 size-horizontal  = 34
@@ -14,19 +14,19 @@ icon-slot        = 28
 status-slot      = 28
 
 [hyprland]
-active-border            = "rgba(5e9effaa) rgba(72dff288) 45deg"
-active-border-foreground = "rgba(eef2f944)"
+active-border            = "rgba(5e9effcc) rgba(72dff299) 45deg"
+active-border-foreground = "rgba(eef2fa44)"
 
 [controls]
-normal-color        = "#eef2f9"
+normal-color        = "#eef2fa"
 normal-fill-alpha   = 0.06
-normal-border       = "#eef2f9"
+normal-border       = "#eef2fa"
 normal-border-width = 1
 normal-border-alpha = 0.14
 
-hover-cursor-color        = "#eef2f9"
+hover-cursor-color        = "#eef2fa"
 hover-cursor-fill-alpha   = 0.12
-hover-cursor-border       = "#eef2f9"
+hover-cursor-border       = "#eef2fa"
 hover-cursor-border-width = 1
 hover-cursor-border-alpha = 0.26
 
@@ -63,36 +63,36 @@ popup-padding     = 14
 base-size = 12
 
 [popups]
-background       = "#161923"
+background       = "#141824"
 background-alpha = 0.86
-text             = "#eef2f9"
-border           = "#eef2f9"
+text             = "#eef2fa"
+border           = "#eef2fa"
 border-alpha     = 0.22
 border-width     = 1
 
 [tooltip]
-background       = "#0c0e14"
+background       = "#0a0c12"
 background-alpha = 0.95
-text             = "#eef2f9"
-border           = "#eef2f9"
+text             = "#eef2fa"
+border           = "#eef2fa"
 border-alpha     = 0.24
 
 [notifications]
-background       = "#161923"
+background       = "#141824"
 background-alpha = 0.88
-text             = "#eef2f9"
-border           = "#eef2f9"
+text             = "#eef2fa"
+border           = "#eef2fa"
 border-alpha     = 0.22
 border-width     = 1
 countdown        = "#5e9eff"
 
 [launcher]
-background                = "#161923"
+background                = "#141824"
 background-alpha          = 0.88
-text                      = "#eef2f9"
-border                    = "#eef2f9"
+text                      = "#eef2fa"
+border                    = "#eef2fa"
 border-alpha              = 0.22
-scrim                     = "#08090e"
+scrim                     = "#06080c"
 scrim-alpha               = 0.45
 selected-background       = "#5e9eff"
 selected-background-alpha = 0.22
@@ -101,12 +101,12 @@ selected-border           = "#5e9eff"
 selected-border-alpha     = 0.45
 
 [menu]
-background                = "#161923"
+background                = "#141824"
 background-alpha          = 0.88
-text                      = "#eef2f9"
-border                    = "#eef2f9"
+text                      = "#eef2fa"
+border                    = "#eef2fa"
 border-alpha              = 0.22
-scrim                     = "#08090e"
+scrim                     = "#06080c"
 scrim-alpha               = 0.45
 selected-background       = "#5e9eff"
 selected-background-alpha = 0.22
@@ -115,24 +115,24 @@ selected-border           = "#5e9eff"
 selected-border-alpha     = 0.45
 
 [polkit]
-background       = "#161923"
+background       = "#141824"
 background-alpha = 0.90
-text             = "#eef2f9"
+text             = "#eef2fa"
 text-error       = "#ff6b7a"
 border           = "#5e9eff"
 border-error     = "#ff6b7a"
 border-alpha     = 0.45
-scrim            = "#08090e"
+scrim            = "#06080c"
 scrim-alpha      = 0.55
 accent           = "#5e9eff"
 
 [lock]
-background       = "#11131a"
+background       = "#0f121a"
 background-alpha = 0.72
-text             = "#eef2f9"
-placeholder      = "#9aa5b8"
+text             = "#eef2fa"
+placeholder      = "#9ba6ba"
 text-error       = "#ff6b7a"
-border           = "#eef2f9"
+border           = "#eef2fa"
 border-active    = "#5e9eff"
 border-error     = "#ff6b7a"
 border-alpha     = 0.35
@@ -140,8 +140,8 @@ selection        = "#5e9eff"
 selection-alpha  = 0.45
 
 [image-picker]
-text                    = "#eef2f9"
+text                    = "#eef2fa"
 selected-border         = "#5e9eff"
 selected-border-alpha   = 1.0
-unselected-border       = "#eef2f9"
+unselected-border       = "#eef2fa"
 unselected-border-alpha = 0.26

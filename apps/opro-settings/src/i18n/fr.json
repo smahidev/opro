@@ -406,5 +406,12 @@
   "automatic backups": "sauvegardes automatiques",
   "firewall safety profile": "profil de sécurité du pare-feu",
   "systemd reload": "rechargement systemd",
-  "ufw is not installed on this system.": "ufw n'est pas installé sur ce système."
+  "ufw is not installed on this system.": "ufw n'est pas installé sur ce système.",
+  "Opro Flagship Themes": "Thèmes phares Opro",
+  "Omarchy Themes": "Thèmes Omarchy",
+  "All Omarchy themes automatically use Opro's frosted glass bar, popups, and tooltips.": "Tous les thèmes Omarchy adoptent automatiquement la barre en verre dépoli, les popups et les infobulles Opro.",
+  "Opro Aurora": "Opro Aurora",
+  "Opro Sunset": "Opro Sunset",
+  "Aurora glass • Nordic": "Verre aurore • Nordique",
+  "Sunset glass • Warm": "Verre couchant • Chaleureux"
 }

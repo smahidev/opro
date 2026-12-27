@@ -49,7 +49,7 @@
   "No connected displays to save into a profile.": "Ingen tilsluttede skærme at gemme i en profil.",
   "None of the displays in profile '%1' are currently connected.": "Ingen af skærmene i profilen '%1' er tilsluttet.",
   "Open Opro Settings inside an active Hyprland session to inspect and arrange connected displays.": "Åbn Opro Indstillinger i en aktiv Hyprland-session for at inspicere og arrangere skærme.",
-  "Opro Settings": "Opro-indstillinger",
+  "Opro Settings": "Opro Indstillinger",
   "Orientation": "Orientering",
   "Portrait 270°": "Stående 270°",
   "Portrait 90°": "Stående 90°",
@@ -115,7 +115,6 @@
   "Opro Minimal Light": "Opro Minimal Lys",
   "Your 8-App Suite & Safety Setup": "Din 8-app-suite & sikkerhedsopsætning",
   "Explore every native Opro utility and enable optional auto-backups and firewall protection.": "Udforsk alle indbyggede Opro-værktøjer, og aktivér valgfri auto-backup og firewall.",
-  "Opro Settings": "Opro Indstillinger",
   "Presets, themes, effects, dock & displays": "Layout, temaer, effekter, dock & skærme",
   "Opro Store": "Opro Butik",
   "Arch, AUR, Flatpak & Snap software center": "Arch, AUR, Flatpak & Snap softwarecenter",
@@ -164,5 +163,12 @@
   "firewall safety profile": "firewallsikkerhedsprofil",
   "Unsupported suite application: %1": "Ikke-understøttet suiteapp: %1",
   "Launched %1": "Startede %1",
-  "Failed to launch %1": "Kunne ikke starte %1"
+  "Failed to launch %1": "Kunne ikke starte %1",
+  "Opro Flagship Themes": "Opro Flagship-temaer",
+  "Omarchy Themes": "Omarchy-temaer",
+  "All Omarchy themes automatically use Opro's frosted glass bar, popups, and tooltips.": "Alle Omarchy-temaer bruger automatisk Opros matterede glasbjælke, popups og værktøjstip.",
+  "Opro Aurora": "Opro Aurora",
+  "Opro Sunset": "Opro Sunset",
+  "Aurora glass • Nordic": "Nordlysglas • Nordisk",
+  "Sunset glass • Warm": "Solnedgangsglas • Varm"
 }

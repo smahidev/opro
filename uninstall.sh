@@ -38,7 +38,7 @@ for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills op
 done
 
 # 2. Remove opro-* (and any leftover legacy pro-*) themes.
-for slug in opro-glass-dark opro-glass-light opro-minimal-dark opro-minimal-light opro-custom \
+for slug in opro-glass-dark opro-glass-light opro-aurora opro-sunset opro-minimal-dark opro-minimal-light opro-custom \
             pro-glass-dark pro-glass-light pro-minimal-dark pro-minimal-light pro-custom; do
   rm -rf "$CONFIG_DIR/themes/$slug"
 done

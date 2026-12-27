@@ -16,6 +16,7 @@ BarWidget {
 
   property bool popupOpen: false
   property string activePreset: "hybrid"
+  property string activeThemeSlug: "opro-glass-dark"
 
   // Local inline tooltip state for controls inside PopupCard (avoids Wayland focus-grab fighting).
   property string tipText: ""
@@ -33,6 +34,17 @@ BarWidget {
     onLoaded: {
       var val = String(text() || "").trim().toLowerCase()
       if (val === "hybrid" || val === "macos" || val === "windows") root.activePreset = val
+    }
+  }
+
+  FileView {
+    path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy/current/theme.name"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      var val = String(text() || "").trim().toLowerCase().replace(/\s+/g, "-")
+      if (val) root.activeThemeSlug = val
     }
   }
 
@@ -1129,19 +1141,23 @@ BarWidget {
               PresetChip { labelText: strings.t("menu.presetWindows"); presetId: "windows"; tipText: strings.t("menu.presetWindowsTip") }
             }
 
-            Row {
+            Grid {
               width: parent.width
-              spacing: Style.space(4)
+              columns: 2
+              columnSpacing: Style.space(4)
+              rowSpacing: Style.space(4)
 
               Repeater {
                 model: [
-                  { label: strings.t("menu.dark"), tip: strings.t("menu.darkTip"), theme: "opro-glass-dark", isDark: true },
-                  { label: strings.t("menu.light"), tip: strings.t("menu.lightTip"), theme: "opro-glass-light", isDark: false }
+                  { label: strings.t("menu.dark"), tip: strings.t("menu.darkTip"), theme: "opro-glass-dark", dot: "#5e9eff" },
+                  { label: strings.t("menu.light"), tip: strings.t("menu.lightTip"), theme: "opro-glass-light", dot: "#1d63eb" },
+                  { label: strings.t("menu.aurora"), tip: strings.t("menu.auroraTip"), theme: "opro-aurora", dot: "#2ee6a6" },
+                  { label: strings.t("menu.sunset"), tip: strings.t("menu.sunsetTip"), theme: "opro-sunset", dot: "#ff8c61" }
                 ]
                 delegate: Rectangle {
                   id: themeBtn
                   required property var modelData
-                  readonly property bool activeTheme: themeBtn.modelData.isDark === root.darkAppearance
+                  readonly property bool activeTheme: root.activeThemeSlug === themeBtn.modelData.theme
                   width: Math.floor((layoutCardCol.width - Style.space(4)) / 2)
                   height: Style.space(26)
                   radius: Math.max(Style.space(6), Math.min(Style.cornerRadius, Style.space(8)))
@@ -1155,14 +1171,28 @@ BarWidget {
                     ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
                     : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.10)
 
-                  Text {
+                  Row {
                     anchors.centerIn: parent
-                    textFormat: Text.PlainText
-                    text: themeBtn.modelData.label
-                    color: themeBtn.activeTheme ? Commons.Color.accent : Commons.Color.popups.text
-                    font.family: Style.font.family
-                    font.pixelSize: Style.font.caption
-                    font.bold: true
+                    spacing: Style.space(5)
+
+                    Rectangle {
+                      anchors.verticalCenter: parent.verticalCenter
+                      width: Style.space(8)
+                      height: Style.space(8)
+                      radius: width / 2
+                      color: themeBtn.modelData.dot
+                    }
+
+                    Text {
+                      anchors.verticalCenter: parent.verticalCenter
+                      textFormat: Text.PlainText
+                      text: themeBtn.modelData.label
+                      color: themeBtn.activeTheme ? Commons.Color.accent : Commons.Color.popups.text
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.caption
+                      font.bold: true
+                      elide: Text.ElideRight
+                    }
                   }
 
                   MouseArea {
@@ -1172,7 +1202,10 @@ BarWidget {
                     cursorShape: Qt.PointingHandCursor
                     onEntered: root.showInlineTip(themeBtn, themeBtn.modelData.tip, "")
                     onExited: root.clearInlineTip(themeBtn)
-                    onClicked: root.runAndClose("omarchy theme set " + Util.shellQuote(themeBtn.modelData.theme))
+                    onClicked: {
+                      root.activeThemeSlug = themeBtn.modelData.theme
+                      root.runAndClose("omarchy theme set " + Util.shellQuote(themeBtn.modelData.theme))
+                    }
                   }
                 }
               }

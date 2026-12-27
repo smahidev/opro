@@ -1,0 +1,147 @@
+# Opro Aurora — Nordic obsidian frosted glass with emerald and cyan aurora accents.
+
+[bar]
+background       = "#0b1215"
+background-alpha = 0.72
+text             = "#e6f4f1"
+active           = "#2ee6a6"
+scale-with-font  = true
+size-horizontal  = 34
+size-vertical    = 36
+icon-size        = 14
+icon-canvas      = 18
+icon-slot        = 28
+status-slot      = 28
+
+[hyprland]
+active-border            = "rgba(2ee6a6cc) rgba(38d9f099) 45deg"
+active-border-foreground = "rgba(e6f4f144)"
+
+[controls]
+normal-color        = "#e6f4f1"
+normal-fill-alpha   = 0.06
+normal-border       = "#e6f4f1"
+normal-border-width = 1
+normal-border-alpha = 0.14
+
+hover-cursor-color        = "#e6f4f1"
+hover-cursor-fill-alpha   = 0.12
+hover-cursor-border       = "#e6f4f1"
+hover-cursor-border-width = 1
+hover-cursor-border-alpha = 0.26
+
+focus-color        = "#2ee6a6"
+focus-fill-alpha   = 0.16
+focus-border       = "#2ee6a6"
+focus-border-width = 1
+focus-border-alpha = 0.55
+
+selected-color        = "#2ee6a6"
+selected-fill-alpha   = 0.24
+selected-border       = "#2ee6a6"
+selected-border-width = 1
+selected-border-alpha = 0.42
+
+pressed-fill-alpha   = 0.26
+selection-fill-alpha = 0.34
+
+[spacing]
+scale             = 1.08
+scale-with-font   = true
+control-gap       = 8
+control-padding-x = 12
+control-padding-y = 7
+control-height    = 32
+popup-row-height  = 34
+row-gap           = 8
+row-padding-x     = 14
+panel-gap         = 14
+panel-padding     = 18
+popup-padding     = 14
+
+[font]
+base-size = 12
+
+[popups]
+background       = "#101a1f"
+background-alpha = 0.86
+text             = "#e6f4f1"
+border           = "#e6f4f1"
+border-alpha     = 0.22
+border-width     = 1
+
+[tooltip]
+background       = "#070c0f"
+background-alpha = 0.95
+text             = "#e6f4f1"
+border           = "#e6f4f1"
+border-alpha     = 0.24
+
+[notifications]
+background       = "#101a1f"
+background-alpha = 0.88
+text             = "#e6f4f1"
+border           = "#e6f4f1"
+border-alpha     = 0.22
+border-width     = 1
+countdown        = "#2ee6a6"
+
+[launcher]
+background                = "#101a1f"
+background-alpha          = 0.88
+text                      = "#e6f4f1"
+border                    = "#e6f4f1"
+border-alpha              = 0.22
+scrim                     = "#04080a"
+scrim-alpha               = 0.45
+selected-background       = "#2ee6a6"
+selected-background-alpha = 0.22
+selected-text             = "#ffffff"
+selected-border           = "#2ee6a6"
+selected-border-alpha     = 0.45
+
+[menu]
+background                = "#101a1f"
+background-alpha          = 0.88
+text                      = "#e6f4f1"
+border                    = "#e6f4f1"
+border-alpha              = 0.22
+scrim                     = "#04080a"
+scrim-alpha               = 0.45
+selected-background       = "#2ee6a6"
+selected-background-alpha = 0.22
+selected-text             = "#ffffff"
+selected-border           = "#2ee6a6"
+selected-border-alpha     = 0.45
+
+[polkit]
+background       = "#101a1f"
+background-alpha = 0.90
+text             = "#e6f4f1"
+text-error       = "#ff6b81"
+border           = "#2ee6a6"
+border-error     = "#ff6b81"
+border-alpha     = 0.45
+scrim            = "#04080a"
+scrim-alpha      = 0.55
+accent           = "#2ee6a6"
+
+[lock]
+background       = "#0b1215"
+background-alpha = 0.72
+text             = "#e6f4f1"
+placeholder      = "#8ba8a3"
+text-error       = "#ff6b81"
+border           = "#e6f4f1"
+border-active    = "#2ee6a6"
+border-error     = "#ff6b81"
+border-alpha     = 0.35
+selection        = "#2ee6a6"
+selection-alpha  = 0.45
+
+[image-picker]
+text                    = "#e6f4f1"
+selected-border         = "#2ee6a6"
+selected-border-alpha   = 1.0
+unselected-border       = "#e6f4f1"
+unselected-border-alpha = 0.26

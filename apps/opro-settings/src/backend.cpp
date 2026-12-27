@@ -618,11 +618,30 @@ void Backend::scanThemes() {
         }
     }
 
-    std::stable_sort(themes.begin(), themes.end(), [](const QVariant &a, const QVariant &b) {
+    auto proRank = [](const QString &slug) -> int {
+        if (slug == QStringLiteral("opro-glass-dark")) return 0;
+        if (slug == QStringLiteral("opro-glass-light")) return 1;
+        if (slug == QStringLiteral("opro-aurora")) return 2;
+        if (slug == QStringLiteral("opro-sunset")) return 3;
+        if (slug == QStringLiteral("opro-minimal-dark")) return 4;
+        if (slug == QStringLiteral("opro-minimal-light")) return 5;
+        if (slug == QStringLiteral("opro-custom")) return 6;
+        return 99;
+    };
+
+    std::stable_sort(themes.begin(), themes.end(), [&](const QVariant &a, const QVariant &b) {
+        const QString sa = a.toMap().value("slug").toString();
+        const QString sb = b.toMap().value("slug").toString();
         const bool aPro = a.toMap().value("isPro").toBool();
         const bool bPro = b.toMap().value("isPro").toBool();
         if (aPro != bPro)
             return aPro;
+        if (aPro) {
+            const int ra = proRank(sa);
+            const int rb = proRank(sb);
+            if (ra != rb)
+                return ra < rb;
+        }
         return a.toMap().value("name").toString() < b.toMap().value("name").toString();
     });
 

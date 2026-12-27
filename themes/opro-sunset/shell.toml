@@ -1,0 +1,147 @@
+# Opro Sunset — Warm obsidian frosted glass with coral-amber and rose-gold accents.
+
+[bar]
+background       = "#151115"
+background-alpha = 0.72
+text             = "#f6eee8"
+active           = "#ff8c61"
+scale-with-font  = true
+size-horizontal  = 34
+size-vertical    = 36
+icon-size        = 14
+icon-canvas      = 18
+icon-slot        = 28
+status-slot      = 28
+
+[hyprland]
+active-border            = "rgba(ff8c61cc) rgba(e388d999) 45deg"
+active-border-foreground = "rgba(f6eee844)"
+
+[controls]
+normal-color        = "#f6eee8"
+normal-fill-alpha   = 0.06
+normal-border       = "#f6eee8"
+normal-border-width = 1
+normal-border-alpha = 0.14
+
+hover-cursor-color        = "#f6eee8"
+hover-cursor-fill-alpha   = 0.12
+hover-cursor-border       = "#f6eee8"
+hover-cursor-border-width = 1
+hover-cursor-border-alpha = 0.26
+
+focus-color        = "#ff8c61"
+focus-fill-alpha   = 0.16
+focus-border       = "#ff8c61"
+focus-border-width = 1
+focus-border-alpha = 0.55
+
+selected-color        = "#ff8c61"
+selected-fill-alpha   = 0.24
+selected-border       = "#ff8c61"
+selected-border-width = 1
+selected-border-alpha = 0.42
+
+pressed-fill-alpha   = 0.26
+selection-fill-alpha = 0.34
+
+[spacing]
+scale             = 1.08
+scale-with-font   = true
+control-gap       = 8
+control-padding-x = 12
+control-padding-y = 7
+control-height    = 32
+popup-row-height  = 34
+row-gap           = 8
+row-padding-x     = 14
+panel-gap         = 14
+panel-padding     = 18
+popup-padding     = 14
+
+[font]
+base-size = 12
+
+[popups]
+background       = "#1d171d"
+background-alpha = 0.86
+text             = "#f6eee8"
+border           = "#f6eee8"
+border-alpha     = 0.22
+border-width     = 1
+
+[tooltip]
+background       = "#0f0c10"
+background-alpha = 0.95
+text             = "#f6eee8"
+border           = "#f6eee8"
+border-alpha     = 0.24
+
+[notifications]
+background       = "#1d171d"
+background-alpha = 0.88
+text             = "#f6eee8"
+border           = "#f6eee8"
+border-alpha     = 0.22
+border-width     = 1
+countdown        = "#ff8c61"
+
+[launcher]
+background                = "#1d171d"
+background-alpha          = 0.88
+text                      = "#f6eee8"
+border                    = "#f6eee8"
+border-alpha              = 0.22
+scrim                     = "#09070a"
+scrim-alpha               = 0.45
+selected-background       = "#ff8c61"
+selected-background-alpha = 0.22
+selected-text             = "#ffffff"
+selected-border           = "#ff8c61"
+selected-border-alpha     = 0.45
+
+[menu]
+background                = "#1d171d"
+background-alpha          = 0.88
+text                      = "#f6eee8"
+border                    = "#f6eee8"
+border-alpha              = 0.22
+scrim                     = "#09070a"
+scrim-alpha               = 0.45
+selected-background       = "#ff8c61"
+selected-background-alpha = 0.22
+selected-text             = "#ffffff"
+selected-border           = "#ff8c61"
+selected-border-alpha     = 0.45
+
+[polkit]
+background       = "#1d171d"
+background-alpha = 0.90
+text             = "#f6eee8"
+text-error       = "#ff667d"
+border           = "#ff8c61"
+border-error     = "#ff667d"
+border-alpha     = 0.45
+scrim            = "#09070a"
+scrim-alpha      = 0.55
+accent           = "#ff8c61"
+
+[lock]
+background       = "#151115"
+background-alpha = 0.72
+text             = "#f6eee8"
+placeholder      = "#ab9a95"
+text-error       = "#ff667d"
+border           = "#f6eee8"
+border-active    = "#ff8c61"
+border-error     = "#ff667d"
+border-alpha     = 0.35
+selection        = "#ff8c61"
+selection-alpha  = 0.45
+
+[image-picker]
+text                    = "#f6eee8"
+selected-border         = "#ff8c61"
+selected-border-alpha   = 1.0
+unselected-border       = "#f6eee8"
+unselected-border-alpha = 0.26

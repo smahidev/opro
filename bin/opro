@@ -15,7 +15,7 @@ Usage: opro <command> [args...]
 Commands:
   status                        Show active preset, theme, bar, dock, and app status
   preset <hybrid|macos|windows> Switch desktop layout preset
-  theme <slug>                  Switch theme (e.g. opro-glass-dark, opro-minimal-light)
+  theme <slug>                  Switch theme (e.g. opro-glass-dark, opro-aurora, opro-sunset, opro-glass-light)
   settings                      Launch the standalone Opro Settings app
   displays                      Open Visual Multi-Monitor & Display Arrangement Studio
   store [--updates]             Launch Opro Store (Arch, AUR, Flatpak, Snap software center)
@@ -279,8 +279,10 @@ cmd_update() {
   echo "Updating opro (preset=$cur_preset, preserving custom effects and themes)..."
   bash "$repo/install.sh" "${args[@]}"
 
-  if [[ "$cur_theme" == "opro-custom" && -d "$CONFIG_DIR/themes/opro-custom" ]] && command -v omarchy >/dev/null 2>&1; then
-    omarchy theme set opro-custom >/dev/null 2>&1 || true
+  if [[ "$cur_theme" != "$install_theme" ]] \
+     && ([[ -d "$CONFIG_DIR/themes/$cur_theme" ]] || [[ -d "/usr/share/omarchy/themes/$cur_theme" ]]) \
+     && command -v omarchy >/dev/null 2>&1; then
+    omarchy theme set "$cur_theme" >/dev/null 2>&1 || true
   fi
 }
 

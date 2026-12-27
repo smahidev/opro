@@ -2,6 +2,19 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [1.18.0] - 2026-12-27
+
+### Added
+- **Universal Opro Glass Harmony Across All 29 Themes (`themed/shell.toml.tpl`)**:
+  - Upgraded `themed/shell.toml.tpl` to Opro's frosted glass translucency (`0.74` bar / `0.86` popups / `0.96` tooltips), crisp hairline borders (`0.22` popups / `0.24` tooltips), and airy spacing (`1.08`), automatically styling all **23 stock Omarchy themes** identically to Opro while keeping `/usr/share/omarchy/themes/` completely untouched.
+- **6 Flagship Opro Themes + Paired & Curated 2.5K/4K Wallpapers**:
+  - **Added `Opro Aurora` (`themes/opro-aurora`)**: Nordic obsidian glass palette (`#2ee6a6` emerald + `#38d9f0` cyan) with 3 crisp 2560×1440 wallpapers (`1-opro-aurora-glass.jpg`, `2-nordic-fjord.jpg`, `3-emerald-prism.jpg`).
+  - **Added `Opro Sunset` (`themes/opro-sunset`)**: Warm obsidian glass palette (`#ff8c61` coral-amber + `#e388d9` plum-rose) with 3 crisp 2560×1440 wallpapers (`1-opro-sunset-glass.jpg`, `2-alpine-dusk.jpg`, `3-amber-horizon.jpg`).
+  - **Refreshed `Opro Glass Dark`, `Opro Glass Light`, `Opro Minimal Dark`, and `Opro Minimal Light`**: Paired Day/Night crystal glass-wave hero wallpapers (`1-opro-glass-night.jpg` & `1-opro-glass-day.jpg`), refined surface/accent contrast, and replaced all weak/off-brand stock images (`3-city-view.webp`, `3-mojave.jpg`, `2-orb.webp`, `2-sea.jpg`, `3-moon.jpg`, `1-porcelain.webp`, `2-studio.webp`) with curated clean 2560×1440 / 4K wallpapers (`3` per theme).
+- **UI, Launcher & Tooling Integration**:
+  - Organized **Opro Settings** (`apps/opro-settings`) Themes view into **Opro Flagship Themes** (6 themes, hero-sorted with `Opro` badges) and **Omarchy Themes** (all 23 stock themes styled with Opro Glass), expanded **Auto Day / Night Theme** night picks with `Opro Aurora` and `Opro Sunset`, and expanded Welcome Wizard Step 2 to a 3×2 grid covering all 6 Opro themes (`en/da/fr/es/ar`).
+  - Upgraded `opro.system-menu` (`1.3.0`) Appearance card to a 2×2 Flagship Mood Grid (`Glass Dark`, `Glass Light`, `Aurora`, `Sunset`) with live theme highlight and updated `opro.launcher` (`1.4.0`), `install.sh`, `uninstall.sh`, `bin/opro`, `README.md`, and CI validation.
+
 ## [1.17.0] - 2026-12-27
 
 ### Added

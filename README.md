@@ -98,7 +98,7 @@ Or one-line non-interactive install:
 
 Options:
 - `--preset <hybrid|macos|windows>` (default: `hybrid`)
-- `--theme <opro-glass-dark|opro-glass-light|opro-minimal-dark|opro-minimal-light>` (default: `opro-glass-dark`)
+- `--theme <opro-glass-dark|opro-glass-light|opro-aurora|opro-sunset|opro-minimal-dark|opro-minimal-light>` (or any of the 23 stock Omarchy themes; default: `opro-glass-dark`)
 - `--no-build` — skip building/installing the standalone `opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`, `opro-network`, `opro-disks`, and `opro-audio` apps
 - `--welcome` — launch the 4-step First-Run Welcome Wizard after installing
 - `--yes` — skip confirmation prompt

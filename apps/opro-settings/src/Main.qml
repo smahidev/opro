@@ -45,6 +45,16 @@ ApplicationWindow {
                                    || dockAppFilter.activeFocus || importPathField.activeFocus
                                    || profileNameField.activeFocus
 
+    function splitThemes(list, proOnly) {
+        const arr = list || []
+        const out = []
+        for (let i = 0; i < arr.length; ++i) {
+            const it = arr[i]
+            if (!!it.isPro === !!proOnly) out.push(it)
+        }
+        return out
+    }
+
     function syncDisplayDraft() {
         const mons = backend.monitors || []
         const active = []
@@ -607,6 +617,14 @@ ApplicationWindow {
                                     }
                                 }
 
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Opro Flagship Themes")
+                                    font.pixelSize: 13
+                                    font.bold: true
+                                    color: theme.accent
+                                }
+
                                 GridLayout {
                                     Layout.fillWidth: true
                                     columns: 3
@@ -614,7 +632,7 @@ ApplicationWindow {
                                     rowSpacing: 12
 
                                     Repeater {
-                                        model: backend.availableThemes
+                                        model: win.splitThemes(backend.availableThemes, true)
 
                                         delegate: Rectangle {
                                             required property var modelData
@@ -640,12 +658,96 @@ ApplicationWindow {
                                                     Label { Layout.fillWidth: true; text: modelData.name; color: modelData.foreground; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight }
                                                     Label { Layout.fillWidth: true; text: modelData.mode === "light" ? qsTr("Light") : qsTr("Dark"); color: modelData.foreground; opacity: 0.72; font.pixelSize: 11 }
                                                 }
+
+                                                Rectangle {
+                                                    Layout.alignment: Qt.AlignTop
+                                                    implicitWidth: proBadgeLbl.implicitWidth + 10
+                                                    implicitHeight: 18
+                                                    radius: 9
+                                                    color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.20)
+                                                    border.width: 1
+                                                    border.color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.45)
+                                                    Label {
+                                                        id: proBadgeLbl
+                                                        anchors.centerIn: parent
+                                                        text: "Opro"
+                                                        color: modelData.accent
+                                                        font.pixelSize: 10
+                                                        font.bold: true
+                                                    }
+                                                }
                                             }
 
                                             MouseArea {
                                                 anchors.fill: parent
                                                 cursorShape: Qt.PointingHandCursor
                                                 onClicked: backend.setTheme(modelData.slug)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+                                    visible: win.splitThemes(backend.availableThemes, false).length > 0
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        Layout.topMargin: 6
+                                        text: qsTr("Omarchy Themes")
+                                        font.pixelSize: 13
+                                        font.bold: true
+                                    }
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("All Omarchy themes automatically use Opro's frosted glass bar, popups, and tooltips.")
+                                        wrapMode: Text.Wrap
+                                        color: win.mutedText
+                                        font.pixelSize: 11
+                                    }
+
+                                    GridLayout {
+                                        Layout.fillWidth: true
+                                        columns: 3
+                                        columnSpacing: 12
+                                        rowSpacing: 12
+
+                                        Repeater {
+                                            model: win.splitThemes(backend.availableThemes, false)
+
+                                            delegate: Rectangle {
+                                                required property var modelData
+                                                readonly property bool selected: backend.activeTheme === modelData.slug
+                                                objectName: "themeCard_" + modelData.slug
+                                                Layout.fillWidth: true
+                                                Layout.preferredHeight: 82
+                                                radius: win.cardRadius
+                                                color: modelData.background
+                                                border.width: selected ? 2 : 1
+                                                border.color: selected ? modelData.accent : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.22)
+
+                                                RowLayout {
+                                                    anchors.fill: parent
+                                                    anchors.margins: 12
+                                                    spacing: 10
+
+                                                    Rectangle { Layout.preferredWidth: 28; Layout.preferredHeight: 28; radius: 14; color: modelData.accent }
+
+                                                    ColumnLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 2
+                                                        Label { Layout.fillWidth: true; text: modelData.name; color: modelData.foreground; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight }
+                                                        Label { Layout.fillWidth: true; text: modelData.mode === "light" ? qsTr("Light") : qsTr("Dark"); color: modelData.foreground; opacity: 0.72; font.pixelSize: 11 }
+                                                    }
+                                                }
+
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: backend.setTheme(modelData.slug)
+                                                }
                                             }
                                         }
                                     }
@@ -775,14 +877,16 @@ ApplicationWindow {
                                         Item { Layout.fillWidth: true }
                                     }
 
-                                    RowLayout {
+                                    Flow {
                                         Layout.fillWidth: true
                                         spacing: 8
-                                        Label { Layout.preferredWidth: 92; text: qsTr("Night Theme"); color: win.mutedText }
+                                        Label { width: 92; height: 32; verticalAlignment: Text.AlignVCenter; text: qsTr("Night Theme"); color: win.mutedText }
                                         ChoiceButton { text: qsTr("Opro Glass Dark"); activeChoice: win.scheduleNightTheme === "opro-glass-dark"; onClicked: win.scheduleNightTheme = "opro-glass-dark" }
                                         ChoiceButton { text: qsTr("Opro Minimal Dark"); activeChoice: win.scheduleNightTheme === "opro-minimal-dark"; onClicked: win.scheduleNightTheme = "opro-minimal-dark" }
-                                        Item { Layout.preferredWidth: 8 }
-                                        Label { text: qsTr("Start"); color: win.mutedText }
+                                        ChoiceButton { text: qsTr("Opro Aurora"); activeChoice: win.scheduleNightTheme === "opro-aurora"; onClicked: win.scheduleNightTheme = "opro-aurora" }
+                                        ChoiceButton { text: qsTr("Opro Sunset"); activeChoice: win.scheduleNightTheme === "opro-sunset"; onClicked: win.scheduleNightTheme = "opro-sunset" }
+                                        Item { width: 8; height: 1 }
+                                        Label { height: 32; verticalAlignment: Text.AlignVCenter; text: qsTr("Start"); color: win.mutedText }
                                         Repeater {
                                             model: [18, 19, 20, 21]
                                             delegate: ChoiceButton {
@@ -792,7 +896,6 @@ ApplicationWindow {
                                                 onClicked: win.scheduleNightHour = modelData
                                             }
                                         }
-                                        Item { Layout.fillWidth: true }
                                     }
 
                                     RowLayout {
@@ -2497,16 +2600,18 @@ ApplicationWindow {
 
                             GridLayout {
                                 Layout.fillWidth: true
-                                columns: 2
+                                columns: 3
                                 columnSpacing: 12
                                 rowSpacing: 12
 
                                 Repeater {
                                     model: [
-                                        { slug: "opro-glass-dark", name: qsTr("Opro Glass Dark"), sub: qsTr("Frosted glass • Dark"), bg: "#11131a", fg: "#eef2f9", acc: "#5e9eff" },
-                                        { slug: "opro-glass-light", name: qsTr("Opro Glass Light"), sub: qsTr("Frosted glass • Light"), bg: "#f5f7fb", fg: "#1a1f2c", acc: "#1d63eb" },
+                                        { slug: "opro-glass-dark", name: qsTr("Opro Glass Dark"), sub: qsTr("Frosted glass • Dark"), bg: "#0f121a", fg: "#eef2fa", acc: "#5e9eff" },
+                                        { slug: "opro-glass-light", name: qsTr("Opro Glass Light"), sub: qsTr("Frosted glass • Light"), bg: "#f4f7fc", fg: "#171c28", acc: "#1d63eb" },
+                                        { slug: "opro-aurora", name: qsTr("Opro Aurora"), sub: qsTr("Aurora glass • Nordic"), bg: "#0b1215", fg: "#e6f4f1", acc: "#2ee6a6" },
+                                        { slug: "opro-sunset", name: qsTr("Opro Sunset"), sub: qsTr("Sunset glass • Warm"), bg: "#151115", fg: "#f6eee8", acc: "#ff8c61" },
                                         { slug: "opro-minimal-dark", name: qsTr("Opro Minimal Dark"), sub: qsTr("Minimal matte • Dark"), bg: "#121316", fg: "#eceef2", acc: "#8b85ff" },
-                                        { slug: "opro-minimal-light", name: qsTr("Opro Minimal Light"), sub: qsTr("Minimal matte • Light"), bg: "#f7f7f8", fg: "#1f2328", acc: "#4f46e5" }
+                                        { slug: "opro-minimal-light", name: qsTr("Opro Minimal Light"), sub: qsTr("Minimal matte • Light"), bg: "#fafaf9", fg: "#18181b", acc: "#4f46e5" }
                                     ]
 
                                     delegate: Rectangle {

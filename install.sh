@@ -60,15 +60,19 @@ if [[ "$ASSUME_YES" != true && -t 0 && -z "$PRESET" && -z "$THEME" ]]; then
 
   echo
   echo "Choose your starting theme:"
-  echo "  1) opro-glass-dark     (Frosted Glass Dark)"
-  echo "  2) opro-glass-light    (Frosted Glass Light)"
-  echo "  3) opro-minimal-dark   (Minimal Opro Dark)"
-  echo "  4) opro-minimal-light  (Minimal Opro Light)"
-  read -r -p "Theme [1-4, default 1]: " tchoice
+  echo "  1) opro-glass-dark     (Opro Glass Dark — Frosted Sapphire Night)"
+  echo "  2) opro-glass-light    (Opro Glass Light — Frosted Alpine Day)"
+  echo "  3) opro-aurora         (Opro Aurora — Nordic Obsidian & Emerald)"
+  echo "  4) opro-sunset         (Opro Sunset — Warm Obsidian & Coral-Amber)"
+  echo "  5) opro-minimal-dark   (Minimal Opro Dark — Matte Charcoal)"
+  echo "  6) opro-minimal-light  (Minimal Opro Light — Matte Porcelain)"
+  read -r -p "Theme [1-6, default 1]: " tchoice
   case "${tchoice:-1}" in
     2) THEME="opro-glass-light" ;;
-    3) THEME="opro-minimal-dark" ;;
-    4) THEME="opro-minimal-light" ;;
+    3) THEME="opro-aurora" ;;
+    4) THEME="opro-sunset" ;;
+    5) THEME="opro-minimal-dark" ;;
+    6) THEME="opro-minimal-light" ;;
     *) THEME="opro-glass-dark" ;;
   esac
 
@@ -188,7 +192,12 @@ for file in "$CONFIG_DIR/shell.json" "$CONFIG_DIR/extensions/omarchy-menu.jsonc"
 done
 
 echo "[2/6] Installing themes and global shell template..."
-cp -r "$REPO_DIR/themes/." "$CONFIG_DIR/themes/"
+for theme_dir in "$REPO_DIR"/themes/opro-*; do
+  [[ -d "$theme_dir" ]] || continue
+  target="$CONFIG_DIR/themes/$(basename "$theme_dir")"
+  rm -rf "$target"
+  cp -r "$theme_dir" "$target"
+done
 cp "$REPO_DIR/themed/shell.toml.tpl" "$CONFIG_DIR/themed/shell.toml.tpl"
 
 echo "[3/6] Installing shell plugins..."

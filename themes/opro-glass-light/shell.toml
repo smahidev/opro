@@ -1,9 +1,9 @@
-# Pro Glass Light — Alpine frosted white surfaces with crisp contrast.
+# Opro Glass Light — Alpine frosted white surfaces with crisp cobalt accents.
 
 [bar]
-background       = "#f5f7fb"
+background       = "#f4f7fc"
 background-alpha = 0.72
-text             = "#1a1f2c"
+text             = "#171c28"
 active           = "#1d63eb"
 scale-with-font  = true
 size-horizontal  = 34
@@ -14,19 +14,19 @@ icon-slot        = 28
 status-slot      = 28
 
 [hyprland]
-active-border            = "rgba(1d63ebaa) rgba(0b728588) 45deg"
-active-border-foreground = "rgba(1a1f2c33)"
+active-border            = "rgba(1d63ebbb) rgba(0b6e8288) 45deg"
+active-border-foreground = "rgba(171c2833)"
 
 [controls]
-normal-color        = "#1a1f2c"
+normal-color        = "#171c28"
 normal-fill-alpha   = 0.05
-normal-border       = "#1a1f2c"
+normal-border       = "#171c28"
 normal-border-width = 1
 normal-border-alpha = 0.14
 
-hover-cursor-color        = "#1a1f2c"
+hover-cursor-color        = "#171c28"
 hover-cursor-fill-alpha   = 0.09
-hover-cursor-border       = "#1a1f2c"
+hover-cursor-border       = "#171c28"
 hover-cursor-border-width = 1
 hover-cursor-border-alpha = 0.24
 
@@ -63,76 +63,76 @@ popup-padding     = 14
 base-size = 12
 
 [popups]
-background       = "#f9fafd"
+background       = "#f8fafe"
 background-alpha = 0.86
-text             = "#1a1f2c"
-border           = "#1a1f2c"
+text             = "#171c28"
+border           = "#171c28"
 border-alpha     = 0.22
 border-width     = 1
 
 [tooltip]
 background       = "#ffffff"
 background-alpha = 0.97
-text             = "#1a1f2c"
-border           = "#1a1f2c"
+text             = "#171c28"
+border           = "#171c28"
 border-alpha     = 0.24
 
 [notifications]
-background       = "#f9fafd"
+background       = "#f8fafe"
 background-alpha = 0.88
-text             = "#1a1f2c"
-border           = "#1a1f2c"
+text             = "#171c28"
+border           = "#171c28"
 border-alpha     = 0.22
 border-width     = 1
 countdown        = "#1d63eb"
 
 [launcher]
-background                = "#f9fafd"
+background                = "#f8fafe"
 background-alpha          = 0.88
-text                      = "#1a1f2c"
-border                    = "#1a1f2c"
+text                      = "#171c28"
+border                    = "#171c28"
 border-alpha              = 0.22
-scrim                     = "#0f141e"
+scrim                     = "#0d121c"
 scrim-alpha               = 0.28
 selected-background       = "#1d63eb"
 selected-background-alpha = 0.14
-selected-text             = "#1a1f2c"
+selected-text             = "#171c28"
 selected-border           = "#1d63eb"
 selected-border-alpha     = 0.40
 
 [menu]
-background                = "#f9fafd"
+background                = "#f8fafe"
 background-alpha          = 0.88
-text                      = "#1a1f2c"
-border                    = "#1a1f2c"
+text                      = "#171c28"
+border                    = "#171c28"
 border-alpha              = 0.22
-scrim                     = "#0f141e"
+scrim                     = "#0d121c"
 scrim-alpha               = 0.28
 selected-background       = "#1d63eb"
 selected-background-alpha = 0.14
-selected-text             = "#1a1f2c"
+selected-text             = "#171c28"
 selected-border           = "#1d63eb"
 selected-border-alpha     = 0.40
 
 [polkit]
-background       = "#f9fafd"
+background       = "#f8fafe"
 background-alpha = 0.92
-text             = "#1a1f2c"
+text             = "#171c28"
 text-error       = "#c82d3f"
 border           = "#1d63eb"
 border-error     = "#c82d3f"
 border-alpha     = 0.45
-scrim            = "#0f141e"
+scrim            = "#0d121c"
 scrim-alpha      = 0.35
 accent           = "#1d63eb"
 
 [lock]
-background       = "#f5f7fb"
+background       = "#f4f7fc"
 background-alpha = 0.78
-text             = "#1a1f2c"
-placeholder      = "#4f596b"
+text             = "#171c28"
+placeholder      = "#4b5568"
 text-error       = "#c82d3f"
-border           = "#1a1f2c"
+border           = "#171c28"
 border-active    = "#1d63eb"
 border-error     = "#c82d3f"
 border-alpha     = 0.30
@@ -140,8 +140,8 @@ selection        = "#1d63eb"
 selection-alpha  = 0.35
 
 [image-picker]
-text                    = "#1a1f2c"
+text                    = "#171c28"
 selected-border         = "#1d63eb"
 selected-border-alpha   = 1.0
-unselected-border       = "#1a1f2c"
+unselected-border       = "#171c28"
 unselected-border-alpha = 0.25

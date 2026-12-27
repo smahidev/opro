@@ -409,5 +409,12 @@
   "automatic backups": "النسخ الاحتياطي التلقائي",
   "firewall safety profile": "وضع أمان جدار الحماية",
   "systemd reload": "إعادة تحميل systemd",
-  "ufw is not installed on this system.": "أداة ufw غير مثبتة على هذا النظام."
+  "ufw is not installed on this system.": "أداة ufw غير مثبتة على هذا النظام.",
+  "Opro Flagship Themes": "سمات Opro الرئيسية",
+  "Omarchy Themes": "سمات Omarchy",
+  "All Omarchy themes automatically use Opro's frosted glass bar, popups, and tooltips.": "تستخدم جميع سمات Omarchy تلقائيًا الشريط الزجاجي والنوافذ المنبثقة وتلميحات Opro.",
+  "Opro Aurora": "Opro Aurora",
+  "Opro Sunset": "Opro Sunset",
+  "Aurora glass • Nordic": "زجاج الشفق • شمالي",
+  "Sunset glass • Warm": "زجاج الغروب • دافئ"
 }

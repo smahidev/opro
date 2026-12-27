@@ -865,42 +865,62 @@ function builtinCommands(tFn) {
     },
     {
       id: "cmd:theme-glass-dark",
-      title: tr("pl.cmdThemeGlassDarkTitle", "Theme: Pro Glass Dark"),
-      subtitle: tr("pl.cmdThemeGlassDarkSub", "Frosted dark glass with electric sapphire accent"),
+      title: tr("pl.cmdThemeGlassDarkTitle", "Theme: Opro Glass Dark"),
+      subtitle: tr("pl.cmdThemeGlassDarkSub", "Frosted midnight glass with electric sapphire accent"),
       badge: tr("pl.badgeTheme", "Theme"),
       badgeAccent: true,
       glyph: "\u{F03D8}",
-      keywords: "theme dark glass frosted sapphire",
+      keywords: "theme dark glass frosted sapphire opro",
       command: "omarchy theme set opro-glass-dark"
     },
     {
       id: "cmd:theme-glass-light",
-      title: tr("pl.cmdThemeGlassLightTitle", "Theme: Pro Glass Light"),
+      title: tr("pl.cmdThemeGlassLightTitle", "Theme: Opro Glass Light"),
       subtitle: tr("pl.cmdThemeGlassLightSub", "Frosted alpine white glass with cobalt accent"),
       badge: tr("pl.badgeTheme", "Theme"),
       badgeAccent: true,
       glyph: "\u{F03D8}",
-      keywords: "theme light glass frosted cobalt white",
+      keywords: "theme light glass frosted cobalt white opro",
       command: "omarchy theme set opro-glass-light"
     },
     {
+      id: "cmd:theme-aurora",
+      title: tr("pl.cmdThemeAuroraTitle", "Theme: Opro Aurora"),
+      subtitle: tr("pl.cmdThemeAuroraSub", "Nordic obsidian glass with emerald & cyan aurora"),
+      badge: tr("pl.badgeTheme", "Theme"),
+      badgeAccent: true,
+      glyph: "\u{F03D8}",
+      keywords: "theme dark aurora emerald cyan nordic opro",
+      command: "omarchy theme set opro-aurora"
+    },
+    {
+      id: "cmd:theme-sunset",
+      title: tr("pl.cmdThemeSunsetTitle", "Theme: Opro Sunset"),
+      subtitle: tr("pl.cmdThemeSunsetSub", "Warm obsidian glass with coral-amber & rose-gold"),
+      badge: tr("pl.badgeTheme", "Theme"),
+      badgeAccent: true,
+      glyph: "\u{F03D8}",
+      keywords: "theme dark sunset amber rose warm dusk opro",
+      command: "omarchy theme set opro-sunset"
+    },
+    {
       id: "cmd:theme-min-dark",
-      title: tr("pl.cmdThemeMinDarkTitle", "Theme: Pro Minimal Dark"),
+      title: tr("pl.cmdThemeMinDarkTitle", "Theme: Opro Minimal Dark"),
       subtitle: tr("pl.cmdThemeMinDarkSub", "Crisp matte charcoal with violet-indigo accent"),
       badge: tr("pl.badgeTheme", "Theme"),
       badgeAccent: true,
       glyph: "\u{F03D8}",
-      keywords: "theme dark minimal matte charcoal",
+      keywords: "theme dark minimal matte charcoal opro",
       command: "omarchy theme set opro-minimal-dark"
     },
     {
       id: "cmd:theme-min-light",
-      title: tr("pl.cmdThemeMinLightTitle", "Theme: Pro Minimal Light"),
+      title: tr("pl.cmdThemeMinLightTitle", "Theme: Opro Minimal Light"),
       subtitle: tr("pl.cmdThemeMinLightSub", "Warm porcelain matte with indigo accent"),
       badge: tr("pl.badgeTheme", "Theme"),
       badgeAccent: true,
       glyph: "\u{F03D8}",
-      keywords: "theme light minimal matte porcelain",
+      keywords: "theme light minimal matte porcelain opro",
       command: "omarchy theme set opro-minimal-light"
     },
     {

@@ -67,6 +67,34 @@ jobs:
           print(f"Verified {len(plugins)} plugin manifests.")
           PY
 
+      - name: Verify Opro flagship themes (palettes, shell chrome & backgrounds)
+        run: |
+          python3 - <<'PY'
+          import pathlib, tomllib
+          req_keys = {
+              "mode", "accent", "selection", "muted",
+              "background", "dark_background", "darker_background", "lighter_background",
+              "foreground", "dark_foreground", "light_foreground", "bright_foreground",
+              "red", "yellow", "green", "cyan", "blue", "magenta", "orange", "brown",
+              "bright_red", "bright_yellow", "bright_green", "bright_cyan", "bright_blue", "bright_magenta",
+              "icon_mark",
+          }
+          expected = ["opro-glass-dark", "opro-glass-light", "opro-aurora", "opro-sunset", "opro-minimal-dark", "opro-minimal-light"]
+          for slug in expected:
+              tdir = pathlib.Path("themes") / slug
+              cpath = tdir / "colors.toml"
+              spath = tdir / "shell.toml"
+              assert cpath.is_file(), f"Missing {cpath}"
+              assert spath.is_file(), f"Missing {spath}"
+              palette = tomllib.loads(cpath.read_text(encoding="utf-8"))
+              missing = req_keys - set(palette.keys())
+              assert not missing, f"Missing keys in {cpath}: {missing}"
+              assert tomllib.loads(spath.read_text(encoding="utf-8")), f"Invalid TOML: {spath}"
+              bgs = [p for p in (tdir / "backgrounds").glob("*") if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")]
+              assert len(bgs) >= 2, f"Expected >= 2 wallpapers in {tdir}, found {len(bgs)}"
+          print(f"Verified {len(expected)} Opro flagship themes.")
+          PY
+
       - name: Unit test BarModel, LauncherModel, SwitcherModel, OverviewModel, DrawerModel, ControlCenterModel, DockModel, SnapModel, LockModel, PowerModel, ClipboardModel & WindowControlsModel
         run: |
           node -e '
@@ -128,6 +156,10 @@ jobs:
             assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-audio").length, 1);
             assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-audio-mixer").length, 1);
             assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-audio-profiles").length, 1);
+            const tCmds = M.buildResults({ query: "aurora", category: "commands", apps, windows: [], commands: M.builtinCommands(), recentIds: [] });
+            assert.strictEqual(tCmds.items.filter(x => x.id === "cmd:theme-aurora").length, 1);
+            const sCmds = M.buildResults({ query: "sunset", category: "commands", apps, windows: [], commands: M.builtinCommands(), recentIds: [] });
+            assert.strictEqual(sCmds.items.filter(x => x.id === "cmd:theme-sunset").length, 1);
             const w = M.buildResults({ query: "w test", category: "all", apps, windows: [{ address: "1", appId: "term", title: "Test Window", active: true }], commands: [], recentIds: [] });
             assert.strictEqual(w.effectiveCategory, "windows");
             assert.strictEqual(w.items.length, 1);
