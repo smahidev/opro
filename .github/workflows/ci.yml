@@ -196,6 +196,22 @@ jobs:
             assert.strictEqual(cbRes.counts.pinned, 1);
             assert.strictEqual(cbRes.items[0].colorHex, "#38bdf8");
             assert.strictEqual(CB.clearUnpinned(cbHist, { "text:#38bdf8": true }).length, 1);
+
+            const WC = require("./plugins/pro.window-controls/WindowControlsModel.js");
+            assert.strictEqual(WC.sanitizeAddress("ABCD12"), "0xabcd12");
+            assert.strictEqual(WC.sanitizeAddress("invalid"), "");
+            assert.strictEqual(WC.formatAppName("com.mitchellh.ghostty", "~/Work"), "Ghostty");
+            assert.strictEqual(WC.formatAppName("org.gnome.Nautilus", "Home"), "Nautilus");
+            assert.strictEqual(WC.formatAppName("chrome-github.com__-Default", "Pull Requests — GitHub"), "GitHub");
+            assert.strictEqual(WC.formatAppName("prosettings", "Pro Settings"), "Pro Settings");
+            assert.strictEqual(WC.formatAppName("code-oss", "main.cpp"), "Code OSS");
+            assert.strictEqual(WC.formatAppName("", "Docs - LibreOffice"), "LibreOffice");
+            assert.strictEqual(WC.formatAppName("", "", "Desktop"), "Desktop");
+            assert.strictEqual(WC.fallbackGlyphFor("chromium", "Home"), "\u{F059F}");
+            assert.strictEqual(WC.fallbackGlyphFor("com.mitchellh.ghostty", "zsh"), "\u{F018D}");
+            assert.strictEqual(WC.tooltipSummary("Chromium", "Chromium — Arch Linux Packages"), "Chromium — Arch Linux Packages");
+            assert.strictEqual(WC.tooltipSummary("Ghostty", "~/Work/omarchy-pro"), "Ghostty — ~/Work/omarchy-pro");
+            assert.strictEqual(WC.tooltipSummary("Terminal", "Terminal"), "Terminal");
             console.log("All plugin JS model tests passed.");
           '
 

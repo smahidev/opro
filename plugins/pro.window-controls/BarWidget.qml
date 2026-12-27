@@ -1,9 +1,11 @@
 import QtQuick
+import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "WindowControlsModel.js" as Model
 
 BarWidget {
   id: root
@@ -13,31 +15,68 @@ BarWidget {
   readonly property bool isMacos: styleMode === "macos"
   readonly property bool isWindows: styleMode === "windows"
 
-  // Injected by pro.bar's WidgetSlot so a long window title truncates cleanly before reaching centerIsland.
+  // Injected by pro.bar's WidgetSlot so the merged badge never collides with centerIsland.
   property real maxSlotWidth: -1
-  // Optional mock title for offscreen bar verification.
+  // Optional overrides for offscreen visual verification.
+  property string previewAppId: ""
   property string previewTitle: ""
 
   readonly property var hyprToplevel: Hyprland.activeToplevel
   readonly property var waylandToplevel: ToplevelManager.activeToplevel
-  readonly property bool hasWindow: previewTitle !== ""
-    || !!(hyprToplevel && String(hyprToplevel.title || "") !== "")
-    || !!(waylandToplevel && String(waylandToplevel.title || waylandToplevel.appId || "") !== "")
 
-  readonly property string windowTitle: {
-    if (previewTitle !== "") return previewTitle
-    if (hyprToplevel && String(hyprToplevel.title || "") !== "") return String(hyprToplevel.title)
-    if (waylandToplevel && String(waylandToplevel.title || waylandToplevel.appId || "") !== "") {
-      return String(waylandToplevel.title || waylandToplevel.appId)
-    }
-    return strings.t("win.desktop")
+  readonly property string activeAppId: {
+    if (previewAppId !== "") return previewAppId
+    if (hyprToplevel && hyprToplevel.wayland && hyprToplevel.wayland.appId) return String(hyprToplevel.wayland.appId)
+    if (hyprToplevel && hyprToplevel.appId) return String(hyprToplevel.appId)
+    if (waylandToplevel && waylandToplevel.appId) return String(waylandToplevel.appId)
+    return ""
   }
 
+  readonly property string rawWindowTitle: {
+    if (previewTitle !== "") return previewTitle
+    if (hyprToplevel && hyprToplevel.title) return String(hyprToplevel.title)
+    if (waylandToplevel && waylandToplevel.title) return String(waylandToplevel.title)
+    return ""
+  }
+
+  readonly property bool hasWindow: previewTitle !== ""
+    || previewAppId !== ""
+    || rawWindowTitle !== ""
+    || activeAppId !== ""
+
+  function resolveDesktopEntry(appId) {
+    var rev = DesktopEntries.applications && DesktopEntries.applications.values
+      ? DesktopEntries.applications.values.length
+      : 0
+    if (rev < 0) return null
+    var raw = String(appId || "").trim()
+    if (!raw) return null
+    var candidates = [raw, raw.toLowerCase()]
+    for (var i = 0; i < candidates.length; i++) {
+      var c = candidates[i]
+      var ent = DesktopEntries.byId(c)
+      if (!ent && typeof DesktopEntries.heuristicLookup === "function") {
+        ent = DesktopEntries.heuristicLookup(c)
+      }
+      if (ent) return ent
+    }
+    return null
+  }
+
+  readonly property var desktopEntry: hasWindow ? resolveDesktopEntry(activeAppId) : null
+  readonly property string appIconSource: desktopEntry && desktopEntry.icon
+    ? (Quickshell.iconPath(desktopEntry.icon, true) || "")
+    : ""
+  readonly property string appDisplayName: hasWindow
+    ? ((desktopEntry && desktopEntry.name)
+        ? String(desktopEntry.name).trim()
+        : Model.formatAppName(activeAppId, rawWindowTitle, strings.t("win.desktop")))
+    : strings.t("win.desktop")
+  readonly property string appFallbackGlyph: Model.fallbackGlyphFor(activeAppId, rawWindowTitle)
+  readonly property string fullTooltip: hasWindow ? Model.tooltipSummary(appDisplayName, rawWindowTitle) : ""
+
   function activeAddress() {
-    var raw = hyprToplevel && hyprToplevel.address !== undefined ? String(hyprToplevel.address || "").trim() : ""
-    if (!raw) return ""
-    var hex = raw.replace(/^0x/i, "").replace(/[^0-9a-fA-F]/g, "")
-    return hex ? ("0x" + hex.toLowerCase()) : ""
+    return Model.sanitizeAddress(hyprToplevel ? hyprToplevel.address : "")
   }
 
   function closeWindow() {
@@ -76,11 +115,11 @@ BarWidget {
   }
 
   TextMetrics {
-    id: hybridTitleMetrics
+    id: hybridAppMetrics
     font.family: Style.font.family
     font.pixelSize: Style.font.bodySmall
     font.bold: true
-    text: root.windowTitle
+    text: root.appDisplayName
   }
 
   TextMetrics {
@@ -91,35 +130,36 @@ BarWidget {
   }
 
   TextMetrics {
-    id: macTitleMetrics
+    id: macAppMetrics
     font.family: Style.font.family
     font.pixelSize: Style.font.body
     font.bold: true
-    text: root.windowTitle
+    text: root.appDisplayName
   }
 
-  readonly property real hybridChromeWithTitle: Style.space(6) + Style.space(86) + Style.space(6) + 1 + Style.space(6) + Style.space(10)
-  readonly property real hybridBudgetTitleMax: root.maxSlotWidth > 0
-    ? Math.max(0, Math.floor(root.maxSlotWidth - hybridChromeWithTitle))
+  readonly property real hybridChromeWithApp: Style.space(6) + Style.space(86) + Style.space(6) + 1 + Style.space(6) + Style.space(19) + Style.space(10)
+  readonly property real hybridBudgetLabelMax: root.maxSlotWidth > 0
+    ? Math.max(0, Math.floor(root.maxSlotWidth - hybridChromeWithApp))
     : 9999
-  readonly property real hybridTitleW: root.hasWindow
-    ? Math.max(0, Math.min(Math.ceil(hybridTitleMetrics.advanceWidth) + 2, Style.space(220), hybridBudgetTitleMax))
+  readonly property real hybridAppLabelW: root.hasWindow
+    ? Math.max(0, Math.min(Math.ceil(hybridAppMetrics.advanceWidth) + 2, Style.space(150), hybridBudgetLabelMax))
     : 0
-  readonly property bool showHybridTitle: root.hasWindow && hybridTitleW >= Style.space(28)
+  readonly property bool showHybridApp: root.hasWindow && hybridAppLabelW >= Style.space(22)
 
   readonly property real desktopTextW: Math.max(
     Style.space(24),
     Math.min(
       Math.ceil(desktopMetrics.advanceWidth) + 2,
-      root.maxSlotWidth > 0 ? Math.max(Style.space(24), Math.floor(root.maxSlotWidth - Style.space(18))) : Style.space(160)
+      root.maxSlotWidth > 0 ? Math.max(Style.space(24), Math.floor(root.maxSlotWidth - Style.space(18))) : Style.space(140)
     )
   )
 
-  readonly property real macBudgetTitleMax: root.maxSlotWidth > 0
-    ? Math.max(0, Math.floor(root.maxSlotWidth - Style.space(50) - Style.space(16)))
+  readonly property real macChrome: Style.space(50) + Style.space(10) + (root.hasWindow ? Style.space(19) : 0) + Style.space(6)
+  readonly property real macBudgetLabelMax: root.maxSlotWidth > 0
+    ? Math.max(0, Math.floor(root.maxSlotWidth - macChrome))
     : 9999
-  readonly property real macTitleW: Math.max(0, Math.min(Math.ceil(macTitleMetrics.advanceWidth) + 2, Style.space(260), macBudgetTitleMax))
-  readonly property bool showMacTitle: macTitleW >= Style.space(28)
+  readonly property real macAppLabelW: Math.max(0, Math.min(Math.ceil(macAppMetrics.advanceWidth) + 2, Style.space(170), macBudgetLabelMax))
+  readonly property bool showMacApp: macAppLabelW >= Style.space(22)
 
   implicitWidth: root.vertical ? root.barSize : (root.isMacos ? macRow.implicitWidth : hybridCapsule.implicitWidth)
   implicitHeight: root.vertical ? Style.space(28) : root.barSize
@@ -215,7 +255,7 @@ BarWidget {
     }
   }
 
-  // macOS: fixed left traffic lights + bold title bounded to side budget
+  // macOS: fixed left traffic lights + compact app icon & short name (full title on hover, double-click to maximize)
   Row {
     id: macRow
     visible: !root.vertical && root.isMacos
@@ -260,37 +300,72 @@ BarWidget {
     }
 
     Item {
-      id: macTitleWrap
-      visible: root.showMacTitle
+      id: macAppWrap
+      visible: root.showMacApp
       anchors.verticalCenter: parent.verticalCenter
-      width: root.showMacTitle ? root.macTitleW : 0
+      width: root.showMacApp ? ((root.hasWindow ? Style.space(19) : 0) + root.macAppLabelW) : 0
       height: Style.space(20)
 
-      Text {
+      Row {
         anchors.fill: parent
-        verticalAlignment: Text.AlignVCenter
-        textFormat: Text.PlainText
-        text: root.windowTitle
-        color: root.hasWindow
-          ? (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
-          : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.58)
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
-        font.bold: true
-        elide: Text.ElideRight
+        spacing: Style.space(5)
+
+        Item {
+          visible: root.hasWindow
+          anchors.verticalCenter: parent.verticalCenter
+          width: Style.space(14)
+          height: Style.space(14)
+
+          Image {
+            id: macAppImg
+            anchors.fill: parent
+            source: root.appIconSource
+            sourceSize: Qt.size(28, 28)
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            asynchronous: true
+            visible: source !== "" && status === Image.Ready
+          }
+
+          Text {
+            anchors.centerIn: parent
+            visible: macAppImg.status !== Image.Ready
+            textFormat: Text.PlainText
+            text: root.appFallbackGlyph
+            color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+        }
+
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          width: root.macAppLabelW
+          textFormat: Text.PlainText
+          text: root.appDisplayName
+          color: root.hasWindow
+            ? (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
+            : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.58)
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          font.bold: true
+          elide: Text.ElideRight
+        }
       }
 
       MouseArea {
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.NoButton
-        onEntered: if (root.bar && typeof root.bar.showTooltip === "function" && root.hasWindow) root.bar.showTooltip(macTitleWrap, root.windowTitle)
-        onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(macTitleWrap)
+        acceptedButtons: Qt.LeftButton
+        cursorShape: root.hasWindow ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onEntered: if (root.bar && typeof root.bar.showTooltip === "function" && root.hasWindow) root.bar.showTooltip(macAppWrap, root.fullTooltip)
+        onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(macAppWrap)
+        onDoubleClicked: if (root.hasWindow) root.maximizeWindow()
       }
     }
   }
 
-  // Hybrid / Windows: unified frosted capsule with fixed action cluster on left + truncated title on right
+  // Hybrid / Windows: unified frosted capsule with fixed action cluster on left + app icon & short name
   Rectangle {
     id: hybridCapsule
     visible: !root.vertical && !root.isMacos
@@ -299,7 +374,7 @@ BarWidget {
       ? Style.space(32)
       : Math.max(Style.space(26), root.barSize - Style.space(8))
     implicitWidth: root.hasWindow
-      ? (Style.space(6) + hybridContent.implicitWidth + (root.showHybridTitle ? Style.space(10) : Style.space(6)))
+      ? (Style.space(6) + hybridContent.implicitWidth + (root.showHybridApp ? Style.space(10) : Style.space(6)))
       : (root.desktopTextW + Style.space(18))
     width: implicitWidth
     radius: root.isWindows ? Style.space(6) : height / 2
@@ -358,7 +433,7 @@ BarWidget {
       }
 
       Rectangle {
-        visible: root.showHybridTitle
+        visible: root.showHybridApp
         anchors.verticalCenter: parent.verticalCenter
         width: 1
         height: Style.space(14)
@@ -366,31 +441,65 @@ BarWidget {
       }
 
       Item {
-        id: hybridTitleWrap
-        visible: root.showHybridTitle
+        id: hybridAppWrap
+        visible: root.showHybridApp
         anchors.verticalCenter: parent.verticalCenter
-        width: root.showHybridTitle ? root.hybridTitleW : 0
+        width: root.showHybridApp ? (Style.space(19) + root.hybridAppLabelW) : 0
         height: Style.space(20)
 
-        Text {
-          id: titleText
+        Row {
           anchors.fill: parent
-          verticalAlignment: Text.AlignVCenter
-          textFormat: Text.PlainText
-          text: root.windowTitle
-          color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
-          font.family: Style.font.family
-          font.pixelSize: Style.font.bodySmall
-          font.bold: true
-          elide: Text.ElideRight
+          spacing: Style.space(5)
+
+          Item {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Style.space(14)
+            height: Style.space(14)
+
+            Image {
+              id: hybridAppImg
+              anchors.fill: parent
+              source: root.appIconSource
+              sourceSize: Qt.size(28, 28)
+              fillMode: Image.PreserveAspectFit
+              smooth: true
+              asynchronous: true
+              visible: source !== "" && status === Image.Ready
+            }
+
+            Text {
+              anchors.centerIn: parent
+              visible: hybridAppImg.status !== Image.Ready
+              textFormat: Text.PlainText
+              text: root.appFallbackGlyph
+              color: Commons.Color.accent
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+            }
+          }
+
+          Text {
+            id: appNameText
+            anchors.verticalCenter: parent.verticalCenter
+            width: root.hybridAppLabelW
+            textFormat: Text.PlainText
+            text: root.appDisplayName
+            color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.bodySmall
+            font.bold: true
+            elide: Text.ElideRight
+          }
         }
 
         MouseArea {
           anchors.fill: parent
           hoverEnabled: true
-          acceptedButtons: Qt.NoButton
-          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(hybridTitleWrap, root.windowTitle)
-          onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(hybridTitleWrap)
+          acceptedButtons: Qt.LeftButton
+          cursorShape: Qt.PointingHandCursor
+          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(hybridAppWrap, root.fullTooltip)
+          onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(hybridAppWrap)
+          onDoubleClicked: root.maximizeWindow()
         }
       }
     }

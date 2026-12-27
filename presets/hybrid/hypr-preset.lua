@@ -93,5 +93,18 @@ o.rebind("SUPER + ALT + L", "Cycle workspace layout", "omarchy-hyprland-workspac
 o.rebind("SUPER + SHIFT + S", "Screenshot region", "omarchy capture screenshot")
 o.bind("CTRL + SHIFT + ESCAPE", "System monitor", { tui = "btop", focus = true })
 
+-- Suppress duplicate floating window titlebars (hyprbars) while Pro Bar provides
+-- unified app identity and window controls in the top bar.
+if hl.plugin and hl.plugin.hyprbars then
+  hl.config({
+    plugin = {
+      hyprbars = {
+        enabled = false,
+      },
+    },
+  })
+  hl.window_rule({ match = { class = ".*" }, ["hyprbars:no_bar"] = true })
+end
+
 -- Optional user tweaks written by Pro Settings -> Effects & Motion
 pcall(require, "hypr.omarchy-pro-effects")
