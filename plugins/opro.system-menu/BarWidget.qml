@@ -351,7 +351,7 @@ BarWidget {
             { icon: "\ue615", label: strings.t("menu.settings"), cmd: "opro-settings" },
             { icon: "\u{F03D7}", label: strings.t("menu.store"), cmd: "opro-store" },
             { icon: "\u{F00EC}", label: strings.t("menu.calc"), cmd: "omacalc" },
-            { icon: "\u{F04C5}", label: strings.t("menu.monitor"), cmd: "xdg-terminal-exec -e btop" },
+            { icon: "\u{F04C5}", label: strings.t("menu.monitor"), cmd: "opro-monitor" },
             { icon: "\u{F003B}", label: strings.t("menu.apps"), cmd: "omarchy-shell omarchy.dock apps" }
           ]
 

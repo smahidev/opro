@@ -85,6 +85,8 @@ jobs:
             assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-store-updates").length, 1);
             assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-devices").length, 1);
             assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-devices-serial").length, 1);
+            assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-monitor").length, 1);
+            assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-monitor-services").length, 1);
             const w = M.buildResults({ query: "w test", category: "all", apps, windows: [{ address: "1", appId: "term", title: "Test Window", active: true }], commands: [], recentIds: [] });
             assert.strictEqual(w.effectiveCategory, "windows");
             assert.strictEqual(w.items.length, 1);
@@ -212,6 +214,8 @@ jobs:
             assert.strictEqual(WC.fallbackGlyphFor("opro-store", "Opro Store"), "\u{F03D7}");
             assert.strictEqual(WC.formatAppName("opro-devices", "Opro Devices"), "Opro Devices");
             assert.strictEqual(WC.fallbackGlyphFor("opro-devices", "Opro Devices"), "\u{F0322}");
+            assert.strictEqual(WC.formatAppName("opro-monitor", "Opro Monitor"), "Opro Monitor");
+            assert.strictEqual(WC.fallbackGlyphFor("opro-monitor", "Opro Monitor"), "\u{F04C5}");
             assert.strictEqual(WC.formatAppName("code-oss", "main.cpp"), "Code OSS");
             assert.strictEqual(WC.formatAppName("", "Docs - LibreOffice"), "LibreOffice");
             assert.strictEqual(WC.formatAppName("", "", "Desktop"), "Desktop");
@@ -229,7 +233,7 @@ jobs:
           rm -rf /tmp/ci-dist
 
   build-and-test-opro-apps:
-    name: Build & test Opro Settings, Opro Store & Opro Devices (Arch Linux / Qt 6)
+    name: Build & test Opro Settings, Opro Store, Opro Devices & Opro Monitor (Arch Linux / Qt 6)
     runs-on: ubuntu-latest
     container:
       image: archlinux:latest
@@ -255,5 +259,11 @@ jobs:
       - name: Build and run Opro Devices QtTest suite
         run: |
           cd apps/opro-devices
+          ./bin/build
+          ./bin/test -V
+
+      - name: Build and run Opro Monitor QtTest suite
+        run: |
+          cd apps/opro-monitor
           ./bin/build
           ./bin/test -V

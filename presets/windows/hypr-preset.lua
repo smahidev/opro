@@ -91,7 +91,7 @@ o.rebind("SUPER + L", "Lock screen", "omarchy-system-lock")
 o.rebind("SUPER + ALT + L", "Cycle workspace layout", "omarchy-hyprland-workspace-layout-toggle")
 o.rebind("SUPER + UP", "Maximize window", hl.dsp.window.fullscreen({ mode = "maximized" }))
 o.rebind("SUPER + SHIFT + S", "Snipping screenshot", "omarchy capture screenshot")
-o.bind("CTRL + SHIFT + ESCAPE", "Task Manager", { tui = "btop", focus = true })
+o.bind("CTRL + SHIFT + ESCAPE", "Task Manager", { launch = "opro-monitor", focus = "^opro-monitor$" })
 
 -- Optional user tweaks written by Opro Settings -> Effects & Motion
 pcall(require, "hypr.opro-effects")

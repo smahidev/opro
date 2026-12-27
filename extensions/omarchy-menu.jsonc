@@ -24,6 +24,14 @@
     "important": true,
     "action": "opro-devices"
   },
+  "setup.opro-monitor": {
+    "icon": "󰓅",
+    "label": "Opro Monitor",
+    "description": "Task manager, live CPU/RAM/GPU/network graphs, systemd services, and listening ports",
+    "aliases": ["opro-monitor", "monitor", "tasks", "processes", "cpu", "memory", "services", "systemd", "ports", "startup", "btop"],
+    "important": true,
+    "action": "opro-monitor"
+  },
   "setup.desktop-preset": {
     "icon": "󰕮",
     "label": "Desktop Layout",

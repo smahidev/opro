@@ -50,7 +50,13 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
   6. **Audio & Input** (PipeWire Sinks/Sources default switcher, Video4Linux cameras, HID devices)
   7. **Network & BT** (Interfaces, MAC/speed, `rfkill` switches, Bluetooth connect/disconnect)
   8. **Firmware & Sensors** (`hwmon` temperatures/fans, `fwupd` firmware devices, CUPS printers)
-- **Unified `opro` CLI** for status, preset switching, settings/store/devices launching, health checks, and one-command uninstall from anywhere
+- **Standalone Qt Quick / C++ System Monitor, Services & Ports** (`opro-monitor`, `Ctrl + Shift + Esc`) — Unified task manager and system inspector across 5 views:
+  1. **Performance** (Live scrolling 60-sample charts for CPU, Memory & Swap, Disk R/W, Network RX/TX, per-core CPU bars, Intel/AMD GPU clocks & `hwmon` thermal badges, plus atomic snapshot export)
+  2. **Processes** (Filterable & sortable `/proc` task manager, `My Tasks` toggle, Process Inspector with `nice -20..19` scheduling & confirmation-guarded `SIGTERM`/`SIGKILL` with Polkit elevation when needed)
+  3. **Services** (`systemctl` user & system units with Start/Stop/Restart controls and live `journalctl` log viewer)
+  4. **Ports & Net** (`ss -tulnp` TCP/UDP listening sockets with quick jump to owning process)
+  5. **Startup** (`systemctl list-unit-files` boot & login auto-start Enable/Disable manager)
+- **Unified `opro` CLI** for status, preset switching, settings/store/devices/monitor launching, health checks, and one-command uninstall from anywhere
 
 ## Quick Install
 
@@ -70,7 +76,7 @@ Or one-line non-interactive install:
 Options:
 - `--preset <hybrid|macos|windows>` (default: `hybrid`)
 - `--theme <opro-glass-dark|opro-glass-light|opro-minimal-dark|opro-minimal-light>` (default: `opro-glass-dark`)
-- `--no-build` — skip building/installing the standalone `opro-settings`, `opro-store`, and `opro-devices` apps
+- `--no-build` — skip building/installing the standalone `opro-settings`, `opro-store`, `opro-devices`, and `opro-monitor` apps
 - `--welcome` — launch the 3-step First-Run Welcome Wizard after installing
 - `--yes` — skip confirmation prompt
 
@@ -84,6 +90,7 @@ opro auto-theme enable --day opro-glass-light --night opro-glass-dark --day-hour
 opro settings                     # Launch Opro Settings
 opro store [--updates]            # Launch Opro Store (Arch, AUR, Flatpak, Snap)
 opro devices [--serial]           # Launch Opro Devices (Hardware & COM/Serial Monitor)
+opro monitor [--services|--ports] # Launch Opro Monitor (Tasks, Telemetry, Services & Ports)
 opro welcome                      # Open the 3-step First-Run Welcome Wizard
 opro update                       # Pull & update while keeping custom effects/themes
 opro doctor                       # Validate plugins, JSON, binaries & Hyprland config
@@ -127,26 +134,29 @@ opro uninstall --restore-backup   # Cleanly uninstall & restore previous configs
 | `Super + M` | Minimize Active Window to Dock |
 | `Super + Q` / `Super + W` | Close Active Window |
 | `Super + T` | Toggle Floating / Tiling on Active Window |
-| `Ctrl + Shift + Esc` | Open System Monitor (`btop`) |
+| `Ctrl + Shift + Esc` | Open Opro Monitor (Tasks, Telemetry, Services & Ports) |
 
-## Build & Test Standalone Apps (`opro-settings`, `opro-store`, `opro-devices`)
+## Build & Test Standalone Apps (`opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`)
 
 ```bash
 cd apps/opro-settings && ./bin/build && ./bin/test -V
 cd ../opro-store && ./bin/build && ./bin/test -V
 cd ../opro-devices && ./bin/build && ./bin/test -V
+cd ../opro-monitor && ./bin/build && ./bin/test -V
 ```
 
 **Opro Store Keyboard Shortcuts:** `1`–`5` switch tabs (`Discover`, `Search`, `Installed`, `Updates`, `Sources`), `/` or `Ctrl+F` focuses search, `R` refreshes, `U` opens Updates, `L` toggles live build/task output log, `?` shows shortcuts, `Q` / `Ctrl+Q` quits.
 
 **Opro Devices Keyboard Shortcuts:** `1`–`8` switch hardware views, `M` opens/closes the built-in COM/Serial Monitor, `/` or `Ctrl+F` focuses the filter bar, `R` refreshes all devices, `?` shows shortcuts, `Q` / `Ctrl+Q` quits.
 
+**Opro Monitor Keyboard Shortcuts:** `1`–`5` switch views (`Performance`, `Processes`, `Services`, `Ports & Net`, `Startup`), `/` or `Ctrl+F` focuses the active filter bar, `Space` pauses/resumes live sampling, `R` refreshes telemetry and the active view, `Ctrl+E` exports a diagnostic snapshot, `?` shows shortcuts, `Q` / `Ctrl+Q` quits.
+
 ## Release Packaging & Arch PKGBUILD
 
 Create a reproducible tarball + `SHA256SUMS`:
 
 ```bash
-bash scripts/package-release.sh v1.8.0 dist
+bash scripts/package-release.sh v1.9.0 dist
 ```
 
 Or build an Arch package using [packaging/PKGBUILD](packaging/PKGBUILD).

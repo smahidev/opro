@@ -80,5 +80,9 @@
   "pl.cmdRestartTitle": "إعادة تشغيل",
   "pl.cmdRestartSub": "إعادة تشغيل النظام",
   "pl.cmdShutdownTitle": "إيقاف التشغيل",
-  "pl.cmdShutdownSub": "إيقاف تشغيل النظام"
+  "pl.cmdShutdownSub": "إيقاف تشغيل النظام",
+  "pl.cmdMonitorTitle": "مراقب Opro",
+  "pl.cmdMonitorSub": "مدير المهام والقياس المباشر للمعالج والذاكرة وخدمات systemd والمنافذ",
+  "pl.cmdServicesTitle": "خدمات systemd والمنافذ",
+  "pl.cmdServicesSub": "إدارة وحدات systemd وعرض سجلات journalctl وفحص المقابس المستمعة"
 }

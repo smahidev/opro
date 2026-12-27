@@ -80,5 +80,9 @@
   "pl.cmdRestartTitle": "Restart",
   "pl.cmdRestartSub": "Reboot the system",
   "pl.cmdShutdownTitle": "Shut Down",
-  "pl.cmdShutdownSub": "Power off the system"
+  "pl.cmdShutdownSub": "Power off the system",
+  "pl.cmdMonitorTitle": "Opro Monitor",
+  "pl.cmdMonitorSub": "Task manager, live CPU/RAM/GPU telemetry, systemd services, and listening ports",
+  "pl.cmdServicesTitle": "Systemd Services & Ports",
+  "pl.cmdServicesSub": "Manage systemd units, view journalctl logs, and inspect listening sockets"
 }

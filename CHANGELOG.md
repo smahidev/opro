@@ -2,6 +2,15 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [1.9.0] - 2026-12-27
+
+### Added
+- **Opro Monitor (`apps/opro-monitor`, `opro monitor`, `Ctrl + Shift + Esc`)**: Native Qt Quick / C++ Task Manager, Telemetry Dashboard, `systemd` Unit Manager, & Socket Inspector linked against `apps/common/` (`opro_common`):
+  - **Performance Telemetry**: Live scrolling 60-sample charts (`PerfGraph`) with configurable polling (`1s` / `1.5s` / `3s`, auto-pausing cleanly when window is inactive), per-core CPU bars, Memory & Swap utilization, physical Disk R/W throughput, Network RX/TX rates, GPU sysfs clock/busy telemetry (Intel/AMD), `hwmon` thermal sensor badges, and atomic `QSaveFile` diagnostic snapshot export.
+  - **Task Manager & Processes**: Full `/proc` scan handling process names with spaces and nested parentheses, filter by name/command/user/PID, `My Tasks` filter, sortable columns (`CPU %`, `Memory`, `PID`, `Name`), Process Inspector with `nice` `-20..19` reprioritization, and confirmation-guarded `SIGTERM` / `SIGKILL` (elevating via `pkexec` when needed while blocking protected PIDs `<= 1`).
+  - **Systemd Services, Journal Logs, Listening Ports & Startup**: Combined user + system `systemctl` service control (`Start` / `Stop` / `Restart`), live `journalctl -u <unit>` viewer, `ss -tulnp` listening port inspector with quick jump to owning process, systemd unit-file boot auto-start toggling (`Enable` / `Disable`), full `en/da/fr/es/ar` localization + RTL support, and keyboard shortcuts (`1–5`, `/` / `Ctrl+F`, `Space`, `R`, `Ctrl+E`, `?`, `Q`).
+- **Ecosystem Wiring**: Rebound `Ctrl + Shift + Esc` across `hybrid`, `macos`, and `windows` presets to launch `opro-monitor`, wired System Menu Monitor tile, `opro.launcher`, `opro.window-controls`, `opro.dock`, `omarchy-menu.jsonc`, `opro monitor`, `opro status` / `opro doctor` (25 checks), `install.sh`, `uninstall.sh`, Arch `PKGBUILD`, CI, and release scripts.
+
 ## [1.8.0] - 2026-12-27
 
 ### Added

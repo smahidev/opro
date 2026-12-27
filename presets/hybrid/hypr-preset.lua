@@ -91,7 +91,7 @@ o.rebind("SUPER + E", "Files", { omarchy = "files" })
 o.rebind("SUPER + L", "Lock screen", "omarchy-system-lock")
 o.rebind("SUPER + ALT + L", "Cycle workspace layout", "omarchy-hyprland-workspace-layout-toggle")
 o.rebind("SUPER + SHIFT + S", "Screenshot region", "omarchy capture screenshot")
-o.bind("CTRL + SHIFT + ESCAPE", "System monitor", { tui = "btop", focus = true })
+o.bind("CTRL + SHIFT + ESCAPE", "Opro Monitor", { launch = "opro-monitor", focus = "^opro-monitor$" })
 
 -- Suppress duplicate floating window titlebars (hyprbars) while Opro Bar provides
 -- unified app identity and window controls in the top bar.

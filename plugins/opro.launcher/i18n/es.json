@@ -80,5 +80,9 @@
   "pl.cmdRestartTitle": "Reiniciar",
   "pl.cmdRestartSub": "Reiniciar el sistema",
   "pl.cmdShutdownTitle": "Apagar",
-  "pl.cmdShutdownSub": "Apagar el sistema"
+  "pl.cmdShutdownSub": "Apagar el sistema",
+  "pl.cmdMonitorTitle": "Monitor Opro",
+  "pl.cmdMonitorSub": "Administrador de tareas, telemetría CPU/RAM/GPU en vivo, servicios systemd y puertos",
+  "pl.cmdServicesTitle": "Servicios systemd y Puertos",
+  "pl.cmdServicesSub": "Gestionar unidades systemd, ver registros de journalctl e inspeccionar sockets"
 }

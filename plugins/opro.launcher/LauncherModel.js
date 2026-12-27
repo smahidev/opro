@@ -411,6 +411,26 @@ function builtinCommands(tFn) {
       command: "opro-devices --serial"
     },
     {
+      id: "cmd:opro-monitor",
+      title: tr("pl.cmdMonitorTitle", "Opro Monitor"),
+      subtitle: tr("pl.cmdMonitorSub", "Task manager, live CPU/RAM/GPU telemetry, systemd services, and listening ports"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F04C5}",
+      keywords: "monitor system task manager process cpu ram gpu network btop",
+      command: "opro-monitor"
+    },
+    {
+      id: "cmd:opro-monitor-services",
+      title: tr("pl.cmdServicesTitle", "Systemd Services & Ports"),
+      subtitle: tr("pl.cmdServicesSub", "Manage systemd units, view journalctl logs, and inspect listening sockets"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F0493}",
+      keywords: "opro monitor systemd service journalctl port socket ss tcp udp startup",
+      command: "opro-monitor --services"
+    },
+    {
       id: "cmd:omarchy-menu",
       title: tr("pl.cmdMenuTitle", "Omarchy Menu"),
       subtitle: tr("pl.cmdMenuSub", "Open the full system command menu"),
@@ -764,12 +784,14 @@ function buildResults(opts) {
     var matchedOproSettingsApp = false
     var matchedOproStoreApp = false
     var matchedOproDevicesApp = false
+    var matchedOproMonitorApp = false
     for (var chk = 0; chk < items.length; chk++) {
       if (items[chk].kind === "app" && items[chk].payload) {
         var chkAppId = String(items[chk].payload.id || "").toLowerCase()
         if (chkAppId === "opro-settings") matchedOproSettingsApp = true
         if (chkAppId === "opro-store") matchedOproStoreApp = true
         if (chkAppId === "opro-devices") matchedOproDevicesApp = true
+        if (chkAppId === "opro-monitor") matchedOproMonitorApp = true
       }
     }
     if (cat === "all" || cat === "commands") {
@@ -779,6 +801,7 @@ function buildResults(opts) {
         if (cat === "all" && matchedOproSettingsApp && cmd.id === "cmd:opro-settings") continue
         if (cat === "all" && matchedOproStoreApp && cmd.id === "cmd:opro-store") continue
         if (cat === "all" && matchedOproDevicesApp && cmd.id === "cmd:opro-devices") continue
+        if (cat === "all" && matchedOproMonitorApp && cmd.id === "cmd:opro-monitor") continue
         var cScore = term
           ? scoreMatch(term, cmd.title, cmd.subtitle, cmd.keywords, 0)
           : (cat === "commands" ? 40 - ci * 0.01 : 20 - ci * 0.01)

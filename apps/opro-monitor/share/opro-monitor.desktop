@@ -1,0 +1,19 @@
+[Desktop Entry]
+Name=Opro Monitor
+Name[da]=Opro Overvågning
+Name[fr]=Moniteur Opro
+Name[es]=Monitor Opro
+Name[ar]=مراقب Opro
+Comment=Task manager, live performance telemetry, systemd services, and network ports
+Comment[da]=Opgavestyring, live ydeevne-telemetri, systemd-tjenester og netværksporte
+Comment[fr]=Gestionnaire de tâches, télémétrie en direct, services systemd et ports réseau
+Comment[es]=Administrador de tareas, telemetría en vivo, servicios systemd y puertos de red
+Comment[ar]=مدير المهام والقياس المباشر للأداء وخدمات systemd ومنافذ الشبكة
+Exec=opro-monitor
+Icon=opro-monitor
+Terminal=false
+Type=Application
+Categories=System;Monitor;Utility;
+Keywords=monitor;system;task;process;cpu;memory;gpu;systemd;journal;ports;net;startup;btop;
+StartupNotify=true
+StartupWMClass=opro-monitor
