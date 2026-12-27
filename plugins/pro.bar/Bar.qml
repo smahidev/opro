@@ -445,7 +445,7 @@ Item {
                 id: centerIsland
                 z: 2
                 anchors.centerIn: parent
-                width: centerGroup.implicitWidth + (root.isHybrid ? Style.space(22) : 0)
+                width: centerGroup.implicitWidth + (root.isHybrid ? Style.space(6) : 0)
                 height: root.isHybrid ? Math.max(Style.space(26), root.barSize - Style.space(8)) : root.barSize
                 radius: height / 2
                 color: root.isHybrid

@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
 import qs.Commons
@@ -55,23 +56,30 @@ BarWidget {
   readonly property var activePlayer: {
     var players = Mpris.players ? Mpris.players.values : []
     if (!players || players.length === 0) return null
+    var firstWithMedia = null
     for (var i = 0; i < players.length; i++) {
       var p = players[i]
-      if (p && p.isPlaying) return p
+      if (!p) continue
+      if (p.isPlaying) return p
+      if (!firstWithMedia && (p.trackTitle || p.trackArtist)) firstWithMedia = p
     }
-    return null
+    return firstWithMedia
   }
 
   readonly property bool mediaPlaying: previewMedia ? !!previewMedia.isPlaying : !!(activePlayer && activePlayer.isPlaying)
   readonly property string mediaTitle: previewMedia ? String(previewMedia.title || "") : (activePlayer ? String(activePlayer.trackTitle || "") : "")
+  readonly property string mediaArtist: previewMedia ? String(previewMedia.artist || "") : (activePlayer ? String(activePlayer.trackArtist || "") : "")
   readonly property string mediaArtUrl: previewMedia ? String(previewMedia.artUrl || "") : (activePlayer ? String(activePlayer.trackArtUrl || "") : "")
+  readonly property bool hasMedia: previewMedia
+    ? (String(previewMedia.title || "") !== "" || !!previewMedia.isPlaying)
+    : !!(activePlayer && (activePlayer.trackTitle || activePlayer.trackArtist || activePlayer.isPlaying))
   readonly property string effectiveReminder: previewActivity === "reminder"
     ? (previewReminderLabel || "15m")
     : activeReminderShort
 
   readonly property bool showRecording: isHybrid && islandRecording && (recordingActive || previewActivity === "recording")
   readonly property bool showReminder: isHybrid && islandReminders && !showRecording && effectiveReminder !== ""
-  readonly property bool showMedia: isHybrid && islandMedia && !showRecording && !showReminder && mediaPlaying && mediaTitle !== ""
+  readonly property bool showMedia: isHybrid && islandMedia && !showRecording && !showReminder && hasMedia && mediaTitle !== ""
   readonly property bool islandExpanded: showRecording || showReminder || showMedia
 
   readonly property var activeLocale: Qt.locale(Commons.I18n.formatLocale)
@@ -113,6 +121,25 @@ BarWidget {
     var title = strings.t("clock.reminderTitle")
     root.bar.run("omarchy reminder " + String(minutes) + " " + Util.shellQuote(title))
     root.popupOpen = false
+  }
+
+  function toggleMedia() {
+    if (!activePlayer) return
+    if (typeof activePlayer.togglePlaying === "function") activePlayer.togglePlaying()
+    else if (activePlayer.isPlaying && typeof activePlayer.pause === "function") activePlayer.pause()
+    else if (!activePlayer.isPlaying && typeof activePlayer.play === "function") activePlayer.play()
+  }
+
+  function prevMedia() {
+    if (activePlayer && activePlayer.canGoPrevious && typeof activePlayer.previous === "function") {
+      activePlayer.previous()
+    }
+  }
+
+  function nextMedia() {
+    if (activePlayer && activePlayer.canGoNext && typeof activePlayer.next === "function") {
+      activePlayer.next()
+    }
   }
 
   onPopupOpenChanged: {
@@ -190,6 +217,14 @@ BarWidget {
     directory: Qt.resolvedUrl("i18n")
   }
 
+  TextMetrics {
+    id: mediaTitleMetrics
+    font.family: Style.font.family
+    font.pixelSize: Style.font.caption
+    font.bold: true
+    text: root.mediaTitle
+  }
+
   // Preset-aware clock / Morphing Dynamic Island trigger
   Item {
     id: triggerBtn
@@ -198,7 +233,7 @@ BarWidget {
       ? Math.max(Style.space(76), winCol.implicitWidth + Style.space(14))
       : (root.isMacos
           ? (macLbl.implicitWidth + Style.space(14))
-          : (hybridRow.implicitWidth + (root.islandExpanded ? Style.space(20) : Style.space(16))))
+          : (hybridRow.implicitWidth + Style.space(18)))
     implicitHeight: root.isWindows
       ? Math.max(Style.space(34), root.barSize - Style.space(8))
       : root.barSize
@@ -208,18 +243,23 @@ BarWidget {
     }
 
     Rectangle {
-      anchors.fill: parent
-      anchors.topMargin: root.isWindows ? 0 : Style.space(3)
-      anchors.bottomMargin: root.isWindows ? 0 : Style.space(3)
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      height: root.isWindows
+        ? parent.height
+        : (root.isHybrid
+            ? Math.max(Style.space(26), root.barSize - Style.space(8))
+            : Math.max(Style.space(20), parent.height - Style.space(6)))
       radius: root.isWindows ? Style.space(6) : height / 2
       color: root.showRecording
         ? Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.22)
         : (root.popupOpen
-            ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.22)
+            ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.20)
             : (trigMouse.containsMouse
-                ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
-                : (root.islandExpanded ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.12) : "transparent")))
-      border.width: root.islandExpanded ? 1 : 0
+                ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.12)
+                : (root.isHybrid ? "transparent" : (root.islandExpanded ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.12) : "transparent"))))
+      border.width: root.isHybrid ? 0 : (root.islandExpanded ? 1 : 0)
       border.color: root.showRecording
         ? Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.55)
         : Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.35)
@@ -338,7 +378,7 @@ BarWidget {
         }
       }
 
-      // 3. Live Media equalizer + track chip
+      // 3. Live Media equalizer / play glyph + track chip
       Item {
         id: mediaChip
         visible: root.showMedia
@@ -350,6 +390,7 @@ BarWidget {
           id: mediaInner
           anchors.centerIn: parent
           spacing: Style.space(6)
+          opacity: root.mediaPlaying ? 1.0 : 0.72
 
           Rectangle {
             width: Style.space(18)
@@ -381,6 +422,7 @@ BarWidget {
           }
 
           Row {
+            visible: root.mediaPlaying
             anchors.verticalCenter: parent.verticalCenter
             height: Style.space(14)
             spacing: 2
@@ -390,8 +432,18 @@ BarWidget {
           }
 
           Text {
+            visible: !root.mediaPlaying
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(Style.space(116), implicitWidth)
+            textFormat: Text.PlainText
+            text: "\u{F040A}"
+            color: Commons.Color.accent
+            font.family: Style.font.family
+            font.pixelSize: Style.font.bodySmall
+          }
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(Style.space(132), Math.ceil(mediaTitleMetrics.advanceWidth) + 2)
             textFormat: Text.PlainText
             text: root.mediaTitle
             color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
@@ -404,14 +456,25 @@ BarWidget {
 
         MouseArea {
           anchors.fill: parent
+          acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(mediaChip, strings.t("clock.mediaTip"))
-          onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(mediaChip)
-          onClicked: {
-            if (root.activePlayer && typeof root.activePlayer.togglePlaying === "function") {
-              root.activePlayer.togglePlaying()
+          onEntered: {
+            if (root.bar && typeof root.bar.showTooltip === "function") {
+              var summary = root.mediaArtist ? (root.mediaTitle + " — " + root.mediaArtist) : root.mediaTitle
+              root.bar.showTooltip(mediaChip, summary + " · " + strings.t("clock.mediaTip"))
             }
+          }
+          onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(mediaChip)
+          onClicked: function(mouse) {
+            if (mouse.button === Qt.MiddleButton) root.nextMedia()
+            else if (mouse.button === Qt.RightButton) root.popupOpen = !root.popupOpen
+            else root.toggleMedia()
+          }
+          onWheel: function(wheel) {
+            if (wheel.angleDelta.y > 0) root.prevMedia()
+            else if (wheel.angleDelta.y < 0) root.nextMedia()
+            wheel.accepted = true
           }
         }
       }
@@ -550,6 +613,134 @@ BarWidget {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             onClicked: root.jumpToToday()
+          }
+        }
+      }
+
+      // Frosted Now Playing Card (shown when MPRIS media is active)
+      Rectangle {
+        visible: root.hasMedia
+        width: parent.width
+        implicitHeight: Style.space(58)
+        radius: Math.max(Style.space(10), Math.min(Style.cornerRadius, Style.space(14)))
+        color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.06)
+        border.width: 1
+        border.color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
+
+        Row {
+          anchors.fill: parent
+          anchors.margins: Style.space(8)
+          spacing: Style.space(10)
+
+          Rectangle {
+            width: Style.space(42)
+            height: Style.space(42)
+            radius: Style.space(6)
+            anchors.verticalCenter: parent.verticalCenter
+            color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18)
+            clip: true
+
+            Text {
+              anchors.centerIn: parent
+              visible: cardArtImg.status !== Image.Ready
+              textFormat: Text.PlainText
+              text: "\u{F075A}"
+              color: Commons.Color.accent
+              font.family: Style.font.family
+              font.pixelSize: Style.font.subtitle
+            }
+
+            Image {
+              id: cardArtImg
+              anchors.fill: parent
+              source: popup.visible ? root.mediaArtUrl : ""
+              fillMode: Image.PreserveAspectCrop
+              asynchronous: true
+              smooth: true
+              visible: source !== "" && status === Image.Ready
+            }
+          }
+
+          Column {
+            width: parent.width - Style.space(42) - transportRow.width - Style.space(20)
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2
+
+            Text {
+              width: parent.width
+              textFormat: Text.PlainText
+              text: root.mediaTitle
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.bodySmall
+              font.bold: true
+              elide: Text.ElideRight
+            }
+
+            Text {
+              visible: root.mediaArtist !== ""
+              width: parent.width
+              textFormat: Text.PlainText
+              text: root.mediaArtist
+              color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.68)
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+              elide: Text.ElideRight
+            }
+          }
+
+          Row {
+            id: transportRow
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Style.space(4)
+            LayoutMirroring.enabled: false
+            LayoutMirroring.childrenInherit: true
+
+            Repeater {
+              model: [
+                { id: "prev", glyph: "\u{F04AE}", highlight: false },
+                { id: "toggle", glyph: root.mediaPlaying ? "\u{F03E4}" : "\u{F040A}", highlight: true },
+                { id: "next", glyph: "\u{F04AD}", highlight: false }
+              ]
+
+              delegate: Rectangle {
+                id: tBtn
+                required property var modelData
+                width: Style.space(26)
+                height: Style.space(26)
+                radius: width / 2
+                color: tBtn.modelData.highlight
+                  ? (tMouse.containsMouse ? Commons.Color.accent : Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.24))
+                  : (tMouse.containsMouse ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14) : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.06))
+                scale: tMouse.pressed ? 0.90 : 1.0
+                Behavior on scale {
+                  NumberAnimation { duration: Style.duration(100); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+                }
+
+                Text {
+                  anchors.centerIn: parent
+                  textFormat: Text.PlainText
+                  text: tBtn.modelData.glyph
+                  color: tBtn.modelData.highlight && tMouse.containsMouse
+                    ? "#ffffff"
+                    : Commons.Color.popups.text
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.bodySmall
+                }
+
+                MouseArea {
+                  id: tMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: {
+                    if (tBtn.modelData.id === "prev") root.prevMedia()
+                    else if (tBtn.modelData.id === "next") root.nextMedia()
+                    else root.toggleMedia()
+                  }
+                }
+              }
+            }
           }
         }
       }
