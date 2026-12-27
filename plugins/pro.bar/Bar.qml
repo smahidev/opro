@@ -224,20 +224,23 @@ Item {
       return root.resolvedComponent(entry)
     }
     readonly property var activeItem: loader.item
+    readonly property bool itemShown: !!activeItem && activeItem.visible
 
     // Never bind slot.visible to activeItem.visible — in Qt Quick a child's
     // .visible inherits its parent's, creating a permanently-hidden cycle.
-    implicitWidth: activeItem ? (root.vertical ? root.barSize : activeItem.implicitWidth) : 0
-    implicitHeight: activeItem ? (root.vertical ? activeItem.implicitHeight : root.barSize) : 0
+    // Collapse hidden slots via dimensions + clipping instead.
+    implicitWidth: itemShown ? (root.vertical ? root.barSize : activeItem.implicitWidth) : 0
+    implicitHeight: itemShown ? (root.vertical ? activeItem.implicitHeight : root.barSize) : 0
     width: implicitWidth
     height: implicitHeight
+    clip: !itemShown
 
     Loader {
       id: loader
       active: slot.widgetComponent !== null
       sourceComponent: slot.widgetComponent
-      width: slot.width
-      height: slot.height
+      width: slot.activeItem ? (root.vertical ? root.barSize : slot.activeItem.implicitWidth) : 0
+      height: slot.activeItem ? (root.vertical ? slot.activeItem.implicitHeight : root.barSize) : 0
       anchors.centerIn: parent
       onLoaded: {
         slot.inject()
@@ -289,25 +292,45 @@ Item {
       id: horizontalSection
       Row {
         id: hRow
-        spacing: sectionLoader.spacingPx
+        spacing: 0
         Repeater {
           id: hRep
           model: sectionLoader.entries
-          delegate: WidgetSlot {
+          delegate: Item {
+            id: slotWrap
             required property var modelData
             required property int index
-            entry: modelData
-            fixedEdge: BarModel.slotEdge(sectionLoader.entries.length, index, sectionLoader.sectionEdge, "end", "start")
-            inTraySection: false
-            maxSlotWidth: {
+            readonly property bool shown: innerSlot.itemShown
+            readonly property real gapBefore: {
               var _count = hRep.count
-              if (sectionLoader.maxSectionWidth <= 0) return -1
-              var used = 0
+              if (!shown) return 0
               for (var i = 0; i < index; i++) {
                 var prev = hRep.itemAt(i)
-                if (prev && prev.visible) used += prev.implicitWidth + hRow.spacing
+                if (prev && prev.shown) return sectionLoader.spacingPx
               }
-              return Math.max(0, Math.floor(sectionLoader.maxSectionWidth - used))
+              return 0
+            }
+            implicitWidth: shown ? (gapBefore + innerSlot.implicitWidth) : 0
+            implicitHeight: innerSlot.implicitHeight
+            width: implicitWidth
+            height: implicitHeight
+
+            WidgetSlot {
+              id: innerSlot
+              x: slotWrap.gapBefore
+              entry: slotWrap.modelData
+              fixedEdge: BarModel.slotEdge(sectionLoader.entries.length, slotWrap.index, sectionLoader.sectionEdge, "end", "start")
+              inTraySection: false
+              maxSlotWidth: {
+                var _count = hRep.count
+                if (sectionLoader.maxSectionWidth <= 0) return -1
+                var used = slotWrap.gapBefore
+                for (var i = 0; i < slotWrap.index; i++) {
+                  var prev = hRep.itemAt(i)
+                  if (prev && prev.shown) used += prev.implicitWidth
+                }
+                return Math.max(0, Math.floor(sectionLoader.maxSectionWidth - used))
+              }
             }
           }
         }
@@ -317,15 +340,37 @@ Item {
     Component {
       id: verticalSection
       Column {
-        spacing: sectionLoader.spacingPx
+        id: vCol
+        spacing: 0
         Repeater {
+          id: vRep
           model: sectionLoader.entries
-          delegate: WidgetSlot {
+          delegate: Item {
+            id: vSlotWrap
             required property var modelData
             required property int index
-            entry: modelData
-            fixedEdge: BarModel.slotEdge(sectionLoader.entries.length, index, sectionLoader.sectionEdge, "end", "start")
-            inTraySection: false
+            readonly property bool shown: vInnerSlot.itemShown
+            readonly property real gapBefore: {
+              var _count = vRep.count
+              if (!shown) return 0
+              for (var i = 0; i < index; i++) {
+                var prev = vRep.itemAt(i)
+                if (prev && prev.shown) return sectionLoader.spacingPx
+              }
+              return 0
+            }
+            implicitWidth: vInnerSlot.implicitWidth
+            implicitHeight: shown ? (gapBefore + vInnerSlot.implicitHeight) : 0
+            width: implicitWidth
+            height: implicitHeight
+
+            WidgetSlot {
+              id: vInnerSlot
+              y: vSlotWrap.gapBefore
+              entry: vSlotWrap.modelData
+              fixedEdge: BarModel.slotEdge(sectionLoader.entries.length, vSlotWrap.index, sectionLoader.sectionEdge, "end", "start")
+              inTraySection: false
+            }
           }
         }
       }
@@ -445,7 +490,7 @@ Item {
                 id: centerIsland
                 z: 2
                 anchors.centerIn: parent
-                width: centerGroup.implicitWidth + (root.isHybrid ? Style.space(6) : 0)
+                width: centerGroup.implicitWidth + (root.isHybrid ? Style.space(4) : 0)
                 height: root.isHybrid ? Math.max(Style.space(26), root.barSize - Style.space(8)) : root.barSize
                 radius: height / 2
                 color: root.isHybrid
@@ -457,23 +502,36 @@ Item {
                 Row {
                   id: centerGroup
                   anchors.centerIn: parent
-                  spacing: Style.space(6)
+                  spacing: 0
 
                   SectionRow {
+                    id: centerBeginSec
                     anchors.verticalCenter: parent.verticalCenter
                     entries: BarModel.sectionEntries(root.layoutConfig, "centerBegin")
                     sectionEdge: "end"
                     spacingPx: Style.space(4)
                   }
 
+                  Item {
+                    width: (centerBeginSec.width > 0 && centerSec.width > 0) ? Style.space(6) : 0
+                    height: 1
+                  }
+
                   SectionRow {
+                    id: centerSec
                     anchors.verticalCenter: parent.verticalCenter
                     entries: BarModel.sectionEntries(root.layoutConfig, "center")
                     sectionEdge: "center"
                     spacingPx: Style.space(4)
                   }
 
+                  Item {
+                    width: ((centerBeginSec.width > 0 || centerSec.width > 0) && centerEndSec.width > 0) ? Style.space(6) : 0
+                    height: 1
+                  }
+
                   SectionRow {
+                    id: centerEndSec
                     anchors.verticalCenter: parent.verticalCenter
                     entries: BarModel.sectionEntries(root.layoutConfig, "centerEnd")
                     sectionEdge: "start"
@@ -511,23 +569,36 @@ Item {
 
               Column {
                 anchors.centerIn: parent
-                spacing: Style.space(6)
+                spacing: 0
 
                 SectionRow {
+                  id: centerBeginV
                   anchors.horizontalCenter: parent.horizontalCenter
                   entries: BarModel.sectionEntries(root.layoutConfig, "centerBegin")
                   sectionEdge: "end"
                   spacingPx: Style.space(4)
                 }
 
+                Item {
+                  width: 1
+                  height: (centerBeginV.height > 0 && centerV.height > 0) ? Style.space(6) : 0
+                }
+
                 SectionRow {
+                  id: centerV
                   anchors.horizontalCenter: parent.horizontalCenter
                   entries: BarModel.sectionEntries(root.layoutConfig, "center")
                   sectionEdge: "center"
                   spacingPx: Style.space(4)
                 }
 
+                Item {
+                  width: 1
+                  height: ((centerBeginV.height > 0 || centerV.height > 0) && centerEndV.height > 0) ? Style.space(6) : 0
+                }
+
                 SectionRow {
+                  id: centerEndV
                   anchors.horizontalCenter: parent.horizontalCenter
                   entries: BarModel.sectionEntries(root.layoutConfig, "centerEnd")
                   sectionEdge: "start"
