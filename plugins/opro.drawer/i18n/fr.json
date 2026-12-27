@@ -29,5 +29,13 @@
   "dr.suiteBackupNone": "Sans copie",
   "dr.suiteBackupAge": "Copie %1",
   "dr.suiteDevices": "Appareils",
-  "dr.suiteSerial": "%1 série"
+  "dr.suiteSerial": "%1 série",
+  "dr.suiteDisk": "Disque %1%",
+  "dr.suiteVpn": "VPN : %1",
+  "dr.suiteUfwOn": "UFW Actif",
+  "dr.suiteUfwOff": "UFW Inactif",
+  "dr.suiteNetwork": "Réseau",
+  "dr.suiteAudio": "Son %1%",
+  "dr.suiteAudioLabel": "Audio",
+  "dr.suiteMuted": "Muet"
 }

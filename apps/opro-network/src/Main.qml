@@ -324,43 +324,14 @@ ApplicationWindow {
                 spacing: 0
 
                 // Transient Banner
-                Rectangle {
-                    visible: backend.statusBanner.length > 0
-                    Layout.fillWidth: true
-                    implicitHeight: bannerRow.implicitHeight + 16
-                    color: backend.statusBannerError
-                        ? Qt.alpha(win.dangerColor, 0.16)
-                        : Qt.alpha(win.okColor, 0.16)
-
-                    RowLayout {
-                        id: bannerRow
-                        anchors.fill: parent
-                        anchors.leftMargin: 18
-                        anchors.rightMargin: 12
-                        anchors.topMargin: 8
-                        anchors.bottomMargin: 8
-                        spacing: 10
-                        Label {
-                            Layout.fillWidth: true
-                            text: backend.statusBanner
-                            textFormat: Text.PlainText
-                            font.pixelSize: 13
-                            color: theme.foreground
-                            wrapMode: Text.Wrap
-                            horizontalAlignment: Text.AlignLeft
-                        }
-                        OutlineButton {
-                            text: qsTr("Dismiss")
-                            onClicked: backend.clearBanner()
-                        }
-                    }
-                }
-
-                Rectangle {
-                    visible: backend.statusBanner.length > 0
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: win.borderColor
+                OproStatusBanner {
+                    messageText: backend.statusBanner
+                    isError: backend.statusBannerError
+                    dismissLabel: qsTr("Dismiss")
+                    okColor: win.okColor
+                    errorColor: win.dangerColor
+                    borderColor: win.borderColor
+                    onDismissed: backend.clearBanner()
                 }
 
                 // Page Stack
@@ -384,39 +355,16 @@ ApplicationWindow {
                                 Layout.margins: 18
                                 spacing: 14
 
-                                RowLayout {
-                                    Layout.fillWidth: true
+                                OproSectionHeader {
                                     Layout.leftMargin: 18
                                     Layout.rightMargin: 18
                                     Layout.topMargin: 18
-                                    spacing: 10
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Network, VPN & Firewall Overview")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 20
-                                            font.weight: Font.DemiBold
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Manage Wi-Fi connections, hotspot, custom DNS, static IPv4, VPN tunnels, and UFW firewall rules")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.mutedColor
-                                            wrapMode: Text.Wrap
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                    }
-                                    PillBadge {
-                                        visible: backend.busy
-                                        labelText: qsTr("Working…")
-                                        badgeColor: Qt.alpha(theme.accent, 0.20)
-                                        textColor: theme.accent
-                                    }
+                                    titleSize: 20
+                                    titleText: qsTr("Network, VPN & Firewall Overview")
+                                    subtitleText: qsTr("Manage Wi-Fi connections, hotspot, custom DNS, static IPv4, VPN tunnels, and UFW firewall rules")
+                                    badgeVisible: backend.busy
+                                    badgeText: qsTr("Working…")
+                                    mutedColor: win.mutedColor
                                 }
 
                                 // 4 KPI Cards
@@ -897,12 +845,14 @@ ApplicationWindow {
                                         }
                                     }
 
-                                    Label {
+                                    OproEmptyState {
                                         anchors.centerIn: parent
+                                        width: Math.min(parent.width - 32, 420)
                                         visible: !backend.busy && backend.wifiNetworks.length === 0
-                                        text: backend.wifiEnabled ? qsTr("No Wi-Fi networks found.") : qsTr("Wi-Fi radio is turned off.")
-                                        textFormat: Text.PlainText
-                                        color: win.mutedColor
+                                        titleText: backend.wifiEnabled ? qsTr("No Wi-Fi networks found.") : qsTr("Wi-Fi radio is turned off.")
+                                        surfaceColor: win.cardColor
+                                        borderColor: win.borderColor
+                                        mutedColor: win.mutedColor
                                     }
                                 }
                             }
@@ -1315,14 +1265,12 @@ ApplicationWindow {
                                         }
                                     }
 
-                                    Label {
-                                        Layout.fillWidth: true
+                                    OproEmptyState {
                                         visible: backend.vpnProfiles.length === 0
-                                        text: qsTr("No WireGuard or OpenVPN profiles imported yet.")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
-                                        horizontalAlignment: Text.AlignLeft
+                                        titleText: qsTr("No WireGuard or OpenVPN profiles imported yet.")
+                                        surfaceColor: win.panelColor
+                                        borderColor: win.borderColor
+                                        mutedColor: win.mutedColor
                                     }
                                 }
 

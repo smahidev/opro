@@ -67,21 +67,21 @@ int main(int argc, char *argv[]) {
                 "Options:\n"
                 "  --displays                 Open Visual Multi-Monitor & Display Arrangement Studio\n"
                 "  --section <name>           Open specific section (desktop|appearance|effects|bar|displays|power|input|system)\n"
-                "  --welcome                  Open the 3-step First-Run Welcome Wizard\n"
+                "  --welcome                  Open the 4-step First-Run Welcome Wizard\n"
                 "  --demo-monitors            Populate sample multi-monitor layout for inspection\n"
                 "  -v, --version              Print application version and exit\n"
                 "  -h, --help                 Show this help and exit");
             return 0;
         }
         if (std::strcmp(argv[i], "-v") == 0 || std::strcmp(argv[i], "--version") == 0) {
-            std::puts("opro-settings 1.12.0");
+            std::puts("opro-settings " OPRO_SUITE_VERSION);
             return 0;
         }
     }
 
     QGuiApplication app(argc, argv);
     app.setApplicationName("opro-settings");
-    app.setApplicationVersion("1.12.0");
+    app.setApplicationVersion(QStringLiteral(OPRO_SUITE_VERSION));
 
     // Matches the window to opro-settings.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers

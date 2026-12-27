@@ -300,40 +300,14 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 spacing: 0
 
-                Rectangle {
-                    visible: backend.statusBanner.length > 0
-                    Layout.fillWidth: true
-                    implicitHeight: bannerRow.implicitHeight + 16
-                    color: backend.statusBannerError
-                        ? Qt.alpha(win.dangerColor, 0.16)
-                        : Qt.alpha(theme.accent, 0.14)
-
-                    RowLayout {
-                        id: bannerRow
-                        anchors.fill: parent
-                        anchors.leftMargin: 16
-                        anchors.rightMargin: 12
-                        spacing: 10
-                        Label {
-                            Layout.fillWidth: true
-                            text: backend.statusBanner
-                            textFormat: Text.PlainText
-                            color: backend.statusBannerError ? win.dangerColor : theme.foreground
-                            font.pixelSize: 13
-                            wrapMode: Text.Wrap
-                            horizontalAlignment: Text.AlignLeft
-                        }
-                        OutlineButton {
-                            text: "✕"
-                            implicitWidth: 32
-                            implicitHeight: 28
-                            leftPadding: 6
-                            rightPadding: 6
-                            topPadding: 2
-                            bottomPadding: 2
-                            onClicked: backend.clearBanner()
-                        }
-                    }
+                OproStatusBanner {
+                    messageText: backend.statusBanner
+                    isError: backend.statusBannerError
+                    tone: backend.statusBannerError ? "error" : "info"
+                    dismissLabel: "\u2715"
+                    errorColor: win.dangerColor
+                    borderColor: win.borderColor
+                    onDismissed: backend.clearBanner()
                 }
 
                 StackLayout {
@@ -1388,12 +1362,14 @@ ApplicationWindow {
                                         }
                                     }
 
-                                    Label {
+                                    OproEmptyState {
                                         anchors.centerIn: parent
+                                        width: Math.min(parent.width - 32, 480)
                                         visible: backend.syncJobs.length === 0
-                                        text: qsTr("No folder sync jobs configured yet. Add one above to mirror projects or documents.")
-                                        textFormat: Text.PlainText
-                                        color: win.mutedColor
+                                        titleText: qsTr("No folder sync jobs configured yet. Add one above to mirror projects or documents.")
+                                        surfaceColor: win.cardColor
+                                        borderColor: win.borderColor
+                                        mutedColor: win.mutedColor
                                     }
                                 }
                             }

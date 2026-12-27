@@ -137,7 +137,7 @@ ApplicationWindow {
     Shortcut { sequence: "Down"; enabled: !win.typing; onActivated: win.currentSection = Math.min(7, win.currentSection + 1) }
     Shortcut { sequence: "R"; enabled: !win.typing; onActivated: backend.refresh() }
     Shortcut { sequence: "W"; enabled: !win.typing; onActivated: { win.welcomeStep = 0; welcomeDialog.open() } }
-    Shortcut { sequence: "Right"; context: Qt.ApplicationShortcut; enabled: welcomeDialog.opened; onActivated: if (win.welcomeStep < 2) win.welcomeStep++ }
+    Shortcut { sequence: "Right"; context: Qt.ApplicationShortcut; enabled: welcomeDialog.opened; onActivated: if (win.welcomeStep < 3) win.welcomeStep++ }
     Shortcut { sequence: "Left"; context: Qt.ApplicationShortcut; enabled: welcomeDialog.opened; onActivated: if (win.welcomeStep > 0) win.welcomeStep-- }
     Shortcut { sequence: "?"; enabled: !win.typing; onActivated: helpDialog.open() }
     Shortcut { sequence: "Q"; enabled: !win.typing; onActivated: Qt.quit() }
@@ -709,12 +709,12 @@ ApplicationWindow {
                                         }
                                     }
 
-                                    Label {
-                                        Layout.fillWidth: true
+                                    OproEmptyState {
                                         visible: backend.availableWallpapers.length === 0
-                                        text: qsTr("No wallpapers found in the active theme folder.")
-                                        color: win.mutedText
-                                        font.pixelSize: 12
+                                        titleText: qsTr("No wallpapers found in the active theme folder.")
+                                        surfaceColor: win.surfaceColor
+                                        borderColor: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.4)
+                                        mutedColor: win.mutedText
                                     }
                                 }
 
@@ -1116,12 +1116,12 @@ ApplicationWindow {
                                         }
                                     }
 
-                                    Label {
-                                        Layout.fillWidth: true
+                                    OproEmptyState {
                                         visible: backend.dockPinned.length === 0
-                                        text: qsTr("No apps pinned yet. Search below to pin your favorites.")
-                                        color: win.mutedText
-                                        font.pixelSize: 12
+                                        titleText: qsTr("No apps pinned yet. Search below to pin your favorites.")
+                                        surfaceColor: win.surfaceColor
+                                        borderColor: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.4)
+                                        mutedColor: win.mutedText
                                     }
 
                                     TextField {
@@ -2115,7 +2115,11 @@ ApplicationWindow {
                                 width: parent.width
                                 spacing: 18
 
-                                Label { Layout.fillWidth: true; text: qsTr("System & Reset"); font.pixelSize: 24; font.bold: true }
+                                OproSectionHeader {
+                                    titleText: qsTr("System & Reset")
+                                    titleSize: 24
+                                    mutedColor: win.mutedText
+                                }
 
                                 SectionCard {
                                     Label { Layout.fillWidth: true; text: qsTr("About This System"); font.pixelSize: 15; font.bold: true }
@@ -2215,48 +2219,15 @@ ApplicationWindow {
             }
 
             // Bottom feedback bar
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 34
-                color: win.sidebarColor
-                visible: backend.busy || backend.statusMessage !== "" || backend.errorMessage !== ""
-
-                Rectangle {
-                    anchors.top: parent.top
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    height: 1
-                    color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.45)
-                }
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 16
-                    anchors.rightMargin: 16
-                    spacing: 10
-
-                    BusyIndicator {
-                        visible: backend.busy
-                        running: backend.busy
-                        Layout.preferredWidth: 16
-                        Layout.preferredHeight: 16
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: backend.errorMessage !== "" ? backend.errorMessage : backend.statusMessage
-                        color: backend.errorMessage !== "" ? (theme.colors.red || theme.foreground) : win.mutedText
-                        font.pixelSize: 12
-                        elide: Text.ElideRight
-                    }
-
-                    Button {
-                        text: qsTr("Dismiss")
-                        flat: true
-                        visible: !backend.busy && (backend.statusMessage !== "" || backend.errorMessage !== "")
-                        onClicked: backend.clearFeedback()
-                    }
-                }
+            OproStatusBanner {
+                showBusy: backend.busy
+                showDismiss: !backend.busy
+                messageText: backend.errorMessage !== "" ? backend.errorMessage : backend.statusMessage
+                isError: backend.errorMessage !== ""
+                tone: backend.errorMessage !== "" ? "error" : "info"
+                dismissLabel: qsTr("Dismiss")
+                borderColor: win.hairlineColor
+                onDismissed: backend.clearFeedback()
             }
         }
     }
@@ -2311,7 +2282,7 @@ ApplicationWindow {
         onOpened: win.welcomeStep = 0
 
         Item {
-            implicitWidth: 640
+            implicitWidth: Math.min(720, win.width - 72)
             implicitHeight: welcomeCol.implicitHeight
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
@@ -2319,9 +2290,9 @@ ApplicationWindow {
             ColumnLayout {
                 id: welcomeCol
                 anchors.fill: parent
-                spacing: 16
+                spacing: 14
 
-                // Top 3-step progress bar
+                // Top 4-step progress bar
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
@@ -2330,7 +2301,8 @@ ApplicationWindow {
                         model: [
                             { idx: 0, label: qsTr("1. Layout") },
                             { idx: 1, label: qsTr("2. Look") },
-                            { idx: 2, label: qsTr("3. Shortcuts") }
+                            { idx: 2, label: qsTr("3. Safety & Suite") },
+                            { idx: 3, label: qsTr("4. Shortcuts") }
                         ]
 
                         delegate: Rectangle {
@@ -2351,6 +2323,7 @@ ApplicationWindow {
                             Label {
                                 anchors.centerIn: parent
                                 text: modelData.label
+                                textFormat: Text.PlainText
                                 font.pixelSize: 12
                                 font.bold: activeStep
                                 color: activeStep ? theme.accent : (doneStep ? theme.foreground : win.mutedText)
@@ -2365,253 +2338,440 @@ ApplicationWindow {
                     }
                 }
 
-                // 3-step content stack
-                StackLayout {
-                    id: welcomeStack
-                    objectName: "welcomeStack"
+                // 4-step scrollable container (fits cleanly at 1080x740 without scrollbar and scales down to 800x540)
+                ScrollView {
                     Layout.fillWidth: true
-                    currentIndex: win.welcomeStep
+                    Layout.preferredHeight: Math.min(welcomeStack.implicitHeight, Math.max(260, win.height - 220))
+                    contentWidth: availableWidth
+                    clip: true
 
-                    // Step 0: Where are you coming from?
-                    ColumnLayout {
-                        spacing: 12
+                    StackLayout {
+                        id: welcomeStack
+                        objectName: "welcomeStack"
+                        width: parent.width
+                        currentIndex: win.welcomeStep
 
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("Where are you coming from?")
-                            font.pixelSize: 20
-                            font.bold: true
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("Pick the desktop layout that feels most natural. You can switch anytime.")
-                            wrapMode: Text.Wrap
-                            color: win.mutedText
-                            font.pixelSize: 13
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
+                        // Step 0: Where are you coming from?
+                        ColumnLayout {
                             spacing: 12
 
-                            Repeater {
-                                model: [
-                                    { id: "hybrid", title: qsTr("Hybrid"), desc: qsTr("Floating top bar + auto-hide dock + best of both.") },
-                                    { id: "macos", title: qsTr("macOS"), desc: qsTr("Top menu bar, traffic-light controls, Spotlight & dock.") },
-                                    { id: "windows", title: qsTr("Windows 11"), desc: qsTr("Centered bottom taskbar, Start menu & 2-line clock.") }
-                                ]
+                            Label {
+                                Layout.fillWidth: true
+                                text: qsTr("Where are you coming from?")
+                                font.pixelSize: 20
+                                font.bold: true
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: qsTr("Pick the desktop layout that feels most natural. You can switch anytime.")
+                                wrapMode: Text.Wrap
+                                color: win.mutedText
+                                font.pixelSize: 13
+                            }
 
-                                delegate: Rectangle {
-                                    required property var modelData
-                                    readonly property bool selected: backend.activePreset === modelData.id
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 158
-                                    radius: win.cardRadius
-                                    color: selected
-                                        ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.14)
-                                        : win.surfaceColor
-                                    border.width: selected ? 2 : 1
-                                    border.color: selected
-                                        ? theme.accent
-                                        : Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.45)
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 12
 
-                                    ColumnLayout {
-                                        anchors.fill: parent
-                                        anchors.margins: 14
-                                        spacing: 8
+                                Repeater {
+                                    model: [
+                                        { id: "hybrid", title: qsTr("Hybrid"), desc: qsTr("Floating top bar + auto-hide dock + best of both.") },
+                                        { id: "macos", title: qsTr("macOS"), desc: qsTr("Top menu bar, traffic-light controls, Spotlight & dock.") },
+                                        { id: "windows", title: qsTr("Windows 11"), desc: qsTr("Centered bottom taskbar, Start menu & 2-line clock.") }
+                                    ]
 
-                                        Rectangle {
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: 52
-                                            radius: 6
-                                            color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        readonly property bool selected: backend.activePreset === modelData.id
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 158
+                                        radius: win.cardRadius
+                                        color: selected
+                                            ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.14)
+                                            : win.surfaceColor
+                                        border.width: selected ? 2 : 1
+                                        border.color: selected
+                                            ? theme.accent
+                                            : Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.45)
 
-                                            Rectangle {
-                                                visible: modelData.id === "hybrid"
-                                                anchors.top: parent.top
-                                                anchors.left: parent.left
-                                                anchors.right: parent.right
-                                                anchors.margins: 5
-                                                height: 9; radius: 4.5
-                                                color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.24)
-                                                Rectangle { anchors.centerIn: parent; width: 32; height: 5; radius: 2.5; color: theme.accent }
-                                            }
-                                            Rectangle {
-                                                visible: modelData.id === "hybrid"
-                                                anchors.bottom: parent.bottom
-                                                anchors.horizontalCenter: parent.horizontalCenter
-                                                anchors.bottomMargin: 5
-                                                width: 34; height: 5; radius: 2.5
-                                                color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.42)
-                                            }
+                                        ColumnLayout {
+                                            anchors.fill: parent
+                                            anchors.margins: 14
+                                            spacing: 8
 
                                             Rectangle {
-                                                visible: modelData.id === "macos"
-                                                anchors.top: parent.top
-                                                anchors.left: parent.left
-                                                anchors.right: parent.right
-                                                height: 9
-                                                color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.28)
-                                                Row {
-                                                    anchors.left: parent.left; anchors.leftMargin: 5; anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                                                    Rectangle { width: 4; height: 4; radius: 2; color: "#ff5f57" }
-                                                    Rectangle { width: 4; height: 4; radius: 2; color: "#febc2e" }
-                                                    Rectangle { width: 4; height: 4; radius: 2; color: "#28c840" }
+                                                Layout.fillWidth: true
+                                                Layout.preferredHeight: 52
+                                                radius: 6
+                                                color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
+
+                                                Rectangle {
+                                                    visible: modelData.id === "hybrid"
+                                                    anchors.top: parent.top
+                                                    anchors.left: parent.left
+                                                    anchors.right: parent.right
+                                                    anchors.margins: 5
+                                                    height: 9; radius: 4.5
+                                                    color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.24)
+                                                    Rectangle { anchors.centerIn: parent; width: 32; height: 5; radius: 2.5; color: theme.accent }
+                                                }
+                                                Rectangle {
+                                                    visible: modelData.id === "hybrid"
+                                                    anchors.bottom: parent.bottom
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    anchors.bottomMargin: 5
+                                                    width: 34; height: 5; radius: 2.5
+                                                    color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.42)
+                                                }
+
+                                                Rectangle {
+                                                    visible: modelData.id === "macos"
+                                                    anchors.top: parent.top
+                                                    anchors.left: parent.left
+                                                    anchors.right: parent.right
+                                                    height: 9
+                                                    color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.28)
+                                                    Row {
+                                                        anchors.left: parent.left; anchors.leftMargin: 5; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                                                        Rectangle { width: 4; height: 4; radius: 2; color: "#ff5f57" }
+                                                        Rectangle { width: 4; height: 4; radius: 2; color: "#febc2e" }
+                                                        Rectangle { width: 4; height: 4; radius: 2; color: "#28c840" }
+                                                    }
+                                                }
+                                                Rectangle {
+                                                    visible: modelData.id === "macos"
+                                                    anchors.bottom: parent.bottom
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    anchors.bottomMargin: 5
+                                                    width: 58; height: 8; radius: 4
+                                                    color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.55)
+                                                }
+
+                                                Rectangle {
+                                                    visible: modelData.id === "windows"
+                                                    anchors.bottom: parent.bottom
+                                                    anchors.left: parent.left
+                                                    anchors.right: parent.right
+                                                    height: 11
+                                                    color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.28)
+                                                    Row {
+                                                        anchors.centerIn: parent; spacing: 3
+                                                        Rectangle { width: 6; height: 6; radius: 1.5; color: theme.accent }
+                                                        Rectangle { width: 16; height: 5; radius: 2.5; color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.45) }
+                                                        Rectangle { width: 5; height: 5; radius: 1.5; color: theme.foreground; opacity: 0.7 }
+                                                    }
                                                 }
                                             }
-                                            Rectangle {
-                                                visible: modelData.id === "macos"
-                                                anchors.bottom: parent.bottom
-                                                anchors.horizontalCenter: parent.horizontalCenter
-                                                anchors.bottomMargin: 5
-                                                width: 58; height: 8; radius: 4
-                                                color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.55)
-                                            }
 
-                                            Rectangle {
-                                                visible: modelData.id === "windows"
-                                                anchors.bottom: parent.bottom
-                                                anchors.left: parent.left
-                                                anchors.right: parent.right
-                                                height: 11
-                                                color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.28)
-                                                Row {
-                                                    anchors.centerIn: parent; spacing: 3
-                                                    Rectangle { width: 6; height: 6; radius: 1.5; color: theme.accent }
-                                                    Rectangle { width: 16; height: 5; radius: 2.5; color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.45) }
-                                                    Rectangle { width: 5; height: 5; radius: 1.5; color: theme.foreground; opacity: 0.7 }
-                                                }
-                                            }
+                                            Label { Layout.fillWidth: true; text: modelData.title; font.pixelSize: 15; font.bold: true }
+                                            Label { Layout.fillWidth: true; text: modelData.desc; font.pixelSize: 11; wrapMode: Text.Wrap; color: win.mutedText }
                                         }
 
-                                        Label { Layout.fillWidth: true; text: modelData.title; font.pixelSize: 15; font.bold: true }
-                                        Label { Layout.fillWidth: true; text: modelData.desc; font.pixelSize: 11; wrapMode: Text.Wrap; color: win.mutedText }
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: backend.applyPreset(modelData.id)
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: backend.applyPreset(modelData.id)
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    // Step 1: Pick your look
-                    ColumnLayout {
-                        spacing: 12
+                        // Step 1: Pick your look
+                        ColumnLayout {
+                            spacing: 12
 
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("Pick your look")
-                            font.pixelSize: 20
-                            font.bold: true
+                            Label {
+                                Layout.fillWidth: true
+                                text: qsTr("Pick your look")
+                                font.pixelSize: 20
+                                font.bold: true
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: qsTr("Choose Frosted Glass or Minimal Matte in Dark or Light mode.")
+                                wrapMode: Text.Wrap
+                                color: win.mutedText
+                                font.pixelSize: 13
+                            }
+
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: 2
+                                columnSpacing: 12
+                                rowSpacing: 12
+
+                                Repeater {
+                                    model: [
+                                        { slug: "opro-glass-dark", name: qsTr("Opro Glass Dark"), sub: qsTr("Frosted glass • Dark"), bg: "#11131a", fg: "#eef2f9", acc: "#5e9eff" },
+                                        { slug: "opro-glass-light", name: qsTr("Opro Glass Light"), sub: qsTr("Frosted glass • Light"), bg: "#f5f7fb", fg: "#1a1f2c", acc: "#1d63eb" },
+                                        { slug: "opro-minimal-dark", name: qsTr("Opro Minimal Dark"), sub: qsTr("Minimal matte • Dark"), bg: "#121316", fg: "#eceef2", acc: "#8b85ff" },
+                                        { slug: "opro-minimal-light", name: qsTr("Opro Minimal Light"), sub: qsTr("Minimal matte • Light"), bg: "#f7f7f8", fg: "#1f2328", acc: "#4f46e5" }
+                                    ]
+
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        readonly property bool selected: backend.activeTheme === modelData.slug
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 82
+                                        radius: win.cardRadius
+                                        color: modelData.bg
+                                        border.width: selected ? 2 : 1
+                                        border.color: selected ? modelData.acc : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.24)
+
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.margins: 14
+                                            spacing: 12
+
+                                            Rectangle { Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 15; color: modelData.acc }
+
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 2
+                                                Label { Layout.fillWidth: true; text: modelData.name; color: modelData.fg; font.pixelSize: 14; font.bold: true }
+                                                Label { Layout.fillWidth: true; text: modelData.sub; color: modelData.fg; opacity: 0.72; font.pixelSize: 11 }
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: backend.setTheme(modelData.slug)
+                                        }
+                                    }
+                                }
+                            }
                         }
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("Choose Frosted Glass or Minimal Matte in Dark or Light mode.")
-                            wrapMode: Text.Wrap
-                            color: win.mutedText
-                            font.pixelSize: 13
+
+                        // Step 2: 8-App Opro Suite & Quick Safety Setup
+                        ColumnLayout {
+                            spacing: 10
+
+                            OproSectionHeader {
+                                titleSize: 19
+                                titleText: qsTr("Your 8-App Suite & Safety Setup")
+                                subtitleText: qsTr("Explore every native Opro utility and enable optional auto-backups and firewall protection.")
+                                mutedColor: win.mutedText
+                            }
+
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: 2
+                                columnSpacing: 8
+                                rowSpacing: 8
+
+                                Repeater {
+                                    model: [
+                                        { id: "opro-settings", title: qsTr("Opro Settings"), desc: qsTr("Presets, themes, effects, dock & displays"), current: true },
+                                        { id: "opro-store", title: qsTr("Opro Store"), desc: qsTr("Arch, AUR, Flatpak & Snap software center"), current: false },
+                                        { id: "opro-devices", title: qsTr("Opro Devices"), desc: qsTr("Hardware inventory, USB, PCI & serial ports"), current: false },
+                                        { id: "opro-monitor", title: qsTr("Opro Monitor"), desc: qsTr("Tasks, CPU/GPU telemetry, services & ports"), current: false },
+                                        { id: "opro-backup", title: qsTr("Opro Backup"), desc: qsTr("Btrfs snapshots, config archives & rsync"), current: false },
+                                        { id: "opro-network", title: qsTr("Opro Network"), desc: qsTr("Wi-Fi, hotspot, DNS, VPN, Tailscale & UFW"), current: false },
+                                        { id: "opro-disks", title: qsTr("Opro Disks"), desc: qsTr("Partitions, LUKS, space analyzer & USB flasher"), current: false },
+                                        { id: "opro-audio", title: qsTr("Opro Audio"), desc: qsTr("PipeWire mixer, routing, mic meter & codecs"), current: false }
+                                    ]
+
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 54
+                                        radius: 8
+                                        color: win.surfaceColor
+                                        border.width: 1
+                                        border.color: modelData.current
+                                            ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.50)
+                                            : Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.40)
+
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 10
+                                            anchors.rightMargin: 10
+                                            spacing: 8
+
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 1
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: modelData.title
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    font.bold: true
+                                                    elide: Text.ElideRight
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: modelData.desc
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 10
+                                                    color: win.mutedText
+                                                    elide: Text.ElideRight
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                            }
+
+                                            OproPillBadge {
+                                                visible: modelData.current
+                                                labelText: qsTr("Here")
+                                                badgeColor: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.18)
+                                                textColor: theme.accent
+                                            }
+
+                                            OproOutlineButton {
+                                                visible: !modelData.current
+                                                buttonHeight: 28
+                                                minButtonWidth: 56
+                                                leftPadding: 10
+                                                rightPadding: 10
+                                                text: qsTr("Open")
+                                                onClicked: backend.launchSuiteApp(modelData.id)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            OproCard {
+                                cardPadding: 12
+                                cardSpacing: 8
+                                surfaceColor: win.surfaceColor
+                                borderColor: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.45)
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: qsTr("Quick Safety Setup")
+                                    textFormat: Text.PlainText
+                                    font.pixelSize: 13
+                                    font.bold: true
+                                    horizontalAlignment: Text.AlignLeft
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("Automatic Desktop Backups")
+                                        textFormat: Text.PlainText
+                                        font.pixelSize: 12
+                                        color: win.mutedText
+                                        elide: Text.ElideRight
+                                        horizontalAlignment: Text.AlignLeft
+                                    }
+                                    OproOutlineButton {
+                                        buttonHeight: 28; minButtonWidth: 54; leftPadding: 10; rightPadding: 10
+                                        text: qsTr("Off")
+                                        activeChoice: backend.backupScheduleFrequency === "off"
+                                        onClicked: backend.setBackupSchedule("off", 10)
+                                    }
+                                    OproOutlineButton {
+                                        buttonHeight: 28; minButtonWidth: 60; leftPadding: 10; rightPadding: 10
+                                        text: qsTr("Daily")
+                                        activeChoice: backend.backupScheduleFrequency === "daily"
+                                        onClicked: backend.setBackupSchedule("daily", 10)
+                                    }
+                                    OproOutlineButton {
+                                        buttonHeight: 28; minButtonWidth: 68; leftPadding: 10; rightPadding: 10
+                                        text: qsTr("Weekly")
+                                        activeChoice: backend.backupScheduleFrequency === "weekly"
+                                        onClicked: backend.setBackupSchedule("weekly", 10)
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("UFW Firewall Safety Profile")
+                                        textFormat: Text.PlainText
+                                        font.pixelSize: 12
+                                        color: win.mutedText
+                                        elide: Text.ElideRight
+                                        horizontalAlignment: Text.AlignLeft
+                                    }
+                                    OproPillBadge {
+                                        labelText: backend.firewallState === "active"
+                                            ? qsTr("Active")
+                                            : (backend.firewallState === "missing" ? qsTr("Not installed") : qsTr("Inactive"))
+                                        badgeColor: backend.firewallState === "active"
+                                            ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.18)
+                                            : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
+                                        textColor: backend.firewallState === "active" ? theme.accent : win.mutedText
+                                    }
+                                    OproOutlineButton {
+                                        buttonHeight: 28; minButtonWidth: 88; leftPadding: 10; rightPadding: 10
+                                        enabled: backend.firewallState !== "missing"
+                                        text: qsTr("Safe Default")
+                                        onClicked: backend.applyFirewallSafetyProfile("public")
+                                    }
+                                    OproOutlineButton {
+                                        buttonHeight: 28; minButtonWidth: 78; leftPadding: 10; rightPadding: 10
+                                        enabled: backend.firewallState !== "missing"
+                                        text: qsTr("Allow SSH")
+                                        onClicked: backend.applyFirewallSafetyProfile("home")
+                                    }
+                                    OproOutlineButton {
+                                        buttonHeight: 28; minButtonWidth: 72; leftPadding: 10; rightPadding: 10
+                                        text: qsTr("Firewall…")
+                                        onClicked: backend.launchSuiteApp("opro-network", ["--firewall"])
+                                    }
+                                }
+                            }
                         }
 
-                        GridLayout {
-                            Layout.fillWidth: true
-                            columns: 2
-                            columnSpacing: 12
-                            rowSpacing: 12
+                        // Step 3: Shortcuts to feel at home
+                        ColumnLayout {
+                            spacing: 10
+
+                            Label {
+                                Layout.fillWidth: true
+                                text: qsTr("Shortcuts to feel at home")
+                                font.pixelSize: 20
+                                font.bold: true
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: qsTr("You can always roll back cleanly with: opro uninstall --restore-backup")
+                                wrapMode: Text.Wrap
+                                color: win.mutedText
+                                font.pixelSize: 12
+                            }
 
                             Repeater {
                                 model: [
-                                    { slug: "opro-glass-dark", name: qsTr("Opro Glass Dark"), sub: qsTr("Frosted glass • Dark"), bg: "#11131a", fg: "#eef2f9", acc: "#5e9eff" },
-                                    { slug: "opro-glass-light", name: qsTr("Opro Glass Light"), sub: qsTr("Frosted glass • Light"), bg: "#f5f7fb", fg: "#1a1f2c", acc: "#1d63eb" },
-                                    { slug: "opro-minimal-dark", name: qsTr("Opro Minimal Dark"), sub: qsTr("Minimal matte • Dark"), bg: "#121316", fg: "#eceef2", acc: "#8b85ff" },
-                                    { slug: "opro-minimal-light", name: qsTr("Opro Minimal Light"), sub: qsTr("Minimal matte • Light"), bg: "#f7f7f8", fg: "#1f2328", acc: "#4f46e5" }
+                                    { keys: "Super + Space", action: qsTr("Open Opro Launcher (Apps, Windows, Commands, Math)") },
+                                    { keys: "Super + I / Super + ,", action: qsTr("Open Opro Settings") },
+                                    { keys: "Super + N", action: qsTr("Open Notification & Suite Status Drawer") },
+                                    { keys: "Super + E", action: qsTr("Open File Manager") },
+                                    { keys: "Super + Shift + S", action: qsTr("Take Region Screenshot") },
+                                    { keys: "Super + L", action: qsTr("Lock Screen") }
                                 ]
 
                                 delegate: Rectangle {
                                     required property var modelData
-                                    readonly property bool selected: backend.activeTheme === modelData.slug
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 82
-                                    radius: win.cardRadius
-                                    color: modelData.bg
-                                    border.width: selected ? 2 : 1
-                                    border.color: selected ? modelData.acc : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.24)
+                                    Layout.preferredHeight: 38
+                                    radius: 8
+                                    color: win.surfaceColor
+                                    border.width: 1
+                                    border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.35)
 
                                     RowLayout {
                                         anchors.fill: parent
-                                        anchors.margins: 14
-                                        spacing: 12
-
-                                        Rectangle { Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 15; color: modelData.acc }
-
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 2
-                                            Label { Layout.fillWidth: true; text: modelData.name; color: modelData.fg; font.pixelSize: 14; font.bold: true }
-                                            Label { Layout.fillWidth: true; text: modelData.sub; color: modelData.fg; opacity: 0.72; font.pixelSize: 11 }
+                                        anchors.leftMargin: 14
+                                        anchors.rightMargin: 14
+                                        Label { Layout.fillWidth: true; text: modelData.action; font.pixelSize: 13 }
+                                        Rectangle {
+                                            implicitWidth: wkLbl.implicitWidth + 16
+                                            implicitHeight: 24
+                                            radius: 6
+                                            color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.16)
+                                            Label { id: wkLbl; anchors.centerIn: parent; text: modelData.keys; font.pixelSize: 11; font.bold: true; color: theme.accent }
                                         }
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: backend.setTheme(modelData.slug)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Step 2: 5 shortcuts to feel at home
-                    ColumnLayout {
-                        spacing: 10
-
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("5 shortcuts to feel at home")
-                            font.pixelSize: 20
-                            font.bold: true
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            text: qsTr("You can always roll back cleanly with: opro uninstall --restore-backup")
-                            wrapMode: Text.Wrap
-                            color: win.mutedText
-                            font.pixelSize: 12
-                        }
-
-                        Repeater {
-                            model: [
-                                { keys: "Super + Space", action: qsTr("Open Opro Launcher (Apps, Windows, Commands, Math)") },
-                                { keys: "Super + I / Super + ,", action: qsTr("Open Opro Settings") },
-                                { keys: "Super + E", action: qsTr("Open File Manager") },
-                                { keys: "Super + Shift + S", action: qsTr("Take Region Screenshot") },
-                                { keys: "Super + L", action: qsTr("Lock Screen") }
-                            ]
-
-                            delegate: Rectangle {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 40
-                                radius: 8
-                                color: win.surfaceColor
-                                border.width: 1
-                                border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.35)
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 14
-                                    anchors.rightMargin: 14
-                                    Label { Layout.fillWidth: true; text: modelData.action; font.pixelSize: 13 }
-                                    Rectangle {
-                                        implicitWidth: wkLbl.implicitWidth + 16
-                                        implicitHeight: 24
-                                        radius: 6
-                                        color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.16)
-                                        Label { id: wkLbl; anchors.centerIn: parent; text: modelData.keys; font.pixelSize: 11; font.bold: true; color: theme.accent }
                                     }
                                 }
                             }
@@ -2636,9 +2796,9 @@ ApplicationWindow {
 
                     PrimaryButton {
                         objectName: "welcomeNextBtn"
-                        text: win.welcomeStep < 2 ? qsTr("Next") : qsTr("Finish Setup")
+                        text: win.welcomeStep < 3 ? qsTr("Next") : qsTr("Finish Setup")
                         onClicked: {
-                            if (win.welcomeStep < 2) win.welcomeStep++
+                            if (win.welcomeStep < 3) win.welcomeStep++
                             else welcomeDialog.close()
                         }
                     }

@@ -203,7 +203,7 @@ private slots:
             dir.path() + "/state",
             dir.path() + "/config/themes",
             dir.path() + "/stock-themes",
-            "oopro-preset",
+            "opro-preset",
             {dir.path() + "/apps"},
             dir.path() + "/locales.json",
             dir.path() + "/exports",
@@ -228,7 +228,7 @@ private slots:
         QCOMPARE(backend.activePreset(), QString("windows"));
         QCOMPARE(backend.barPosition(), QString("bottom"));
         QCOMPARE(backend.dockVisibility(), QString("off"));
-        QVERIFY(calls.contains("oopro-preset apply windows"));
+        QVERIFY(calls.contains("opro-preset apply windows"));
 
         // Verify effects write valid Hyprland Lua without tap-to-click.
         backend.setAnimationPreset("snappy");
@@ -313,7 +313,7 @@ private slots:
             dir.path() + "/state",
             dir.path() + "/config/themes",
             dir.path() + "/stock-themes",
-            "oopro-preset",
+            "opro-preset",
             {dir.path() + "/apps"},
             dir.path() + "/locales.json",
             dir.path() + "/exports",
@@ -435,7 +435,7 @@ private slots:
             dir.path() + "/state",
             dir.path() + "/config/themes",
             dir.path() + "/stock-themes",
-            "oopro-preset",
+            "opro-preset",
             {dir.path() + "/apps"},
             dir.path() + "/locales.json",
             dir.path() + "/exports",
@@ -493,7 +493,7 @@ private slots:
             dir.path() + "/state",
             dir.path() + "/config/themes",
             dir.path() + "/stock-themes",
-            "oopro-preset",
+            "opro-preset",
             {dir.path() + "/apps"},
             dir.path() + "/locales.json",
             dir.path() + "/exports",
@@ -620,7 +620,7 @@ private slots:
             dir.path() + "/state",
             dir.path() + "/config/themes",
             dir.path() + "/stock-themes",
-            "oopro-preset",
+            "opro-preset",
             {dir.path() + "/apps"},
             dir.path() + "/locales.json",
             dir.path() + "/exports",
@@ -900,7 +900,7 @@ private slots:
             dir.path() + "/state",
             dir.path() + "/config/themes",
             dir.path() + "/stock-themes",
-            "oopro-preset",
+            "opro-preset",
             {dir.path() + "/apps"},
             dir.path() + "/locales.json",
             dir.path() + "/exports",
@@ -966,7 +966,7 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());
 
-        // Welcome wizard opens with 'W', walks steps 0 -> 1 -> 2, and closes with Escape.
+        // Welcome wizard opens with 'W', walks steps 0 -> 1 -> 2 -> 3, and closes with Escape.
         auto *welcomeDlg = window->findChild<QObject *>("welcomeDialog");
         auto *welcomeStack = item(window->contentItem(), "welcomeStack");
         QVERIFY(welcomeDlg);
@@ -978,6 +978,8 @@ private slots:
         QTRY_COMPARE(window->property("welcomeStep").toInt(), 1);
         QTest::keyClick(window, Qt::Key_Right);
         QTRY_COMPARE(window->property("welcomeStep").toInt(), 2);
+        QTest::keyClick(window, Qt::Key_Right);
+        QTRY_COMPARE(window->property("welcomeStep").toInt(), 3);
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!welcomeDlg->property("visible").toBool());
 
@@ -997,6 +999,78 @@ private slots:
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
+    }
+
+    void defaultPathsUsesOproPreset() {
+        const Backend::Paths d = Backend::defaultPaths();
+        QVERIFY(d.presetCli.endsWith(QStringLiteral("opro-preset")));
+        QVERIFY(!d.presetCli.contains(QStringLiteral("oopro-preset")));
+    }
+
+    void welcomeBackupScheduleFirewallAndSuiteLaunchWork() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QDir().mkpath(dir.path() + "/config");
+        QDir().mkpath(dir.path() + "/hypr");
+        QDir().mkpath(dir.path() + "/state");
+        QDir().mkpath(dir.path() + "/systemd/user");
+        QFile ufwConf(dir.path() + "/ufw.conf");
+        QVERIFY(ufwConf.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        ufwConf.write("ENABLED=no\n");
+        ufwConf.close();
+
+        Backend::Paths paths{
+            dir.path() + "/config",
+            dir.path() + "/hypr",
+            dir.path() + "/state",
+            dir.path() + "/config/themes",
+            dir.path() + "/stock-themes",
+            "opro-preset",
+            {dir.path() + "/apps"},
+            dir.path() + "/locales.json",
+            dir.path() + "/exports",
+            dir.path() + "/systemd/user",
+            dir.path() + "/ufw.conf",
+            QStringLiteral("/usr/bin/ufw"),
+            QStringLiteral("/usr/bin/opro-backup"),
+        };
+        QStringList calls;
+        Backend backend(paths, [&](const QString &prog, const QStringList &args, const QString &, std::function<void(bool, const QString &)> done) {
+            calls << prog + " " + args.join(' ');
+            done(true, {});
+        });
+
+        QCOMPARE(backend.backupScheduleFrequency(), QStringLiteral("off"));
+        QCOMPARE(backend.firewallState(), QStringLiteral("inactive"));
+
+        backend.setBackupSchedule(QStringLiteral("daily"), 12);
+        QCOMPARE(backend.backupScheduleFrequency(), QStringLiteral("daily"));
+        QCOMPARE(backend.backupScheduleKeepCount(), 12);
+        QVERIFY(QFileInfo::exists(dir.path() + "/config/opro-backup-schedule.json"));
+        QVERIFY(QFileInfo::exists(dir.path() + "/systemd/user/opro-backup-auto.service"));
+        QVERIFY(QFileInfo::exists(dir.path() + "/systemd/user/opro-backup-auto.timer"));
+        QVERIFY(calls.contains(QStringLiteral("systemctl --user daemon-reload")));
+        QVERIFY(calls.contains(QStringLiteral("systemctl --user enable --now opro-backup-auto.timer")));
+
+        backend.setBackupSchedule(QStringLiteral("off"), 12);
+        QCOMPARE(backend.backupScheduleFrequency(), QStringLiteral("off"));
+        QVERIFY(!QFileInfo::exists(dir.path() + "/systemd/user/opro-backup-auto.timer"));
+        QVERIFY(calls.contains(QStringLiteral("systemctl --user disable --now opro-backup-auto.timer")));
+
+        backend.applyFirewallSafetyProfile(QStringLiteral("public"));
+        QCOMPARE(backend.firewallState(), QStringLiteral("active"));
+        QVERIFY(calls.contains(QStringLiteral("pkexec /bin/sh -c ufw default deny incoming && ufw default allow outgoing && ufw --force enable")));
+
+        backend.applyFirewallSafetyProfile(QStringLiteral("home"));
+        QVERIFY(calls.contains(QStringLiteral("pkexec /bin/sh -c ufw default deny incoming && ufw default allow outgoing && ufw allow ssh && ufw --force enable")));
+
+        backend.launchSuiteApp(QStringLiteral("opro-audio"), {QStringLiteral("--apps")});
+        QVERIFY(calls.contains(QStringLiteral("opro-audio --apps")));
+
+        const int beforeReject = calls.size();
+        backend.launchSuiteApp(QStringLiteral("rm"), {QStringLiteral("--rf")});
+        QCOMPARE(calls.size(), beforeReject);
+        QVERIFY(!backend.errorMessage().isEmpty());
     }
 };
 

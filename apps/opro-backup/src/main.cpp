@@ -62,7 +62,7 @@ int runHeadlessCli(int argc, char *argv[]) {
             return 0;
         }
         if (std::strcmp(argv[i], "-v") == 0 || std::strcmp(argv[i], "--version") == 0) {
-            std::puts("opro-backup 1.12.0");
+            std::puts("opro-backup " OPRO_SUITE_VERSION);
             return 0;
         }
     }
@@ -80,7 +80,7 @@ int runHeadlessCli(int argc, char *argv[]) {
 
     QCoreApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("opro-backup"));
-    app.setApplicationVersion(QStringLiteral("1.12.0"));
+    app.setApplicationVersion(QStringLiteral(OPRO_SUITE_VERSION));
 
     QString label = QStringLiteral("manual");
     int keep = 0;
@@ -151,7 +151,7 @@ int main(int argc, char *argv[]) {
 
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("opro-backup"));
-    app.setApplicationVersion(QStringLiteral("1.12.0"));
+    app.setApplicationVersion(QStringLiteral(OPRO_SUITE_VERSION));
     app.setDesktopFileName(QStringLiteral("opro-backup"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("opro-backup"), QIcon(QStringLiteral(":/opro-backup.svg"))));
 

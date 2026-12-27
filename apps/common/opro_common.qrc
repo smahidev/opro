@@ -6,5 +6,8 @@
         <file alias="OproPillBadge.qml">qml/OproUi/OproPillBadge.qml</file>
         <file alias="OproCard.qml">qml/OproUi/OproCard.qml</file>
         <file alias="OproDialogHeader.qml">qml/OproUi/OproDialogHeader.qml</file>
+        <file alias="OproSectionHeader.qml">qml/OproUi/OproSectionHeader.qml</file>
+        <file alias="OproStatusBanner.qml">qml/OproUi/OproStatusBanner.qml</file>
+        <file alias="OproEmptyState.qml">qml/OproUi/OproEmptyState.qml</file>
     </qresource>
 </RCC>

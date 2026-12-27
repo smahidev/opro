@@ -324,7 +324,7 @@ ApplicationWindow {
                             }
                             Label {
                                 Layout.fillWidth: true
-                                text: "\u2066v" + (Qt.application.version ? Qt.application.version : "1.12.0") + "\u2069"
+                                text: "\u2066v" + (Qt.application.version ? Qt.application.version : "1.16.0") + "\u2069"
                                 font.pixelSize: 11
                                 color: win.mutedText
                                 horizontalAlignment: Text.AlignLeft
@@ -501,52 +501,16 @@ ApplicationWindow {
                             }
                         }
 
-                        Rectangle {
+                        OproStatusBanner {
+                            framed: true
                             visible: backend.statusCode.length > 0
-                            Layout.fillWidth: true
-                            implicitHeight: bannerRow.implicitHeight + 12
-                            radius: win.smallRadius
-                            color: {
-                                const c = backend.statusKind === "error"
-                                          ? (theme.colors.red || "#f7768e")
-                                          : (backend.statusKind === "ok" ? (theme.colors.green || "#9ece6a") : theme.accent)
-                                return Qt.rgba(c.r, c.g, c.b, 0.14)
+                            messageText: {
+                                const _l = translator.language
+                                return backend.statusCode.length > 0 ? win.statusBannerText() : ""
                             }
-                            border.width: 1
-                            border.color: {
-                                const c = backend.statusKind === "error"
-                                          ? (theme.colors.red || "#f7768e")
-                                          : (backend.statusKind === "ok" ? (theme.colors.green || "#9ece6a") : theme.accent)
-                                return Qt.rgba(c.r, c.g, c.b, 0.45)
-                            }
-
-                            RowLayout {
-                                id: bannerRow
-                                anchors.fill: parent
-                                anchors.margins: 8
-                                spacing: 8
-
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: {
-                                        const _l = translator.language
-                                        return win.statusBannerText()
-                                    }
-                                    textFormat: Text.PlainText
-                                    wrapMode: Text.Wrap
-                                    font.pixelSize: 12
-                                    font.bold: true
-                                    horizontalAlignment: Text.AlignLeft
-                                }
-
-                                OutlineButton {
-                                    text: "\u2715"
-                                    Layout.preferredWidth: 36
-                                    leftPadding: 6
-                                    rightPadding: 6
-                                    onClicked: backend.dismissStatus()
-                                }
-                            }
+                            tone: backend.statusKind
+                            dismissLabel: "\u2715"
+                            onDismissed: backend.dismissStatus()
                         }
                     }
                 }
@@ -1252,12 +1216,14 @@ ApplicationWindow {
                                     }
                                 }
 
-                                Label {
+                                OproEmptyState {
                                     anchors.centerIn: parent
+                                    width: Math.min(parent.width - 32, 420)
                                     visible: usbCol.activeUsb.length === 0
-                                    color: win.mutedText
-                                    font.pixelSize: 14
-                                    text: qsTr("No matching USB devices found")
+                                    titleText: qsTr("No matching USB devices found")
+                                    surfaceColor: win.surfaceColor
+                                    borderColor: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.4)
+                                    mutedColor: win.mutedText
                                 }
                             }
                         }

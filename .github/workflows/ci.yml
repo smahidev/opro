@@ -67,7 +67,7 @@ jobs:
           print(f"Verified {len(plugins)} plugin manifests.")
           PY
 
-      - name: Unit test LauncherModel, SwitcherModel, OverviewModel, DrawerModel, DockModel, SnapModel, LockModel, PowerModel, ClipboardModel & WindowControlsModel
+      - name: Unit test LauncherModel, SwitcherModel, OverviewModel, DrawerModel, ControlCenterModel, DockModel, SnapModel, LockModel, PowerModel, ClipboardModel & WindowControlsModel
         run: |
           node -e '
             const assert = require("assert");
@@ -152,6 +152,38 @@ jobs:
             assert.strictEqual(suite.backupCount, 3);
             assert.strictEqual(suite.serialCount, 2);
             assert.strictEqual(suite.backupAge, "10m ago");
+            const sec = D.parseNetworkSecurityStatus("Work\\:VPN:wireguard:1111-2222:wg0\nHome:vpn:3333-4444:--\n", "{\"BackendState\":\"Running\"}", "ENABLED=yes\n", true);
+            assert.strictEqual(sec.vpnActive, true);
+            assert.strictEqual(sec.vpnName, "Work:VPN");
+            assert.strictEqual(sec.ufwState, "active");
+            const secTs = D.parseNetworkSecurityStatus("", "{\"BackendState\":\"Running\"}", "ENABLED=no\n", true);
+            assert.strictEqual(secTs.vpnActive, true);
+            assert.strictEqual(secTs.vpnName, "Tailscale");
+            assert.strictEqual(secTs.ufwState, "inactive");
+            const aud = D.parseAudioVolumeLine("Volume: 0.72 [MUTED]");
+            assert.strictEqual(aud.available, true);
+            assert.strictEqual(aud.percent, 72);
+            assert.strictEqual(aud.muted, true);
+
+            const CC = require("./plugins/opro.control-center/ControlCenterModel.js");
+            assert.strictEqual(CC.isValidVpnUuid("1111-2222-abcd_ef"), true);
+            assert.strictEqual(CC.isValidVpnUuid("bad uuid;rm"), false);
+            const nmVpn = CC.parseNmcliVpnConnections("Work\\:WG:wireguard:1111-2222:wg0\nCorpOVPN:vpn:3333-4444:--\nWired:802-3-ethernet:5555-6666:eth0\n");
+            assert.strictEqual(nmVpn.count, 2);
+            assert.strictEqual(nmVpn.activeName, "Work:WG");
+            assert.strictEqual(nmVpn.activeUuid, "1111-2222");
+            const tsStat = CC.parseTailscaleStatus("{\"BackendState\":\"Running\"}");
+            assert.strictEqual(tsStat.available, true);
+            assert.strictEqual(tsStat.connected, true);
+            assert.strictEqual(CC.parseUfwConf("ENABLED=yes\n", true), "active");
+            assert.strictEqual(CC.parseUfwConf("ENABLED=yes\n", false), "missing");
+            const sumNm = CC.summarizeVpnState(nmVpn, tsStat);
+            assert.strictEqual(sumNm.mode, "nm");
+            assert.strictEqual(sumNm.active, true);
+            const sumTs = CC.summarizeVpnState(CC.parseNmcliVpnConnections("IdleVPN:vpn:9999-aaaa:--\n"), { available: true, connected: false });
+            assert.strictEqual(sumTs.mode, "nm");
+            assert.strictEqual(sumTs.active, false);
+            assert.strictEqual(sumTs.uuid, "9999-aaaa");
 
             const DK = require("./plugins/opro.dock/DockModel.js");
             assert.strictEqual(DK.normalizePosition("BOTTOM"), "bottom");

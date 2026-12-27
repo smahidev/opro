@@ -161,17 +161,22 @@ Backend::Paths Backend::defaultPaths() {
     const QString xdgConfig = qEnvironmentVariable("XDG_CONFIG_HOME", home + "/.config");
     const QString xdgData = qEnvironmentVariable("XDG_DATA_HOME", home + "/.local/share");
     const QString xdgState = qEnvironmentVariable("XDG_STATE_HOME", home + "/.local/state");
-    const QString localBin = home + "/.local/bin/oopro-preset";
+    const QString localBin = home + "/.local/bin/opro-preset";
+    const QString localBackup = home + "/.local/bin/opro-backup";
     return {
         xdgConfig + "/omarchy",
         xdgConfig + "/hypr",
         xdgState + "/omarchy",
         xdgConfig + "/omarchy/themes",
         "/usr/share/omarchy/themes",
-        QFileInfo::exists(localBin) ? localBin : QStringLiteral("oopro-preset"),
+        QFileInfo::exists(localBin) ? localBin : QStringLiteral("opro-preset"),
         {xdgData + "/applications", QStringLiteral("/usr/share/applications")},
         QStringLiteral("/usr/share/omarchy/default/i18n/locales.json"),
         home,
+        xdgConfig + "/systemd/user",
+        QStringLiteral("/etc/ufw/ufw.conf"),
+        QStandardPaths::findExecutable(QStringLiteral("ufw")),
+        QFileInfo::exists(localBackup) ? localBackup : QStringLiteral("opro-backup"),
     };
 }
 
@@ -298,6 +303,27 @@ void Backend::loadLocalState() {
     loadAutoThemeState();
     loadFeaturesState();
     loadDisplayProfiles();
+
+    m_backupScheduleFrequency = QStringLiteral("off");
+    m_backupScheduleKeepCount = 10;
+    const QString schedRaw = readTrimmed(m_paths.configDir + QStringLiteral("/opro-backup-schedule.json"));
+    if (!schedRaw.isEmpty()) {
+        const QJsonObject schedObj = QJsonDocument::fromJson(schedRaw.toUtf8()).object();
+        const QString freq = schedObj.value(QStringLiteral("frequency")).toString(QStringLiteral("off"));
+        if (freq == QLatin1String("daily") || freq == QLatin1String("weekly") || freq == QLatin1String("off"))
+            m_backupScheduleFrequency = freq;
+        m_backupScheduleKeepCount = qBound(1, schedObj.value(QStringLiteral("keepCount")).toInt(10), 100);
+    }
+
+    if (m_paths.ufwBinary.isEmpty()) {
+        m_firewallState = QStringLiteral("missing");
+    } else {
+        const QString ufwRaw = readTrimmed(m_paths.ufwConfPath);
+        static const QRegularExpression ufwRe(
+            R"(^\s*ENABLED\s*=\s*yes\b)",
+            QRegularExpression::MultilineOption | QRegularExpression::CaseInsensitiveOption);
+        m_firewallState = ufwRe.match(ufwRaw).hasMatch() ? QStringLiteral("active") : QStringLiteral("inactive");
+    }
 }
 
 void Backend::loadFeaturesState() {
@@ -1745,6 +1771,144 @@ void Backend::resetToOmarchyDefaults() {
     m_activeBarId = "omarchy.bar";
     emit stateChanged();
     runCommand("omarchy", {"refresh", "shell"}, tr("default Omarchy shell"));
+}
+
+void Backend::setBackupSchedule(const QString &frequency, int keepCount) {
+    const QString cleanFreq = (frequency == QLatin1String("daily") || frequency == QLatin1String("weekly"))
+        ? frequency
+        : QStringLiteral("off");
+    const int cleanKeep = qBound(1, keepCount, 100);
+
+    QJsonObject obj;
+    obj.insert(QStringLiteral("version"), 1);
+    obj.insert(QStringLiteral("frequency"), cleanFreq);
+    obj.insert(QStringLiteral("keepCount"), cleanKeep);
+
+    QString err;
+    if (!writeJsonAtomic(m_paths.configDir + QStringLiteral("/opro-backup-schedule.json"), obj, &err)) {
+        setError(err);
+        return;
+    }
+
+    m_backupScheduleFrequency = cleanFreq;
+    m_backupScheduleKeepCount = cleanKeep;
+
+    const QString systemdDir = !m_paths.systemdUserDir.isEmpty()
+        ? m_paths.systemdUserDir
+        : (m_paths.configDir + QStringLiteral("/../systemd/user"));
+    const QString servicePath = systemdDir + QStringLiteral("/opro-backup-auto.service");
+    const QString timerPath = systemdDir + QStringLiteral("/opro-backup-auto.timer");
+
+    if (cleanFreq == QLatin1String("off")) {
+        QFile::remove(servicePath);
+        QFile::remove(timerPath);
+        emit stateChanged();
+        runCommand(QStringLiteral("systemctl"),
+                   {QStringLiteral("--user"), QStringLiteral("disable"), QStringLiteral("--now"),
+                    QStringLiteral("opro-backup-auto.timer")},
+                   tr("automatic backups"));
+        return;
+    }
+
+    const QString backupBin = !m_paths.backupBinary.isEmpty() ? m_paths.backupBinary : QStringLiteral("opro-backup");
+    const QByteArray svcUnit = QStringLiteral(
+        "[Unit]\n"
+        "Description=Opro Automatic Desktop & Config Backup\n\n"
+        "[Service]\n"
+        "Type=oneshot\n"
+        "ExecStart=%1 --create-config-backup --label auto --keep %2 --notify\n")
+                                   .arg(backupBin)
+                                   .arg(cleanKeep)
+                                   .toUtf8();
+    const QByteArray timerUnit = QStringLiteral(
+        "[Unit]\n"
+        "Description=Run Opro Automatic Desktop Backup (%1)\n\n"
+        "[Timer]\n"
+        "OnCalendar=%1\n"
+        "Persistent=true\n\n"
+        "[Install]\n"
+        "WantedBy=timers.target\n")
+                                     .arg(cleanFreq)
+                                     .toUtf8();
+
+    if (!writeTextAtomic(servicePath, svcUnit, &err) || !writeTextAtomic(timerPath, timerUnit, &err)) {
+        setError(err);
+        return;
+    }
+
+    emit stateChanged();
+    runCommandQueue({
+        {QStringLiteral("systemctl"), {QStringLiteral("--user"), QStringLiteral("daemon-reload")}, tr("systemd reload")},
+        {QStringLiteral("systemctl"),
+         {QStringLiteral("--user"), QStringLiteral("enable"), QStringLiteral("--now"), QStringLiteral("opro-backup-auto.timer")},
+         tr("automatic backups")}
+    });
+}
+
+void Backend::applyFirewallSafetyProfile(const QString &profile) {
+    if (m_firewallState == QLatin1String("missing")) {
+        setError(tr("ufw is not installed on this system."));
+        return;
+    }
+
+    const QString clean = profile.trimmed().toLower();
+    QString script;
+    if (clean == QLatin1String("public")) {
+        script = QStringLiteral("ufw default deny incoming && ufw default allow outgoing && ufw --force enable");
+    } else if (clean == QLatin1String("home")) {
+        script = QStringLiteral("ufw default deny incoming && ufw default allow outgoing && ufw allow ssh && ufw --force enable");
+    } else {
+        setError(tr("Unknown firewall profile: %1").arg(profile));
+        return;
+    }
+
+    runCommand(QStringLiteral("pkexec"),
+               {QStringLiteral("/bin/sh"), QStringLiteral("-c"), script},
+               tr("firewall safety profile"),
+               [this](bool ok, const QString &) {
+                   if (ok) {
+                       m_firewallState = QStringLiteral("active");
+                       emit stateChanged();
+                   }
+               });
+}
+
+void Backend::launchSuiteApp(const QString &appName, const QStringList &args) {
+    static const QStringList allowed = {
+        QStringLiteral("opro-settings"),
+        QStringLiteral("opro-store"),
+        QStringLiteral("opro-devices"),
+        QStringLiteral("opro-monitor"),
+        QStringLiteral("opro-backup"),
+        QStringLiteral("opro-network"),
+        QStringLiteral("opro-disks"),
+        QStringLiteral("opro-audio")
+    };
+    const QString cleanApp = appName.trimmed();
+    if (!allowed.contains(cleanApp)) {
+        setError(tr("Unsupported suite application: %1").arg(appName));
+        return;
+    }
+
+    static const QRegularExpression flagRe(R"(^--[a-z0-9-]+$)");
+    QStringList cleanArgs;
+    for (const QString &a : args) {
+        const QString trimmed = a.trimmed();
+        if (!trimmed.isEmpty() && flagRe.match(trimmed).hasMatch())
+            cleanArgs << trimmed;
+    }
+
+    if (m_testMode) {
+        runCommand(cleanApp, cleanArgs, cleanApp);
+        return;
+    }
+
+    const QString localExe = QDir::homePath() + QStringLiteral("/.local/bin/") + cleanApp;
+    const QString exe = QFileInfo::exists(localExe) ? localExe : cleanApp;
+    if (QProcess::startDetached(exe, cleanArgs))
+        setStatus(tr("Launched %1").arg(cleanApp));
+    else
+        setError(tr("Failed to launch %1").arg(cleanApp));
 }
 
 QString Backend::computeAccentFromImage(const QImage &image, bool lightMode) {

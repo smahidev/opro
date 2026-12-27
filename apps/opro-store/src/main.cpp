@@ -10,15 +10,38 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <cstdio>
+#include <cstring>
+
 #include "portalfilepicker.h"
 #include "storebackend.h"
 #include "theme.h"
 #include "translator.h"
 
 int main(int argc, char *argv[]) {
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
+            std::puts(
+                "Usage: opro-store [options]\n\n"
+                "Options:\n"
+                "  --updates                  Open directly on Available Updates\n"
+                "  --sources                  Open directly on Package Sources\n"
+                "  --installed                Open directly on Installed Packages\n"
+                "  --offline                  Run in offline catalog mode\n"
+                "  --search <query>           Open Search pre-filled with <query>\n"
+                "  -v, --version              Print application version and exit\n"
+                "  -h, --help                 Show this help and exit");
+            return 0;
+        }
+        if (std::strcmp(argv[i], "-v") == 0 || std::strcmp(argv[i], "--version") == 0) {
+            std::puts("opro-store " OPRO_SUITE_VERSION);
+            return 0;
+        }
+    }
+
     QGuiApplication app(argc, argv);
     app.setApplicationName("opro-store");
-    app.setApplicationVersion("1.12.0");
+    app.setApplicationVersion(QStringLiteral(OPRO_SUITE_VERSION));
 
     // Matches the window to opro-store.desktop so Hyprland and app launchers
     // pick up the installed SVG icon; the bundled icon covers build/ runs.

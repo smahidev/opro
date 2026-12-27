@@ -166,6 +166,86 @@ function parseSuiteStatus(updatesJson, backupEpochSec, backupCount, serialCount,
   }
 }
 
+function splitNmcliFields(line) {
+  var s = String(line || "")
+  var fields = []
+  var cur = ""
+  for (var i = 0; i < s.length; i++) {
+    var ch = s.charAt(i)
+    if (ch === "\\" && i + 1 < s.length) {
+      cur += s.charAt(i + 1)
+      i++
+    } else if (ch === ":") {
+      fields.push(cur)
+      cur = ""
+    } else {
+      cur += ch
+    }
+  }
+  fields.push(cur)
+  return fields
+}
+
+function parseNetworkSecurityStatus(nmText, tsJson, ufwText, ufwInstalled) {
+  var vpnActive = false
+  var vpnName = ""
+
+  var nmLines = String(nmText || "").split(/\r?\n/)
+  for (var i = 0; i < nmLines.length; i++) {
+    var line = nmLines[i].trim()
+    if (!line) continue
+    var parts = splitNmcliFields(line)
+    if (parts.length < 4) continue
+    var name = boundText(parts[0], 32)
+    var type = String(parts[1] || "").trim().toLowerCase()
+    var device = String(parts[3] || "").trim()
+    if ((type === "wireguard" || type === "vpn") && device !== "" && device !== "--") {
+      vpnActive = true
+      vpnName = name || "VPN"
+      break
+    }
+  }
+
+  if (!vpnActive) {
+    var tsRaw = String(tsJson || "").trim()
+    if (tsRaw) {
+      try {
+        var tsObj = JSON.parse(tsRaw)
+        if (tsObj && typeof tsObj === "object" && !Array.isArray(tsObj) && tsObj.BackendState === "Running") {
+          vpnActive = true
+          vpnName = "Tailscale"
+        }
+      } catch (e) {
+      }
+    }
+  }
+
+  var ufwState = "missing"
+  if (ufwInstalled) {
+    ufwState = /^\s*ENABLED\s*=\s*yes\b/im.test(String(ufwText || "")) ? "active" : "inactive"
+  }
+
+  return {
+    vpnActive: vpnActive,
+    vpnName: vpnName,
+    ufwState: ufwState
+  }
+}
+
+function parseAudioVolumeLine(wpctlLine) {
+  var s = String(wpctlLine || "").trim()
+  if (!s) return { available: false, percent: 0, muted: false }
+  var m = s.match(/([0-9]*\.?[0-9]+)/)
+  if (!m) return { available: false, percent: 0, muted: false }
+  var v = parseFloat(m[1])
+  if (isNaN(v)) return { available: false, percent: 0, muted: false }
+  return {
+    available: true,
+    percent: clamp(Math.round(v * 100), 0, 150),
+    muted: /MUTED/i.test(s)
+  }
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     greetingKey: greetingKey,
@@ -174,6 +254,8 @@ if (typeof module !== "undefined") {
     pushSparkline: pushSparkline,
     formatRelativeAge: formatRelativeAge,
     parseNotificationList: parseNotificationList,
-    parseSuiteStatus: parseSuiteStatus
+    parseSuiteStatus: parseSuiteStatus,
+    parseNetworkSecurityStatus: parseNetworkSecurityStatus,
+    parseAudioVolumeLine: parseAudioVolumeLine
   }
 }

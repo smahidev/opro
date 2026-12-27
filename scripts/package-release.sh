@@ -4,7 +4,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TAG="${1:-v1.15.0}"
+TAG="${1:-v1.16.0}"
 VER="${TAG#v}"
 OUT_DIR="${2:-$ROOT_DIR/dist}"
 ARCHIVE_NAME="opro-${VER}.tar.gz"

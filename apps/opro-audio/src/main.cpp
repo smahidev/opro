@@ -69,7 +69,7 @@ int runHeadlessCli(int argc, char *argv[]) {
             return 0;
         }
         if (std::strcmp(argv[i], "-v") == 0 || std::strcmp(argv[i], "--version") == 0) {
-            std::puts("opro-audio 1.15.0");
+            std::puts("opro-audio " OPRO_SUITE_VERSION);
             return 0;
         }
     }
@@ -84,7 +84,7 @@ int runHeadlessCli(int argc, char *argv[]) {
 
     QCoreApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("opro-audio"));
-    app.setApplicationVersion(QStringLiteral("1.15.0"));
+    app.setApplicationVersion(QStringLiteral(OPRO_SUITE_VERSION));
 
     const bool hasPactl = !QStandardPaths::findExecutable(QStringLiteral("pactl")).isEmpty();
     const bool hasWpctl = !QStandardPaths::findExecutable(QStringLiteral("wpctl")).isEmpty();
@@ -128,7 +128,7 @@ int main(int argc, char *argv[]) {
 
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("opro-audio"));
-    app.setApplicationVersion(QStringLiteral("1.15.0"));
+    app.setApplicationVersion(QStringLiteral(OPRO_SUITE_VERSION));
     app.setDesktopFileName(QStringLiteral("opro-audio"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("opro-audio"), QIcon(QStringLiteral(":/opro-audio.svg"))));
 

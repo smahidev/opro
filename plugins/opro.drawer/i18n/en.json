@@ -29,5 +29,13 @@
   "dr.suiteBackupNone": "No backups",
   "dr.suiteBackupAge": "Backup %1",
   "dr.suiteDevices": "Devices",
-  "dr.suiteSerial": "%1 serial"
+  "dr.suiteSerial": "%1 serial",
+  "dr.suiteDisk": "Disk %1%",
+  "dr.suiteVpn": "VPN: %1",
+  "dr.suiteUfwOn": "UFW On",
+  "dr.suiteUfwOff": "UFW Off",
+  "dr.suiteNetwork": "Network",
+  "dr.suiteAudio": "Vol %1%",
+  "dr.suiteAudioLabel": "Audio",
+  "dr.suiteMuted": "Muted"
 }

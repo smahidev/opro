@@ -5,6 +5,7 @@ import Quickshell.Services.UPower
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "ControlCenterModel.js" as Model
 
 BarWidget {
   id: root
@@ -19,12 +20,18 @@ BarWidget {
   property real brightnessLevel: 0.80
   property string activeProfile: "balanced"
 
-  // Live radio drawer state
+  // Live radio, VPN & firewall drawer state
   property string expandedDrawer: ""
   property bool wifiEnabled: true
   property string wifiSsid: ""
   property bool btEnabled: false
   property string btDevice: ""
+  property bool vpnActive: false
+  property string vpnName: ""
+  property string vpnUuid: ""
+  property string vpnMode: "none"
+  property int vpnProfileCount: 0
+  property string ufwState: "inactive"
 
   // Optional mock payload used by offscreen verification screenshots
   property var previewMedia: null
@@ -126,11 +133,20 @@ BarWidget {
       "printf 'wifie=%s\\n' \"$(nmcli -t -f WIFI g 2>/dev/null | head -n1 || true)\"; " +
       "printf 'wifis=%s\\n' \"$(nmcli -t -f active,ssid dev wifi 2>/dev/null | awk -F: '$1==\"yes\"{print $2; exit}' || true)\"; " +
       "printf 'bte=%s\\n' \"$(bluetoothctl show 2>/dev/null | awk '/Powered:/{print $2; exit}' || true)\"; " +
-      "printf 'btd=%s\\n' \"$(bluetoothctl devices Connected 2>/dev/null | head -n1 | cut -d' ' -f3- || true)\""
+      "printf 'btd=%s\\n' \"$(bluetoothctl devices Connected 2>/dev/null | head -n1 | cut -d' ' -f3- || true)\"; " +
+      "printf -- '---VPN---\\n'; " +
+      "nmcli -t -f NAME,TYPE,UUID,DEVICE connection show 2>/dev/null || true; " +
+      "printf -- '---TS---\\n'; " +
+      "if command -v tailscale >/dev/null 2>&1; then tailscale status --json 2>/dev/null || true; fi; " +
+      "printf -- '---UFW---\\n'; " +
+      "command -v ufw >/dev/null 2>&1 && echo 'installed=1' || echo 'installed=0'; " +
+      "grep -E '^ENABLED=' /etc/ufw/ufw.conf 2>/dev/null || true"
     ]
     stdout: StdioCollector { id: statusOut }
     onExited: {
-      var lines = String(statusOut.text || "").split("\n")
+      var raw = String(statusOut.text || "")
+      var vpnParts = raw.split("---VPN---\n")
+      var lines = String(vpnParts[0] || "").split("\n")
       for (var i = 0; i < lines.length; i++) {
         var line = lines[i].trim()
         if (line.indexOf("nl=") === 0) {
@@ -155,16 +171,27 @@ BarWidget {
           var we = line.slice(6).trim()
           if (we) root.wifiEnabled = /enabled|yes|on/i.test(we)
         } else if (line.indexOf("wifis=") === 0) {
-          var ws = line.slice(6).trim()
-          if (ws) root.wifiSsid = ws
+          root.wifiSsid = line.slice(6).trim()
         } else if (line.indexOf("bte=") === 0) {
           var be = line.slice(4).trim()
           if (be) root.btEnabled = /yes|on|true|enabled/i.test(be)
         } else if (line.indexOf("btd=") === 0) {
-          var bd = line.slice(4).trim()
-          if (bd) root.btDevice = bd
+          root.btDevice = line.slice(4).trim()
         }
       }
+      var tsSplit = String(vpnParts[1] || "").split("---TS---\n")
+      var ufwSplit = String(tsSplit[1] || "").split("---UFW---\n")
+      var nmState = Model.parseNmcliVpnConnections(tsSplit[0] || "")
+      var tsState = Model.parseTailscaleStatus(ufwSplit[0] || "")
+      var vpnSum = Model.summarizeVpnState(nmState, tsState)
+      root.vpnProfileCount = nmState.count
+      root.vpnActive = vpnSum.active
+      root.vpnName = vpnSum.label
+      root.vpnUuid = vpnSum.uuid
+      root.vpnMode = vpnSum.mode
+      var ufwRaw = ufwSplit[1] || ""
+      var ufwInstalled = /(?:^|\n)installed=1(?:\r?\n|$)/.test(ufwRaw)
+      root.ufwState = Model.parseUfwConf(ufwRaw, ufwInstalled)
     }
   }
 
@@ -187,7 +214,7 @@ BarWidget {
     signal toggled()
 
     width: Math.floor(((parent ? parent.width : Style.space(296)) - Style.space(8)) / 2)
-    height: Style.space(50)
+    height: Style.space(46)
     radius: Math.max(Style.space(8), Math.min(Style.cornerRadius, Style.space(12)))
     color: tile.tileActive
       ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, tileMouse.containsMouse ? 0.30 : 0.22)
@@ -512,6 +539,15 @@ BarWidget {
           font.pixelSize: Style.font.bodySmall
         }
         Text {
+          visible: root.vpnActive
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: "\u{F0582}"
+          color: Commons.Color.accent
+          font.family: Style.font.family
+          font.pixelSize: Style.font.bodySmall
+        }
+        Text {
           anchors.verticalCenter: parent.verticalCenter
           textFormat: Text.PlainText
           text: root.audioMuted ? "\u{F0581}" : "\u{F057E}"
@@ -803,7 +839,7 @@ BarWidget {
         }
       }
 
-      // 2x3 Quick Toggle Tile Grid
+      // 2x4 Quick Toggle Tile Grid
       Grid {
         width: parent.width
         columns: 2
@@ -827,6 +863,31 @@ BarWidget {
           expandable: true
           expanded: root.expandedDrawer === "bluetooth"
           onToggled: root.toggleDrawer("bluetooth")
+        }
+
+        QuickTile {
+          glyph: "\u{F0582}"
+          labelText: strings.t("cc.vpn")
+          subText: root.vpnActive
+            ? (root.vpnName || strings.t("cc.vpnOn"))
+            : (root.vpnMode !== "none" ? strings.t("cc.vpnOff") : strings.t("cc.vpnNone"))
+          tileActive: root.vpnActive
+          expandable: true
+          expanded: root.expandedDrawer === "vpn"
+          onToggled: root.toggleDrawer("vpn")
+        }
+
+        QuickTile {
+          glyph: "\u{F0498}"
+          labelText: strings.t("cc.firewall")
+          subText: root.ufwState === "active"
+            ? strings.t("cc.ufwOn")
+            : (root.ufwState === "missing" ? strings.t("cc.ufwMissing") : strings.t("cc.ufwOff"))
+          tileActive: root.ufwState === "active"
+          onToggled: {
+            root.close()
+            root.runCmd("opro-network --firewall")
+          }
         }
 
         QuickTile {
@@ -867,12 +928,13 @@ BarWidget {
         }
       }
 
-      // Inline expandable Wi-Fi / Bluetooth Quick Drawer
+      // Inline expandable Wi-Fi / Bluetooth / VPN Quick Drawer
       Rectangle {
         id: drawerCard
         readonly property bool isWifi: root.expandedDrawer === "wifi"
         readonly property bool isBt: root.expandedDrawer === "bluetooth"
-        visible: isWifi || isBt
+        readonly property bool isVpn: root.expandedDrawer === "vpn"
+        visible: isWifi || isBt || isVpn
         width: parent.width
         implicitHeight: visible ? drawerCol.implicitHeight + Style.space(18) : 0
         opacity: visible ? 1 : 0
@@ -901,9 +963,13 @@ BarWidget {
               anchors.verticalCenter: parent.verticalCenter
               width: parent.width - toggleRadioBtn.width - Style.space(8)
               textFormat: Text.PlainText
-              text: drawerCard.isWifi
-                ? ("\u{F05A9}  " + (root.wifiEnabled ? (root.wifiSsid || strings.t("cc.wifiNotConnected")) : strings.t("cc.wifiOffLabel")))
-                : ("\u{F00AF}  " + (root.btEnabled ? (root.btDevice || strings.t("cc.btReady")) : strings.t("cc.btOffLabel")))
+              text: {
+                if (drawerCard.isWifi)
+                  return "\u{F05A9}  " + (root.wifiEnabled ? (root.wifiSsid || strings.t("cc.wifiNotConnected")) : strings.t("cc.wifiOffLabel"))
+                if (drawerCard.isVpn)
+                  return "\u{F0582}  " + (root.vpnActive ? (root.vpnName || strings.t("cc.vpnOn")) : (root.vpnName ? strings.t("cc.vpnReady").replace("%1", root.vpnName) : strings.t("cc.vpnNotConfigured")))
+                return "\u{F00AF}  " + (root.btEnabled ? (root.btDevice || strings.t("cc.btReady")) : strings.t("cc.btOffLabel"))
+              }
               color: Commons.Color.popups.text
               font.family: Style.font.family
               font.pixelSize: Style.font.bodySmall
@@ -918,7 +984,7 @@ BarWidget {
               width: toggleRadioLbl.implicitWidth + Style.space(16)
               height: Style.space(22)
               radius: height / 2
-              color: (drawerCard.isWifi ? root.wifiEnabled : root.btEnabled)
+              color: (drawerCard.isWifi ? root.wifiEnabled : (drawerCard.isVpn ? root.vpnActive : root.btEnabled))
                 ? Commons.Color.accent
                 : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14)
 
@@ -926,8 +992,10 @@ BarWidget {
                 id: toggleRadioLbl
                 anchors.centerIn: parent
                 textFormat: Text.PlainText
-                text: (drawerCard.isWifi ? root.wifiEnabled : root.btEnabled) ? strings.t("cc.turnOff") : strings.t("cc.turnOn")
-                color: (drawerCard.isWifi ? root.wifiEnabled : root.btEnabled)
+                text: drawerCard.isVpn
+                  ? (root.vpnMode === "none" ? strings.t("cc.vpnSetup") : (root.vpnActive ? strings.t("cc.vpnDisconnect") : strings.t("cc.vpnConnect")))
+                  : ((drawerCard.isWifi ? root.wifiEnabled : root.btEnabled) ? strings.t("cc.turnOff") : strings.t("cc.turnOn"))
+                color: (drawerCard.isWifi ? root.wifiEnabled : (drawerCard.isVpn ? root.vpnActive : root.btEnabled))
                   ? (Commons.Color.accent.hslLightness > 0.55 ? "#11131a" : "#ffffff")
                   : Commons.Color.popups.text
                 font.family: Style.font.family
@@ -944,6 +1012,19 @@ BarWidget {
                     root.wifiEnabled = nextWifi
                     if (!nextWifi) root.wifiSsid = ""
                     root.runCmd("nmcli radio wifi " + (nextWifi ? "on" : "off"))
+                  } else if (drawerCard.isVpn) {
+                    if (root.vpnMode === "nm" && Model.isValidVpnUuid(root.vpnUuid)) {
+                      var nextVpn = !root.vpnActive
+                      root.vpnActive = nextVpn
+                      root.runCmd("nmcli connection " + (nextVpn ? "up" : "down") + " uuid " + Util.shellQuote(root.vpnUuid))
+                    } else if (root.vpnMode === "tailscale") {
+                      var nextTs = !root.vpnActive
+                      root.vpnActive = nextTs
+                      root.runCmd("pkexec tailscale " + (nextTs ? "up" : "down"))
+                    } else {
+                      root.close()
+                      root.runCmd("opro-network --vpn")
+                    }
                   } else {
                     var nextBt = !root.btEnabled
                     root.btEnabled = nextBt
@@ -982,6 +1063,9 @@ BarWidget {
                 if (drawerCard.isWifi) {
                   root.close()
                   root.runCmd("opro-network --wifi")
+                } else if (drawerCard.isVpn) {
+                  root.close()
+                  root.runCmd("opro-network --vpn")
                 } else {
                   root.openPanel("omarchy.bluetooth")
                 }

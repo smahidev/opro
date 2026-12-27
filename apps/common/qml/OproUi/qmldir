@@ -4,3 +4,6 @@ OproAccentButton 1.0 OproAccentButton.qml
 OproPillBadge 1.0 OproPillBadge.qml
 OproCard 1.0 OproCard.qml
 OproDialogHeader 1.0 OproDialogHeader.qml
+OproSectionHeader 1.0 OproSectionHeader.qml
+OproStatusBanner 1.0 OproStatusBanner.qml
+OproEmptyState 1.0 OproEmptyState.qml

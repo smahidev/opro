@@ -45,12 +45,25 @@ Item {
   property string backupBadgeText: "No backups"
   property string serialBadgeText: "Devices"
   property bool serialHighlight: false
+  property string diskBadgeText: "Disk 0%"
+  property bool diskHighlight: false
+  property bool diskUrgent: false
+  property string networkBadgeText: "Network"
+  property string networkGlyph: "\u{F0498}"
+  property bool networkHighlight: false
+  property bool networkUrgent: false
+  property string audioBadgeText: "Audio"
+  property string audioGlyph: "\u{F057E}"
+  property bool audioUrgent: false
 
   signal toggleDndRequested()
   signal startFocusRequested()
   signal openStoreRequested()
   signal openBackupRequested()
   signal openDevicesRequested()
+  signal openDisksRequested()
+  signal openNetworkRequested()
+  signal openAudioRequested()
   signal notesEdited(string nextText)
   signal copyNotesRequested()
   signal clearNotesRequested()
@@ -464,31 +477,38 @@ Item {
           }
         }
 
-        // 3b. Opro Suite Live Status Strip (Updates / Backup / Devices & Serial)
-        Row {
+        // 3b. Opro Suite Live Status Strip (Store, Backup, Devices, Disk, VPN/UFW, Audio)
+        Grid {
           width: parent.width
-          spacing: Style.space(6)
+          columns: 3
+          columnSpacing: Style.space(6)
+          rowSpacing: Style.space(6)
 
           Repeater {
             model: [
-              { glyph: "\u{F03D7}", label: panelRoot.storeBadgeText, active: panelRoot.storeHighlight, action: 0 },
-              { glyph: "\u{F006F}", label: panelRoot.backupBadgeText, active: false, action: 1 },
-              { glyph: "\u{F0322}", label: panelRoot.serialBadgeText, active: panelRoot.serialHighlight, action: 2 }
+              { glyph: "\u{F03D7}", label: panelRoot.storeBadgeText, active: panelRoot.storeHighlight, urgent: false, action: 0 },
+              { glyph: "\u{F006F}", label: panelRoot.backupBadgeText, active: false, urgent: false, action: 1 },
+              { glyph: "\u{F0322}", label: panelRoot.serialBadgeText, active: panelRoot.serialHighlight, urgent: false, action: 2 },
+              { glyph: "\u{F02CA}", label: panelRoot.diskBadgeText, active: panelRoot.diskHighlight, urgent: panelRoot.diskUrgent, action: 3 },
+              { glyph: panelRoot.networkGlyph, label: panelRoot.networkBadgeText, active: panelRoot.networkHighlight, urgent: panelRoot.networkUrgent, action: 4 },
+              { glyph: panelRoot.audioGlyph, label: panelRoot.audioBadgeText, active: false, urgent: panelRoot.audioUrgent, action: 5 }
             ]
             delegate: Rectangle {
               id: suitePill
               required property var modelData
+              readonly property color pillAccent: suitePill.modelData.urgent ? Commons.Color.urgent : Commons.Color.accent
+              readonly property bool pillEmphasized: !!(suitePill.modelData.urgent || suitePill.modelData.active)
               width: Math.floor((parent.width - Style.space(12)) / 3)
               height: Style.space(32)
               radius: Style.space(10)
               color: suiteMouse.containsMouse
-                ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.16)
-                : (suitePill.modelData.active
-                    ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.12)
+                ? Qt.rgba(pillAccent.r, pillAccent.g, pillAccent.b, 0.16)
+                : (pillEmphasized
+                    ? Qt.rgba(pillAccent.r, pillAccent.g, pillAccent.b, 0.12)
                     : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.05))
               border.width: 1
-              border.color: suitePill.modelData.active
-                ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
+              border.color: pillEmphasized
+                ? Qt.rgba(pillAccent.r, pillAccent.g, pillAccent.b, 0.45)
                 : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.11)
 
               Row {
@@ -501,7 +521,7 @@ Item {
                   anchors.verticalCenter: parent.verticalCenter
                   textFormat: Text.PlainText
                   text: suitePill.modelData.glyph
-                  color: suitePill.modelData.active ? Commons.Color.accent : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.72)
+                  color: pillEmphasized ? pillAccent : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.72)
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
                 }
@@ -511,10 +531,10 @@ Item {
                   anchors.verticalCenter: parent.verticalCenter
                   textFormat: Text.PlainText
                   text: suitePill.modelData.label
-                  color: suitePill.modelData.active ? Commons.Color.accent : Commons.Color.popups.text
+                  color: pillEmphasized ? pillAccent : Commons.Color.popups.text
                   font.family: Style.font.family
                   font.pixelSize: Math.max(9, Style.font.caption - 1)
-                  font.bold: suitePill.modelData.active
+                  font.bold: pillEmphasized
                   elide: Text.ElideRight
                 }
               }
@@ -527,7 +547,10 @@ Item {
                 onClicked: {
                   if (suitePill.modelData.action === 0) panelRoot.openStoreRequested()
                   else if (suitePill.modelData.action === 1) panelRoot.openBackupRequested()
-                  else panelRoot.openDevicesRequested()
+                  else if (suitePill.modelData.action === 2) panelRoot.openDevicesRequested()
+                  else if (suitePill.modelData.action === 3) panelRoot.openDisksRequested()
+                  else if (suitePill.modelData.action === 4) panelRoot.openNetworkRequested()
+                  else panelRoot.openAudioRequested()
                 }
               }
             }

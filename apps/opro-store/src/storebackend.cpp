@@ -281,7 +281,7 @@ StoreBackend::Dependencies StoreBackend::defaultDependencies() {
     d.httpGet = [this](const QString &urlString, std::function<void(const HttpResponse &)> done) {
         QNetworkRequest req{QUrl(urlString)};
         req.setTransferTimeout(10000);
-        req.setHeader(QNetworkRequest::UserAgentHeader, "opro-store/1.12.0");
+        req.setHeader(QNetworkRequest::UserAgentHeader, "opro-store/" OPRO_SUITE_VERSION);
         QNetworkReply *reply = m_nam.get(req);
         connect(reply, &QNetworkReply::finished, this, [reply, done] {
             HttpResponse res;

@@ -276,43 +276,14 @@ ApplicationWindow {
                 spacing: 0
 
                 // Transient Status Banner
-                Rectangle {
-                    visible: backend.statusBanner.length > 0
-                    Layout.fillWidth: true
-                    implicitHeight: bannerRow.implicitHeight + 16
-                    color: backend.statusBannerError
-                        ? Qt.alpha(win.dangerColor, 0.16)
-                        : Qt.alpha(win.okColor, 0.16)
-
-                    RowLayout {
-                        id: bannerRow
-                        anchors.fill: parent
-                        anchors.leftMargin: 18
-                        anchors.rightMargin: 12
-                        anchors.topMargin: 8
-                        anchors.bottomMargin: 8
-                        spacing: 10
-                        Label {
-                            Layout.fillWidth: true
-                            text: backend.statusBanner
-                            textFormat: Text.PlainText
-                            font.pixelSize: 13
-                            color: theme.foreground
-                            wrapMode: Text.Wrap
-                            horizontalAlignment: Text.AlignLeft
-                        }
-                        OutlineButton {
-                            text: qsTr("Dismiss")
-                            onClicked: backend.clearBanner()
-                        }
-                    }
-                }
-
-                Rectangle {
-                    visible: backend.statusBanner.length > 0
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: win.borderColor
+                OproStatusBanner {
+                    messageText: backend.statusBanner
+                    isError: backend.statusBannerError
+                    dismissLabel: qsTr("Dismiss")
+                    okColor: win.okColor
+                    errorColor: win.dangerColor
+                    borderColor: win.borderColor
+                    onDismissed: backend.clearBanner()
                 }
 
                 StackLayout {
@@ -335,35 +306,12 @@ ApplicationWindow {
                                 Layout.bottomMargin: 24
                                 spacing: 16
 
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Audio Mixer & Studio Overview")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 22
-                                            font.weight: Font.Bold
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Control master & per-app PipeWire volumes, route streams between speakers and headsets, test microphones, and tune codecs")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 13
-                                            color: win.mutedColor
-                                            wrapMode: Text.Wrap
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                    }
-                                    PillBadge {
-                                        visible: backend.busy
-                                        labelText: qsTr("Updating...")
-                                        badgeColor: Qt.alpha(theme.accent, 0.20)
-                                        textColor: theme.accent
-                                    }
+                                OproSectionHeader {
+                                    titleText: qsTr("Audio Mixer & Studio Overview")
+                                    subtitleText: qsTr("Control master & per-app PipeWire volumes, route streams between speakers and headsets, test microphones, and tune codecs")
+                                    badgeVisible: backend.busy
+                                    badgeText: qsTr("Updating...")
+                                    mutedColor: win.mutedColor
                                 }
 
                                 // 4 Metric Cards
@@ -807,12 +755,12 @@ ApplicationWindow {
                                         }
                                     }
 
-                                    Label {
+                                    OproEmptyState {
                                         visible: backend.playbackStreams.length === 0
-                                        text: qsTr("No active playback streams match the current filter.")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
+                                        titleText: qsTr("No active playback streams match the current filter.")
+                                        surfaceColor: win.panelColor
+                                        borderColor: win.borderColor
+                                        mutedColor: win.mutedColor
                                     }
                                 }
 
@@ -921,12 +869,12 @@ ApplicationWindow {
                                         }
                                     }
 
-                                    Label {
+                                    OproEmptyState {
                                         visible: backend.recordingStreams.length === 0
-                                        text: qsTr("No active recording streams match the current filter.")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
+                                        titleText: qsTr("No active recording streams match the current filter.")
+                                        surfaceColor: win.panelColor
+                                        borderColor: win.borderColor
+                                        mutedColor: win.mutedColor
                                     }
                                 }
                             }

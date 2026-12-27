@@ -30,7 +30,7 @@ Commands:
                                 Launch Opro Disks (Partitions, LUKS, Analyzer, SMART & USB Flasher)
   audio [--apps|--devices|--profiles|--studio]
                                 Launch Opro Audio (PipeWire Mixer, App Routing, Mic Meter & Codecs)
-  welcome                       Launch the 3-step First-Run Welcome Wizard
+  welcome                       Launch the 4-step First-Run Welcome Wizard
   auto-theme <status|apply|enable|disable>
                                 Adaptive Day / Night theme schedule (--day, --night, --day-hour, --night-hour)
   update [--no-build] [--no-pull] [--repo <dir>]

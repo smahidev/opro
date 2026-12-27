@@ -10,6 +10,9 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <cstdio>
+#include <cstring>
+
 #include "devicesbackend.h"
 #include "portalfilepicker.h"
 #include "serialmonitor.h"
@@ -17,9 +20,32 @@
 #include "translator.h"
 
 int main(int argc, char *argv[]) {
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
+            std::puts(
+                "Usage: opro-devices [options]\n\n"
+                "Options:\n"
+                "  --serial                   Open directly on COM / Serial Ports\n"
+                "  --usb                      Open directly on USB Devices\n"
+                "  --storage                  Open directly on Storage & Drives\n"
+                "  --pci                      Open directly on PCI & GPU\n"
+                "  --audio                    Open directly on Audio Devices\n"
+                "  --network                  Open directly on Network Interfaces\n"
+                "  --firmware                 Open directly on BIOS & Firmware\n"
+                "  --no-monitor               Disable udev hotplug watcher\n"
+                "  -v, --version              Print application version and exit\n"
+                "  -h, --help                 Show this help and exit");
+            return 0;
+        }
+        if (std::strcmp(argv[i], "-v") == 0 || std::strcmp(argv[i], "--version") == 0) {
+            std::puts("opro-devices " OPRO_SUITE_VERSION);
+            return 0;
+        }
+    }
+
     QGuiApplication app(argc, argv);
     app.setApplicationName("opro-devices");
-    app.setApplicationVersion("1.12.0");
+    app.setApplicationVersion(QStringLiteral(OPRO_SUITE_VERSION));
 
     // Matches the Wayland app_id to opro-devices.desktop and loads its SVG icon.
     app.setDesktopFileName("opro-devices");

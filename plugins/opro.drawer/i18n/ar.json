@@ -29,5 +29,13 @@
   "dr.suiteBackupNone": "بلا نسخ",
   "dr.suiteBackupAge": "نسخ %1",
   "dr.suiteDevices": "الأجهزة",
-  "dr.suiteSerial": "%1 تسلسلي"
+  "dr.suiteSerial": "%1 تسلسلي",
+  "dr.suiteDisk": "القرص %1%",
+  "dr.suiteVpn": "VPN: %1",
+  "dr.suiteUfwOn": "الجدار مفعل",
+  "dr.suiteUfwOff": "الجدار معطل",
+  "dr.suiteNetwork": "الشبكة",
+  "dr.suiteAudio": "الصوت %1%",
+  "dr.suiteAudioLabel": "الصوت",
+  "dr.suiteMuted": "مكتوم"
 }

@@ -16,7 +16,7 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
   - `opro.power` — Centered frosted Power & Session HUD (`Super + Esc`) with quick shortcuts (`L / S / O / R / P`) and 5-second destructive countdown confirmation
   - `opro.switcher` — Live visual `Alt + Tab` frosted-glass carousel with real-time Wayland `ScreencopyView` thumbnails and MRU ordering
   - `opro.overview` — Mission Control full-screen workspace & window overview (`Super + Tab`) with live filtering, workspace pills, and cross-desktop window movement
-  - `opro.drawer` — Slide-out right-edge frosted Notification Center & Glass Widgets drawer (`Super + N`) with System Vitals sparkline, persistent Quick Scratchpad, Reminders, and live notifications
+  - `opro.drawer` — Slide-out right-edge frosted Notification Center & Glass Widgets drawer (`Super + N`) with System Vitals sparkline, 6-pill live Opro Suite Status strip (Store, Backup, Devices, Disk %, VPN/UFW, Audio), persistent Quick Scratchpad, Reminders, and live notifications
   - `opro.snap` — Frosted-glass Snap Layouts HUD (`Super + Z`) with 6 visual zones (`50/50`, `70/30`, `3-Col`, `Quadrants`, `Stage`, `Max/Tile`)
   - `opro.launcher` — Spotlight/Raycast-inspired frosted-glass overlay (`Super + Space`) with fuzzy app search, recents frecency, open window switcher (`w `), safe inline calculator (`=`), command palette (`>`), and web search fallback (`? `)
   - `opro.osd` — Frosted-glass pill overlay replacing stock `omarchy.osd` for volume, brightness, mic, and media feedback (auto-positions top-center on Windows 11 bottom taskbar)
@@ -25,7 +25,7 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
   - `opro.system-menu` — Apple/Start-style menu with About, Opro Settings, All Apps, active preset highlight, quick Dark/Light toggle, Lock, Sleep, Restart, and Shut Down
   - `opro.window-controls` — Unified window actions (Minimize, Maximize, Float/Tile, Close or macOS traffic lights) paired with the active app icon & name badge (full window title on hover tooltip)
   - `opro.workspace-pills` — Expanding workspace pills with `+` new workspace button, scroll-wheel switching, and 3-mode layout toggle (`Tile` / `Float` / `Scroll`)
-  - `opro.control-center` — Unified Control Center / Quick Settings card with live **MPRIS Now Playing** media card, live **UPower Battery** badge, expandable **Wi-Fi / Bluetooth** quick drawers, 2×3 toggle grid, Volume slider with Mute toggle, Brightness slider, Power Profile strip, and footer actions
+  - `opro.control-center` — Unified Control Center / Quick Settings card with live **MPRIS Now Playing** media card, live **UPower Battery** badge, expandable **Wi-Fi / Bluetooth / VPN** quick drawers, live **Firewall (UFW)** tile, 2×4 toggle grid, Sound slider with **Mixer** launch button & Mute toggle, Brightness slider, Power Profile strip, and footer actions
 - **Standalone Qt Quick / C++ Settings App** (`opro-settings`) — 8-section desktop app with live Omarchy theme & language support:
   1. **Desktop & Presets** (Hybrid / macOS / Windows 11 + Workspace Behavior)
   2. **Appearance & Themes** (Color-swatch theme grid, **Custom Accent & Live Theme Studio** with **Match Wallpaper Accent**, **Auto Day / Night Theme Schedule**, Wallpaper gallery, Text Size)
@@ -100,7 +100,7 @@ Options:
 - `--preset <hybrid|macos|windows>` (default: `hybrid`)
 - `--theme <opro-glass-dark|opro-glass-light|opro-minimal-dark|opro-minimal-light>` (default: `opro-glass-dark`)
 - `--no-build` — skip building/installing the standalone `opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`, `opro-network`, `opro-disks`, and `opro-audio` apps
-- `--welcome` — launch the 3-step First-Run Welcome Wizard after installing
+- `--welcome` — launch the 4-step First-Run Welcome Wizard after installing
 - `--yes` — skip confirmation prompt
 
 ## Everyday CLI (`opro`)
@@ -119,7 +119,7 @@ opro backup [--snapshots|--desktop|--sync] # Launch Opro Backup (Btrfs Snapshots
 opro network [--wifi|--ethernet|--vpn|--firewall] # Launch Opro Network (Wi-Fi, DNS, VPN & UFW Firewall)
 opro disks [--drives|--analyzer|--health|--flasher] # Launch Opro Disks (Partitions, Analyzer, SMART & USB Flasher)
 opro audio [--apps|--devices|--profiles|--studio] # Launch Opro Audio (PipeWire Mixer, App Routing & BT Codecs)
-opro welcome                      # Open the 3-step First-Run Welcome Wizard
+opro welcome                      # Open the 4-step First-Run Welcome Wizard
 opro update                       # Pull & update while keeping custom effects/themes
 opro doctor                       # Validate plugins, JSON, binaries & Hyprland config
 opro uninstall --restore-backup   # Cleanly uninstall & restore previous configs
@@ -196,7 +196,7 @@ cd ../opro-audio && ./bin/build && ./bin/test -V
 Create a reproducible tarball + `SHA256SUMS`:
 
 ```bash
-bash scripts/package-release.sh v1.15.0 dist
+bash scripts/package-release.sh v1.16.0 dist
 ```
 
 Or build an Arch package using [packaging/PKGBUILD](packaging/PKGBUILD).

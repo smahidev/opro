@@ -12,6 +12,9 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <cstdio>
+#include <cstring>
+
 #include "monitorbackend.h"
 #include "portalfilepicker.h"
 #include "theme.h"
@@ -36,9 +39,16 @@ bool shortcutMatches(const QObject *shortcut, const QKeySequence &target) {
 }
 
 int main(int argc, char *argv[]) {
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "-v") == 0 || std::strcmp(argv[i], "--version") == 0) {
+            std::puts("opro-monitor " OPRO_SUITE_VERSION);
+            return 0;
+        }
+    }
+
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("opro-monitor"));
-    app.setApplicationVersion(QStringLiteral("1.12.0"));
+    app.setApplicationVersion(QStringLiteral(OPRO_SUITE_VERSION));
     app.setDesktopFileName(QStringLiteral("opro-monitor"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("opro-monitor"), QIcon(QStringLiteral(":/opro-monitor.svg"))));
 

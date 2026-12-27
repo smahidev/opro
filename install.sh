@@ -26,7 +26,7 @@ Options:
   --preset <hybrid|macos|windows>   Desktop layout preset (default: hybrid)
   --theme <slug>                    Initial theme slug (default: opro-glass-dark)
   --no-build                        Skip building/installing standalone apps (opro-settings, opro-store, opro-devices, opro-monitor, opro-backup, opro-network, opro-disks, opro-audio)
-  --welcome                         Launch the 3-step Welcome Wizard after install
+  --welcome                         Launch the 4-step Welcome Wizard after install
   --yes                             Do not prompt for confirmation
   -h, --help                        Show this help
 USAGE

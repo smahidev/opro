@@ -33,6 +33,12 @@ Item {
   property string backupLastAge: ""
   property int backupArchiveCount: 0
   property int serialPortCount: 0
+  property bool vpnActive: false
+  property string vpnName: ""
+  property string ufwState: "missing"
+  property bool audioAvailable: false
+  property int audioPercent: 65
+  property bool audioMuted: false
 
   readonly property string stateBaseDir: {
     var st = Quickshell.env("XDG_STATE_HOME")
@@ -144,7 +150,16 @@ Item {
       "echo '---SUITE---'; " +
       "cat \"${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/opro-store-status.json\" 2>/dev/null | tr -d '\\n' || echo '{}'; echo; " +
       "stat -c '%Y' \"${XDG_DATA_HOME:-$HOME/.local/share}/opro/backups\"/*.manifest.json 2>/dev/null | sort -rn | awk 'NR==1{m=$1} END{print (m+0)\" \"NR}'; " +
-      "ls -1 /dev/ttyUSB* /dev/ttyACM* 2>/dev/null | wc -l"
+      "ls -1 /dev/ttyUSB* /dev/ttyACM* 2>/dev/null | wc -l; " +
+      "echo '---VPN---'; " +
+      "nmcli -t -f NAME,TYPE,UUID,DEVICE connection show 2>/dev/null || true; " +
+      "echo '---TS---'; " +
+      "if command -v tailscale >/dev/null 2>&1; then tailscale status --json 2>/dev/null || true; fi; " +
+      "echo '---UFW---'; " +
+      "command -v ufw >/dev/null 2>&1 && echo 'installed=1' || echo 'installed=0'; " +
+      "grep -E '^ENABLED=' /etc/ufw/ufw.conf 2>/dev/null || true; " +
+      "echo '---AUDIO---'; " +
+      "wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || true"
     ]
     stdout: StdioCollector { id: vitalsOut }
     onExited: {
@@ -185,7 +200,8 @@ Item {
         }
       }
       if (remAndSuite[1] !== undefined) {
-        var suiteLines = String(remAndSuite[1] || "").trim().split(/\r?\n/)
+        var vpnParts = String(remAndSuite[1] || "").split("---VPN---\n")
+        var suiteLines = String(vpnParts[0] || "").trim().split(/\r?\n/)
         var bkParts = String(suiteLines[1] || "0 0").trim().split(/\s+/)
         var suite = Model.parseSuiteStatus(suiteLines[0] || "{}", bkParts[0] || 0, bkParts[1] || 0, suiteLines[2] || 0, Date.now())
         root.storeUpdatesCount = suite.updatesCount
@@ -193,6 +209,21 @@ Item {
         root.backupLastAge = suite.backupAge
         root.backupArchiveCount = suite.backupCount
         root.serialPortCount = suite.serialCount
+
+        var tsParts = String(vpnParts[1] || "").split("---TS---\n")
+        var ufwParts = String(tsParts[1] || "").split("---UFW---\n")
+        var audioParts = String(ufwParts[1] || "").split("---AUDIO---\n")
+        var ufwRaw = String(audioParts[0] || "")
+        var ufwInstalled = /(?:^|\n)installed=1(?:\r?\n|$)/.test(ufwRaw)
+        var sec = Model.parseNetworkSecurityStatus(tsParts[0] || "", ufwParts[0] || "", ufwRaw, ufwInstalled)
+        root.vpnActive = sec.vpnActive
+        root.vpnName = sec.vpnName
+        root.ufwState = sec.ufwState
+
+        var aud = Model.parseAudioVolumeLine(audioParts[1] || "")
+        root.audioAvailable = aud.available
+        if (aud.available) root.audioPercent = aud.percent
+        root.audioMuted = aud.muted
       }
     }
   }
@@ -325,6 +356,22 @@ Item {
         ? strings.t("dr.suiteSerial").replace("%1", String(root.serialPortCount))
         : strings.t("dr.suiteDevices")
       serialHighlight: root.serialPortCount > 0
+      diskBadgeText: strings.t("dr.suiteDisk").replace("%1", String(root.diskPercent))
+      diskHighlight: root.diskPercent >= 75 && root.diskPercent < 85
+      diskUrgent: root.diskPercent >= 85
+      networkBadgeText: root.vpnActive
+        ? strings.t("dr.suiteVpn").replace("%1", root.vpnName || "VPN")
+        : (root.ufwState === "active"
+            ? strings.t("dr.suiteUfwOn")
+            : (root.ufwState === "inactive" ? strings.t("dr.suiteUfwOff") : strings.t("dr.suiteNetwork")))
+      networkGlyph: root.vpnActive ? "\u{F0582}" : "\u{F0498}"
+      networkHighlight: root.vpnActive || root.ufwState === "active"
+      networkUrgent: !root.vpnActive && root.ufwState === "inactive"
+      audioBadgeText: root.audioMuted
+        ? strings.t("dr.suiteMuted")
+        : (root.audioAvailable ? strings.t("dr.suiteAudio").replace("%1", String(root.audioPercent)) : strings.t("dr.suiteAudioLabel"))
+      audioGlyph: root.audioMuted ? "\u{F0581}" : "\u{F057E}"
+      audioUrgent: root.audioMuted
 
       opacity: root.opened ? 1 : 0
       transform: Translate {
@@ -389,6 +436,18 @@ Item {
       onOpenDevicesRequested: {
         root.close()
         Util.execArgv(root.serialPortCount > 0 ? ["opro-devices", "--serial"] : ["opro-devices"])
+      }
+      onOpenDisksRequested: {
+        root.close()
+        Util.execArgv(["opro-disks"])
+      }
+      onOpenNetworkRequested: {
+        root.close()
+        Util.execArgv(root.vpnActive ? ["opro-network", "--vpn"] : (root.ufwState !== "missing" ? ["opro-network", "--firewall"] : ["opro-network"]))
+      }
+      onOpenAudioRequested: {
+        root.close()
+        Util.execArgv(["opro-audio"])
       }
       onCloseRequested: root.close()
     }

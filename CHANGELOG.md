@@ -2,6 +2,17 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [1.16.0] - 2026-12-27
+
+### Added
+- **Shared `OproUi 1.0` Primitives & Unified Suite Version (`apps/common/`)**: Added `OproSectionHeader`, `OproStatusBanner`, and `OproEmptyState` QML components (zero `qsTr()` coupling inside shared kit, `Text.PlainText` default, full RTL mirroring support) plus `OPRO_SUITE_VERSION` (`1.16.0`) adopted uniformly across all 8 standalone Opro applications (`opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`, `opro-network`, `opro-disks`, `opro-audio`) and `opro-store` / `opro-devices` `--version` / `--help` CLI handlers.
+- **`opro.control-center` Quick VPN & UFW Firewall Controls (`1.1.0`)**: Added `ControlCenterModel.js`, top-bar active VPN indicator, expandable **VPN** quick toggle tile & drawer (NetworkManager WireGuard/OpenVPN or Tailscale), and live **Firewall (UFW)** tile reading `/etc/ufw/ufw.conf` without root prompts across `en/fr/es/ar`.
+- **`opro.drawer` Suite Status Strip 2.0 (`1.3.0`)**: Expanded the live Opro Suite Status strip from 3 pills to a 3×2 grid covering **Store updates**, **Backup age**, **Serial/Devices**, **Root Disk %**, **VPN / UFW state**, and **Live Audio volume / Muted state**, each clicking directly into the matching Opro app (`en/fr/es/ar`).
+- **`opro-settings` 4-Step Welcome Wizard & Suite Hub**: Added Step 3 (**Safety & Suite**) introducing all 8 native Opro utilities with one-click launching plus quick **Automatic Desktop Backup** (`Off`/`Daily`/`Weekly`) and **UFW Firewall Safety Profile** setup (`en/da/fr/es/ar`).
+
+### Fixed
+- Fixed typo `oopro-preset` -> `opro-preset` in `opro-settings` `Backend::defaultPaths()`.
+
 ## [1.15.0] - 2026-12-27
 
 ### Added

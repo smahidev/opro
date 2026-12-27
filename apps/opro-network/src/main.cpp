@@ -70,7 +70,7 @@ int runHeadlessCli(int argc, char *argv[]) {
             return 0;
         }
         if (std::strcmp(argv[i], "-v") == 0 || std::strcmp(argv[i], "--version") == 0) {
-            std::puts("opro-network 1.13.0");
+            std::puts("opro-network " OPRO_SUITE_VERSION);
             return 0;
         }
     }
@@ -85,7 +85,7 @@ int runHeadlessCli(int argc, char *argv[]) {
 
     QCoreApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("opro-network"));
-    app.setApplicationVersion(QStringLiteral("1.13.0"));
+    app.setApplicationVersion(QStringLiteral(OPRO_SUITE_VERSION));
 
     const bool hasNmcli = !QStandardPaths::findExecutable(QStringLiteral("nmcli")).isEmpty();
     const bool hasUfw = !QStandardPaths::findExecutable(QStringLiteral("ufw")).isEmpty();
@@ -127,7 +127,7 @@ int main(int argc, char *argv[]) {
 
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("opro-network"));
-    app.setApplicationVersion(QStringLiteral("1.13.0"));
+    app.setApplicationVersion(QStringLiteral(OPRO_SUITE_VERSION));
     app.setDesktopFileName(QStringLiteral("opro-network"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("opro-network"), QIcon(QStringLiteral(":/opro-network.svg"))));
 

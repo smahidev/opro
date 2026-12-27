@@ -97,6 +97,9 @@ class Backend : public QObject {
     Q_PROPERTY(QString defaultEditor READ defaultEditor NOTIFY stateChanged)
     Q_PROPERTY(QString omarchyVersion READ omarchyVersion NOTIFY stateChanged)
     Q_PROPERTY(QString doctorOutput READ doctorOutput NOTIFY stateChanged)
+    Q_PROPERTY(QString backupScheduleFrequency READ backupScheduleFrequency NOTIFY stateChanged)
+    Q_PROPERTY(int backupScheduleKeepCount READ backupScheduleKeepCount NOTIFY stateChanged)
+    Q_PROPERTY(QString firewallState READ firewallState NOTIFY stateChanged)
 
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusChanged)
@@ -113,6 +116,10 @@ public:
         QStringList applicationsDirs = {};
         QString localesJsonPath = {};
         QString exportDir = {};
+        QString systemdUserDir = {};
+        QString ufwConfPath = QStringLiteral("/etc/ufw/ufw.conf");
+        QString ufwBinary = {};
+        QString backupBinary = {};
     };
 
     // Callback used by tests to capture commands instead of mutating the host.
@@ -201,6 +208,9 @@ public:
     QString defaultEditor() const { return m_defaultEditor; }
     QString omarchyVersion() const { return m_omarchyVersion; }
     QString doctorOutput() const { return m_doctorOutput; }
+    QString backupScheduleFrequency() const { return m_backupScheduleFrequency; }
+    int backupScheduleKeepCount() const { return m_backupScheduleKeepCount; }
+    QString firewallState() const { return m_firewallState; }
 
     bool busy() const { return m_busy; }
     QString statusMessage() const { return m_statusMessage; }
@@ -285,6 +295,9 @@ public:
     Q_INVOKABLE void openPanel(const QString &panelId);
     Q_INVOKABLE void runSystemUpdate();
     Q_INVOKABLE void runDoctor();
+    Q_INVOKABLE void setBackupSchedule(const QString &frequency, int keepCount = 10);
+    Q_INVOKABLE void applyFirewallSafetyProfile(const QString &profile);
+    Q_INVOKABLE void launchSuiteApp(const QString &appName, const QStringList &args = {});
     Q_INVOKABLE void resetToOmarchyDefaults();
     Q_INVOKABLE void clearFeedback();
     Q_INVOKABLE void reportError(const QString &message);
@@ -418,6 +431,9 @@ private:
     QString m_defaultEditor = "plain";
     QString m_omarchyVersion = "4.6";
     QString m_doctorOutput;
+    QString m_backupScheduleFrequency = QStringLiteral("off");
+    int m_backupScheduleKeepCount = 10;
+    QString m_firewallState = QStringLiteral("missing");
 
     bool m_busy = false;
     QString m_statusMessage;

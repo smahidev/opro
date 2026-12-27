@@ -71,7 +71,7 @@ int runHeadlessCli(int argc, char *argv[]) {
             return 0;
         }
         if (std::strcmp(argv[i], "-v") == 0 || std::strcmp(argv[i], "--version") == 0) {
-            std::puts("opro-disks 1.14.0");
+            std::puts("opro-disks " OPRO_SUITE_VERSION);
             return 0;
         }
     }
@@ -86,7 +86,7 @@ int runHeadlessCli(int argc, char *argv[]) {
 
     QCoreApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("opro-disks"));
-    app.setApplicationVersion(QStringLiteral("1.14.0"));
+    app.setApplicationVersion(QStringLiteral(OPRO_SUITE_VERSION));
 
     const bool hasLsblk = !QStandardPaths::findExecutable(QStringLiteral("lsblk")).isEmpty();
     const bool hasUdisks = !QStandardPaths::findExecutable(QStringLiteral("udisksctl")).isEmpty();
@@ -139,7 +139,7 @@ int main(int argc, char *argv[]) {
 
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("opro-disks"));
-    app.setApplicationVersion(QStringLiteral("1.14.0"));
+    app.setApplicationVersion(QStringLiteral(OPRO_SUITE_VERSION));
     app.setDesktopFileName(QStringLiteral("opro-disks"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("opro-disks"), QIcon(QStringLiteral(":/opro-disks.svg"))));
 
