@@ -31,7 +31,7 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
   2. **Appearance & Themes** (Color-swatch theme grid, **Custom Accent & Live Theme Studio** with **Match Wallpaper Accent**, **Auto Day / Night Theme Schedule**, Wallpaper gallery, Text Size)
   3. **Effects & Motion** (Animation Feel: Snappy/Fluid/Relaxed/Off, Frosted Glass Blur & Strength, Drop Shadows, Corner Radius, Window Gaps, Active/Inactive Opacity)
   4. **Bar & Dock** (Engine, Position, Background, Visibility, Shelf, **Dock Magnification**, **Visual Pinned Dock App Editor**, **Dynamic Island & Snap HUD** toggles)
-  5. **Displays & Audio** (Connected Monitors, live Volume/Mute & Brightness sliders, Night Light)
+  5. **Displays & Audio** (**Interactive Visual Multi-Monitor Arrangement Studio** with drag-to-snap layout canvas, per-display resolution/refresh/scale/rotation, mirror & laptop panel toggles, **15s safe auto-revert guard**, named **Display Profiles**, live Volume/Mute & Brightness sliders, Night Light)
   6. **Network & Power** (Power Mode, Stay Awake, Screensaver & Lock timeouts, **Lock Screen Media & Power Confirmation** controls, Quick Panels)
   7. **Input & Shortcuts** (**Display Language `en/fr/es/ar` + RTL Support & Multi-Keyboard Layout Manager**, Touchpad Natural Scroll & Speed, Default Browser/Terminal/Editor pickers, searchable shortcut table)
   8. **System & Reset** (Version, Update, live **Health Check / Doctor**, **Backup / Export / Restore Profile**, Reset to Defaults)
@@ -88,6 +88,7 @@ opro preset hybrid|macos|windows  # Switch desktop layout preset
 opro theme opro-glass-light       # Switch theme
 opro auto-theme enable --day opro-glass-light --night opro-glass-dark --day-hour 7 --night-hour 19
 opro settings                     # Launch Opro Settings
+opro displays                     # Open Visual Multi-Monitor & Display Arrangement Studio
 opro store [--updates]            # Launch Opro Store (Arch, AUR, Flatpak, Snap)
 opro devices [--serial]           # Launch Opro Devices (Hardware & COM/Serial Monitor)
 opro monitor [--services|--ports] # Launch Opro Monitor (Tasks, Telemetry, Services & Ports)
@@ -156,7 +157,7 @@ cd ../opro-monitor && ./bin/build && ./bin/test -V
 Create a reproducible tarball + `SHA256SUMS`:
 
 ```bash
-bash scripts/package-release.sh v1.9.0 dist
+bash scripts/package-release.sh v1.10.0 dist
 ```
 
 Or build an Arch package using [packaging/PKGBUILD](packaging/PKGBUILD).

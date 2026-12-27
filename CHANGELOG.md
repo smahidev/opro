@@ -2,6 +2,16 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [1.10.0] - 2026-12-27
+
+### Added
+- **Interactive Visual Multi-Monitor & Display Arrangement Studio** in **Opro Settings (`apps/opro-settings`, `opro displays`, `--displays`)**:
+  - **Drag-to-Arrange Display Canvas**: Visual coordinate-proportional canvas (`LayoutMirroring.enabled: false` to preserve physical Left/Right geometry under RTL) with magnetic edge snapping (`40px`), automatic overlap de-piling, `Side-by-Side`, `Stack`, and `Identify` actions.
+  - **Per-Display Resolution, Refresh Rate, Scale & Orientation**: Live selector across all connected outputs (including disabled outputs), deduplicated high-refresh mode selector (`omarchy hyprland monitor resolution`), crisp `1×`–`2×` scaling buttons, `0°`/`90°`/`180°`/`270°` orientation toggles, laptop panel enable/disable guard, and internal-to-external mirror mode toggle.
+  - **15-Second Safe Auto-Revert Countdown**: Every mode, scale, rotation, layout, or profile change snapshots previous display state and opens a modal confirmation dialog with Escape/countdown automatic rollback so misconfigured outputs recover safely.
+  - **Named Display Profiles**: Save, apply, and delete multi-monitor configurations atomically via `QSaveFile` (`~/.config/omarchy/opro-display-profiles.json`).
+- **Ecosystem Wiring**: Added `opro displays` CLI subcommand, `omarchy-menu.jsonc` (`setup.opro-displays`), `opro.launcher` (`cmd:opro-displays` across `en/fr/es/ar`), `opro-settings --displays` / `--section <name>`, Arch `PKGBUILD`, CI/release scripts, and documentation (`v1.10.0`).
+
 ## [1.9.0] - 2026-12-27
 
 ### Added

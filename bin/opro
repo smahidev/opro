@@ -17,6 +17,7 @@ Commands:
   preset <hybrid|macos|windows> Switch desktop layout preset
   theme <slug>                  Switch theme (e.g. opro-glass-dark, opro-minimal-light)
   settings                      Launch the standalone Opro Settings app
+  displays                      Open Visual Multi-Monitor & Display Arrangement Studio
   store [--updates]             Launch Opro Store (Arch, AUR, Flatpak, Snap software center)
   devices [--serial]            Launch Opro Devices (Hardware, Drivers & COM/Serial Monitor)
   monitor [--processes|--services|--ports|--startup]
@@ -362,6 +363,11 @@ case "${1:-status}" in
     shift || true
     if [[ -x "${LOCAL_BIN}/opro-settings" ]]; then exec "${LOCAL_BIN}/opro-settings" "$@"; fi
     exec opro-settings "$@"
+    ;;
+  displays)
+    shift || true
+    if [[ -x "${LOCAL_BIN}/opro-settings" ]]; then exec "${LOCAL_BIN}/opro-settings" --displays "$@"; fi
+    exec opro-settings --displays "$@"
     ;;
   store)
     shift || true

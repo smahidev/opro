@@ -5,7 +5,9 @@
 #include <QProcess>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
 #include <QVariantList>
+#include <QVariantMap>
 #include <functional>
 
 // Owns Opro Settings state and delegates every desktop mutation asynchronously
@@ -81,6 +83,15 @@ class Backend : public QObject {
     Q_PROPERTY(int idleLockSeconds READ idleLockSeconds NOTIFY stateChanged)
 
     Q_PROPERTY(QVariantList monitors READ monitors NOTIFY stateChanged)
+    Q_PROPERTY(QString selectedMonitorName READ selectedMonitorName NOTIFY stateChanged)
+    Q_PROPERTY(QVariantMap selectedMonitor READ selectedMonitor NOTIFY stateChanged)
+    Q_PROPERTY(QString internalMonitorName READ internalMonitorName NOTIFY stateChanged)
+    Q_PROPERTY(bool internalMonitorEnabled READ internalMonitorEnabled NOTIFY stateChanged)
+    Q_PROPERTY(bool mirrorModeEnabled READ mirrorModeEnabled NOTIFY stateChanged)
+    Q_PROPERTY(bool hasExternalMonitor READ hasExternalMonitor NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList displayProfiles READ displayProfiles NOTIFY stateChanged)
+    Q_PROPERTY(int revertSecondsRemaining READ revertSecondsRemaining NOTIFY stateChanged)
+    Q_PROPERTY(QString pendingRevertSummary READ pendingRevertSummary NOTIFY stateChanged)
     Q_PROPERTY(QString defaultBrowser READ defaultBrowser NOTIFY stateChanged)
     Q_PROPERTY(QString defaultTerminal READ defaultTerminal NOTIFY stateChanged)
     Q_PROPERTY(QString defaultEditor READ defaultEditor NOTIFY stateChanged)
@@ -176,6 +187,15 @@ public:
     int idleLockSeconds() const { return m_idleLockSeconds; }
 
     QVariantList monitors() const { return m_monitors; }
+    QString selectedMonitorName() const { return m_selectedMonitorName; }
+    QVariantMap selectedMonitor() const;
+    QString internalMonitorName() const { return m_internalMonitorName; }
+    bool internalMonitorEnabled() const { return m_internalMonitorEnabled; }
+    bool mirrorModeEnabled() const { return m_mirrorModeEnabled; }
+    bool hasExternalMonitor() const { return m_hasExternalMonitor; }
+    QVariantList displayProfiles() const { return m_displayProfiles; }
+    int revertSecondsRemaining() const { return m_revertSecondsRemaining; }
+    QString pendingRevertSummary() const { return m_pendingRevertSummary; }
     QString defaultBrowser() const { return m_defaultBrowser; }
     QString defaultTerminal() const { return m_defaultTerminal; }
     QString defaultEditor() const { return m_defaultEditor; }
@@ -245,6 +265,23 @@ public:
     Q_INVOKABLE void exportProfile(const QString &destinationDir = QString());
     Q_INVOKABLE void importProfile(const QString &archivePath);
 
+    Q_INVOKABLE void loadMonitorsFromJson(const QByteArray &json);
+    Q_INVOKABLE void selectMonitor(const QString &name);
+    Q_INVOKABLE QVariantList snapDraftLayout(const QVariantList &draftItems) const;
+    Q_INVOKABLE void applyMonitorMode(const QString &name, const QString &mode);
+    Q_INVOKABLE void applyMonitorScale(const QString &name, double scale);
+    Q_INVOKABLE void applyMonitorRotation(const QString &name, int degrees);
+    Q_INVOKABLE void applyMonitorLayout(const QVariantList &layoutItems);
+    Q_INVOKABLE void alignDisplays(bool vertical);
+    Q_INVOKABLE void setInternalMonitorEnabled(bool enabled);
+    Q_INVOKABLE void setMirrorMode(bool enabled);
+    Q_INVOKABLE void identifyDisplays();
+    Q_INVOKABLE void keepDisplayChanges();
+    Q_INVOKABLE void revertDisplayChanges();
+    Q_INVOKABLE void saveDisplayProfile(const QString &profileName);
+    Q_INVOKABLE void applyDisplayProfile(const QString &profileName);
+    Q_INVOKABLE void deleteDisplayProfile(const QString &profileName);
+
     Q_INVOKABLE void openPanel(const QString &panelId);
     Q_INVOKABLE void runSystemUpdate();
     Q_INVOKABLE void runDoctor();
@@ -254,6 +291,13 @@ public:
     static Paths defaultPaths();
     static QString displayNameForSlug(const QString &slug);
     static QString computeAccentFromImage(const QImage &image, bool lightMode = false);
+    static bool isValidMonitorName(const QString &name);
+    static bool isValidModeString(const QString &mode);
+    static bool isValidScale(double scale);
+    static bool isValidRotationDegrees(int degrees);
+    static QVariantList parseMonitorsJson(const QByteArray &json);
+    static QVariantList normalizeMonitorLayout(const QVariantList &items);
+    static QVariantList arrangeSideBySide(const QVariantList &monitors, bool vertical = false);
 
 signals:
     void stateChanged();
@@ -265,6 +309,13 @@ private:
     void loadEffectsState();
     void loadAutoThemeState();
     void loadFeaturesState();
+    void loadDisplayProfiles();
+    bool saveDisplayProfilesFile(const QString &label);
+    void updateMonitorDerivedFlags();
+    void refreshMonitorsAsync();
+    void beginRevertGuard(const QString &summary);
+    void runCommandQueue(const QList<std::tuple<QString, QStringList, QString>> &queue,
+                         std::function<void()> onAllDone = {});
     bool saveFeaturesState(const QString &label);
     bool saveEffectsAndReload(const QString &label);
     QString generateEffectsLua() const;
@@ -351,6 +402,16 @@ private:
     int m_idleLockSeconds = 600;
 
     QVariantList m_monitors;
+    QString m_selectedMonitorName;
+    QString m_internalMonitorName;
+    bool m_internalMonitorEnabled = true;
+    bool m_mirrorModeEnabled = false;
+    bool m_hasExternalMonitor = false;
+    QVariantList m_displayProfiles;
+    QVariantList m_preChangeMonitors;
+    int m_revertSecondsRemaining = 0;
+    QString m_pendingRevertSummary;
+    QTimer m_revertTimer;
     QString m_defaultBrowser = "chromium";
     QString m_defaultTerminal = "foot";
     QString m_defaultEditor = "plain";

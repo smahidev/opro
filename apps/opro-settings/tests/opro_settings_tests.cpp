@@ -538,6 +538,157 @@ private slots:
         QCOMPARE(reloaded.powerConfirmSeconds(), 3);
     }
 
+    void backendDisplayStudioAndProfiles() {
+        // Validators reject malformed inputs.
+        QVERIFY(Backend::isValidMonitorName("eDP-1"));
+        QVERIFY(Backend::isValidMonitorName("HDMI-A-1"));
+        QVERIFY(!Backend::isValidMonitorName("DP-1;rm"));
+        QVERIFY(!Backend::isValidMonitorName(""));
+
+        QVERIFY(Backend::isValidModeString("2560x1440@144"));
+        QVERIFY(Backend::isValidModeString("1920x1080@59.94"));
+        QVERIFY(!Backend::isValidModeString("badmode"));
+
+        QVERIFY(Backend::isValidScale(1.25));
+        QVERIFY(!Backend::isValidScale(0.1));
+        QVERIFY(!Backend::isValidScale(6.0));
+
+        QVERIFY(Backend::isValidRotationDegrees(0));
+        QVERIFY(Backend::isValidRotationDegrees(90));
+        QVERIFY(Backend::isValidRotationDegrees(180));
+        QVERIFY(Backend::isValidRotationDegrees(270));
+        QVERIFY(!Backend::isValidRotationDegrees(45));
+
+        const QByteArray sampleJson = QByteArrayLiteral(
+            "["
+            "{\"name\":\"eDP-1\",\"description\":\"Laptop Panel\",\"width\":1920,\"height\":1080,\"refreshRate\":60.0,"
+            "\"x\":0,\"y\":360,\"scale\":1.25,\"transform\":0,\"focused\":false,\"disabled\":false,\"mirrorOf\":\"none\","
+            "\"availableModes\":[\"1920x1080@60.00Hz\",\"1280x720@60.00Hz\",\"1280x720@60.00Hz\"]},"
+            "{\"name\":\"DP-1\",\"description\":\"Main Monitor\",\"width\":2560,\"height\":1440,\"refreshRate\":144.0,"
+            "\"x\":1536,\"y\":0,\"scale\":1.0,\"transform\":0,\"focused\":true,\"disabled\":false,\"mirrorOf\":\"none\","
+            "\"availableModes\":[\"2560x1440@144.00Hz\",\"2560x1440@60.00Hz\"]},"
+            "{\"name\":\"HDMI-A-1\",\"description\":\"Side Portrait\",\"width\":1920,\"height\":1080,\"refreshRate\":60.0,"
+            "\"x\":4096,\"y\":0,\"scale\":1.0,\"transform\":1,\"focused\":false,\"disabled\":false,\"mirrorOf\":\"none\","
+            "\"availableModes\":[\"1920x1080@60.00Hz\"]}"
+            "]");
+
+        const QVariantList parsed = Backend::parseMonitorsJson(sampleJson);
+        QCOMPARE(parsed.size(), 3);
+        QCOMPARE(parsed[0].toMap().value("logicalWidth").toInt(), 1536);
+        QCOMPARE(parsed[0].toMap().value("logicalHeight").toInt(), 864);
+        QCOMPARE(parsed[0].toMap().value("availableModes").toStringList().size(), 2); // deduplicated
+        QCOMPARE(parsed[1].toMap().value("currentMode").toString(), QString("2560x1440@144"));
+        // Portrait 90 deg swaps logical dimensions
+        QCOMPARE(parsed[2].toMap().value("rotationDeg").toInt(), 90);
+        QCOMPARE(parsed[2].toMap().value("logicalWidth").toInt(), 1080);
+        QCOMPARE(parsed[2].toMap().value("logicalHeight").toInt(), 1920);
+
+        // Magnetic snapping + overlap de-piling + origin normalization
+        QVariantList draft;
+        draft << QVariantMap{{"name", "eDP-1"}, {"x", 100}, {"y", 100}, {"logicalWidth", 1536}, {"logicalHeight", 864}};
+        draft << QVariantMap{{"name", "DP-1"}, {"x", 1650}, {"y", 115}, {"logicalWidth", 2560}, {"logicalHeight", 1440}};
+        const QVariantList snapped = Backend::normalizeMonitorLayout(draft);
+        QCOMPARE(snapped[0].toMap().value("x").toInt(), 0);
+        QCOMPARE(snapped[0].toMap().value("y").toInt(), 0);
+        QCOMPARE(snapped[1].toMap().value("x").toInt(), 1536); // magnetically snapped to eDP-1 right edge
+        QCOMPARE(snapped[1].toMap().value("y").toInt(), 0);
+
+        // Side-by-side vertical stack
+        const QVariantList stacked = Backend::arrangeSideBySide(parsed, true);
+        QCOMPARE(stacked.size(), 3);
+        QCOMPARE(stacked[0].toMap().value("x").toInt(), 0);
+        QCOMPARE(stacked[0].toMap().value("y").toInt(), 0);
+        QVERIFY(stacked[1].toMap().value("y").toInt() > 0);
+
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("config"));
+        QVERIFY(QDir(dir.path()).mkpath("hypr"));
+        QVERIFY(QDir(dir.path()).mkpath("state"));
+        Backend::Paths paths{
+            dir.path() + "/config",
+            dir.path() + "/hypr",
+            dir.path() + "/state",
+            dir.path() + "/config/themes",
+            dir.path() + "/stock-themes",
+            "oopro-preset",
+            {dir.path() + "/apps"},
+            dir.path() + "/locales.json",
+            dir.path() + "/exports",
+        };
+        QStringList calls;
+        Backend backend(paths, [&](const QString &prog, const QStringList &args, const QString &, std::function<void(bool, const QString &)> done) {
+            calls << prog + " " + args.join(' ');
+            done(true, {});
+        });
+
+        backend.loadMonitorsFromJson(sampleJson);
+        QCOMPARE(backend.selectedMonitorName(), QString("DP-1")); // focused default
+        QCOMPARE(backend.internalMonitorName(), QString("eDP-1"));
+        QVERIFY(backend.internalMonitorEnabled());
+        QVERIFY(backend.hasExternalMonitor());
+        QVERIFY(!backend.mirrorModeEnabled());
+
+        // Apply mode triggers command + 15s revert safety timer
+        backend.applyMonitorMode("DP-1", "2560x1440@60");
+        QVERIFY(calls.contains("omarchy hyprland monitor resolution --monitor DP-1 2560x1440@60"));
+        QCOMPARE(backend.revertSecondsRemaining(), 15);
+        QCOMPARE(backend.selectedMonitor().value("currentMode").toString(), QString("2560x1440@60"));
+
+        // Revert restores 144Hz baseline & clears countdown
+        calls.clear();
+        backend.revertDisplayChanges();
+        QCOMPARE(backend.revertSecondsRemaining(), 0);
+        QCOMPARE(backend.selectedMonitor().value("currentMode").toString(), QString("2560x1440@144"));
+        QVERIFY(calls.contains("omarchy hyprland monitor resolution --monitor DP-1 2560x1440@144"));
+
+        // Scale + rotation + keep changes
+        calls.clear();
+        backend.applyMonitorScale("eDP-1", 1.5);
+        QVERIFY(calls.contains("omarchy hyprland monitor scaling --monitor eDP-1 1.5"));
+        QCOMPARE(backend.revertSecondsRemaining(), 15);
+        backend.keepDisplayChanges();
+        QCOMPARE(backend.revertSecondsRemaining(), 0);
+
+        calls.clear();
+        backend.applyMonitorRotation("HDMI-A-1", 0);
+        QVERIFY(calls.contains("omarchy hyprland monitor rotate --monitor HDMI-A-1 0"));
+        backend.keepDisplayChanges();
+
+        // Save profile, reload from disk, apply profile, delete profile
+        backend.saveDisplayProfile("Desk Triple");
+        QCOMPARE(backend.displayProfiles().size(), 1);
+        Backend reloaded(paths, [&](const QString &prog, const QStringList &args, const QString &, std::function<void(bool, const QString &)> done) {
+            calls << prog + " " + args.join(' ');
+            done(true, {});
+        });
+        QCOMPARE(reloaded.displayProfiles().size(), 1);
+        reloaded.loadMonitorsFromJson(sampleJson);
+        calls.clear();
+        reloaded.applyDisplayProfile("Desk Triple");
+        QVERIFY(calls.contains("omarchy-hyprland-monitor-layout eDP-1=0x360 DP-1=1536x0 HDMI-A-1=4096x0"));
+        reloaded.keepDisplayChanges();
+        reloaded.deleteDisplayProfile("Desk Triple");
+        QCOMPARE(reloaded.displayProfiles().size(), 0);
+
+        // Internal off succeeds with external connected, refuses when alone
+        calls.clear();
+        backend.setInternalMonitorEnabled(false);
+        QVERIFY(calls.contains("omarchy hyprland monitor internal off"));
+        backend.setMirrorMode(true);
+        QVERIFY(calls.contains("omarchy hyprland monitor internal mirror on"));
+        backend.identifyDisplays();
+        QVERIFY(calls.last().startsWith("omarchy-notification-send -g"));
+
+        const QByteArray singleJson = QByteArrayLiteral(
+            "[{\"name\":\"eDP-1\",\"width\":1920,\"height\":1080,\"refreshRate\":60.0,\"x\":0,\"y\":0,\"scale\":1.0,\"transform\":0,\"focused\":true}]");
+        backend.loadMonitorsFromJson(singleJson);
+        QVERIFY(!backend.hasExternalMonitor());
+        calls.clear();
+        backend.setInternalMonitorEnabled(false);
+        QVERIFY(!backend.errorMessage().isEmpty());
+        QVERIFY(calls.isEmpty());
+    }
+
     void themeFallsBack() {
         QTemporaryDir dir;
         Theme theme(dir.path());
@@ -760,6 +911,7 @@ private slots:
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
         engine.rootContext()->setContextProperty("startInWelcome", false);
+        engine.rootContext()->setContextProperty("initialSection", QVariant(0));
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -775,6 +927,21 @@ private slots:
             QTest::keyClick(window, Qt::Key_1 + i);
             QTRY_COMPARE(pages->property("currentIndex").toInt(), i);
         }
+
+        // Test Displays tab + auto-revert dialog lifecycle without warnings.
+        QTest::keyClick(window, Qt::Key_5);
+        QTRY_COMPARE(pages->property("currentIndex").toInt(), 4);
+        backend.loadMonitorsFromJson(QByteArrayLiteral(
+            "[{\"name\":\"eDP-1\",\"width\":1920,\"height\":1080,\"refreshRate\":60.0,\"x\":0,\"y\":0,\"scale\":1.0,\"transform\":0,\"focused\":true},"
+            "{\"name\":\"DP-1\",\"width\":2560,\"height\":1440,\"refreshRate\":144.0,\"x\":1920,\"y\":0,\"scale\":1.0,\"transform\":0,\"focused\":false}]"));
+        auto *revertDlg = window->findChild<QObject *>("displayRevertDialog");
+        QVERIFY(revertDlg);
+        backend.applyMonitorScale("DP-1", 1.5);
+        QTRY_VERIFY(revertDlg->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(backend.revertSecondsRemaining(), 0);
+        QTRY_VERIFY(!revertDlg->property("visible").toBool());
+
         QTest::keyClick(window, Qt::Key_1);
         QTRY_COMPARE(pages->property("currentIndex").toInt(), 0);
 

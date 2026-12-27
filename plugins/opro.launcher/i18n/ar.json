@@ -84,5 +84,7 @@
   "pl.cmdMonitorTitle": "مراقب Opro",
   "pl.cmdMonitorSub": "مدير المهام والقياس المباشر للمعالج والذاكرة وخدمات systemd والمنافذ",
   "pl.cmdServicesTitle": "خدمات systemd والمنافذ",
-  "pl.cmdServicesSub": "إدارة وحدات systemd وعرض سجلات journalctl وفحص المقابس المستمعة"
+  "pl.cmdServicesSub": "إدارة وحدات systemd وعرض سجلات journalctl وفحص المقابس المستمعة",
+  "pl.cmdDisplaysTitle": "ترتيب الشاشات",
+  "pl.cmdDisplaysSub": "ترتيب الشاشات والدقة ومعدل التحديث والمقياس والتدوير والملفات الشخصية"
 }

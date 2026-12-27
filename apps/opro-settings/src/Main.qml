@@ -28,6 +28,9 @@ ApplicationWindow {
 
     property int currentSection: 0
     property int welcomeStep: 0
+    property var displayDraft: []
+    property bool displayLayoutDirty: false
+    property string draggedMonitor: ""
     property string customAccentHex: "#5e9eff"
     property string customThemeMode: theme.light ? "light" : "dark"
     property string customThemeSurface: "glass"
@@ -36,9 +39,36 @@ ApplicationWindow {
     property string scheduleNightTheme: backend.autoNightTheme
     property int scheduleDayHour: backend.autoDayHour
     property int scheduleNightHour: backend.autoNightHour
-    readonly property bool typing: helpDialog.opened || resetDialog.opened || welcomeDialog.opened
+    readonly property bool typing: displayRevertDialog.opened || helpDialog.opened || resetDialog.opened || welcomeDialog.opened
                                    || shortcutFilter.activeFocus || customAccentField.activeFocus
                                    || dockAppFilter.activeFocus || importPathField.activeFocus
+                                   || profileNameField.activeFocus
+
+    function syncDisplayDraft() {
+        const mons = backend.monitors || []
+        const active = []
+        for (let i = 0; i < mons.length; ++i) {
+            const m = mons[i]
+            if (!m.disabled && !m.isMirrored) {
+                active.push({
+                    name: m.name,
+                    x: m.x,
+                    y: m.y,
+                    logicalWidth: m.logicalWidth,
+                    logicalHeight: m.logicalHeight,
+                    width: m.width,
+                    height: m.height,
+                    refreshRate: m.refreshRate,
+                    scale: m.scale,
+                    rotationDeg: m.rotationDeg,
+                    focused: m.focused,
+                    isInternal: m.isInternal
+                })
+            }
+        }
+        win.displayDraft = active
+        win.displayLayoutDirty = false
+    }
 
     Connections {
         target: backend
@@ -48,10 +78,19 @@ ApplicationWindow {
             win.scheduleNightTheme = backend.autoNightTheme
             win.scheduleDayHour = backend.autoDayHour
             win.scheduleNightHour = backend.autoNightHour
+            if (win.draggedMonitor === "" && !win.displayLayoutDirty)
+                win.syncDisplayDraft()
+            if (backend.revertSecondsRemaining > 0 && !displayRevertDialog.opened)
+                displayRevertDialog.open()
+            else if (backend.revertSecondsRemaining <= 0 && displayRevertDialog.opened)
+                displayRevertDialog.close()
         }
     }
 
     Component.onCompleted: {
+        if (typeof initialSection === "number" && initialSection >= 0 && initialSection < navItems.length)
+            win.currentSection = initialSection
+        win.syncDisplayDraft()
         if (typeof startInWelcome !== "undefined" && startInWelcome) {
             welcomeStep = 0
             welcomeDialog.open()
@@ -125,10 +164,12 @@ ApplicationWindow {
         property bool activeChoice: false
         flat: !activeChoice
         highlighted: activeChoice
+        leftPadding: 12
+        rightPadding: 12
         Material.roundedScale: theme.radius
         contentItem: Label {
             text: choiceBtn.text
-            color: choiceBtn.activeChoice ? theme.accentForeground : theme.foreground
+            color: choiceBtn.activeChoice ? theme.accentForeground : (choiceBtn.enabled ? theme.foreground : win.mutedText)
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             font.pixelSize: 12
@@ -141,7 +182,7 @@ ApplicationWindow {
             radius: win.smallRadius > 0 ? Math.max(6, win.smallRadius) : 6
             color: choiceBtn.activeChoice
                 ? theme.accent
-                : (choiceBtn.hovered ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08) : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.04))
+                : (choiceBtn.hovered && choiceBtn.enabled ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08) : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.04))
             border.width: choiceBtn.activeChoice ? 0 : 1
             border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.14)
         }
@@ -150,10 +191,13 @@ ApplicationWindow {
     component PrimaryButton: Button {
         id: pBtn
         highlighted: true
+        leftPadding: 16
+        rightPadding: 16
         Material.roundedScale: theme.radius
         contentItem: Label {
             text: pBtn.text
             color: theme.accentForeground
+            opacity: pBtn.enabled ? 1.0 : 0.72
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             font.pixelSize: 13
@@ -164,7 +208,9 @@ ApplicationWindow {
             implicitHeight: 36
             implicitWidth: 140
             radius: win.smallRadius > 0 ? Math.max(6, win.smallRadius) : 6
-            color: pBtn.down ? Qt.darker(theme.accent, 1.12) : (pBtn.hovered ? Qt.lighter(theme.accent, 1.08) : theme.accent)
+            color: !pBtn.enabled
+                ? Qt.alpha(theme.accent, 0.36)
+                : (pBtn.down ? Qt.darker(theme.accent, 1.12) : (pBtn.hovered ? Qt.lighter(theme.accent, 1.08) : theme.accent))
         }
     }
 
@@ -1255,35 +1301,562 @@ ApplicationWindow {
                                 }
 
                                 SectionCard {
-                                    Label { Layout.fillWidth: true; text: qsTr("Connected Displays"); font.pixelSize: 15; font.bold: true }
-
-                                    Repeater {
-                                        model: backend.monitors
-                                        delegate: Rectangle {
-                                            required property var modelData
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label {
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 54
-                                            radius: 8
-                                            color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.05)
+                                            text: qsTr("Display Arrangement")
+                                            textFormat: Text.PlainText
+                                            font.pixelSize: 15
+                                            font.bold: true
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                        ChoiceButton {
+                                            text: qsTr("Identify")
+                                            enabled: backend.monitors.length > 0
+                                            onClicked: backend.identifyDisplays()
+                                        }
+                                        ChoiceButton {
+                                            text: qsTr("Side-by-Side")
+                                            enabled: win.displayDraft.length > 1
+                                            onClicked: {
+                                                backend.alignDisplays(false)
+                                                win.displayLayoutDirty = false
+                                            }
+                                        }
+                                        ChoiceButton {
+                                            text: qsTr("Stack")
+                                            enabled: win.displayDraft.length > 1
+                                            onClicked: {
+                                                backend.alignDisplays(true)
+                                                win.displayLayoutDirty = false
+                                            }
+                                        }
+                                        ChoiceButton {
+                                            text: qsTr("Refresh")
+                                            onClicked: {
+                                                win.displayLayoutDirty = false
+                                                backend.refresh()
+                                            }
+                                        }
+                                    }
 
-                                            RowLayout {
-                                                anchors.fill: parent
-                                                anchors.margins: 12
-                                                Label { Layout.fillWidth: true; text: modelData.name + "  —  " + modelData.resolution; font.bold: true }
-                                                Label { text: qsTr("Scale %1x").arg(modelData.scale); color: win.mutedText }
+                                    Rectangle {
+                                        id: displayCanvas
+                                        objectName: "displayArrangementCanvas"
+                                        LayoutMirroring.enabled: false
+                                        LayoutMirroring.childrenInherit: true
+                                        Layout.fillWidth: true
+                                        implicitHeight: 248
+                                        radius: Math.max(6, win.smallRadius > 0 ? win.smallRadius : 8)
+                                        color: Qt.rgba(theme.background.r, theme.background.g, theme.background.b, theme.light ? 0.55 : 0.45)
+                                        border.width: 1
+                                        border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.35)
+                                        clip: true
+
+                                        property real dragScale: 0.1
+                                        property real dragOffsetX: 28
+                                        property real dragOffsetY: 28
+
+                                        readonly property var bounds: {
+                                            const mons = win.displayDraft || []
+                                            if (mons.length === 0)
+                                                return { minX: 0, minY: 0, spanW: 1920, spanH: 1080 }
+                                            let mnX = mons[0].x
+                                            let mnY = mons[0].y
+                                            let mxX = mons[0].x + mons[0].logicalWidth
+                                            let mxY = mons[0].y + mons[0].logicalHeight
+                                            for (let i = 1; i < mons.length; ++i) {
+                                                mnX = Math.min(mnX, mons[i].x)
+                                                mnY = Math.min(mnY, mons[i].y)
+                                                mxX = Math.max(mxX, mons[i].x + mons[i].logicalWidth)
+                                                mxY = Math.max(mxY, mons[i].y + mons[i].logicalHeight)
+                                            }
+                                            return {
+                                                minX: mnX,
+                                                minY: mnY,
+                                                spanW: Math.max(640, mxX - mnX),
+                                                spanH: Math.max(480, mxY - mnY)
+                                            }
+                                        }
+
+                                        readonly property real liveScale: Math.min(
+                                            Math.max(40, width - 64) / bounds.spanW,
+                                            Math.max(40, height - 56) / bounds.spanH
+                                        )
+                                        readonly property real liveOffsetX: (width - bounds.spanW * liveScale) / 2.0 - bounds.minX * liveScale
+                                        readonly property real liveOffsetY: (height - bounds.spanH * liveScale) / 2.0 - bounds.minY * liveScale
+
+                                        readonly property real curScale: win.draggedMonitor !== "" ? dragScale : liveScale
+                                        readonly property real curOffsetX: win.draggedMonitor !== "" ? dragOffsetX : liveOffsetX
+                                        readonly property real curOffsetY: win.draggedMonitor !== "" ? dragOffsetY : liveOffsetY
+
+                                        Canvas {
+                                            anchors.fill: parent
+                                            onWidthChanged: requestPaint()
+                                            onHeightChanged: requestPaint()
+                                            Connections {
+                                                target: theme
+                                                function onChanged() { parent.requestPaint() }
+                                            }
+                                            onPaint: {
+                                                const ctx = getContext("2d")
+                                                ctx.clearRect(0, 0, width, height)
+                                                ctx.strokeStyle = Qt.alpha(theme.foreground, 0.06)
+                                                ctx.lineWidth = 1
+                                                for (let gx = 24; gx < width; gx += 28) {
+                                                    ctx.beginPath()
+                                                    ctx.moveTo(gx, 0)
+                                                    ctx.lineTo(gx, height)
+                                                    ctx.stroke()
+                                                }
+                                                for (let gy = 24; gy < height; gy += 28) {
+                                                    ctx.beginPath()
+                                                    ctx.moveTo(0, gy)
+                                                    ctx.lineTo(width, gy)
+                                                    ctx.stroke()
+                                                }
+                                            }
+                                        }
+
+                                        Repeater {
+                                            model: win.displayDraft
+                                            delegate: Rectangle {
+                                                id: monTile
+                                                required property var modelData
+                                                required property int index
+                                                readonly property bool isSel: backend.selectedMonitorName === modelData.name
+                                                readonly property bool isDragging: win.draggedMonitor === modelData.name
+
+                                                x: displayCanvas.curOffsetX + modelData.x * displayCanvas.curScale
+                                                y: displayCanvas.curOffsetY + modelData.y * displayCanvas.curScale
+                                                width: Math.max(82, modelData.logicalWidth * displayCanvas.curScale)
+                                                height: Math.max(58, modelData.logicalHeight * displayCanvas.curScale)
+                                                z: isDragging ? 10 : (isSel ? 5 : 1)
+                                                radius: Math.max(4, win.smallRadius > 0 ? win.smallRadius : 6)
+                                                color: isSel
+                                                    ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, theme.light ? 0.16 : 0.22)
+                                                    : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.08 : 0.10)
+                                                border.width: isSel ? 2 : 1
+                                                border.color: isSel ? theme.accent : Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.55)
+
+                                                Column {
+                                                    anchors.centerIn: parent
+                                                    width: Math.max(40, parent.width - 12)
+                                                    spacing: 3
+
+                                                    Row {
+                                                        anchors.horizontalCenter: parent.horizontalCenter
+                                                        spacing: 5
+                                                        Rectangle {
+                                                            width: 18
+                                                            height: 18
+                                                            radius: 9
+                                                            color: monTile.isSel ? theme.accent : Qt.alpha(theme.foreground, 0.18)
+                                                            Label {
+                                                                anchors.centerIn: parent
+                                                                text: Number(monTile.index + 1).toLocaleString(Qt.locale(), "f", 0)
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 10
+                                                                font.bold: true
+                                                                color: monTile.isSel ? theme.accentForeground : theme.foreground
+                                                            }
+                                                        }
+                                                        Label {
+                                                            anchors.verticalCenter: parent.verticalCenter
+                                                            text: monTile.modelData.name
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            font.bold: true
+                                                            color: theme.foreground
+                                                        }
+                                                    }
+
+                                                    Label {
+                                                        width: parent.width
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                        text: monTile.modelData.width + "×" + monTile.modelData.height
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 10
+                                                        color: win.mutedText
+                                                        elide: Text.ElideRight
+                                                    }
+
+                                                    Label {
+                                                        width: parent.width
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                        text: monTile.modelData.scale + "×" + (monTile.modelData.rotationDeg > 0 ? " · " + monTile.modelData.rotationDeg + "°" : "")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 10
+                                                        color: monTile.isSel ? theme.accent : win.mutedText
+                                                        elide: Text.ElideRight
+                                                    }
+                                                }
+
+                                                Rectangle {
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    anchors.bottom: parent.bottom
+                                                    anchors.bottomMargin: 4
+                                                    width: Math.min(34, parent.width * 0.35)
+                                                    height: 3
+                                                    radius: 2
+                                                    color: monTile.isSel ? theme.accent : Qt.alpha(theme.foreground, 0.25)
+                                                }
+
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    preventStealing: true
+                                                    cursorShape: monTile.isDragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                                    property real startCanvasX: 0
+                                                    property real startCanvasY: 0
+                                                    property int startLogX: 0
+                                                    property int startLogY: 0
+
+                                                    onPressed: function(mouse) {
+                                                        backend.selectMonitor(monTile.modelData.name)
+                                                        const pt = mapToItem(displayCanvas, mouse.x, mouse.y)
+                                                        startCanvasX = pt.x
+                                                        startCanvasY = pt.y
+                                                        startLogX = monTile.modelData.x
+                                                        startLogY = monTile.modelData.y
+                                                        displayCanvas.dragScale = displayCanvas.liveScale
+                                                        displayCanvas.dragOffsetX = displayCanvas.liveOffsetX
+                                                        displayCanvas.dragOffsetY = displayCanvas.liveOffsetY
+                                                        win.draggedMonitor = monTile.modelData.name
+                                                    }
+                                                    onPositionChanged: function(mouse) {
+                                                        if (win.draggedMonitor !== monTile.modelData.name)
+                                                            return
+                                                        const pt = mapToItem(displayCanvas, mouse.x, mouse.y)
+                                                        const dx = Math.round((pt.x - startCanvasX) / displayCanvas.dragScale)
+                                                        const dy = Math.round((pt.y - startCanvasY) / displayCanvas.dragScale)
+                                                        const updated = []
+                                                        for (let k = 0; k < win.displayDraft.length; ++k) {
+                                                            const copy = Object.assign({}, win.displayDraft[k])
+                                                            if (copy.name === monTile.modelData.name) {
+                                                                copy.x = startLogX + dx
+                                                                copy.y = startLogY + dy
+                                                            }
+                                                            updated.push(copy)
+                                                        }
+                                                        win.displayDraft = updated
+                                                    }
+                                                    onReleased: {
+                                                        win.draggedMonitor = ""
+                                                        win.displayDraft = backend.snapDraftLayout(win.displayDraft)
+                                                        win.displayLayoutDirty = true
+                                                    }
+                                                    onCanceled: {
+                                                        win.draggedMonitor = ""
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        ColumnLayout {
+                                            anchors.centerIn: parent
+                                            width: parent.width - 48
+                                            visible: win.displayDraft.length === 0
+                                            spacing: 10
+                                            Label {
+                                                Layout.fillWidth: true
+                                                horizontalAlignment: Text.AlignHCenter
+                                                wrapMode: Text.Wrap
+                                                color: win.mutedText
+                                                textFormat: Text.PlainText
+                                                text: backend.monitors.length === 0
+                                                    ? qsTr("Open Opro Settings inside an active Hyprland session to inspect and arrange connected displays.")
+                                                    : qsTr("All active outputs are currently mirrored or disabled.")
+                                            }
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        visible: backend.monitors.length > 0
+                                        spacing: 8
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: win.displayLayoutDirty
+                                                ? qsTr("Unsaved arrangement changes — click Apply Layout to commit positions.")
+                                                : qsTr("Drag displays above to snap edges and rearrange physical positions.")
+                                            textFormat: Text.PlainText
+                                            font.pixelSize: 12
+                                            color: win.displayLayoutDirty ? theme.accent : win.mutedText
+                                            horizontalAlignment: Text.AlignLeft
+                                            elide: Text.ElideRight
+                                        }
+                                        ChoiceButton {
+                                            visible: win.displayLayoutDirty
+                                            text: qsTr("Reset")
+                                            onClicked: win.syncDisplayDraft()
+                                        }
+                                        PrimaryButton {
+                                            text: qsTr("Apply Layout")
+                                            enabled: win.displayLayoutDirty && win.displayDraft.length > 1
+                                            onClicked: {
+                                                backend.applyMonitorLayout(win.displayDraft)
+                                                win.displayLayoutDirty = false
+                                            }
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        visible: backend.hasExternalMonitor && backend.internalMonitorName.length > 0
+                                        spacing: 16
+                                        Switch {
+                                            checked: backend.mirrorModeEnabled
+                                            text: qsTr("Mirror internal display")
+                                            Material.roundedScale: theme.radius
+                                            onToggled: backend.setMirrorMode(checked)
+                                        }
+                                        Switch {
+                                            checked: backend.internalMonitorEnabled
+                                            text: qsTr("Enable laptop panel (%1)").arg(backend.internalMonitorName)
+                                            Material.roundedScale: theme.radius
+                                            onToggled: backend.setInternalMonitorEnabled(checked)
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                    }
+                                }
+
+                                SectionCard {
+                                    visible: backend.monitors.length > 0
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: qsTr("Selected Display")
+                                            textFormat: Text.PlainText
+                                            font.pixelSize: 15
+                                            font.bold: true
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                        Label {
+                                            visible: Boolean(backend.selectedMonitor && backend.selectedMonitor.name)
+                                            text: backend.selectedMonitor && backend.selectedMonitor.name
+                                                ? qsTr("%1×%2 logical @ (%3, %4)")
+                                                    .arg(Number(backend.selectedMonitor.logicalWidth || 0).toLocaleString(Qt.locale(), "f", 0))
+                                                    .arg(Number(backend.selectedMonitor.logicalHeight || 0).toLocaleString(Qt.locale(), "f", 0))
+                                                    .arg(Number(backend.selectedMonitor.x || 0).toLocaleString(Qt.locale(), "f", 0))
+                                                    .arg(Number(backend.selectedMonitor.y || 0).toLocaleString(Qt.locale(), "f", 0))
+                                                : ""
+                                            textFormat: Text.PlainText
+                                            font.pixelSize: 12
+                                            color: win.mutedText
+                                        }
+                                    }
+
+                                    Flow {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Repeater {
+                                            model: backend.monitors
+                                            delegate: ChoiceButton {
+                                                required property var modelData
+                                                text: modelData.name + (modelData.disabled ? " (" + qsTr("Off") + ")" : "")
+                                                activeChoice: backend.selectedMonitorName === modelData.name
+                                                onClicked: backend.selectMonitor(modelData.name)
                                             }
                                         }
                                     }
 
                                     Label {
                                         Layout.fillWidth: true
-                                        visible: backend.monitors.length === 0
-                                        text: qsTr("Open the Monitor Panel while Hyprland is running to adjust resolution, refresh rate, and scaling.")
-                                        wrapMode: Text.Wrap
+                                        visible: Boolean(backend.selectedMonitor && backend.selectedMonitor.description)
+                                        text: backend.selectedMonitor && backend.selectedMonitor.description ? backend.selectedMonitor.description : ""
+                                        textFormat: Text.PlainText
+                                        font.pixelSize: 12
                                         color: win.mutedText
+                                        horizontalAlignment: Text.AlignLeft
+                                        elide: Text.ElideRight
                                     }
 
-                                    PrimaryButton { text: qsTr("Open Monitor Panel"); onClicked: backend.openPanel("omarchy.monitor") }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+                                        Label {
+                                            Layout.preferredWidth: 150
+                                            text: qsTr("Resolution & Refresh")
+                                            textFormat: Text.PlainText
+                                            color: win.mutedText
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                        ComboBox {
+                                            id: modeCombo
+                                            Layout.fillWidth: true
+                                            Material.roundedScale: theme.radius
+                                            model: (backend.selectedMonitor && backend.selectedMonitor.availableModes) ? backend.selectedMonitor.availableModes : []
+                                            currentIndex: {
+                                                const modes = model || []
+                                                const cur = backend.selectedMonitor ? backend.selectedMonitor.currentMode : ""
+                                                const idx = modes.indexOf(cur)
+                                                return idx >= 0 ? idx : 0
+                                            }
+                                            contentItem: Label {
+                                                leftPadding: 10
+                                                rightPadding: 10
+                                                text: modeCombo.displayText
+                                                textFormat: Text.PlainText
+                                                font: modeCombo.font
+                                                color: theme.foreground
+                                                horizontalAlignment: Text.AlignLeft
+                                                verticalAlignment: Text.AlignVCenter
+                                                elide: Text.ElideRight
+                                            }
+                                            onActivated: function(idx) {
+                                                if (backend.selectedMonitor && backend.selectedMonitor.name && model[idx])
+                                                    backend.applyMonitorMode(backend.selectedMonitor.name, model[idx])
+                                            }
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label {
+                                            Layout.preferredWidth: 150
+                                            text: qsTr("Display Scale")
+                                            textFormat: Text.PlainText
+                                            color: win.mutedText
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            Repeater {
+                                                model: [1, 1.25, 1.5, 1.6, 2]
+                                                delegate: ChoiceButton {
+                                                    required property real modelData
+                                                    text: modelData + "×"
+                                                    activeChoice: backend.selectedMonitor && Math.abs(Number(backend.selectedMonitor.scale) - modelData) < 0.03
+                                                    onClicked: backend.applyMonitorScale(backend.selectedMonitor.name, modelData)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label {
+                                            Layout.preferredWidth: 150
+                                            text: qsTr("Orientation")
+                                            textFormat: Text.PlainText
+                                            color: win.mutedText
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            Repeater {
+                                                model: [
+                                                    { deg: 0, label: qsTr("Landscape") },
+                                                    { deg: 90, label: qsTr("Portrait 90°") },
+                                                    { deg: 180, label: qsTr("Flipped 180°") },
+                                                    { deg: 270, label: qsTr("Portrait 270°") }
+                                                ]
+                                                delegate: ChoiceButton {
+                                                    required property var modelData
+                                                    text: modelData.label
+                                                    activeChoice: backend.selectedMonitor && Number(backend.selectedMonitor.rotationDeg) === modelData.deg
+                                                    onClicked: backend.applyMonitorRotation(backend.selectedMonitor.name, modelData.deg)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                SectionCard {
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: qsTr("Display Profiles")
+                                            textFormat: Text.PlainText
+                                            font.pixelSize: 15
+                                            font.bold: true
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                        ChoiceButton {
+                                            text: qsTr("Open Monitor Panel")
+                                            onClicked: backend.openPanel("omarchy.monitor")
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        TextField {
+                                            id: profileNameField
+                                            Layout.fillWidth: true
+                                            placeholderText: qsTr("Profile name (e.g. Desk Dual, Docked)…")
+                                            Material.roundedScale: theme.radius
+                                        }
+                                        PrimaryButton {
+                                            text: qsTr("Save Layout")
+                                            enabled: profileNameField.text.trim().length > 0 && backend.monitors.length > 0
+                                            onClicked: {
+                                                backend.saveDisplayProfile(profileNameField.text)
+                                                profileNameField.text = ""
+                                            }
+                                        }
+                                    }
+
+                                    Repeater {
+                                        model: backend.displayProfiles
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            Layout.fillWidth: true
+                                            implicitHeight: 46
+                                            radius: Math.max(6, win.smallRadius > 0 ? win.smallRadius : 6)
+                                            color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.05)
+
+                                            RowLayout {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: 12
+                                                anchors.rightMargin: 10
+                                                spacing: 8
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: modelData.name
+                                                    textFormat: Text.PlainText
+                                                    font.bold: true
+                                                    horizontalAlignment: Text.AlignLeft
+                                                    elide: Text.ElideRight
+                                                }
+                                                Label {
+                                                    text: qsTr("%Ln displays", "", modelData.monitors ? modelData.monitors.length : 0)
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 11
+                                                    color: win.mutedText
+                                                }
+                                                ChoiceButton {
+                                                    text: qsTr("Apply")
+                                                    onClicked: backend.applyDisplayProfile(modelData.name)
+                                                }
+                                                ChoiceButton {
+                                                    text: qsTr("Delete")
+                                                    onClicked: backend.deleteDisplayProfile(modelData.name)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        visible: backend.displayProfiles.length === 0
+                                        text: qsTr("Save named multi-monitor layouts to switch between docked, desk, or portable setups in one click.")
+                                        textFormat: Text.PlainText
+                                        font.pixelSize: 12
+                                        color: win.mutedText
+                                        wrapMode: Text.Wrap
+                                        horizontalAlignment: Text.AlignLeft
+                                    }
                                 }
 
                                 SectionCard {
@@ -2142,6 +2715,89 @@ ApplicationWindow {
                 anchors.right: parent.right
                 wrapMode: Text.Wrap
                 text: qsTr("This will back up your current shell.json and switch back to the stock Omarchy bar.")
+            }
+        }
+    }
+
+    Dialog {
+        id: displayRevertDialog
+        objectName: "displayRevertDialog"
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        focus: true
+        implicitWidth: 460
+        padding: 20
+        title: qsTr("Keep These Display Settings?")
+        Material.roundedScale: theme.radius
+        Material.elevation: 0
+
+        header: Item {
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+            implicitHeight: 52
+            Label {
+                anchors.fill: parent
+                anchors.leftMargin: 20
+                anchors.rightMargin: 20
+                anchors.topMargin: 16
+                text: displayRevertDialog.title
+                textFormat: Text.PlainText
+                font.pixelSize: 17
+                font.bold: true
+                color: theme.foreground
+                horizontalAlignment: Text.AlignLeft
+                verticalAlignment: Text.AlignVCenter
+            }
+        }
+
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.colors.selection || theme.foreground
+            radius: win.cardRadius
+        }
+
+        onRejected: {
+            if (backend.revertSecondsRemaining > 0)
+                backend.revertDisplayChanges()
+        }
+
+        contentItem: ColumnLayout {
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+            spacing: 10
+            Label {
+                Layout.fillWidth: true
+                text: backend.pendingRevertSummary
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.pixelSize: 13
+                horizontalAlignment: Text.AlignLeft
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Reverting to previous display settings in %1 s…")
+                    .arg(Number(backend.revertSecondsRemaining).toLocaleString(Qt.locale(), "f", 0))
+                textFormat: Text.PlainText
+                font.pixelSize: 12
+                color: theme.accent
+                font.bold: true
+                horizontalAlignment: Text.AlignLeft
+            }
+        }
+
+        footer: DialogButtonBox {
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+            background: Item {}
+            ChoiceButton {
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+                text: qsTr("Revert Now")
+                onClicked: backend.revertDisplayChanges()
+            }
+            PrimaryButton {
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+                text: qsTr("Keep Changes")
+                onClicked: backend.keepDisplayChanges()
             }
         }
     }

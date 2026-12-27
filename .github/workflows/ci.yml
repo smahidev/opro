@@ -87,6 +87,7 @@ jobs:
             assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-devices-serial").length, 1);
             assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-monitor").length, 1);
             assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-monitor-services").length, 1);
+            assert.strictEqual(r.items.filter(x => x.id === "cmd:opro-displays").length, 1);
             const w = M.buildResults({ query: "w test", category: "all", apps, windows: [{ address: "1", appId: "term", title: "Test Window", active: true }], commands: [], recentIds: [] });
             assert.strictEqual(w.effectiveCategory, "windows");
             assert.strictEqual(w.items.length, 1);

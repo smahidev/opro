@@ -32,6 +32,14 @@
     "important": true,
     "action": "opro-monitor"
   },
+  "setup.opro-displays": {
+    "icon": "󰍹",
+    "label": "Display Arrangement",
+    "description": "Arrange multi-monitor layout, resolution, refresh rate, scaling, rotation, and display profiles",
+    "aliases": ["displays", "monitors", "screen", "resolution", "scale", "rotation", "dual", "mirror"],
+    "important": true,
+    "action": "opro-settings --displays"
+  },
   "setup.desktop-preset": {
     "icon": "󰕮",
     "label": "Desktop Layout",

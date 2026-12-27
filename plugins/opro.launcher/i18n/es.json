@@ -84,5 +84,7 @@
   "pl.cmdMonitorTitle": "Monitor Opro",
   "pl.cmdMonitorSub": "Administrador de tareas, telemetría CPU/RAM/GPU en vivo, servicios systemd y puertos",
   "pl.cmdServicesTitle": "Servicios systemd y Puertos",
-  "pl.cmdServicesSub": "Gestionar unidades systemd, ver registros de journalctl e inspeccionar sockets"
+  "pl.cmdServicesSub": "Gestionar unidades systemd, ver registros de journalctl e inspeccionar sockets",
+  "pl.cmdDisplaysTitle": "Organización de pantallas",
+  "pl.cmdDisplaysSub": "Organizar monitores, resolución, frecuencia, escala, rotación y perfiles"
 }

@@ -1,4 +1,4 @@
-// opro-settings — standalone settings & appearance manager for Opro.
+// opro-settings — standalone settings, appearance, & visual display studio for Opro.
 
 #include <QGuiApplication>
 #include <QIcon>
@@ -10,14 +10,77 @@
 #include <QTimer>
 #include <QUrl>
 
+#include <cstdio>
+#include <cstring>
+
 #include "backend.h"
 #include "theme.h"
 #include "translator.h"
 
+namespace {
+int sectionIndexFromName(const QString &name) {
+    const QString clean = name.trimmed().toLower();
+    if (clean == QLatin1String("desktop") || clean == QLatin1String("presets"))
+        return 0;
+    if (clean == QLatin1String("appearance") || clean == QLatin1String("themes"))
+        return 1;
+    if (clean == QLatin1String("effects") || clean == QLatin1String("motion"))
+        return 2;
+    if (clean == QLatin1String("bar") || clean == QLatin1String("dock"))
+        return 3;
+    if (clean == QLatin1String("displays") || clean == QLatin1String("monitors") || clean == QLatin1String("audio"))
+        return 4;
+    if (clean == QLatin1String("power") || clean == QLatin1String("network"))
+        return 5;
+    if (clean == QLatin1String("input") || clean == QLatin1String("shortcuts"))
+        return 6;
+    if (clean == QLatin1String("system") || clean == QLatin1String("reset"))
+        return 7;
+    return -1;
+}
+
+QByteArray demoMonitorsJson() {
+    return QByteArrayLiteral(
+        "["
+        "{\"id\":0,\"name\":\"eDP-1\",\"description\":\"BOE 0x095F Built-in Display\",\"make\":\"BOE\",\"model\":\"0x095F\","
+        "\"width\":1920,\"height\":1080,\"refreshRate\":60.0,\"x\":0,\"y\":360,\"scale\":1.25,\"transform\":0,"
+        "\"focused\":false,\"disabled\":false,\"mirrorOf\":\"none\","
+        "\"availableModes\":[\"1920x1080@60.00Hz\",\"1680x1050@60.00Hz\",\"1280x720@60.00Hz\"]},"
+        "{\"id\":1,\"name\":\"DP-1\",\"description\":\"Dell U2724DE 27-inch\",\"make\":\"Dell Inc.\",\"model\":\"DELL U2724DE\","
+        "\"width\":2560,\"height\":1440,\"refreshRate\":144.0,\"x\":1536,\"y\":0,\"scale\":1.0,\"transform\":0,"
+        "\"focused\":true,\"disabled\":false,\"mirrorOf\":\"none\","
+        "\"availableModes\":[\"2560x1440@144.00Hz\",\"2560x1440@120.00Hz\",\"2560x1440@60.00Hz\",\"1920x1080@60.00Hz\"]},"
+        "{\"id\":2,\"name\":\"HDMI-A-1\",\"description\":\"LG ULTRAGEAR Side Portrait\",\"make\":\"LG Electronics\",\"model\":\"LG ULTRAGEAR\","
+        "\"width\":1920,\"height\":1080,\"refreshRate\":60.0,\"x\":4096,\"y\":0,\"scale\":1.0,\"transform\":1,"
+        "\"focused\":false,\"disabled\":false,\"mirrorOf\":\"none\","
+        "\"availableModes\":[\"1920x1080@144.00Hz\",\"1920x1080@60.00Hz\",\"1280x720@60.00Hz\"]}"
+        "]");
+}
+} // namespace
+
 int main(int argc, char *argv[]) {
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
+            std::puts(
+                "Usage: opro-settings [options]\n\n"
+                "Options:\n"
+                "  --displays                 Open Visual Multi-Monitor & Display Arrangement Studio\n"
+                "  --section <name>           Open specific section (desktop|appearance|effects|bar|displays|power|input|system)\n"
+                "  --welcome                  Open the 3-step First-Run Welcome Wizard\n"
+                "  --demo-monitors            Populate sample multi-monitor layout for inspection\n"
+                "  -v, --version              Print application version and exit\n"
+                "  -h, --help                 Show this help and exit");
+            return 0;
+        }
+        if (std::strcmp(argv[i], "-v") == 0 || std::strcmp(argv[i], "--version") == 0) {
+            std::puts("opro-settings 1.10.0");
+            return 0;
+        }
+    }
+
     QGuiApplication app(argc, argv);
     app.setApplicationName("opro-settings");
-    app.setApplicationVersion("1.7.0");
+    app.setApplicationVersion("1.10.0");
 
     // Matches the window to opro-settings.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
@@ -35,7 +98,21 @@ int main(int argc, char *argv[]) {
     Theme theme;
     Backend backend;
 
-    const bool startInWelcome = app.arguments().contains("--welcome");
+    const QStringList args = app.arguments();
+    const bool startInWelcome = args.contains(QStringLiteral("--welcome"));
+    int initialSection = 0;
+    if (args.contains(QStringLiteral("--displays"))) {
+        initialSection = 4;
+    } else {
+        const int idx = args.indexOf(QStringLiteral("--section"));
+        if (idx >= 0 && idx + 1 < args.size()) {
+            const int mapped = sectionIndexFromName(args.at(idx + 1));
+            if (mapped >= 0)
+                initialSection = mapped;
+        }
+    }
+    if (args.contains(QStringLiteral("--demo-monitors")))
+        backend.loadMonitorsFromJson(demoMonitorsJson());
 
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
@@ -43,6 +120,7 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.rootContext()->setContextProperty("startInWelcome", startInWelcome);
+    engine.rootContext()->setContextProperty("initialSection", initialSection);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;

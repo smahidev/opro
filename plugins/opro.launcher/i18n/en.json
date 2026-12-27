@@ -84,5 +84,7 @@
   "pl.cmdMonitorTitle": "Opro Monitor",
   "pl.cmdMonitorSub": "Task manager, live CPU/RAM/GPU telemetry, systemd services, and listening ports",
   "pl.cmdServicesTitle": "Systemd Services & Ports",
-  "pl.cmdServicesSub": "Manage systemd units, view journalctl logs, and inspect listening sockets"
+  "pl.cmdServicesSub": "Manage systemd units, view journalctl logs, and inspect listening sockets",
+  "pl.cmdDisplaysTitle": "Display Arrangement",
+  "pl.cmdDisplaysSub": "Arrange monitors, resolution, refresh rate, scale, rotation, and display profiles"
 }

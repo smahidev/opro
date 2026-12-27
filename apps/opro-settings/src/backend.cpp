@@ -8,11 +8,15 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPoint>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSet>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <algorithm>
+#include <cmath>
+#include <tuple>
 
 #include "theme.h"
 
@@ -188,6 +192,15 @@ Backend::Backend(Paths paths, CommandRunner runner, QObject *parent)
     , m_paths(std::move(paths))
     , m_runner(std::move(runner))
     , m_testMode(static_cast<bool>(m_runner)) {
+    m_revertTimer.setInterval(1000);
+    connect(&m_revertTimer, &QTimer::timeout, this, [this]() {
+        if (m_revertSecondsRemaining <= 1) {
+            revertDisplayChanges();
+            return;
+        }
+        m_revertSecondsRemaining -= 1;
+        emit stateChanged();
+    });
     refresh();
 }
 
@@ -279,6 +292,7 @@ void Backend::loadLocalState() {
     loadEffectsState();
     loadAutoThemeState();
     loadFeaturesState();
+    loadDisplayProfiles();
 }
 
 void Backend::loadFeaturesState() {
@@ -890,25 +904,10 @@ void Backend::refresh() {
             emit stateChanged();
         }
     });
-    queryAsync("hyprctl", {"monitors", "-j"}, [this](bool ok, const QString &out) {
+    queryAsync("hyprctl", {"monitors", "all", "-j"}, [this](bool ok, const QString &out) {
         if (!ok || out.isEmpty())
             return;
-        const QJsonArray arr = QJsonDocument::fromJson(out.toUtf8()).array();
-        QVariantList list;
-        for (const QJsonValue &val : arr) {
-            const QJsonObject m = val.toObject();
-            QVariantMap item;
-            item["name"] = m.value("name").toString();
-            item["description"] = m.value("description").toString();
-            item["resolution"] = QString("%1×%2 @ %3 Hz")
-                                     .arg(m.value("width").toInt())
-                                     .arg(m.value("height").toInt())
-                                     .arg(qRound(m.value("refreshRate").toDouble()));
-            item["scale"] = m.value("scale").toDouble(1.0);
-            list << item;
-        }
-        m_monitors = list;
-        emit stateChanged();
+        loadMonitorsFromJson(out.toUtf8());
     });
 }
 
@@ -1875,3 +1874,851 @@ void Backend::applyAutoThemeNow() {
     const QString cli = (!m_testMode && QFileInfo::exists(localBin)) ? localBin : QStringLiteral("opro");
     runCommand(cli, {"auto-theme", "apply"}, tr("auto theme sync"));
 }
+
+bool Backend::isValidMonitorName(const QString &name) {
+    static const QRegularExpression re(QStringLiteral("^[A-Za-z0-9._-]+$"));
+    return !name.isEmpty() && re.match(name).hasMatch();
+}
+
+bool Backend::isValidModeString(const QString &mode) {
+    static const QRegularExpression re(QStringLiteral("^[0-9]+x[0-9]+(@[0-9]+(\\.[0-9]+)?)?$"));
+    return !mode.isEmpty() && re.match(mode).hasMatch();
+}
+
+bool Backend::isValidScale(double scale) {
+    return scale >= 0.5 && scale <= 4.0;
+}
+
+bool Backend::isValidRotationDegrees(int degrees) {
+    return degrees == 0 || degrees == 90 || degrees == 180 || degrees == 270;
+}
+
+QVariantList Backend::parseMonitorsJson(const QByteArray &json) {
+    const QJsonArray arr = QJsonDocument::fromJson(json).array();
+    QVariantList out;
+    static const QRegularExpression internalRe(QStringLiteral("^(eDP|LVDS|DSI)-"));
+    static const QRegularExpression modeRe(QStringLiteral("^(\\d+x\\d+)@(\\d+(?:\\.\\d+)?)Hz$"));
+
+    auto formatRateToken = [](double rate) -> QString {
+        const double rounded = std::round(rate * 100.0) / 100.0;
+        if (std::abs(rounded - std::round(rounded)) < 0.005)
+            return QString::number(qRound(rounded));
+        return QString::number(rounded, 'f', 2);
+    };
+
+    for (const QJsonValue &val : arr) {
+        const QJsonObject m = val.toObject();
+        const QString name = m.value(QStringLiteral("name")).toString();
+        if (name.isEmpty())
+            continue;
+
+        const int width = m.value(QStringLiteral("width")).toInt();
+        const int height = m.value(QStringLiteral("height")).toInt();
+        const double refresh = m.value(QStringLiteral("refreshRate")).toDouble(60.0);
+        const double rawScale = m.value(QStringLiteral("scale")).toDouble(1.0);
+        const double scale = rawScale > 0.0 ? rawScale : 1.0;
+        const int transform = qBound(0, m.value(QStringLiteral("transform")).toInt(0), 7);
+        const int rotationDeg = (transform % 4) * 90;
+
+        int logicalW = width > 0 ? qMax(1, qRound(static_cast<double>(width) / scale)) : 1920;
+        int logicalH = height > 0 ? qMax(1, qRound(static_cast<double>(height) / scale)) : 1080;
+        if ((transform % 2) == 1)
+            qSwap(logicalW, logicalH);
+
+        QString mirrorOf = m.value(QStringLiteral("mirrorOf")).toString().trimmed();
+        if (mirrorOf.compare(QStringLiteral("none"), Qt::CaseInsensitive) == 0)
+            mirrorOf.clear();
+
+        const QString currentMode = (width > 0 && height > 0)
+            ? QStringLiteral("%1x%2@%3").arg(width).arg(height).arg(formatRateToken(refresh))
+            : QString();
+
+        struct ModeEntry {
+            QString token;
+            qint64 area = 0;
+            double rate = 0.0;
+        };
+        QList<ModeEntry> parsedModes;
+        QSet<QString> seenModes;
+        const QJsonArray rawModes = m.value(QStringLiteral("availableModes")).toArray();
+        for (const QJsonValue &mv : rawModes) {
+            const auto match = modeRe.match(mv.toString().trimmed());
+            if (!match.hasMatch())
+                continue;
+            const QString sz = match.captured(1);
+            const double rr = match.captured(2).toDouble();
+            const QString tok = QStringLiteral("%1@%2").arg(sz, formatRateToken(rr));
+            if (seenModes.contains(tok))
+                continue;
+            seenModes.insert(tok);
+            const QStringList wh = sz.split('x');
+            const qint64 area = wh.value(0).toLongLong() * wh.value(1).toLongLong();
+            parsedModes.append({tok, area, rr});
+        }
+        if (!currentMode.isEmpty() && !seenModes.contains(currentMode)) {
+            seenModes.insert(currentMode);
+            parsedModes.append({currentMode, static_cast<qint64>(width) * height, refresh});
+        }
+        std::sort(parsedModes.begin(), parsedModes.end(), [](const ModeEntry &a, const ModeEntry &b) {
+            if (a.area != b.area)
+                return a.area > b.area;
+            return a.rate > b.rate;
+        });
+        QStringList modeStrings;
+        modeStrings.reserve(parsedModes.size());
+        for (const ModeEntry &me : parsedModes)
+            modeStrings.append(me.token);
+
+        QVariantMap item;
+        item.insert(QStringLiteral("name"), name);
+        item.insert(QStringLiteral("description"), m.value(QStringLiteral("description")).toString());
+        item.insert(QStringLiteral("make"), m.value(QStringLiteral("make")).toString());
+        item.insert(QStringLiteral("model"), m.value(QStringLiteral("model")).toString());
+        item.insert(QStringLiteral("width"), width);
+        item.insert(QStringLiteral("height"), height);
+        item.insert(QStringLiteral("refreshRate"), refresh);
+        item.insert(QStringLiteral("x"), m.value(QStringLiteral("x")).toInt());
+        item.insert(QStringLiteral("y"), m.value(QStringLiteral("y")).toInt());
+        item.insert(QStringLiteral("scale"), scale);
+        item.insert(QStringLiteral("transform"), transform);
+        item.insert(QStringLiteral("rotationDeg"), rotationDeg);
+        item.insert(QStringLiteral("logicalWidth"), logicalW);
+        item.insert(QStringLiteral("logicalHeight"), logicalH);
+        item.insert(QStringLiteral("focused"), m.value(QStringLiteral("focused")).toBool());
+        item.insert(QStringLiteral("disabled"), m.value(QStringLiteral("disabled")).toBool());
+        item.insert(QStringLiteral("isInternal"), internalRe.match(name).hasMatch());
+        item.insert(QStringLiteral("mirrorOf"), mirrorOf);
+        item.insert(QStringLiteral("isMirrored"), !mirrorOf.isEmpty());
+        item.insert(QStringLiteral("currentMode"), currentMode);
+        item.insert(QStringLiteral("resolution"), QStringLiteral("%1×%2 @ %3 Hz")
+                                                      .arg(width)
+                                                      .arg(height)
+                                                      .arg(qRound(refresh)));
+        item.insert(QStringLiteral("availableModes"), modeStrings);
+        out.append(item);
+    }
+    return out;
+}
+
+QVariantList Backend::normalizeMonitorLayout(const QVariantList &items) {
+    if (items.isEmpty())
+        return {};
+
+    struct RectItem {
+        QVariantMap map;
+        int x = 0;
+        int y = 0;
+        int w = 1280;
+        int h = 720;
+    };
+    QList<RectItem> rects;
+    rects.reserve(items.size());
+    for (const QVariant &v : items) {
+        QVariantMap m = v.toMap();
+        RectItem r;
+        r.map = m;
+        r.x = m.value(QStringLiteral("x")).toInt();
+        r.y = m.value(QStringLiteral("y")).toInt();
+        r.w = qMax(100, m.value(QStringLiteral("logicalWidth"), m.value(QStringLiteral("width"), 1280)).toInt());
+        r.h = qMax(100, m.value(QStringLiteral("logicalHeight"), m.value(QStringLiteral("height"), 720)).toInt());
+        rects.append(r);
+    }
+
+    const int snapThreshold = 40;
+    for (int i = 1; i < rects.size(); ++i) {
+        int bestDx = snapThreshold + 1;
+        int snapX = rects[i].x;
+        int bestDy = snapThreshold + 1;
+        int snapY = rects[i].y;
+
+        for (int j = 0; j < i; ++j) {
+            const RectItem &ref = rects[j];
+            const int xCandidates[] = {
+                ref.x + ref.w,          // snap left edge to ref right edge
+                ref.x - rects[i].w,     // snap right edge to ref left edge
+                ref.x,                  // align left edges
+                ref.x + ref.w - rects[i].w // align right edges
+            };
+            for (int cx : xCandidates) {
+                const int d = qAbs(cx - rects[i].x);
+                if (d < bestDx) {
+                    bestDx = d;
+                    snapX = cx;
+                }
+            }
+
+            const int yCandidates[] = {
+                ref.y + ref.h,          // snap top edge to ref bottom edge
+                ref.y - rects[i].h,     // snap bottom edge to ref top edge
+                ref.y,                  // align top edges
+                ref.y + ref.h - rects[i].h // align bottom edges
+            };
+            for (int cy : yCandidates) {
+                const int d = qAbs(cy - rects[i].y);
+                if (d < bestDy) {
+                    bestDy = d;
+                    snapY = cy;
+                }
+            }
+        }
+        if (bestDx <= snapThreshold)
+            rects[i].x = snapX;
+        if (bestDy <= snapThreshold)
+            rects[i].y = snapY;
+    }
+
+    // Resolve any remaining overlap by shifting along the minimum penetration axis.
+    for (int iter = 0; iter < 32; ++iter) {
+        bool moved = false;
+        for (int i = 0; i < rects.size(); ++i) {
+            for (int j = i + 1; j < rects.size(); ++j) {
+                const RectItem &a = rects[i];
+                RectItem &b = rects[j];
+                const bool overlaps = a.x < b.x + b.w && b.x < a.x + a.w
+                    && a.y < b.y + b.h && b.y < a.y + a.h;
+                if (!overlaps)
+                    continue;
+
+                const int shiftRight = (a.x + a.w) - b.x;
+                const int shiftLeft = (a.x - b.w) - b.x;
+                const int shiftDown = (a.y + a.h) - b.y;
+                const int shiftUp = (a.y - b.h) - b.y;
+
+                struct Cand { int dx; int dy; int cost; };
+                const Cand cands[] = {
+                    {shiftRight, 0, qAbs(shiftRight)},
+                    {shiftLeft, 0, qAbs(shiftLeft)},
+                    {0, shiftDown, qAbs(shiftDown)},
+                    {0, shiftUp, qAbs(shiftUp)}
+                };
+                Cand best = cands[0];
+                for (const Cand &c : cands) {
+                    if (c.cost < best.cost)
+                        best = c;
+                }
+                b.x += best.dx;
+                b.y += best.dy;
+                moved = true;
+            }
+        }
+        if (!moved)
+            break;
+    }
+
+    int minX = rects[0].x;
+    int minY = rects[0].y;
+    for (const RectItem &r : rects) {
+        minX = qMin(minX, r.x);
+        minY = qMin(minY, r.y);
+    }
+
+    QVariantList out;
+    out.reserve(rects.size());
+    for (RectItem &r : rects) {
+        r.x -= minX;
+        r.y -= minY;
+        r.map.insert(QStringLiteral("x"), r.x);
+        r.map.insert(QStringLiteral("y"), r.y);
+        out.append(r.map);
+    }
+    return out;
+}
+
+QVariantList Backend::arrangeSideBySide(const QVariantList &monitors, bool vertical) {
+    QList<QVariantMap> active;
+    for (const QVariant &v : monitors) {
+        const QVariantMap m = v.toMap();
+        if (m.value(QStringLiteral("disabled")).toBool() || m.value(QStringLiteral("isMirrored")).toBool())
+            continue;
+        active.append(m);
+    }
+    std::sort(active.begin(), active.end(), [vertical](const QVariantMap &a, const QVariantMap &b) {
+        const int ka = vertical ? a.value(QStringLiteral("y")).toInt() : a.value(QStringLiteral("x")).toInt();
+        const int kb = vertical ? b.value(QStringLiteral("y")).toInt() : b.value(QStringLiteral("x")).toInt();
+        if (ka != kb)
+            return ka < kb;
+        return a.value(QStringLiteral("name")).toString() < b.value(QStringLiteral("name")).toString();
+    });
+
+    int cursor = 0;
+    QVariantList out;
+    for (QVariantMap &m : active) {
+        const int lw = qMax(100, m.value(QStringLiteral("logicalWidth"), m.value(QStringLiteral("width"), 1280)).toInt());
+        const int lh = qMax(100, m.value(QStringLiteral("logicalHeight"), m.value(QStringLiteral("height"), 720)).toInt());
+        if (vertical) {
+            m.insert(QStringLiteral("x"), 0);
+            m.insert(QStringLiteral("y"), cursor);
+            cursor += lh;
+        } else {
+            m.insert(QStringLiteral("x"), cursor);
+            m.insert(QStringLiteral("y"), 0);
+            cursor += lw;
+        }
+        out.append(m);
+    }
+    return out;
+}
+
+QVariantMap Backend::selectedMonitor() const {
+    for (const QVariant &v : m_monitors) {
+        const QVariantMap m = v.toMap();
+        if (m.value(QStringLiteral("name")).toString() == m_selectedMonitorName)
+            return m;
+    }
+    return m_monitors.isEmpty() ? QVariantMap() : m_monitors.first().toMap();
+}
+
+void Backend::updateMonitorDerivedFlags() {
+    QString internalName;
+    bool internalOn = true;
+    bool anyExternal = false;
+    bool anyMirrored = false;
+    bool hasSelected = false;
+    QString focusedName;
+    QString firstActiveName;
+
+    for (const QVariant &v : m_monitors) {
+        const QVariantMap m = v.toMap();
+        const QString name = m.value(QStringLiteral("name")).toString();
+        const bool disabled = m.value(QStringLiteral("disabled")).toBool();
+        const bool isInt = m.value(QStringLiteral("isInternal")).toBool();
+        const bool isMirrored = m.value(QStringLiteral("isMirrored")).toBool();
+        if (isInt && internalName.isEmpty()) {
+            internalName = name;
+            internalOn = !disabled;
+        } else if (!isInt && !disabled) {
+            anyExternal = true;
+        }
+        if (isMirrored)
+            anyMirrored = true;
+        if (name == m_selectedMonitorName)
+            hasSelected = true;
+        if (m.value(QStringLiteral("focused")).toBool() && !disabled && focusedName.isEmpty())
+            focusedName = name;
+        if (!disabled && firstActiveName.isEmpty())
+            firstActiveName = name;
+    }
+
+    m_internalMonitorName = internalName;
+    m_internalMonitorEnabled = internalOn;
+    m_hasExternalMonitor = anyExternal;
+    m_mirrorModeEnabled = anyMirrored;
+    if (!hasSelected) {
+        if (!focusedName.isEmpty())
+            m_selectedMonitorName = focusedName;
+        else if (!firstActiveName.isEmpty())
+            m_selectedMonitorName = firstActiveName;
+        else if (!m_monitors.isEmpty())
+            m_selectedMonitorName = m_monitors.first().toMap().value(QStringLiteral("name")).toString();
+        else
+            m_selectedMonitorName.clear();
+    }
+}
+
+void Backend::loadMonitorsFromJson(const QByteArray &json) {
+    m_monitors = parseMonitorsJson(json);
+    updateMonitorDerivedFlags();
+    emit stateChanged();
+}
+
+void Backend::selectMonitor(const QString &name) {
+    if (m_selectedMonitorName == name)
+        return;
+    for (const QVariant &v : m_monitors) {
+        if (v.toMap().value(QStringLiteral("name")).toString() == name) {
+            m_selectedMonitorName = name;
+            emit stateChanged();
+            return;
+        }
+    }
+}
+
+QVariantList Backend::snapDraftLayout(const QVariantList &draftItems) const {
+    return normalizeMonitorLayout(draftItems);
+}
+
+void Backend::refreshMonitorsAsync() {
+    if (m_testMode)
+        return;
+    queryAsync(QStringLiteral("hyprctl"), {QStringLiteral("monitors"), QStringLiteral("all"), QStringLiteral("-j")},
+               [this](bool ok, const QString &out) {
+                   if (ok && !out.isEmpty())
+                       loadMonitorsFromJson(out.toUtf8());
+               });
+}
+
+void Backend::beginRevertGuard(const QString &summary) {
+    if (m_preChangeMonitors.isEmpty())
+        m_preChangeMonitors = m_monitors;
+    m_pendingRevertSummary = summary;
+    m_revertSecondsRemaining = 15;
+    if (!m_testMode)
+        m_revertTimer.start();
+    emit stateChanged();
+}
+
+void Backend::keepDisplayChanges() {
+    m_revertTimer.stop();
+    m_revertSecondsRemaining = 0;
+    m_pendingRevertSummary.clear();
+    m_preChangeMonitors.clear();
+    setStatus(tr("Display changes kept"));
+    emit stateChanged();
+}
+
+void Backend::runCommandQueue(const QList<std::tuple<QString, QStringList, QString>> &queue,
+                              std::function<void()> onAllDone) {
+    if (queue.isEmpty()) {
+        if (onAllDone)
+            onAllDone();
+        return;
+    }
+    const auto head = queue.first();
+    const QList<std::tuple<QString, QStringList, QString>> tail = queue.mid(1);
+    runCommand(std::get<0>(head), std::get<1>(head), std::get<2>(head),
+               [this, tail, onAllDone](bool, const QString &) {
+                   runCommandQueue(tail, onAllDone);
+               });
+}
+
+void Backend::applyMonitorMode(const QString &name, const QString &mode) {
+    if (!isValidMonitorName(name) || !isValidModeString(mode)) {
+        setError(tr("Invalid display mode request: %1 (%2)").arg(name, mode));
+        return;
+    }
+    beginRevertGuard(tr("Changed %1 mode to %2").arg(name, mode));
+    for (int i = 0; i < m_monitors.size(); ++i) {
+        QVariantMap m = m_monitors[i].toMap();
+        if (m.value(QStringLiteral("name")).toString() == name) {
+            m.insert(QStringLiteral("currentMode"), mode);
+            const QStringList parts = mode.split('@');
+            const QStringList wh = parts.value(0).split('x');
+            if (wh.size() == 2) {
+                const int w = wh[0].toInt();
+                const int h = wh[1].toInt();
+                const double rr = parts.size() > 1 ? parts[1].toDouble() : m.value(QStringLiteral("refreshRate"), 60.0).toDouble();
+                const double s = qMax(0.5, m.value(QStringLiteral("scale"), 1.0).toDouble());
+                const int tf = m.value(QStringLiteral("transform")).toInt();
+                int lw = qMax(1, qRound(static_cast<double>(w) / s));
+                int lh = qMax(1, qRound(static_cast<double>(h) / s));
+                if ((tf % 2) == 1)
+                    qSwap(lw, lh);
+                m.insert(QStringLiteral("width"), w);
+                m.insert(QStringLiteral("height"), h);
+                m.insert(QStringLiteral("refreshRate"), rr);
+                m.insert(QStringLiteral("logicalWidth"), lw);
+                m.insert(QStringLiteral("logicalHeight"), lh);
+                m.insert(QStringLiteral("resolution"), QStringLiteral("%1×%2 @ %3 Hz").arg(w).arg(h).arg(qRound(rr)));
+                m_monitors[i] = m;
+            }
+            break;
+        }
+    }
+    emit stateChanged();
+
+    runCommand(QStringLiteral("omarchy"),
+               {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("resolution"),
+                QStringLiteral("--monitor"), name, mode},
+               tr("display resolution"),
+               [this](bool, const QString &) { refreshMonitorsAsync(); });
+}
+
+void Backend::applyMonitorScale(const QString &name, double scale) {
+    if (!isValidMonitorName(name) || !isValidScale(scale)) {
+        setError(tr("Invalid display scale request: %1").arg(scale));
+        return;
+    }
+    const QString scaleStr = QString::number(scale, 'g', 4);
+    beginRevertGuard(tr("Changed %1 scale to %2x").arg(name, scaleStr));
+    for (int i = 0; i < m_monitors.size(); ++i) {
+        QVariantMap m = m_monitors[i].toMap();
+        if (m.value(QStringLiteral("name")).toString() == name) {
+            const int w = m.value(QStringLiteral("width")).toInt();
+            const int h = m.value(QStringLiteral("height")).toInt();
+            const int tf = m.value(QStringLiteral("transform")).toInt();
+            int lw = qMax(1, qRound(static_cast<double>(w) / scale));
+            int lh = qMax(1, qRound(static_cast<double>(h) / scale));
+            if ((tf % 2) == 1)
+                qSwap(lw, lh);
+            m.insert(QStringLiteral("scale"), scale);
+            m.insert(QStringLiteral("logicalWidth"), lw);
+            m.insert(QStringLiteral("logicalHeight"), lh);
+            m_monitors[i] = m;
+            break;
+        }
+    }
+    emit stateChanged();
+
+    runCommand(QStringLiteral("omarchy"),
+               {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("scaling"),
+                QStringLiteral("--monitor"), name, scaleStr},
+               tr("display scale"),
+               [this](bool, const QString &) { refreshMonitorsAsync(); });
+}
+
+void Backend::applyMonitorRotation(const QString &name, int degrees) {
+    if (!isValidMonitorName(name) || !isValidRotationDegrees(degrees)) {
+        setError(tr("Invalid display orientation: %1").arg(degrees));
+        return;
+    }
+    beginRevertGuard(tr("Rotated %1 to %2°").arg(name).arg(degrees));
+    const int transform = degrees / 90;
+    for (int i = 0; i < m_monitors.size(); ++i) {
+        QVariantMap m = m_monitors[i].toMap();
+        if (m.value(QStringLiteral("name")).toString() == name) {
+            const int w = m.value(QStringLiteral("width")).toInt();
+            const int h = m.value(QStringLiteral("height")).toInt();
+            const double s = qMax(0.5, m.value(QStringLiteral("scale"), 1.0).toDouble());
+            int lw = qMax(1, qRound(static_cast<double>(w) / s));
+            int lh = qMax(1, qRound(static_cast<double>(h) / s));
+            if ((transform % 2) == 1)
+                qSwap(lw, lh);
+            m.insert(QStringLiteral("transform"), transform);
+            m.insert(QStringLiteral("rotationDeg"), degrees);
+            m.insert(QStringLiteral("logicalWidth"), lw);
+            m.insert(QStringLiteral("logicalHeight"), lh);
+            m_monitors[i] = m;
+            break;
+        }
+    }
+    emit stateChanged();
+
+    runCommand(QStringLiteral("omarchy"),
+               {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("rotate"),
+                QStringLiteral("--monitor"), name, QString::number(degrees)},
+               tr("display orientation"),
+               [this](bool, const QString &) { refreshMonitorsAsync(); });
+}
+
+void Backend::applyMonitorLayout(const QVariantList &layoutItems) {
+    const QVariantList normalized = normalizeMonitorLayout(layoutItems);
+    QStringList args;
+    QHash<QString, QPoint> newPos;
+    for (const QVariant &v : normalized) {
+        const QVariantMap m = v.toMap();
+        const QString name = m.value(QStringLiteral("name")).toString();
+        if (!isValidMonitorName(name)) {
+            setError(tr("Refused unsafe display name: %1").arg(name));
+            return;
+        }
+        const int x = m.value(QStringLiteral("x")).toInt();
+        const int y = m.value(QStringLiteral("y")).toInt();
+        args << QStringLiteral("%1=%2x%3").arg(name).arg(x).arg(y);
+        newPos.insert(name, QPoint(x, y));
+    }
+    if (args.isEmpty())
+        return;
+
+    beginRevertGuard(tr("Updated multi-monitor layout arrangement"));
+    for (int i = 0; i < m_monitors.size(); ++i) {
+        QVariantMap m = m_monitors[i].toMap();
+        const QString name = m.value(QStringLiteral("name")).toString();
+        if (newPos.contains(name)) {
+            m.insert(QStringLiteral("x"), newPos[name].x());
+            m.insert(QStringLiteral("y"), newPos[name].y());
+            m_monitors[i] = m;
+        }
+    }
+    emit stateChanged();
+
+    runCommand(QStringLiteral("omarchy-hyprland-monitor-layout"), args, tr("display layout"),
+               [this](bool, const QString &) { refreshMonitorsAsync(); });
+}
+
+void Backend::alignDisplays(bool vertical) {
+    const QVariantList arranged = arrangeSideBySide(m_monitors, vertical);
+    if (arranged.size() < 2) {
+        setStatus(tr("Connect at least two active displays to auto-arrange"));
+        return;
+    }
+    applyMonitorLayout(arranged);
+}
+
+void Backend::setInternalMonitorEnabled(bool enabled) {
+    if (!enabled && !m_hasExternalMonitor) {
+        setError(tr("Cannot disable internal display while no external monitor is active."));
+        return;
+    }
+    m_internalMonitorEnabled = enabled;
+    emit stateChanged();
+    runCommand(QStringLiteral("omarchy"),
+               {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("internal"),
+                enabled ? QStringLiteral("on") : QStringLiteral("off")},
+               tr("internal display"),
+               [this](bool, const QString &) { refreshMonitorsAsync(); });
+}
+
+void Backend::setMirrorMode(bool enabled) {
+    if (enabled && (!m_hasExternalMonitor || m_internalMonitorName.isEmpty())) {
+        setError(tr("Mirror mode requires both an internal display and an external monitor."));
+        return;
+    }
+    m_mirrorModeEnabled = enabled;
+    emit stateChanged();
+    runCommand(QStringLiteral("omarchy"),
+               {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("internal"),
+                QStringLiteral("mirror"), enabled ? QStringLiteral("on") : QStringLiteral("off")},
+               tr("display mirroring"),
+               [this](bool, const QString &) { refreshMonitorsAsync(); });
+}
+
+void Backend::identifyDisplays() {
+    QStringList parts;
+    int idx = 1;
+    for (const QVariant &v : m_monitors) {
+        const QVariantMap m = v.toMap();
+        if (m.value(QStringLiteral("disabled")).toBool())
+            continue;
+        parts << QStringLiteral("%1: %2 (%3×%4)")
+                     .arg(idx++)
+                     .arg(m.value(QStringLiteral("name")).toString())
+                     .arg(m.value(QStringLiteral("width")).toInt())
+                     .arg(m.value(QStringLiteral("height")).toInt());
+    }
+    const QString summary = parts.isEmpty() ? tr("No active displays detected") : parts.join(QStringLiteral("  ·  "));
+    runCommand(QStringLiteral("omarchy-notification-send"),
+               {QStringLiteral("-g"), QStringLiteral("󰍹"), summary},
+               tr("display identification"));
+    setStatus(summary);
+}
+
+void Backend::revertDisplayChanges() {
+    m_revertTimer.stop();
+    m_revertSecondsRemaining = 0;
+    m_pendingRevertSummary.clear();
+
+    const QVariantList snapshot = m_preChangeMonitors;
+    m_preChangeMonitors.clear();
+    if (snapshot.isEmpty()) {
+        emit stateChanged();
+        return;
+    }
+
+    QHash<QString, QVariantMap> curByName;
+    for (const QVariant &v : m_monitors)
+        curByName.insert(v.toMap().value(QStringLiteral("name")).toString(), v.toMap());
+
+    QList<std::tuple<QString, QStringList, QString>> queue;
+    QStringList layoutArgs;
+
+    for (const QVariant &v : snapshot) {
+        const QVariantMap prev = v.toMap();
+        const QString name = prev.value(QStringLiteral("name")).toString();
+        if (!isValidMonitorName(name))
+            continue;
+        const QVariantMap cur = curByName.value(name);
+        if (!prev.value(QStringLiteral("disabled")).toBool() && !prev.value(QStringLiteral("isMirrored")).toBool()) {
+            layoutArgs << QStringLiteral("%1=%2x%3")
+                              .arg(name)
+                              .arg(prev.value(QStringLiteral("x")).toInt())
+                              .arg(prev.value(QStringLiteral("y")).toInt());
+        }
+        const QString prevMode = prev.value(QStringLiteral("currentMode")).toString();
+        if (!prevMode.isEmpty() && prevMode != cur.value(QStringLiteral("currentMode")).toString()
+            && isValidModeString(prevMode)) {
+            queue.append({QStringLiteral("omarchy"),
+                          {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("resolution"),
+                           QStringLiteral("--monitor"), name, prevMode},
+                          tr("revert resolution")});
+        }
+        const double prevScale = prev.value(QStringLiteral("scale"), 1.0).toDouble();
+        if (std::abs(prevScale - cur.value(QStringLiteral("scale"), 1.0).toDouble()) > 0.005
+            && isValidScale(prevScale)) {
+            queue.append({QStringLiteral("omarchy"),
+                          {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("scaling"),
+                           QStringLiteral("--monitor"), name, QString::number(prevScale, 'g', 4)},
+                          tr("revert scale")});
+        }
+        const int prevDeg = prev.value(QStringLiteral("rotationDeg")).toInt();
+        if (prevDeg != cur.value(QStringLiteral("rotationDeg")).toInt() && isValidRotationDegrees(prevDeg)) {
+            queue.append({QStringLiteral("omarchy"),
+                          {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("rotate"),
+                           QStringLiteral("--monitor"), name, QString::number(prevDeg)},
+                          tr("revert orientation")});
+        }
+    }
+    if (layoutArgs.size() > 1) {
+        queue.append({QStringLiteral("omarchy-hyprland-monitor-layout"), layoutArgs, tr("revert layout")});
+    }
+
+    m_monitors = snapshot;
+    updateMonitorDerivedFlags();
+    emit stateChanged();
+
+    runCommandQueue(queue, [this]() {
+        setStatus(tr("Reverted display changes"));
+        refreshMonitorsAsync();
+    });
+}
+
+void Backend::loadDisplayProfiles() {
+    m_displayProfiles.clear();
+    QFile f(m_paths.configDir + QStringLiteral("/opro-display-profiles.json"));
+    if (!f.open(QIODevice::ReadOnly))
+        return;
+    const QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
+    const QJsonArray arr = root.value(QStringLiteral("profiles")).toArray();
+    for (const QJsonValue &v : arr) {
+        const QJsonObject obj = v.toObject();
+        const QString name = obj.value(QStringLiteral("name")).toString().trimmed();
+        if (name.isEmpty())
+            continue;
+        QVariantMap prof;
+        prof.insert(QStringLiteral("name"), name);
+        prof.insert(QStringLiteral("savedAt"), obj.value(QStringLiteral("savedAt")).toString());
+        prof.insert(QStringLiteral("monitors"), obj.value(QStringLiteral("monitors")).toArray().toVariantList());
+        m_displayProfiles.append(prof);
+    }
+}
+
+bool Backend::saveDisplayProfilesFile(const QString &label) {
+    QJsonArray arr;
+    for (const QVariant &v : m_displayProfiles) {
+        const QVariantMap prof = v.toMap();
+        QJsonObject obj;
+        obj.insert(QStringLiteral("name"), prof.value(QStringLiteral("name")).toString());
+        obj.insert(QStringLiteral("savedAt"), prof.value(QStringLiteral("savedAt")).toString());
+        obj.insert(QStringLiteral("monitors"), QJsonArray::fromVariantList(prof.value(QStringLiteral("monitors")).toList()));
+        arr.append(obj);
+    }
+    QJsonObject root;
+    root.insert(QStringLiteral("version"), 1);
+    root.insert(QStringLiteral("profiles"), arr);
+
+    QString err;
+    if (!writeJsonAtomic(m_paths.configDir + QStringLiteral("/opro-display-profiles.json"), root, &err)) {
+        setError(err.isEmpty() ? label : err);
+        return false;
+    }
+    return true;
+}
+
+void Backend::saveDisplayProfile(const QString &profileName) {
+    const QString clean = profileName.trimmed();
+    if (clean.isEmpty()) {
+        setError(tr("Enter a profile name first."));
+        return;
+    }
+    if (m_monitors.isEmpty()) {
+        setError(tr("No connected displays to save into a profile."));
+        return;
+    }
+
+    QVariantList mons;
+    for (const QVariant &v : m_monitors) {
+        const QVariantMap m = v.toMap();
+        if (m.value(QStringLiteral("disabled")).toBool() || m.value(QStringLiteral("isMirrored")).toBool())
+            continue;
+        QVariantMap entry;
+        entry.insert(QStringLiteral("name"), m.value(QStringLiteral("name")).toString());
+        entry.insert(QStringLiteral("mode"), m.value(QStringLiteral("currentMode")).toString());
+        entry.insert(QStringLiteral("x"), m.value(QStringLiteral("x")).toInt());
+        entry.insert(QStringLiteral("y"), m.value(QStringLiteral("y")).toInt());
+        entry.insert(QStringLiteral("scale"), m.value(QStringLiteral("scale"), 1.0).toDouble());
+        entry.insert(QStringLiteral("rotationDeg"), m.value(QStringLiteral("rotationDeg")).toInt(0));
+        mons.append(entry);
+    }
+
+    QVariantMap prof;
+    prof.insert(QStringLiteral("name"), clean);
+    prof.insert(QStringLiteral("savedAt"), QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+    prof.insert(QStringLiteral("monitors"), mons);
+
+    bool replaced = false;
+    for (int i = 0; i < m_displayProfiles.size(); ++i) {
+        if (m_displayProfiles[i].toMap().value(QStringLiteral("name")).toString().compare(clean, Qt::CaseInsensitive) == 0) {
+            m_displayProfiles[i] = prof;
+            replaced = true;
+            break;
+        }
+    }
+    if (!replaced)
+        m_displayProfiles.append(prof);
+
+    if (saveDisplayProfilesFile(tr("display profile"))) {
+        setStatus(tr("Saved display profile '%1'").arg(clean));
+        emit stateChanged();
+    }
+}
+
+void Backend::applyDisplayProfile(const QString &profileName) {
+    QVariantMap chosen;
+    for (const QVariant &v : m_displayProfiles) {
+        const QVariantMap p = v.toMap();
+        if (p.value(QStringLiteral("name")).toString() == profileName) {
+            chosen = p;
+            break;
+        }
+    }
+    if (chosen.isEmpty()) {
+        setError(tr("Display profile not found: %1").arg(profileName));
+        return;
+    }
+
+    QSet<QString> connectedNames;
+    for (const QVariant &v : m_monitors)
+        connectedNames.insert(v.toMap().value(QStringLiteral("name")).toString());
+
+    const QVariantList savedMons = chosen.value(QStringLiteral("monitors")).toList();
+    QList<std::tuple<QString, QStringList, QString>> queue;
+    QStringList layoutArgs;
+
+    for (const QVariant &v : savedMons) {
+        const QVariantMap sm = v.toMap();
+        const QString name = sm.value(QStringLiteral("name")).toString();
+        if (!isValidMonitorName(name) || !connectedNames.contains(name))
+            continue;
+        const QString mode = sm.value(QStringLiteral("mode")).toString();
+        if (isValidModeString(mode)) {
+            queue.append({QStringLiteral("omarchy"),
+                          {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("resolution"),
+                           QStringLiteral("--monitor"), name, mode},
+                          tr("profile resolution")});
+        }
+        const double scale = sm.value(QStringLiteral("scale"), 1.0).toDouble();
+        if (isValidScale(scale)) {
+            queue.append({QStringLiteral("omarchy"),
+                          {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("scaling"),
+                           QStringLiteral("--monitor"), name, QString::number(scale, 'g', 4)},
+                          tr("profile scale")});
+        }
+        const int deg = sm.value(QStringLiteral("rotationDeg")).toInt();
+        if (isValidRotationDegrees(deg)) {
+            queue.append({QStringLiteral("omarchy"),
+                          {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("rotate"),
+                           QStringLiteral("--monitor"), name, QString::number(deg)},
+                          tr("profile orientation")});
+        }
+        layoutArgs << QStringLiteral("%1=%2x%3")
+                          .arg(name)
+                          .arg(sm.value(QStringLiteral("x")).toInt())
+                          .arg(sm.value(QStringLiteral("y")).toInt());
+    }
+    if (layoutArgs.size() > 1) {
+        queue.append({QStringLiteral("omarchy-hyprland-monitor-layout"), layoutArgs, tr("profile layout")});
+    }
+    if (queue.isEmpty()) {
+        setError(tr("None of the displays in profile '%1' are currently connected.").arg(profileName));
+        return;
+    }
+
+    beginRevertGuard(tr("Applied display profile '%1'").arg(profileName));
+    runCommandQueue(queue, [this, profileName]() {
+        setStatus(tr("Applied display profile '%1'").arg(profileName));
+        refreshMonitorsAsync();
+    });
+}
+
+void Backend::deleteDisplayProfile(const QString &profileName) {
+    for (int i = 0; i < m_displayProfiles.size(); ++i) {
+        if (m_displayProfiles[i].toMap().value(QStringLiteral("name")).toString() == profileName) {
+            m_displayProfiles.removeAt(i);
+            if (saveDisplayProfilesFile(tr("delete display profile"))) {
+                setStatus(tr("Deleted display profile '%1'").arg(profileName));
+                emit stateChanged();
+            }
+            return;
+        }
+    }
+}
+

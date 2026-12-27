@@ -431,6 +431,16 @@ function builtinCommands(tFn) {
       command: "opro-monitor --services"
     },
     {
+      id: "cmd:opro-displays",
+      title: tr("pl.cmdDisplaysTitle", "Display Arrangement"),
+      subtitle: tr("pl.cmdDisplaysSub", "Arrange monitors, resolution, refresh rate, scale, rotation, and display profiles"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F0379}",
+      keywords: "opro displays monitors layout resolution refresh scale rotate mirror screen",
+      command: "opro-settings --displays"
+    },
+    {
       id: "cmd:omarchy-menu",
       title: tr("pl.cmdMenuTitle", "Omarchy Menu"),
       subtitle: tr("pl.cmdMenuSub", "Open the full system command menu"),
