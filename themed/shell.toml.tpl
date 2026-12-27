@@ -1,4 +1,4 @@
-# Omarchy Pro global shell template.
+# Opro global shell template.
 # Provides refined typography, spacing, and hairline control chrome for every
 # Omarchy theme when installed to ~/.config/omarchy/themed/shell.toml.tpl.
 

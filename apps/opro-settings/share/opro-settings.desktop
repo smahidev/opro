@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Opro Settings
+Comment=Visual desktop settings for Opro presets, themes, bar, dock, and shortcuts
+Exec=opro-settings %f
+Icon=opro-settings
+Terminal=false
+Categories=Settings;System;
+StartupWMClass=opro-settings

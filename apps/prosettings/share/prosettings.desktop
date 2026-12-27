@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Pro Settings
-Comment=Visual desktop settings for Omarchy Pro presets, themes, bar, dock, and shortcuts
-Exec=prosettings %f
-Icon=prosettings
-Terminal=false
-Categories=Settings;System;
-StartupWMClass=prosettings

@@ -22,13 +22,13 @@ jobs:
 
       - name: Validate scripts, JSON, manifests & i18n parity
         run: |
-          bash -n install.sh uninstall.sh bin/omarchy-pro bin/omarchy-pro-preset scripts/package-release.sh packaging/PKGBUILD
-          jq empty presets/*/shell.json plugins/*/manifest.json plugins/*/i18n/*.json apps/prosettings/src/i18n/*.json
+          bash -n install.sh uninstall.sh bin/opro bin/opro-preset scripts/package-release.sh packaging/PKGBUILD
+          jq empty presets/*/shell.json plugins/*/manifest.json plugins/*/i18n/*.json apps/opro-settings/src/i18n/*.json
           python3 - <<'PY'
           import json, pathlib, re
           def ph(s):
               return re.findall(r"%[0-9]+", str(s))
-          for en_path in sorted(pathlib.Path("plugins").glob("pro.*/i18n/en.json")):
+          for en_path in sorted(pathlib.Path("plugins").glob("opro.*/i18n/en.json")):
               en = json.loads(en_path.read_text(encoding="utf-8"))
               for code in ("fr", "es", "ar"):
                   cand_path = en_path.parent / f"{code}.json"
@@ -57,5 +57,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/omarchy-pro-*.tar.gz
+            dist/opro-*.tar.gz
             dist/SHA256SUMS

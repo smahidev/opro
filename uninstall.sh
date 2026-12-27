@@ -1,13 +1,14 @@
 #!/bin/bash
-# Clean rollback / uninstaller for omarchy-pro.
+# Clean rollback / uninstaller for opro.
 
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy"
 HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
 LOCAL_BIN="${HOME}/.local/bin"
-LOCAL_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-pro"
+LOCAL_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/opro"
 ASSUME_YES=false
 RESTORE_BACKUP=false
 
@@ -24,48 +25,63 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ "$ASSUME_YES" != true ]]; then
-  echo "This will remove omarchy-pro plugins, themes, preset CLI, hypr overrides, and Pro Settings app."
+  echo "This will remove opro plugins, themes, preset CLI, hypr overrides, and Opro Settings app."
   [[ "$RESTORE_BACKUP" == true ]] && echo "The most recent config backups (*.bak.*) will also be restored."
   read -r -p "Continue? [y/N] " reply
   [[ "$reply" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
 fi
 
-# 1. Remove pro.* plugins.
-for id in pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd pro.dock pro.lock pro.launcher pro.switcher pro.overview pro.drawer pro.snap pro.power pro.clipboard; do
+# 1. Remove opro.* (and any leftover legacy pro.*) plugins.
+for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard \
+          pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd pro.dock pro.lock pro.launcher pro.switcher pro.overview pro.drawer pro.snap pro.power pro.clipboard; do
   rm -rf "$CONFIG_DIR/plugins/$id"
 done
 
-# 2. Remove pro-* themes.
-for slug in pro-glass-dark pro-glass-light pro-minimal-dark pro-minimal-light pro-custom; do
+# 2. Remove opro-* (and any leftover legacy pro-*) themes.
+for slug in opro-glass-dark opro-glass-light opro-minimal-dark opro-minimal-light opro-custom \
+            pro-glass-dark pro-glass-light pro-minimal-dark pro-minimal-light pro-custom; do
   rm -rf "$CONFIG_DIR/themes/$slug"
 done
 
 # 3. Remove our global shell.toml.tpl only if it carries our marker.
-if [[ -f "$CONFIG_DIR/themed/shell.toml.tpl" ]] && grep -q "Omarchy Pro global shell template" "$CONFIG_DIR/themed/shell.toml.tpl"; then
+if [[ -f "$CONFIG_DIR/themed/shell.toml.tpl" ]] && grep -qE "(Opro|Omarchy Pro) global shell template" "$CONFIG_DIR/themed/shell.toml.tpl"; then
   rm -f "$CONFIG_DIR/themed/shell.toml.tpl"
 fi
 
 # 4. Remove preset state, adaptive schedule, CLI tools, and shared data.
-systemctl --user disable --now omarchy-pro-auto-theme.timer >/dev/null 2>&1 || true
-rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/omarchy-pro-auto-theme.service" \
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl --user disable --now opro-auto-theme.timer omarchy-pro-auto-theme.timer >/dev/null 2>&1 || true
+fi
+rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/opro-auto-theme.service" \
+      "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/opro-auto-theme.timer" \
+      "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/omarchy-pro-auto-theme.service" \
       "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/omarchy-pro-auto-theme.timer"
-rm -f "$CONFIG_DIR/pro-preset" "$CONFIG_DIR/pro-auto-theme.json" "$CONFIG_DIR/pro-features.json" \
-      "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/pro-launcher-recents.json" \
-      "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/pro-drawer-notes.txt" \
-      "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/pro-clipboard-pins.json"
-rm -f "$LOCAL_BIN/omarchy-pro-preset" "$LOCAL_BIN/omarchy-pro"
-rm -rf "$LOCAL_SHARE"
+rm -f "$CONFIG_DIR/opro-preset" "$CONFIG_DIR/opro-auto-theme.json" "$CONFIG_DIR/opro-features.json" \
+      "$CONFIG_DIR/pro-preset" "$CONFIG_DIR/pro-auto-theme.json" "$CONFIG_DIR/pro-features.json" \
+      "$STATE_DIR/opro-launcher-recents.json" \
+      "$STATE_DIR/opro-drawer-notes.txt" \
+      "$STATE_DIR/opro-clipboard-pins.json" \
+      "$STATE_DIR/pro-launcher-recents.json" \
+      "$STATE_DIR/pro-drawer-notes.txt" \
+      "$STATE_DIR/pro-clipboard-pins.json"
+rm -f "$LOCAL_BIN/opro-preset" "$LOCAL_BIN/opro" \
+      "$LOCAL_BIN/omarchy-pro-preset" "$LOCAL_BIN/omarchy-pro"
+rm -rf "$LOCAL_SHARE" "${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-pro"
 
 # 5. Remove hypr overrides and guarded require line from hyprland.lua.
-rm -f "$HYPR_DIR/omarchy-pro.lua" "$HYPR_DIR/omarchy-pro-effects.lua" "$HYPR_DIR/omarchy-pro-effects.json"
+rm -f "$HYPR_DIR/opro.lua" "$HYPR_DIR/opro-effects.lua" "$HYPR_DIR/opro-effects.json" \
+      "$HYPR_DIR/omarchy-pro.lua" "$HYPR_DIR/omarchy-pro-effects.lua" "$HYPR_DIR/omarchy-pro-effects.json"
 if [[ -f "$HYPR_DIR/hyprland.lua" ]]; then
-  sed -i '/-- omarchy-pro overrides/d;/pcall(require, "hypr\.omarchy-pro")/d' "$HYPR_DIR/hyprland.lua"
+  sed -i '/-- opro overrides/d;/pcall(require, "hypr\.opro")/d;/-- omarchy-pro overrides/d;/pcall(require, "hypr\.omarchy-pro")/d' "$HYPR_DIR/hyprland.lua"
 fi
 
 # 6. Restore pre-install backups (falling back to latest *.bak.*) when requested.
 if [[ "$RESTORE_BACKUP" == true ]]; then
   for file in "$CONFIG_DIR/shell.json" "$CONFIG_DIR/extensions/omarchy-menu.jsonc" "$HYPR_DIR/hyprland.lua"; do
-    if [[ -f "${file}.pre-omarchy-pro" ]]; then
+    if [[ -f "${file}.pre-opro" ]]; then
+      cp "${file}.pre-opro" "$file"
+      echo "Restored pre-install backup: $file"
+    elif [[ -f "${file}.pre-omarchy-pro" ]]; then
       cp "${file}.pre-omarchy-pro" "$file"
       echo "Restored pre-install backup: $file"
     else
@@ -78,13 +94,16 @@ if [[ "$RESTORE_BACKUP" == true ]]; then
   done
 fi
 
-# 7. Remove prosettings installed files if present.
-if [[ -f "$REPO_DIR/apps/prosettings/build/install_manifest.txt" ]]; then
+# 7. Remove opro-settings installed files if present.
+if [[ -f "$REPO_DIR/apps/opro-settings/build/install_manifest.txt" ]]; then
   while IFS= read -r installed_path; do
     [[ -n "$installed_path" ]] && rm -f "$installed_path"
-  done < "$REPO_DIR/apps/prosettings/build/install_manifest.txt"
+  done < "$REPO_DIR/apps/opro-settings/build/install_manifest.txt"
 fi
-rm -f "$HOME/.local/bin/prosettings" \
+rm -f "$HOME/.local/bin/opro-settings" \
+      "$HOME/.local/share/applications/opro-settings.desktop" \
+      "$HOME/.local/share/icons/hicolor/scalable/apps/opro-settings.svg" \
+      "$HOME/.local/bin/prosettings" \
       "$HOME/.local/share/applications/prosettings.desktop" \
       "$HOME/.local/share/icons/hicolor/scalable/apps/prosettings.svg"
 
@@ -97,4 +116,4 @@ if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}
   hyprctl reload >/dev/null 2>&1 || true
 fi
 
-echo "omarchy-pro uninstalled cleanly."
+echo "opro uninstalled cleanly."

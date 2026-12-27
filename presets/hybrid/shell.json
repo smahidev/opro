@@ -5,21 +5,21 @@
     "lock": 600
   },
   "bar": {
-    "id": "pro.bar",
+    "id": "opro.bar",
     "style": "hybrid",
     "position": "top",
     "background": "glassy",
     "floating": true,
     "layout": {
       "left": [
-        { "id": "pro.system-menu" },
-        { "id": "pro.workspace-pills" },
-        { "id": "pro.window-controls" }
+        { "id": "opro.system-menu" },
+        { "id": "opro.workspace-pills" },
+        { "id": "opro.window-controls" }
       ],
       "centerBegin": [],
       "center": [
         {
-          "id": "pro.clock",
+          "id": "opro.clock",
           "use24h": true
         }
       ],
@@ -28,7 +28,7 @@
       ],
       "right": [
         { "id": "omarchy.tray" },
-        { "id": "pro.control-center" }
+        { "id": "opro.control-center" }
       ]
     }
   },
@@ -37,7 +37,7 @@
     "visibility": "first-app",
     "background": "glassy",
     "pinned": [
-      "prosettings",
+      "opro-settings",
       "folio",
       "omarchy-browser",
       "omarchy-terminal",
@@ -52,15 +52,15 @@
     "omarchy.clipboard"
   ],
   "plugins": [
-    { "id": "pro.osd" },
-    { "id": "pro.dock" },
-    { "id": "pro.lock" },
-    { "id": "pro.launcher" },
-    { "id": "pro.switcher" },
-    { "id": "pro.overview" },
-    { "id": "pro.drawer" },
-    { "id": "pro.snap" },
-    { "id": "pro.power" },
-    { "id": "pro.clipboard" }
+    { "id": "opro.osd" },
+    { "id": "opro.dock" },
+    { "id": "opro.lock" },
+    { "id": "opro.launcher" },
+    { "id": "opro.switcher" },
+    { "id": "opro.overview" },
+    { "id": "opro.drawer" },
+    { "id": "opro.snap" },
+    { "id": "opro.power" },
+    { "id": "opro.clipboard" }
   ]
 }

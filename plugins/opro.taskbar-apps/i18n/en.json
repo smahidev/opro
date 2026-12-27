@@ -1,0 +1,13 @@
+{
+  "tb.search": "Search",
+  "tb.spotlight": "Spotlight",
+  "tb.files": "Files",
+  "tb.browser": "Browser",
+  "tb.terminal": "Terminal",
+  "tb.settings": "Opro Settings",
+  "tb.ctxFocus": "Focus Window",
+  "tb.ctxMinimize": "Minimize",
+  "tb.ctxMaximize": "Maximize / Restore",
+  "tb.ctxToggleFloat": "Toggle Float / Tile",
+  "tb.ctxClose": "Close Window"
+}

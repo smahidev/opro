@@ -1,0 +1,21 @@
+{
+  "ov.title": "Mission Control",
+  "ov.allWorkspaces": "Tous",
+  "ov.desktopLabel": "Bureau %1",
+  "ov.newWorkspace": "Nouveau",
+  "ov.searchPlaceholder": "Filtrer les fenêtres…",
+  "ov.windowCount": "%1 ouverts",
+  "ov.emptyTitle": "Cet espace est libre",
+  "ov.emptySub": "Ouvrez Opro Launcher ou changez d'espace",
+  "ov.openLauncher": "Ouvrir Opro Launcher",
+  "ov.active": "Actif",
+  "ov.workspaceTag": "ESP %1",
+  "ov.movePrev": "Déplacer vers l'espace précédent",
+  "ov.moveNext": "Déplacer vers l'espace suivant",
+  "ov.hintNav": "Naviguer",
+  "ov.hintFocus": "Afficher",
+  "ov.hintDesktop": "Bureau",
+  "ov.hintMove": "Déplacer",
+  "ov.hintClose": "Fermer",
+  "ov.hintDone": "Terminer"
+}

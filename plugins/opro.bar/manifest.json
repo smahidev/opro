@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "opro.bar",
+  "name": "Opro Bar",
+  "version": "1.0.0",
+  "author": "opro",
+  "description": "Floating glassy status bar and taskbar designed for Windows and macOS switchers",
+  "kinds": ["bar"],
+  "entryPoints": {
+    "bar": "Bar.qml"
+  }
+}

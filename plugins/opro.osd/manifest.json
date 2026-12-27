@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "opro.osd",
+  "name": "Pro On-screen display",
+  "version": "1.0.0",
+  "author": "opro",
+  "description": "Frosted-glass volume, brightness, media, and status overlay pill.",
+  "kinds": [
+    "panel"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "panel": "Osd.qml"
+  },
+  "omarchy": {
+    "clonedFrom": "omarchy.osd"
+  }
+}

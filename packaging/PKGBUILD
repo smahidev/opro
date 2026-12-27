@@ -1,10 +1,10 @@
-# Maintainer: omarchy-pro contributors
-pkgname=omarchy-pro
+# Maintainer: opro contributors
+pkgname=opro
 pkgver=1.6.0
 pkgrel=1
-pkgdesc="Premium frosted-glass desktop override suite (17 Quickshell plugins, themes, presets, and Pro Settings) for Omarchy"
+pkgdesc="Opro — premium frosted-glass desktop override suite (17 Quickshell plugins, themes, presets, and Opro Settings) for Omarchy"
 arch=('x86_64')
-url="https://github.com/omarchy-pro/omarchy-pro"
+url="https://github.com/opro/opro"
 license=('MIT')
 depends=(
   'qt6-base'
@@ -24,30 +24,30 @@ sha256sums=('SKIP')
 
 build() {
   cd "${srcdir}/${pkgname}-${pkgver}"
-  cmake -S apps/prosettings -B apps/prosettings/build \
+  cmake -S apps/opro-settings -B apps/opro-settings/build \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/usr
-  cmake --build apps/prosettings/build --parallel
+  cmake --build apps/opro-settings/build --parallel
 }
 
 check() {
   cd "${srcdir}/${pkgname}-${pkgver}"
-  QT_QPA_PLATFORM=offscreen ctest --test-dir apps/prosettings/build --output-on-failure
+  QT_QPA_PLATFORM=offscreen ctest --test-dir apps/opro-settings/build --output-on-failure
 }
 
 package() {
   cd "${srcdir}/${pkgname}-${pkgver}"
 
-  DESTDIR="${pkgdir}" cmake --install apps/prosettings/build
+  DESTDIR="${pkgdir}" cmake --install apps/opro-settings/build
 
-  install -Dm755 bin/omarchy-pro "${pkgdir}/usr/bin/omarchy-pro"
-  install -Dm755 bin/omarchy-pro-preset "${pkgdir}/usr/bin/omarchy-pro-preset"
-  install -Dm755 install.sh "${pkgdir}/usr/share/omarchy-pro/install.sh"
-  install -Dm755 uninstall.sh "${pkgdir}/usr/share/omarchy-pro/uninstall.sh"
+  install -Dm755 bin/opro "${pkgdir}/usr/bin/opro"
+  install -Dm755 bin/opro-preset "${pkgdir}/usr/bin/opro-preset"
+  install -Dm755 install.sh "${pkgdir}/usr/share/opro/install.sh"
+  install -Dm755 uninstall.sh "${pkgdir}/usr/share/opro/uninstall.sh"
 
-  install -dm755 "${pkgdir}/usr/share/omarchy-pro"
-  cp -a presets themes themed extensions "${pkgdir}/usr/share/omarchy-pro/"
-  cp -a plugins "${pkgdir}/usr/share/omarchy-pro/"
+  install -dm755 "${pkgdir}/usr/share/opro"
+  cp -a presets themes themed extensions "${pkgdir}/usr/share/opro/"
+  cp -a plugins "${pkgdir}/usr/share/opro/"
 
   install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
   install -Dm644 README.md "${pkgdir}/usr/share/doc/${pkgname}/README.md"

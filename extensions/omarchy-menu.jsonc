@@ -1,12 +1,12 @@
 {
-  // Omarchy Pro menu extensions for ~/.config/omarchy/extensions/omarchy-menu.jsonc
-  "setup.prosettings": {
+  // Opro menu extensions for ~/.config/omarchy/extensions/omarchy-menu.jsonc
+  "setup.opro-settings": {
     "icon": "",
-    "label": "Pro Settings",
+    "label": "Opro Settings",
     "description": "Visual settings app for presets, themes, bar, dock, and shortcuts",
-    "aliases": ["pro-settings", "control-panel", "preferences"],
+    "aliases": ["opro-settings", "opro", "control-panel", "preferences"],
     "important": true,
-    "action": "prosettings"
+    "action": "opro-settings"
   },
   "setup.desktop-preset": {
     "icon": "󰕮",
@@ -17,21 +17,21 @@
     "icon": "󰌽",
     "label": "Hybrid",
     "description": "Top glassy bar + auto-hide bottom dock + Win/Mac shortcuts",
-    "checked": "[[ \"$(cat ~/.config/omarchy/pro-preset 2>/dev/null)\" == \"hybrid\" ]]",
-    "action": "omarchy-pro-preset apply hybrid"
+    "checked": "[[ \"$(cat ~/.config/omarchy/opro-preset 2>/dev/null)\" == \"hybrid\" ]]",
+    "action": "opro-preset apply hybrid"
   },
   "setup.desktop-preset.macos": {
     "icon": "",
     "label": "macOS",
     "description": "Top glassy menu bar + always-visible bottom dock",
-    "checked": "[[ \"$(cat ~/.config/omarchy/pro-preset 2>/dev/null)\" == \"macos\" ]]",
-    "action": "omarchy-pro-preset apply macos"
+    "checked": "[[ \"$(cat ~/.config/omarchy/opro-preset 2>/dev/null)\" == \"macos\" ]]",
+    "action": "opro-preset apply macos"
   },
   "setup.desktop-preset.windows": {
     "icon": "󰍲",
     "label": "Windows 11",
     "description": "Unified bottom taskbar + Start menu + bottom-right clock",
-    "checked": "[[ \"$(cat ~/.config/omarchy/pro-preset 2>/dev/null)\" == \"windows\" ]]",
-    "action": "omarchy-pro-preset apply windows"
+    "checked": "[[ \"$(cat ~/.config/omarchy/opro-preset 2>/dev/null)\" == \"windows\" ]]",
+    "action": "opro-preset apply windows"
   }
 }

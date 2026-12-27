@@ -1,6 +1,6 @@
 # Build artifacts
-apps/prosettings/build/
-apps/prosettings/CMakeFiles/
+apps/opro-settings/build/
+apps/opro-settings/CMakeFiles/
 dist/
 
 # Backups and temporary files

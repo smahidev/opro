@@ -1,5 +1,5 @@
--- omarchy-pro: Windows 11 preset (unified bottom taskbar + crisp animations + Windows ergonomics)
--- Loaded safely via pcall(require, "hypr.omarchy-pro") from ~/.config/hypr/hyprland.lua.
+-- opro: Windows 11 preset (unified bottom taskbar + crisp animations + Windows ergonomics)
+-- Loaded safely via pcall(require, "hypr.opro") from ~/.config/hypr/hyprland.lua.
 
 hl.config({
   general = {
@@ -75,17 +75,17 @@ hl.layer_rule({
 })
 
 -- Windows 11-inspired shortcuts
-o.rebind("SUPER + SPACE", "Pro Launcher", "omarchy-shell shell toggle pro.launcher")
+o.rebind("SUPER + SPACE", "Opro Launcher", "omarchy-shell shell toggle opro.launcher")
 o.bind("SUPER + ALT + SPACE", "Omarchy menu", { menu = "root" })
 o.rebind("ALT + TAB", "Live window switcher", "omarchy-shell ipc call switcher next")
 o.rebind("ALT + SHIFT + TAB", "Live window switcher (previous)", "omarchy-shell ipc call switcher prev")
-o.rebind("SUPER + TAB", "Mission Control overview", "omarchy-shell shell toggle pro.overview")
-o.rebind("SUPER + N", "Notifications & Widgets Drawer", "omarchy-shell shell toggle pro.drawer")
-o.rebind("SUPER + Z", "Snap Layouts HUD", "omarchy-shell shell toggle pro.snap")
-o.rebind("SUPER + ESCAPE", "Power & Session HUD", "omarchy-shell shell toggle pro.power")
-o.rebind("SUPER + CTRL + V", "Visual Clipboard Manager", "omarchy-shell shell toggle pro.clipboard")
-o.bind("SUPER + SHIFT + V", "Visual Clipboard Manager", "omarchy-shell shell toggle pro.clipboard")
-o.bind("SUPER + I", "Pro Settings", { launch = "prosettings", focus = "^prosettings$" })
+o.rebind("SUPER + TAB", "Mission Control overview", "omarchy-shell shell toggle opro.overview")
+o.rebind("SUPER + N", "Notifications & Widgets Drawer", "omarchy-shell shell toggle opro.drawer")
+o.rebind("SUPER + Z", "Snap Layouts HUD", "omarchy-shell shell toggle opro.snap")
+o.rebind("SUPER + ESCAPE", "Power & Session HUD", "omarchy-shell shell toggle opro.power")
+o.rebind("SUPER + CTRL + V", "Visual Clipboard Manager", "omarchy-shell shell toggle opro.clipboard")
+o.bind("SUPER + SHIFT + V", "Visual Clipboard Manager", "omarchy-shell shell toggle opro.clipboard")
+o.bind("SUPER + I", "Opro Settings", { launch = "opro-settings", focus = "^opro-settings$" })
 o.rebind("SUPER + E", "File Explorer", { omarchy = "files" })
 o.rebind("SUPER + L", "Lock screen", "omarchy-system-lock")
 o.rebind("SUPER + ALT + L", "Cycle workspace layout", "omarchy-hyprland-workspace-layout-toggle")
@@ -93,5 +93,5 @@ o.rebind("SUPER + UP", "Maximize window", hl.dsp.window.fullscreen({ mode = "max
 o.rebind("SUPER + SHIFT + S", "Snipping screenshot", "omarchy capture screenshot")
 o.bind("CTRL + SHIFT + ESCAPE", "Task Manager", { tui = "btop", focus = true })
 
--- Optional user tweaks written by Pro Settings -> Effects & Motion
-pcall(require, "hypr.omarchy-pro-effects")
+-- Optional user tweaks written by Opro Settings -> Effects & Motion
+pcall(require, "hypr.opro-effects")

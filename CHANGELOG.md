@@ -1,6 +1,12 @@
 # Changelog
 
-All notable changes to **omarchy-pro** are documented in this file.
+All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
+
+## [Unreleased]
+
+### Changed
+- **Project-Wide Rename to `opro`**: Renamed repository (`~/Work/opro`), CLI tools (`opro`, `opro-preset`), settings app (`opro-settings`), all 17 plugins (`opro.*`), themes (`opro-*`), config/state paths (`opro-*`, `hypr/opro.lua`), Arch `PKGBUILD`, release archives (`opro-*.tar.gz`), and added automatic legacy `omarchy-pro` -> `opro` migration in `install.sh`.
+- **Unified Bar & Center Dynamic Island**: Fixed workspace clicks/3-mode layout (`dwindle`/`floating`/`scrolling`), Lua window actions, merged active app identity badge (`WindowControlsModel.js`) with suppressed duplicate floating `hyprbars`, merged center media into `opro.clock`, and collapsed hidden slots/phantom center spacing in `opro.bar`.
 
 ## [1.6.0] - 2026-12-27
 

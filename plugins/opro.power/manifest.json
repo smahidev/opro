@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "opro.power",
+  "name": "Opro Power & Session HUD",
+  "version": "1.4.0",
+  "author": "opro",
+  "description": "Centered frosted 5-action Power & Session overlay (Super+Esc) with keyboard shortcuts and destructive confirmation countdown.",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Power.qml"
+  }
+}

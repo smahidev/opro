@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "opro.clock",
+  "name": "Opro Clock & Calendar",
+  "version": "1.0.0",
+  "author": "opro",
+  "description": "Preset-aware clock trigger with a frosted-glass calendar popup, quick reminders, and Do Not Disturb toggle",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Opro Clock & Calendar",
+    "description": "Modern glass clock & calendar matching Opro presets",
+    "category": "Time",
+    "allowMultiple": false,
+    "defaultSection": "center"
+  }
+}

@@ -5,27 +5,27 @@
     "lock": 600
   },
   "bar": {
-    "id": "pro.bar",
+    "id": "opro.bar",
     "style": "macos",
     "position": "top",
     "background": "glassy",
     "floating": false,
     "layout": {
       "left": [
-        { "id": "pro.system-menu" },
-        { "id": "pro.window-controls" }
+        { "id": "opro.system-menu" },
+        { "id": "opro.window-controls" }
       ],
       "centerBegin": [],
       "center": [
-        { "id": "pro.taskbar-apps" },
-        { "id": "pro.workspace-pills" }
+        { "id": "opro.taskbar-apps" },
+        { "id": "opro.workspace-pills" }
       ],
       "centerEnd": [],
       "right": [
         { "id": "omarchy.tray" },
-        { "id": "pro.control-center" },
+        { "id": "opro.control-center" },
         {
-          "id": "pro.clock",
+          "id": "opro.clock",
           "use24h": false
         }
       ]
@@ -41,7 +41,7 @@
       "omarchy-terminal",
       "omawrite",
       "omacalc",
-      "prosettings"
+      "opro-settings"
     ]
   },
   "disabledPlugins": [
@@ -51,15 +51,15 @@
     "omarchy.clipboard"
   ],
   "plugins": [
-    { "id": "pro.osd" },
-    { "id": "pro.dock" },
-    { "id": "pro.lock" },
-    { "id": "pro.launcher" },
-    { "id": "pro.switcher" },
-    { "id": "pro.overview" },
-    { "id": "pro.drawer" },
-    { "id": "pro.snap" },
-    { "id": "pro.power" },
-    { "id": "pro.clipboard" }
+    { "id": "opro.osd" },
+    { "id": "opro.dock" },
+    { "id": "opro.lock" },
+    { "id": "opro.launcher" },
+    { "id": "opro.switcher" },
+    { "id": "opro.overview" },
+    { "id": "opro.drawer" },
+    { "id": "opro.snap" },
+    { "id": "opro.power" },
+    { "id": "opro.clipboard" }
   ]
 }

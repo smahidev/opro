@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Package a clean, reproducible omarchy-pro release tarball + SHA256SUMS.
+# Package a clean, reproducible opro release tarball + SHA256SUMS.
 
 set -euo pipefail
 
@@ -7,9 +7,9 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TAG="${1:-v1.6.0}"
 VER="${TAG#v}"
 OUT_DIR="${2:-$ROOT_DIR/dist}"
-ARCHIVE_NAME="omarchy-pro-${VER}.tar.gz"
+ARCHIVE_NAME="opro-${VER}.tar.gz"
 STAGE_PARENT="$(mktemp -d)"
-STAGE_DIR="${STAGE_PARENT}/omarchy-pro-${VER}"
+STAGE_DIR="${STAGE_PARENT}/opro-${VER}"
 
 trap 'rm -rf "$STAGE_PARENT"' EXIT
 
@@ -18,14 +18,14 @@ mkdir -p "$OUT_DIR" "$STAGE_DIR"
 tar -C "$ROOT_DIR" \
   --exclude='.git' \
   --exclude='.gitignore' \
-  --exclude='apps/prosettings/build' \
-  --exclude='apps/prosettings/CMakeFiles' \
+  --exclude='apps/opro-settings/build' \
+  --exclude='apps/opro-settings/CMakeFiles' \
   --exclude='dist' \
   --exclude='*.bak.*' \
   --exclude='*.tmp' \
   -cf - . | tar -C "$STAGE_DIR" -xf -
 
-tar -C "$STAGE_PARENT" -czf "$OUT_DIR/$ARCHIVE_NAME" "omarchy-pro-${VER}"
+tar -C "$STAGE_PARENT" -czf "$OUT_DIR/$ARCHIVE_NAME" "opro-${VER}"
 
 (
   cd "$OUT_DIR"

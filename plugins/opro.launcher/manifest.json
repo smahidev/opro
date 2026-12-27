@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "opro.launcher",
+  "name": "Opro Launcher",
+  "version": "1.0.0",
+  "author": "opro",
+  "description": "Spotlight and Raycast-inspired frosted-glass app launcher, window switcher, calculator, and command palette.",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Launcher.qml"
+  }
+}
