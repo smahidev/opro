@@ -13,6 +13,7 @@
 #include <QUrl>
 
 #include "monitorbackend.h"
+#include "portalfilepicker.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -37,7 +38,7 @@ bool shortcutMatches(const QObject *shortcut, const QKeySequence &target) {
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("opro-monitor"));
-    app.setApplicationVersion(QStringLiteral("1.9.0"));
+    app.setApplicationVersion(QStringLiteral("1.12.0"));
     app.setDesktopFileName(QStringLiteral("opro-monitor"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("opro-monitor"), QIcon(QStringLiteral(":/opro-monitor.svg"))));
 
@@ -71,11 +72,14 @@ int main(int argc, char *argv[]) {
     if (parser.isSet(optPaused))
         backend.setPaused(true);
 
+    PortalFilePicker filePicker;
     QQmlApplicationEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty(QStringLiteral("translator"), &translator);
     engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);
     engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
+    engine.rootContext()->setContextProperty(QStringLiteral("filePicker"), &filePicker);
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;

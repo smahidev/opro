@@ -1,11 +1,14 @@
 #include "storebackend.h"
 
+#include <QDateTime>
+#include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
@@ -157,6 +160,8 @@ StoreBackend::~StoreBackend() {
 
 StoreBackend::Dependencies StoreBackend::defaultDependencies() {
     Dependencies d;
+    const QString xdgState = qEnvironmentVariable("XDG_STATE_HOME", QDir::homePath() + "/.local/state");
+    d.stateDir = xdgState + "/omarchy";
     d.findExecutable = [](const QString &name) { return QStandardPaths::findExecutable(name); };
 
     d.runAsync = [this](const QString &program, const QStringList &args, std::function<void(const CommandResult &)> done) {
@@ -276,7 +281,7 @@ StoreBackend::Dependencies StoreBackend::defaultDependencies() {
     d.httpGet = [this](const QString &urlString, std::function<void(const HttpResponse &)> done) {
         QNetworkRequest req{QUrl(urlString)};
         req.setTransferTimeout(10000);
-        req.setHeader(QNetworkRequest::UserAgentHeader, "opro-store/1.7.0");
+        req.setHeader(QNetworkRequest::UserAgentHeader, "opro-store/1.12.0");
         QNetworkReply *reply = m_nam.get(req);
         connect(reply, &QNetworkReply::finished, this, [reply, done] {
             HttpResponse res;
@@ -958,12 +963,29 @@ void StoreBackend::checkUpdates() {
     m_checkingUpdates = m_updatesPending > 0;
     emit updatesChanged();
 
+    auto writeUpdatesCache = [this]() {
+        if (m_deps.stateDir.isEmpty())
+            return;
+        QDir().mkpath(m_deps.stateDir);
+        QJsonObject obj;
+        obj.insert(QStringLiteral("updatesCount"), m_updates.size());
+        obj.insert(QStringLiteral("checkedAt"), QDateTime::currentMSecsSinceEpoch());
+        QSaveFile file(m_deps.stateDir + QStringLiteral("/opro-store-status.json"));
+        file.setDirectWriteFallback(false);
+        if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            const QByteArray data = QJsonDocument(obj).toJson(QJsonDocument::Compact);
+            if (file.write(data) == data.size())
+                file.commit();
+        }
+    };
+
     if (m_updatesPending == 0) {
         m_updates.clear();
+        writeUpdatesCache();
         return;
     }
 
-    auto finishOne = [this, token](const QVariantList &batch) {
+    auto finishOne = [this, token, writeUpdatesCache](const QVariantList &batch) {
         if (token != m_updatesToken)
             return;
         for (const QVariant &v : batch)
@@ -983,6 +1005,7 @@ void StoreBackend::checkUpdates() {
         }
         m_updates = deduped;
         m_checkingUpdates = false;
+        writeUpdatesCache();
         emit updatesChanged();
     };
 

@@ -287,6 +287,7 @@ public:
     Q_INVOKABLE void runDoctor();
     Q_INVOKABLE void resetToOmarchyDefaults();
     Q_INVOKABLE void clearFeedback();
+    Q_INVOKABLE void reportError(const QString &message);
 
     static Paths defaultPaths();
     static QString displayNameForSlug(const QString &slug);

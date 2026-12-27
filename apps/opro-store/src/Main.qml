@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
+import OproUi 1.0
 
 ApplicationWindow {
     id: win
@@ -220,65 +221,9 @@ ApplicationWindow {
         }
     }
 
-    component AccentButton: Button {
-        id: actBtn
-        highlighted: true
-        leftPadding: 12
-        rightPadding: 12
-        topPadding: 0
-        bottomPadding: 0
-        Material.roundedScale: theme.radius
-        contentItem: Label {
-            id: actLbl
-            text: actBtn.text
-            color: theme.accentForeground
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            font.pixelSize: 13
-            font.bold: true
-            elide: Text.ElideRight
-        }
-        background: Rectangle {
-            implicitHeight: 34
-            implicitWidth: Math.max(88, actLbl.implicitWidth + 24)
-            radius: win.smallRadius
-            opacity: actBtn.enabled ? 1.0 : 0.45
-            color: actBtn.down ? Qt.darker(theme.accent, 1.12)
-                               : (actBtn.hovered ? Qt.lighter(theme.accent, 1.08) : theme.accent)
-        }
-    }
+    component AccentButton: OproAccentButton { buttonHeight: 34; minButtonWidth: 88 }
 
-    component OutlineButton: Button {
-        id: outBtn
-        property bool destructive: false
-        leftPadding: 10
-        rightPadding: 10
-        topPadding: 0
-        bottomPadding: 0
-        Material.roundedScale: theme.radius
-        contentItem: Label {
-            id: outLbl
-            text: outBtn.text
-            color: outBtn.destructive ? (theme.colors.red || "#f7768e") : theme.foreground
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            font.pixelSize: 12
-            font.bold: true
-            elide: Text.ElideRight
-        }
-        background: Rectangle {
-            implicitHeight: 32
-            implicitWidth: Math.max(36, outLbl.implicitWidth + 20)
-            radius: win.smallRadius
-            opacity: outBtn.enabled ? 1.0 : 0.45
-            color: outBtn.hovered ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
-                                  : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.03)
-            border.width: 1
-            border.color: outBtn.destructive
-                ? Qt.rgba((theme.colors.red || "#f7768e").r, (theme.colors.red || "#f7768e").g, (theme.colors.red || "#f7768e").b, 0.45)
-                : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.16)
-        }
-    }
+    component OutlineButton: OproOutlineButton { buttonHeight: 32; minButtonWidth: 36 }
 
     component SourceBadge: Rectangle {
         id: badgeRoot
@@ -353,7 +298,7 @@ ApplicationWindow {
                             }
                             Label {
                                 Layout.fillWidth: true
-                                text: "\u2066v1.7.0\u2069"
+                                text: "\u2066v" + (Qt.application.version ? Qt.application.version : "1.12.0") + "\u2069"
                                 font.pixelSize: 11
                                 color: win.mutedText
                             }

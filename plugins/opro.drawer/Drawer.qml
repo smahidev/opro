@@ -28,6 +28,11 @@ Item {
   property var notificationItems: []
   property string liveNotifRaw: "[]"
   property string histNotifRaw: "[]"
+  property int storeUpdatesCount: 0
+  property bool storeHasUpdatesCache: false
+  property string backupLastAge: ""
+  property int backupArchiveCount: 0
+  property int serialPortCount: 0
 
   readonly property string stateBaseDir: {
     var st = Quickshell.env("XDG_STATE_HOME")
@@ -135,7 +140,11 @@ Item {
       "head -n 1 /proc/stat 2>/dev/null || true; " +
       "echo '---MEM---'; grep -E '^(MemTotal|MemAvailable|MemFree):' /proc/meminfo 2>/dev/null || true; " +
       "echo '---DISK---'; df -P / 2>/dev/null | awk 'NR==2{gsub(/%/,\"\",$5); print $5}' || true; " +
-      "echo '---REM---'; omarchy reminder show --json 2>/dev/null || echo '{}'"
+      "echo '---REM---'; omarchy reminder show --json 2>/dev/null || echo '{}'; " +
+      "echo '---SUITE---'; " +
+      "cat \"${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/opro-store-status.json\" 2>/dev/null | tr -d '\\n' || echo '{}'; echo; " +
+      "stat -c '%Y' \"${XDG_DATA_HOME:-$HOME/.local/share}/opro/backups\"/*.manifest.json 2>/dev/null | sort -rn | awk 'NR==1{m=$1} END{print (m+0)\" \"NR}'; " +
+      "ls -1 /dev/ttyUSB* /dev/ttyACM* 2>/dev/null | wc -l"
     ]
     stdout: StdioCollector { id: vitalsOut }
     onExited: {
@@ -165,14 +174,25 @@ Item {
       if (!isNaN(diskVal) && diskVal >= 0 && diskVal <= 100) {
         root.diskPercent = diskVal
       }
-      if (remSplit[1]) {
+      var remAndSuite = String(remSplit[1] || "").split("---SUITE---\n")
+      if (remAndSuite[0]) {
         try {
-          var remJson = JSON.parse(String(remSplit[1]).trim() || "{}")
+          var remJson = JSON.parse(String(remAndSuite[0]).trim() || "{}")
           if (remJson && Array.isArray(remJson.reminders)) {
             root.remindersList = remJson.reminders
           }
         } catch (e) {
         }
+      }
+      if (remAndSuite[1] !== undefined) {
+        var suiteLines = String(remAndSuite[1] || "").trim().split(/\r?\n/)
+        var bkParts = String(suiteLines[1] || "0 0").trim().split(/\s+/)
+        var suite = Model.parseSuiteStatus(suiteLines[0] || "{}", bkParts[0] || 0, bkParts[1] || 0, suiteLines[2] || 0, Date.now())
+        root.storeUpdatesCount = suite.updatesCount
+        root.storeHasUpdatesCache = suite.hasUpdatesCache
+        root.backupLastAge = suite.backupAge
+        root.backupArchiveCount = suite.backupCount
+        root.serialPortCount = suite.serialCount
       }
     }
   }
@@ -294,6 +314,18 @@ Item {
       emptyTitle: strings.t("dr.emptyNotifsTitle")
       emptySub: strings.t("dr.emptyNotifsSub")
 
+      storeBadgeText: root.storeHasUpdatesCache
+        ? (root.storeUpdatesCount > 0 ? strings.t("dr.suiteUpdates").replace("%1", String(root.storeUpdatesCount)) : strings.t("dr.suiteUpToDate"))
+        : strings.t("dr.suiteStore")
+      storeHighlight: root.storeUpdatesCount > 0
+      backupBadgeText: root.backupLastAge
+        ? strings.t("dr.suiteBackupAge").replace("%1", root.backupLastAge)
+        : strings.t("dr.suiteBackupNone")
+      serialBadgeText: root.serialPortCount > 0
+        ? strings.t("dr.suiteSerial").replace("%1", String(root.serialPortCount))
+        : strings.t("dr.suiteDevices")
+      serialHighlight: root.serialPortCount > 0
+
       opacity: root.opened ? 1 : 0
       transform: Translate {
         x: root.opened ? 0 : Style.space(36)
@@ -345,6 +377,18 @@ Item {
         root.liveNotifRaw = "[]"
         root.histNotifRaw = "[]"
         Util.execArgv(["omarchy-shell", "ipc", "call", "notifications", "dismissAll"])
+      }
+      onOpenStoreRequested: {
+        root.close()
+        Util.execArgv(["opro-store", "--updates"])
+      }
+      onOpenBackupRequested: {
+        root.close()
+        Util.execArgv(["opro-backup"])
+      }
+      onOpenDevicesRequested: {
+        root.close()
+        Util.execArgv(root.serialPortCount > 0 ? ["opro-devices", "--serial"] : ["opro-devices"])
       }
       onCloseRequested: root.close()
     }

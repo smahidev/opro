@@ -40,9 +40,17 @@ Item {
   property string notificationsTitle: "Notifications"
   property string emptyTitle: "All caught up"
   property string emptySub: "No recent notifications right now"
+  property string storeBadgeText: "Store"
+  property bool storeHighlight: false
+  property string backupBadgeText: "No backups"
+  property string serialBadgeText: "Devices"
+  property bool serialHighlight: false
 
   signal toggleDndRequested()
   signal startFocusRequested()
+  signal openStoreRequested()
+  signal openBackupRequested()
+  signal openDevicesRequested()
   signal notesEdited(string nextText)
   signal copyNotesRequested()
   signal clearNotesRequested()
@@ -451,6 +459,76 @@ Item {
                 fillColor: (panelRoot.batteryPresent && !panelRoot.batteryCharging && panelRoot.batteryPercent <= 15)
                   ? Commons.Color.urgent
                   : Commons.Color.accent
+              }
+            }
+          }
+        }
+
+        // 3b. Opro Suite Live Status Strip (Updates / Backup / Devices & Serial)
+        Row {
+          width: parent.width
+          spacing: Style.space(6)
+
+          Repeater {
+            model: [
+              { glyph: "\u{F03D7}", label: panelRoot.storeBadgeText, active: panelRoot.storeHighlight, action: 0 },
+              { glyph: "\u{F006F}", label: panelRoot.backupBadgeText, active: false, action: 1 },
+              { glyph: "\u{F0322}", label: panelRoot.serialBadgeText, active: panelRoot.serialHighlight, action: 2 }
+            ]
+            delegate: Rectangle {
+              id: suitePill
+              required property var modelData
+              width: Math.floor((parent.width - Style.space(12)) / 3)
+              height: Style.space(32)
+              radius: Style.space(10)
+              color: suiteMouse.containsMouse
+                ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.16)
+                : (suitePill.modelData.active
+                    ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.12)
+                    : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.05))
+              border.width: 1
+              border.color: suitePill.modelData.active
+                ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
+                : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.11)
+
+              Row {
+                anchors.fill: parent
+                anchors.leftMargin: Style.space(8)
+                anchors.rightMargin: Style.space(8)
+                spacing: Style.space(5)
+
+                Text {
+                  anchors.verticalCenter: parent.verticalCenter
+                  textFormat: Text.PlainText
+                  text: suitePill.modelData.glyph
+                  color: suitePill.modelData.active ? Commons.Color.accent : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.72)
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.caption
+                }
+
+                Text {
+                  width: parent.width - Style.space(18)
+                  anchors.verticalCenter: parent.verticalCenter
+                  textFormat: Text.PlainText
+                  text: suitePill.modelData.label
+                  color: suitePill.modelData.active ? Commons.Color.accent : Commons.Color.popups.text
+                  font.family: Style.font.family
+                  font.pixelSize: Math.max(9, Style.font.caption - 1)
+                  font.bold: suitePill.modelData.active
+                  elide: Text.ElideRight
+                }
+              }
+
+              MouseArea {
+                id: suiteMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                  if (suitePill.modelData.action === 0) panelRoot.openStoreRequested()
+                  else if (suitePill.modelData.action === 1) panelRoot.openBackupRequested()
+                  else panelRoot.openDevicesRequested()
+                }
               }
             }
           }

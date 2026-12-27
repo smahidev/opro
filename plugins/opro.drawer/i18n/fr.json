@@ -22,5 +22,12 @@
   "dr.emptyNotifsTitle": "Tout est à jour",
   "dr.emptyNotifsSub": "Aucune notification récente",
   "dr.focusDoneMsg": "Session Focus terminée",
-  "dr.hintClose": "Fermer"
+  "dr.hintClose": "Fermer",
+  "dr.suiteStore": "Boutique",
+  "dr.suiteUpToDate": "À jour",
+  "dr.suiteUpdates": "%1 màj",
+  "dr.suiteBackupNone": "Sans copie",
+  "dr.suiteBackupAge": "Copie %1",
+  "dr.suiteDevices": "Appareils",
+  "dr.suiteSerial": "%1 série"
 }

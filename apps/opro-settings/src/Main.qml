@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
+import OproUi 1.0
 
 ApplicationWindow {
     id: win
@@ -141,77 +142,27 @@ ApplicationWindow {
     Shortcut { sequence: "?"; enabled: !win.typing; onActivated: helpDialog.open() }
     Shortcut { sequence: "Q"; enabled: !win.typing; onActivated: Qt.quit() }
 
-    component SectionCard: Rectangle {
-        id: cardRoot
-        default property alias body: cardCol.data
-        Layout.fillWidth: true
-        implicitHeight: cardCol.implicitHeight + 32
-        radius: win.cardRadius
-        color: win.surfaceColor
-        border.width: 1
-        border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, theme.light ? 0.55 : 0.45)
-
+    component SectionCard: OproCard {
+        default property alias body: innerCol.data
+        cardPadding: 16
+        cardSpacing: 12
+        surfaceColor: win.surfaceColor
+        borderColor: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, theme.light ? 0.55 : 0.45)
         ColumnLayout {
-            id: cardCol
-            anchors.fill: parent
-            anchors.margins: 16
+            id: innerCol
+            Layout.fillWidth: true
             spacing: 12
         }
     }
 
-    component ChoiceButton: Button {
-        id: choiceBtn
-        property bool activeChoice: false
-        flat: !activeChoice
-        highlighted: activeChoice
-        leftPadding: 12
-        rightPadding: 12
-        Material.roundedScale: theme.radius
-        contentItem: Label {
-            text: choiceBtn.text
-            color: choiceBtn.activeChoice ? theme.accentForeground : (choiceBtn.enabled ? theme.foreground : win.mutedText)
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            font.pixelSize: 12
-            font.bold: choiceBtn.activeChoice
-            elide: Text.ElideRight
-        }
-        background: Rectangle {
-            implicitHeight: 34
-            implicitWidth: 84
-            radius: win.smallRadius > 0 ? Math.max(6, win.smallRadius) : 6
-            color: choiceBtn.activeChoice
-                ? theme.accent
-                : (choiceBtn.hovered && choiceBtn.enabled ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08) : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.04))
-            border.width: choiceBtn.activeChoice ? 0 : 1
-            border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.14)
-        }
+    component ChoiceButton: OproOutlineButton {
+        buttonHeight: 34
+        minButtonWidth: 84
     }
 
-    component PrimaryButton: Button {
-        id: pBtn
-        highlighted: true
-        leftPadding: 16
-        rightPadding: 16
-        Material.roundedScale: theme.radius
-        contentItem: Label {
-            text: pBtn.text
-            color: theme.accentForeground
-            opacity: pBtn.enabled ? 1.0 : 0.72
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            font.pixelSize: 13
-            font.bold: true
-            elide: Text.ElideRight
-        }
-        background: Rectangle {
-            implicitHeight: 36
-            implicitWidth: 140
-            radius: win.smallRadius > 0 ? Math.max(6, win.smallRadius) : 6
-            color: !pBtn.enabled
-                ? Qt.alpha(theme.accent, 0.36)
-                : (pBtn.down ? Qt.darker(theme.accent, 1.12) : (pBtn.hovered ? Qt.lighter(theme.accent, 1.08) : theme.accent))
-        }
+    component PrimaryButton: OproAccentButton {
+        buttonHeight: 36
+        minButtonWidth: 140
     }
 
     Item {
@@ -2207,6 +2158,10 @@ ApplicationWindow {
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 10
                                         PrimaryButton { text: qsTr("Export Setup (.tar.gz)"); onClicked: backend.exportProfile() }
+                                        ChoiceButton {
+                                            text: qsTr("Export To…")
+                                            onClicked: filePicker.pickDirectory("exportProfile", qsTr("Choose Export Folder"), "")
+                                        }
                                         Item { Layout.fillWidth: true }
                                     }
 
@@ -2228,6 +2183,10 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             placeholderText: qsTr("Path to opro-profile-*.tar.gz…")
                                             Material.roundedScale: theme.radius
+                                        }
+                                        ChoiceButton {
+                                            text: qsTr("Browse…")
+                                            onClicked: filePicker.pickFile("importProfile", qsTr("Choose Profile Archive"), "")
                                         }
                                         ChoiceButton {
                                             text: qsTr("Import & Restore")
@@ -2799,6 +2758,19 @@ ApplicationWindow {
                 text: qsTr("Keep Changes")
                 onClicked: backend.keepDisplayChanges()
             }
+        }
+    }
+
+    Connections {
+        target: filePicker
+        function onPicked(requestId, path) {
+            if (requestId === "exportProfile")
+                backend.exportProfile(path)
+            else if (requestId === "importProfile")
+                importPathField.text = path
+        }
+        function onFailed(requestId, error) {
+            backend.reportError(error)
         }
     }
 }

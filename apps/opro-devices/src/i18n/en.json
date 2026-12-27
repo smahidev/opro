@@ -151,5 +151,6 @@
   "Unmounted %1": "Unmounted %1",
   "Updated radio state": "Updated radio state",
   "Wireless Radios (rfkill)": "Wireless Radios (rfkill)",
-  "threads": "threads"
+  "threads": "threads",
+  "Save Hardware Report": "Save Hardware Report"
 }

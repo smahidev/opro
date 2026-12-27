@@ -216,6 +216,11 @@ void BackupBackend::clearBanner() {
     emit bannerChanged();
 }
 
+void BackupBackend::showNotice(const QString &message, bool isError) {
+    if (!message.trimmed().isEmpty())
+        setBanner(message, isError);
+}
+
 void BackupBackend::setActiveSnapperConfig(const QString &config) {
     if (!isValidSnapperConfig(config) || m_activeSnapperConfig == config)
         return;
@@ -1241,7 +1246,7 @@ void BackupBackend::setAutoBackupSchedule(const QString &frequency, int keepCoun
         "Description=Opro Automatic Desktop & Config Backup\n\n"
         "[Service]\n"
         "Type=oneshot\n"
-        "ExecStart=%1 --create-config-backup --label auto --keep %2\n")
+        "ExecStart=%1 --create-config-backup --label auto --keep %2 --notify\n")
                                    .arg(m_deps.selfBinary)
                                    .arg(cleanKeep)
                                    .toUtf8();

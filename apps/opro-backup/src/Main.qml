@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
+import OproUi 1.0
 
 ApplicationWindow {
     id: win
@@ -81,79 +82,11 @@ ApplicationWindow {
             syncNameField.forceActiveFocus()
     }
 
-    component OutlineButton: Button {
-        id: ob
-        Material.roundedScale: theme.radius
-        leftPadding: 14
-        rightPadding: 14
-        topPadding: 8
-        bottomPadding: 8
-        contentItem: Label {
-            text: ob.text
-            textFormat: Text.PlainText
-            font: ob.font
-            color: ob.enabled ? theme.foreground : win.mutedColor
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-        }
-        background: Rectangle {
-            implicitHeight: 36
-            radius: Math.min(8, theme.radius)
-            color: ob.down
-                ? Qt.alpha(theme.foreground, 0.14)
-                : (ob.hovered && ob.enabled ? Qt.alpha(theme.foreground, 0.08) : Qt.alpha(theme.foreground, 0.03))
-            border.width: 1
-            border.color: ob.activeFocus ? theme.accent : win.borderColor
-        }
-    }
+    component OutlineButton: OproOutlineButton { buttonHeight: 36 }
 
-    component AccentButton: Button {
-        id: ab
-        Material.roundedScale: theme.radius
-        leftPadding: 16
-        rightPadding: 16
-        topPadding: 8
-        bottomPadding: 8
-        contentItem: Label {
-            text: ab.text
-            textFormat: Text.PlainText
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
-            color: theme.accentForeground
-            opacity: ab.enabled ? 1.0 : 0.72
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-        }
-        background: Rectangle {
-            implicitHeight: 36
-            radius: Math.min(8, theme.radius)
-            color: !ab.enabled
-                ? Qt.alpha(theme.accent, 0.36)
-                : (ab.down ? Qt.darker(theme.accent, 1.15) : (ab.hovered ? Qt.lighter(theme.accent, 1.08) : theme.accent))
-        }
-    }
+    component AccentButton: OproAccentButton { buttonHeight: 36 }
 
-    component PillBadge: Rectangle {
-        id: pb
-        property string labelText: ""
-        property color badgeColor: Qt.alpha(theme.foreground, 0.10)
-        property color textColor: theme.foreground
-        implicitHeight: 24
-        implicitWidth: pillLbl.implicitWidth + 16
-        radius: Math.min(12, theme.radius > 0 ? theme.radius : 12)
-        color: pb.badgeColor
-        Label {
-            id: pillLbl
-            anchors.centerIn: parent
-            text: pb.labelText
-            textFormat: Text.PlainText
-            color: pb.textColor
-            font.pixelSize: 11
-            font.weight: Font.Medium
-        }
-    }
+    component PillBadge: OproPillBadge {}
 
     Item {
         id: root
@@ -1305,21 +1238,35 @@ ApplicationWindow {
                                         spacing: 8
                                         TextField {
                                             id: syncNameField
-                                            Layout.preferredWidth: 190
+                                            Layout.preferredWidth: 210
                                             placeholderText: qsTr("Job name…")
                                             Material.roundedScale: theme.radius
                                         }
                                         TextField {
                                             id: syncSrcField
+                                            objectName: "syncSrcField"
                                             Layout.fillWidth: true
                                             placeholderText: qsTr("Source folder (e.g. ~/Work)…")
                                             Material.roundedScale: theme.radius
                                         }
+                                        OutlineButton {
+                                            text: qsTr("Browse")
+                                            onClicked: filePicker.pickDirectory("syncSrc", qsTr("Choose Source Folder"), syncSrcField.text)
+                                        }
+                                    }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
                                         TextField {
                                             id: syncDstField
+                                            objectName: "syncDstField"
                                             Layout.fillWidth: true
                                             placeholderText: qsTr("Destination path…")
                                             Material.roundedScale: theme.radius
+                                        }
+                                        OutlineButton {
+                                            text: qsTr("Browse")
+                                            onClicked: filePicker.pickDirectory("syncDst", qsTr("Choose Destination Folder"), syncDstField.text)
                                         }
                                     }
                                     RowLayout {
@@ -1951,6 +1898,20 @@ ApplicationWindow {
                 text: qsTr("Close")
                 onClicked: helpDialog.close()
             }
+        }
+    }
+
+    Connections {
+        target: filePicker
+        function onPicked(requestId, path) {
+            if (requestId === "syncSrc")
+                syncSrcField.text = path
+            else if (requestId === "syncDst")
+                syncDstField.text = path
+        }
+        function onFailed(requestId, error) {
+            if (requestId === "syncSrc" || requestId === "syncDst")
+                backend.showNotice(error, true)
         }
     }
 

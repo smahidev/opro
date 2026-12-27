@@ -12,11 +12,21 @@
 #include <QtTest>
 
 #include "devicesbackend.h"
+#include "portalfilepicker.h"
 #include "serialmonitor.h"
 #include "theme.h"
 #include "translator.h"
 
 namespace {
+class TestFilePicker : public FilePicker {
+public:
+    QString nextPath;
+    QString nextError;
+    explicit TestFilePicker(QObject *parent = nullptr) : FilePicker(parent) {}
+    void openFile(const QString &, const QString &, Callback cb) override { cb(nextPath, nextError); }
+    void openDirectory(const QString &, const QString &, Callback cb) override { cb(nextPath, nextError); }
+    void saveFile(const QString &, const QString &, const QString &, Callback cb) override { cb(nextPath, nextError); }
+};
 
 bool writeFile(const QString &path, const QByteArray &contents) {
     QFileInfo info(path);
@@ -565,7 +575,9 @@ private slots:
         st.setModemLines = [](int, bool, bool) { return true; };
         SerialMonitor serialMonitor(st);
 
+        TestFilePicker filePicker;
         QQmlApplicationEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
         QStringList warnings;
         connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
             for (const auto &e : errors)
@@ -576,6 +588,7 @@ private slots:
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
         engine.rootContext()->setContextProperty("serialMonitor", &serialMonitor);
+        engine.rootContext()->setContextProperty("filePicker", &filePicker);
         engine.rootContext()->setContextProperty("initialSection", 0);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
@@ -631,6 +644,11 @@ private slots:
         QVERIFY(writeFile(dir.path() + "/language", "ar\n"));
         QTRY_COMPARE(translator.language(), QString("ar"));
         QVERIFY(window->property("rightToLeft").toBool());
+
+        const QString pickedReport = dir.path() + "/picked-report.md";
+        filePicker.nextPath = pickedReport;
+        filePicker.pickSaveFile("exportReport", "Save", "", "report.md");
+        QVERIFY(QFileInfo::exists(pickedReport));
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);

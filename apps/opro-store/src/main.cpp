@@ -10,6 +10,7 @@
 #include <QTimer>
 #include <QUrl>
 
+#include "portalfilepicker.h"
 #include "storebackend.h"
 #include "theme.h"
 #include "translator.h"
@@ -17,7 +18,7 @@
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName("opro-store");
-    app.setApplicationVersion("1.7.0");
+    app.setApplicationVersion("1.12.0");
 
     // Matches the window to opro-store.desktop so Hyprland and app launchers
     // pick up the installed SVG icon; the bundled icon covers build/ runs.
@@ -58,11 +59,14 @@ int main(int argc, char *argv[]) {
     if (!initialQuery.isEmpty())
         backend.search(initialQuery, "all");
 
+    PortalFilePicker filePicker;
     QQmlApplicationEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("backend", &backend);
+    engine.rootContext()->setContextProperty("filePicker", &filePicker);
     engine.rootContext()->setContextProperty("initialSection", initialSection);
     engine.rootContext()->setContextProperty("initialQuery", initialQuery);
     engine.load(QUrl("qrc:/Main.qml"));

@@ -20,10 +20,32 @@
 #include <QTest>
 
 #include "backupbackend.h"
+#include "portalfilepicker.h"
 #include "theme.h"
 #include "translator.h"
 
 namespace {
+class TestFilePicker : public FilePicker {
+public:
+    QString nextPath;
+    QString nextError;
+    explicit TestFilePicker(QObject *parent = nullptr) : FilePicker(parent) {}
+    void openFile(const QString &, const QString &, Callback cb) override { cb(nextPath, nextError); }
+    void openDirectory(const QString &, const QString &, Callback cb) override { cb(nextPath, nextError); }
+    void saveFile(const QString &, const QString &, const QString &, Callback cb) override { cb(nextPath, nextError); }
+};
+
+QObject *findChildByName(QObject *obj, const QString &name) {
+    if (!obj)
+        return nullptr;
+    if (obj->objectName() == name)
+        return obj;
+    for (QObject *child : obj->children()) {
+        if (QObject *hit = findChildByName(child, name))
+            return hit;
+    }
+    return nullptr;
+}
 bool writeTextFile(const QString &path, const QString &content, QFile::Permissions perms = {}) {
     const QFileInfo fi(path);
     if (!fi.dir().mkpath(QStringLiteral(".")))
@@ -121,6 +143,11 @@ void OproBackupTests::validatorsAndParsers() {
                  QStringLiteral("root=UUID=123 rootflags=subvol=@/.snapshots/17/snapshot rw")),
              17);
     QCOMPARE(BackupBackend::parseBootedSnapshotFromCmdline(QStringLiteral("root=UUID=123 rootflags=subvol=@ rw")), 0);
+
+    QCOMPARE(PortalFilePicker::decodeFileUri(QStringLiteral("file:///tmp/my%20folder")), QStringLiteral("/tmp/my folder"));
+    QVERIFY(PortalFilePicker::decodeFileUri(QStringLiteral("https://example.com")).isEmpty());
+    QCOMPARE(PortalFilePicker::encodePortalPath(QStringLiteral("/tmp/work")), QByteArray("/tmp/work\0", 10));
+    QCOMPARE(PortalFilePicker::sanitizeRequestToken(QStringLiteral("bad:tok-1")), QStringLiteral("bad_tok_1"));
 
     const QByteArray snapJson = QByteArrayLiteral(
         "{\"root\":["
@@ -297,6 +324,9 @@ void OproBackupTests::snapperActionsScheduleAndRsyncJobs() {
     const QString timerPath = deps.systemdUserDir + QStringLiteral("/opro-backup-auto.timer");
     QVERIFY(QFileInfo::exists(svcPath));
     QVERIFY(QFileInfo::exists(timerPath));
+    QFile sf(svcPath);
+    QVERIFY(sf.open(QIODevice::ReadOnly));
+    QVERIFY(QString::fromUtf8(sf.readAll()).contains(QStringLiteral("--notify")));
     QFile tf(timerPath);
     QVERIFY(tf.open(QIODevice::ReadOnly));
     QVERIFY(QString::fromUtf8(tf.readAll()).contains(QStringLiteral("OnCalendar=daily")));
@@ -439,7 +469,9 @@ void OproBackupTests::windowLoadsNavigatesAllTabsAndDialogsWithoutWarnings() {
     BackupBackend backend(deps, nullptr);
     backend.loadDemoData();
 
+    TestFilePicker filePicker;
     QQmlApplicationEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
     QList<QQmlError> qmlWarnings;
     QObject::connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &warnings) {
         qmlWarnings.append(warnings);
@@ -449,6 +481,7 @@ void OproBackupTests::windowLoadsNavigatesAllTabsAndDialogsWithoutWarnings() {
     engine.rootContext()->setContextProperty(QStringLiteral("translator"), &translator);
     engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);
     engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
+    engine.rootContext()->setContextProperty(QStringLiteral("filePicker"), &filePicker);
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
 
     QVERIFY(!engine.rootObjects().isEmpty());
@@ -460,6 +493,20 @@ void OproBackupTests::windowLoadsNavigatesAllTabsAndDialogsWithoutWarnings() {
     QCOMPARE(backend.activeTab(), QStringLiteral("desktop"));
     QVERIFY(triggerShortcut(root, QStringLiteral("4")));
     QCOMPARE(backend.activeTab(), QStringLiteral("sync"));
+
+    filePicker.nextPath = QStringLiteral("/tmp/picked-source");
+    filePicker.pickDirectory(QStringLiteral("syncSrc"), QStringLiteral("Pick"), QString());
+    auto *srcField = findChildByName(root, QStringLiteral("syncSrcField"));
+    QVERIFY(srcField);
+    QCOMPARE(srcField->property("text").toString(), QStringLiteral("/tmp/picked-source"));
+
+    filePicker.nextPath.clear();
+    filePicker.nextError = QStringLiteral("Portal unavailable");
+    filePicker.pickDirectory(QStringLiteral("syncDst"), QStringLiteral("Pick"), QString());
+    QVERIFY(backend.statusBannerError());
+    QCOMPARE(backend.statusBanner(), QStringLiteral("Portal unavailable"));
+    backend.clearBanner();
+
     QVERIFY(triggerShortcut(root, QStringLiteral("1")));
     QCOMPARE(backend.activeTab(), QStringLiteral("overview"));
 

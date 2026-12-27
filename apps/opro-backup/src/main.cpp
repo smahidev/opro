@@ -4,9 +4,11 @@
 #include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
+#include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -18,6 +20,7 @@
 #include <cstring>
 
 #include "backupbackend.h"
+#include "portalfilepicker.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -52,13 +55,14 @@ int runHeadlessCli(int argc, char *argv[]) {
                 "  --create-config-backup     Create desktop/config backup archive immediately\n"
                 "  --label <name>             Backup archive label (with --create-config-backup)\n"
                 "  --keep <N>                 Retain newest N archives after creating one\n"
+                "  --notify                   Send desktop notification via notify-send\n"
                 "  --list-config-backups      List existing desktop backup archives\n"
                 "  -v, --version              Print application version and exit\n"
                 "  -h, --help                 Show this help and exit");
             return 0;
         }
         if (std::strcmp(argv[i], "-v") == 0 || std::strcmp(argv[i], "--version") == 0) {
-            std::puts("opro-backup 1.11.0");
+            std::puts("opro-backup 1.12.0");
             return 0;
         }
     }
@@ -76,16 +80,19 @@ int runHeadlessCli(int argc, char *argv[]) {
 
     QCoreApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("opro-backup"));
-    app.setApplicationVersion(QStringLiteral("1.11.0"));
+    app.setApplicationVersion(QStringLiteral("1.12.0"));
 
     QString label = QStringLiteral("manual");
     int keep = 0;
+    bool notifyMode = false;
     const QStringList args = app.arguments();
     for (int i = 1; i < args.size(); ++i) {
         if (args[i] == QLatin1String("--label") && i + 1 < args.size())
             label = args[++i];
         else if (args[i] == QLatin1String("--keep") && i + 1 < args.size())
             keep = qMax(0, args[++i].toInt());
+        else if (args[i] == QLatin1String("--notify"))
+            notifyMode = true;
     }
 
     BackupBackend::Dependencies deps;
@@ -103,8 +110,22 @@ int runHeadlessCli(int argc, char *argv[]) {
         QString err;
         const QString outPath = backend.createConfigBackupSync(label, true, true, true, keep, &err);
         if (outPath.isEmpty()) {
+            if (notifyMode) {
+                QProcess::startDetached(QStringLiteral("notify-send"),
+                                        {QStringLiteral("-u"), QStringLiteral("critical"),
+                                         QStringLiteral("-a"), QStringLiteral("Opro Backup"),
+                                         QStringLiteral("-i"), QStringLiteral("opro-backup"),
+                                         QStringLiteral("Opro Backup failed"), err});
+            }
             std::fprintf(stderr, "opro-backup: %s\n", qPrintable(err));
             return 1;
+        }
+        if (notifyMode) {
+            QProcess::startDetached(QStringLiteral("notify-send"),
+                                    {QStringLiteral("-a"), QStringLiteral("Opro Backup"),
+                                     QStringLiteral("-i"), QStringLiteral("opro-backup"),
+                                     QStringLiteral("Desktop backup saved"),
+                                     QFileInfo(outPath).fileName()});
         }
         std::printf("%s\n", qPrintable(outPath));
         return 0;
@@ -130,7 +151,7 @@ int main(int argc, char *argv[]) {
 
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("opro-backup"));
-    app.setApplicationVersion(QStringLiteral("1.11.0"));
+    app.setApplicationVersion(QStringLiteral("1.12.0"));
     app.setDesktopFileName(QStringLiteral("opro-backup"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("opro-backup"), QIcon(QStringLiteral(":/opro-backup.svg"))));
 
@@ -155,11 +176,14 @@ int main(int argc, char *argv[]) {
     else if (args.contains(QStringLiteral("--sync")))
         backend.setActiveTab(QStringLiteral("sync"));
 
+    PortalFilePicker filePicker;
     QQmlApplicationEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty(QStringLiteral("translator"), &translator);
     engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);
     engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
+    engine.rootContext()->setContextProperty(QStringLiteral("filePicker"), &filePicker);
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;

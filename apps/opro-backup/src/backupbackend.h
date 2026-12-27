@@ -125,6 +125,7 @@ public:
     Q_INVOKABLE void loadDemoData();
     Q_INVOKABLE void clearLiveLog();
     Q_INVOKABLE void clearBanner();
+    Q_INVOKABLE void showNotice(const QString &message, bool isError = false);
 
     Q_INVOKABLE void createSystemSnapshot(const QString &description);
     Q_INVOKABLE void deleteSystemSnapshot(int number);

@@ -166,7 +166,7 @@ cd ../opro-backup && ./bin/build && ./bin/test -V
 Create a reproducible tarball + `SHA256SUMS`:
 
 ```bash
-bash scripts/package-release.sh v1.11.0 dist
+bash scripts/package-release.sh v1.12.0 dist
 ```
 
 Or build an Arch package using [packaging/PKGBUILD](packaging/PKGBUILD).

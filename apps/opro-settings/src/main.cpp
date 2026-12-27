@@ -14,6 +14,7 @@
 #include <cstring>
 
 #include "backend.h"
+#include "portalfilepicker.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -73,14 +74,14 @@ int main(int argc, char *argv[]) {
             return 0;
         }
         if (std::strcmp(argv[i], "-v") == 0 || std::strcmp(argv[i], "--version") == 0) {
-            std::puts("opro-settings 1.10.0");
+            std::puts("opro-settings 1.12.0");
             return 0;
         }
     }
 
     QGuiApplication app(argc, argv);
     app.setApplicationName("opro-settings");
-    app.setApplicationVersion("1.10.0");
+    app.setApplicationVersion("1.12.0");
 
     // Matches the window to opro-settings.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
@@ -114,11 +115,14 @@ int main(int argc, char *argv[]) {
     if (args.contains(QStringLiteral("--demo-monitors")))
         backend.loadMonitorsFromJson(demoMonitorsJson());
 
+    PortalFilePicker filePicker;
     QQmlApplicationEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("backend", &backend);
+    engine.rootContext()->setContextProperty("filePicker", &filePicker);
     engine.rootContext()->setContextProperty("startInWelcome", startInWelcome);
     engine.rootContext()->setContextProperty("initialSection", initialSection);
     engine.load(QUrl("qrc:/Main.qml"));

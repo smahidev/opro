@@ -365,5 +365,9 @@
   "window gaps": "الفراغات بين النوافذ",
   "window opacity": "شفافية النوافذ",
   "window transparency": "شفافية النوافذ",
-  "workspace mode": "وضع مساحة العمل"
+  "workspace mode": "وضع مساحة العمل",
+  "Browse…": "تصفح…",
+  "Choose Export Folder": "اختيار مجلد التصدير",
+  "Choose Profile Archive": "اختيار أرشيف الملف الشخصي",
+  "Export To…": "تصدير إلى…"
 }

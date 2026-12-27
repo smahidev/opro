@@ -2,6 +2,21 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [1.12.0] - 2026-12-27
+
+### Added
+- **Unified `OproUi` Design System (`apps/common/qml/OproUi`)**: Shared QML control kit (`OproOutlineButton`, `OproAccentButton`, `OproPillBadge`, `OproCard`, `OproDialogHeader`) compiled into `opro_common` via `opro_common.qrc` and adopted across all 5 native apps (`opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`) for consistent dark/light contrast, focus rings, and Hyprland corner rounding.
+- **Native Portal File & Folder Pickers (`PortalFilePicker`)**: Async `org.freedesktop.portal.FileChooser` (`OpenFile`, `SaveFile`) D-Bus integration wired into:
+  - `opro-backup` Folder Sync (`Browse` source & destination folder buttons)
+  - `opro-settings` Profile Portability (`Export To…` destination picker & `Browse…` `.tar.gz` importer)
+  - `opro-devices` (`Save Hardware Report` path chooser)
+  - `opro-monitor` (`Save Monitor Snapshot` path chooser from both button and `Ctrl+E`)
+- **Automated Backup Notifications (`--notify`)**: `opro-backup --create-config-backup --notify` dispatches `notify-send` alerts on scheduled completion or failure (`opro-backup-auto.service`).
+- **Smarter `opro.launcher`**:
+  - Instant unit conversions (`km/mi`, `MiB/MB`, `°C/°F/K`, `km/h/mph`, mass, time, volume) rendered cleanly in the inline result banner.
+  - Debounced local file search tab (`Files` / `f <query>`, powered by `fd` with safe `find` fallback) opening results with `xdg-open`.
+- **Live Suite Status Strip (`opro.drawer`)**: Compact 3-pill strip showing cached `opro-store` pending updates (`opro-store-status.json`), latest `opro-backup` archive age, and active COM/serial port count with one-click deep links into each app.
+
 ## [1.11.0] - 2026-12-27
 
 ### Added

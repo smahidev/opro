@@ -173,6 +173,7 @@ public:
     Q_INVOKABLE void selectDevice(const QVariantMap &device);
     Q_INVOKABLE void clearHotplugEvents();
     Q_INVOKABLE void dismissStatus();
+    Q_INVOKABLE void showNotice(const QString &kind, const QString &code, const QString &arg = QString());
 
 signals:
     void allChanged();

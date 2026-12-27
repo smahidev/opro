@@ -175,5 +175,6 @@
   "Unmounted %1": "تم فصل %1",
   "Updated radio state": "تم تحديث حالة الراديو",
   "Wireless Radios (rfkill)": "أجهزة الراديو اللاسلكية (rfkill)",
-  "threads": "خيوط"
+  "threads": "خيوط",
+  "Save Hardware Report": "حفظ تقرير العتاد"
 }

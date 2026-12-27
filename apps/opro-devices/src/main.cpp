@@ -11,6 +11,7 @@
 #include <QUrl>
 
 #include "devicesbackend.h"
+#include "portalfilepicker.h"
 #include "serialmonitor.h"
 #include "theme.h"
 #include "translator.h"
@@ -18,7 +19,7 @@
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName("opro-devices");
-    app.setApplicationVersion("1.8.0");
+    app.setApplicationVersion("1.12.0");
 
     // Matches the Wayland app_id to opro-devices.desktop and loads its SVG icon.
     app.setDesktopFileName("opro-devices");
@@ -60,12 +61,15 @@ int main(int argc, char *argv[]) {
     DevicesBackend backend(deps);
     SerialMonitor serialMonitor;
 
+    PortalFilePicker filePicker;
     QQmlApplicationEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.rootContext()->setContextProperty("serialMonitor", &serialMonitor);
+    engine.rootContext()->setContextProperty("filePicker", &filePicker);
     engine.rootContext()->setContextProperty("initialSection", initialSection);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())

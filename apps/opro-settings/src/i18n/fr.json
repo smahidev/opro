@@ -362,5 +362,9 @@
   "window gaps": "espacements des fenêtres",
   "window opacity": "opacité des fenêtres",
   "window transparency": "transparence des fenêtres",
-  "workspace mode": "mode d'espace de travail"
+  "workspace mode": "mode d'espace de travail",
+  "Browse…": "Parcourir…",
+  "Choose Export Folder": "Choisir le dossier d'export",
+  "Choose Profile Archive": "Choisir l'archive de profil",
+  "Export To…": "Exporter vers…"
 }

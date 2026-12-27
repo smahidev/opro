@@ -337,6 +337,11 @@ void MonitorBackend::clearBanner() {
     emit bannerChanged();
 }
 
+void MonitorBackend::showNotice(const QString &message, bool isError) {
+    if (!message.trimmed().isEmpty())
+        setBanner(message, isError);
+}
+
 void MonitorBackend::setBanner(const QString &text, bool isError) {
     m_statusBanner = text;
     m_statusBannerError = isError;

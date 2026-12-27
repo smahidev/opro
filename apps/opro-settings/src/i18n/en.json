@@ -361,5 +361,9 @@
   "window gaps": "window gaps",
   "window opacity": "window opacity",
   "window transparency": "window transparency",
-  "workspace mode": "workspace mode"
+  "workspace mode": "workspace mode",
+  "Browse…": "Browse…",
+  "Choose Export Folder": "Choose Export Folder",
+  "Choose Profile Archive": "Choose Profile Archive",
+  "Export To…": "Export To…"
 }

@@ -268,6 +268,216 @@ function evalMath(raw) {
   }
 }
 
+var LINEAR_UNITS = {
+  // Length (base: meter)
+  mm: { g: "len", f: 0.001, label: "mm" },
+  millimeter: { g: "len", f: 0.001, label: "mm" },
+  millimeters: { g: "len", f: 0.001, label: "mm" },
+  cm: { g: "len", f: 0.01, label: "cm" },
+  centimeter: { g: "len", f: 0.01, label: "cm" },
+  centimeters: { g: "len", f: 0.01, label: "cm" },
+  m: { g: "len", f: 1, label: "m" },
+  meter: { g: "len", f: 1, label: "m" },
+  meters: { g: "len", f: 1, label: "m" },
+  km: { g: "len", f: 1000, label: "km" },
+  kilometer: { g: "len", f: 1000, label: "km" },
+  kilometers: { g: "len", f: 1000, label: "km" },
+  "in": { g: "len", f: 0.0254, label: "in" },
+  inch: { g: "len", f: 0.0254, label: "in" },
+  inches: { g: "len", f: 0.0254, label: "in" },
+  ft: { g: "len", f: 0.3048, label: "ft" },
+  foot: { g: "len", f: 0.3048, label: "ft" },
+  feet: { g: "len", f: 0.3048, label: "ft" },
+  yd: { g: "len", f: 0.9144, label: "yd" },
+  yard: { g: "len", f: 0.9144, label: "yd" },
+  yards: { g: "len", f: 0.9144, label: "yd" },
+  mi: { g: "len", f: 1609.344, label: "mi" },
+  mile: { g: "len", f: 1609.344, label: "mi" },
+  miles: { g: "len", f: 1609.344, label: "mi" },
+
+  // Mass (base: gram)
+  mg: { g: "mass", f: 0.001, label: "mg" },
+  g: { g: "mass", f: 1, label: "g" },
+  gram: { g: "mass", f: 1, label: "g" },
+  grams: { g: "mass", f: 1, label: "g" },
+  kg: { g: "mass", f: 1000, label: "kg" },
+  kilogram: { g: "mass", f: 1000, label: "kg" },
+  kilograms: { g: "mass", f: 1000, label: "kg" },
+  t: { g: "mass", f: 1000000, label: "t" },
+  tonne: { g: "mass", f: 1000000, label: "t" },
+  tonnes: { g: "mass", f: 1000000, label: "t" },
+  oz: { g: "mass", f: 28.349523125, label: "oz" },
+  lb: { g: "mass", f: 453.59237, label: "lb" },
+  lbs: { g: "mass", f: 453.59237, label: "lb" },
+  pound: { g: "mass", f: 453.59237, label: "lb" },
+  pounds: { g: "mass", f: 453.59237, label: "lb" },
+
+  // Data (base: byte)
+  b: { g: "data", f: 1, label: "B" },
+  "byte": { g: "data", f: 1, label: "B" },
+  bytes: { g: "data", f: 1, label: "B" },
+  kb: { g: "data", f: 1000, label: "KB" },
+  mb: { g: "data", f: 1000000, label: "MB" },
+  gb: { g: "data", f: 1000000000, label: "GB" },
+  tb: { g: "data", f: 1000000000000, label: "TB" },
+  kib: { g: "data", f: 1024, label: "KiB" },
+  mib: { g: "data", f: 1048576, label: "MiB" },
+  gib: { g: "data", f: 1073741824, label: "GiB" },
+  tib: { g: "data", f: 1099511627776, label: "TiB" },
+  bit: { g: "data", f: 0.125, label: "bit" },
+  bits: { g: "data", f: 0.125, label: "bit" },
+  kbit: { g: "data", f: 125, label: "Kbit" },
+  mbit: { g: "data", f: 125000, label: "Mbit" },
+  gbit: { g: "data", f: 125000000, label: "Gbit" },
+
+  // Speed (base: m/s)
+  mps: { g: "spd", f: 1, label: "m/s" },
+  "m/s": { g: "spd", f: 1, label: "m/s" },
+  kmh: { g: "spd", f: 1 / 3.6, label: "km/h" },
+  kph: { g: "spd", f: 1 / 3.6, label: "km/h" },
+  "km/h": { g: "spd", f: 1 / 3.6, label: "km/h" },
+  mph: { g: "spd", f: 0.44704, label: "mph" },
+  kn: { g: "spd", f: 1852 / 3600, label: "kn" },
+  knot: { g: "spd", f: 1852 / 3600, label: "kn" },
+  knots: { g: "spd", f: 1852 / 3600, label: "kn" },
+
+  // Time (base: second)
+  ms: { g: "time", f: 0.001, label: "ms" },
+  s: { g: "time", f: 1, label: "s" },
+  sec: { g: "time", f: 1, label: "s" },
+  secs: { g: "time", f: 1, label: "s" },
+  second: { g: "time", f: 1, label: "s" },
+  seconds: { g: "time", f: 1, label: "s" },
+  min: { g: "time", f: 60, label: "min" },
+  mins: { g: "time", f: 60, label: "min" },
+  minute: { g: "time", f: 60, label: "min" },
+  minutes: { g: "time", f: 60, label: "min" },
+  h: { g: "time", f: 3600, label: "h" },
+  hr: { g: "time", f: 3600, label: "h" },
+  hrs: { g: "time", f: 3600, label: "h" },
+  hour: { g: "time", f: 3600, label: "h" },
+  hours: { g: "time", f: 3600, label: "h" },
+  d: { g: "time", f: 86400, label: "d" },
+  day: { g: "time", f: 86400, label: "d" },
+  days: { g: "time", f: 86400, label: "d" },
+  wk: { g: "time", f: 604800, label: "wk" },
+  week: { g: "time", f: 604800, label: "wk" },
+  weeks: { g: "time", f: 604800, label: "wk" },
+
+  // Volume (base: liter)
+  ml: { g: "vol", f: 0.001, label: "ml" },
+  l: { g: "vol", f: 1, label: "L" },
+  liter: { g: "vol", f: 1, label: "L" },
+  liters: { g: "vol", f: 1, label: "L" },
+  floz: { g: "vol", f: 0.0295735295625, label: "fl oz" },
+  cup: { g: "vol", f: 0.2365882365, label: "cup" },
+  cups: { g: "vol", f: 0.2365882365, label: "cups" },
+  pt: { g: "vol", f: 0.473176473, label: "pt" },
+  pint: { g: "vol", f: 0.473176473, label: "pt" },
+  gal: { g: "vol", f: 3.785411784, label: "gal" },
+  gallon: { g: "vol", f: 3.785411784, label: "gal" },
+  gallons: { g: "vol", f: 3.785411784, label: "gal" }
+}
+
+var TEMP_UNITS = {
+  c: "°C",
+  celsius: "°C",
+  "°c": "°C",
+  f: "°F",
+  fahrenheit: "°F",
+  "°f": "°F",
+  k: "K",
+  kelvin: "K"
+}
+
+function evalUnitConversion(raw) {
+  var s = String(raw || "").trim()
+  if (!s) return null
+  var m = s.match(/^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*([a-zA-Z°/]+)\s+(?:to|in|as|->)\s+([a-zA-Z°/]+)\s*$/i)
+  if (!m) return null
+
+  var val = parseFloat(m[1])
+  if (!isFinite(val) || isNaN(val)) return null
+  var fromKey = String(m[2] || "").toLowerCase()
+  var toKey = String(m[3] || "").toLowerCase()
+
+  var fromTemp = TEMP_UNITS[fromKey]
+  var toTemp = TEMP_UNITS[toKey]
+  if (fromTemp && toTemp) {
+    var celsius = fromTemp === "°C" ? val : (fromTemp === "°F" ? (val - 32) * (5 / 9) : (val - 273.15))
+    var outTemp = toTemp === "°C" ? celsius : (toTemp === "°F" ? (celsius * 1.8 + 32) : (celsius + 273.15))
+    var outTempStr = formatMathNumber(outTemp)
+    if (outTempStr === null) return null
+    var srcTempStr = formatMathNumber(val) || m[1]
+    return {
+      expr: srcTempStr + " " + fromTemp + " \u2192 " + toTemp,
+      formatted: outTempStr + " " + toTemp,
+      valueText: outTempStr,
+      rawValue: outTemp,
+      targetUnit: toTemp,
+      isConversion: true
+    }
+  }
+
+  var uFrom = Object.prototype.hasOwnProperty.call(LINEAR_UNITS, fromKey) ? LINEAR_UNITS[fromKey] : null
+  var uTo = Object.prototype.hasOwnProperty.call(LINEAR_UNITS, toKey) ? LINEAR_UNITS[toKey] : null
+  if (!uFrom || !uTo || uFrom.g !== uTo.g) return null
+
+  var converted = (val * uFrom.f) / uTo.f
+  var outStr = formatMathNumber(converted)
+  if (outStr === null) return null
+  var inStr = formatMathNumber(val) || m[1]
+  return {
+    expr: inStr + " " + uFrom.label + " \u2192 " + uTo.label,
+    formatted: outStr + " " + uTo.label,
+    valueText: outStr,
+    rawValue: converted,
+    targetUnit: uTo.label,
+    isConversion: true
+  }
+}
+
+function fileGlyphForName(name) {
+  var lower = String(name || "").toLowerCase()
+  if (/\.(png|jpg|jpeg|webp|svg|gif|bmp|avif)$/.test(lower)) return "\u{F02E9}"
+  if (/\.(mp4|mkv|webm|mov|mp3|flac|wav|ogg|opus)$/.test(lower)) return "\u{F0384}"
+  if (/\.(tar|gz|zst|xz|bz2|zip|7z|rar)$/.test(lower)) return "\u{F003C}"
+  if (/\.(qml|cpp|hpp|c|h|js|ts|py|rs|go|lua|json|jsonc|toml|yaml|yml|sh|css|html)$/.test(lower)) return "\u{F0169}"
+  if (/\.(pdf|md|txt|doc|docx|odt|csv)$/.test(lower)) return "\u{F0219}"
+  return "\u{F0214}"
+}
+
+function parseFileResults(rawStdout, homeDir, labels) {
+  var lines = String(rawStdout || "").split(/\r?\n/)
+  var home = String(homeDir || "").replace(/\/+$/, "")
+  var badge = (labels && labels.badgeFile) || "File"
+  var out = []
+  var seen = ({})
+  for (var i = 0; i < lines.length && out.length < 24; i++) {
+    var clean = String(lines[i] || "").trim().replace(/\/+$/, "")
+    if (!clean || seen[clean]) continue
+    seen[clean] = true
+    var slash = clean.lastIndexOf("/")
+    var base = slash >= 0 ? clean.slice(slash + 1) : clean
+    var parent = slash > 0 ? clean.slice(0, slash) : "/"
+    if (home && parent === home) parent = "~"
+    else if (home && parent.indexOf(home + "/") === 0) parent = "~" + parent.slice(home.length)
+    out.push({
+      kind: "file",
+      id: "file:" + clean,
+      title: base || clean,
+      subtitle: parent,
+      badge: badge,
+      badgeAccent: false,
+      iconSource: "",
+      glyph: fileGlyphForName(base),
+      payload: { path: clean },
+      score: 90 - out.length
+    })
+  }
+  return out
+}
+
 function parseQuery(rawQuery, activeCategory) {
   var raw = String(rawQuery || "")
   var trimmed = raw.trim()
@@ -278,6 +488,7 @@ function parseQuery(rawQuery, activeCategory) {
       category: "commands",
       term: raw.replace(/^>\s*/, "").trim(),
       webOnly: false,
+      fileOnly: false,
       prefixActive: true
     }
   }
@@ -286,6 +497,16 @@ function parseQuery(rawQuery, activeCategory) {
       category: "windows",
       term: raw.replace(/^(w|win)\s+/i, "").trim(),
       webOnly: false,
+      fileOnly: false,
+      prefixActive: true
+    }
+  }
+  if (/^(f|file|files)\s+/i.test(raw)) {
+    return {
+      category: "files",
+      term: raw.replace(/^(f|file|files)\s+/i, "").trim(),
+      webOnly: false,
+      fileOnly: true,
       prefixActive: true
     }
   }
@@ -294,6 +515,7 @@ function parseQuery(rawQuery, activeCategory) {
       category: "web",
       term: raw.replace(/^(\?|g)\s+/i, "").trim(),
       webOnly: true,
+      fileOnly: false,
       prefixActive: true
     }
   }
@@ -301,6 +523,7 @@ function parseQuery(rawQuery, activeCategory) {
     category: cat,
     term: trimmed,
     webOnly: false,
+    fileOnly: false,
     prefixActive: false
   }
 }
@@ -704,10 +927,12 @@ function buildResults(opts) {
   var apps = options.apps || []
   var windows = options.windows || []
   var commands = options.commands || []
+  var files = options.files || []
   var recentIds = options.recentIds || []
   var labels = options.labels || {}
 
-  var calcResult = (!parsed.webOnly && (cat === "all")) ? evalMath(rawQuery) : null
+  var convResult = (!parsed.webOnly && !parsed.fileOnly && (cat === "all")) ? evalUnitConversion(rawQuery) : null
+  var calcResult = (!parsed.webOnly && !parsed.fileOnly && (cat === "all")) ? (evalMath(rawQuery) || convResult) : null
   var items = []
 
   // Forced web search mode (? or g prefix)
@@ -730,23 +955,24 @@ function buildResults(opts) {
     return { calcResult: null, effectiveCategory: cat, items: items }
   }
 
-  // Inline calculator action at top when evaluating math
+  // Inline calculator or unit conversion action at top
   if (calcResult) {
+    var copyVal = calcResult.isConversion ? (calcResult.valueText || calcResult.formatted) : calcResult.formatted
     items.push({
       kind: "calc",
       id: "calc:" + calcResult.formatted,
       title: "= " + calcResult.formatted,
       subtitle: calcResult.expr + " \u2022 " + (labels.calcSubtitle || "Copy result to clipboard"),
-      badge: labels.badgeCalc || "Calc",
+      badge: calcResult.isConversion ? (labels.badgeConvert || "Convert") : (labels.badgeCalc || "Calc"),
       badgeAccent: true,
       iconSource: "",
-      glyph: "\u{F00EC}",
-      payload: { value: calcResult.formatted, expr: calcResult.expr },
+      glyph: calcResult.isConversion ? "\u{F04E1}" : "\u{F00EC}",
+      payload: { value: copyVal, expr: calcResult.expr },
       score: 1000
     })
   }
 
-  var isPureMath = !!calcResult && (rawQuery.trim().charAt(0) === "=" || /^[0-9+\-*/%^()., \t]+$/.test(rawQuery.trim()) || /^(sqrt|abs|round|floor|ceil|sin|cos|tan|log|pow|min|max)\s*\(/i.test(rawQuery.trim()))
+  var isPureMath = !!calcResult && (rawQuery.trim().charAt(0) === "=" || !!(calcResult.isConversion) || /^[0-9+\-*/%^()., \t]+$/.test(rawQuery.trim()) || /^(sqrt|abs|round|floor|ceil|sin|cos|tan|log|pow|min|max)\s*\(/i.test(rawQuery.trim()))
 
   if (!isPureMath) {
     // Open Windows
@@ -860,13 +1086,20 @@ function buildResults(opts) {
       }
     }
 
+    // Local Files
+    if (cat === "files") {
+      for (var fi = 0; fi < files.length; fi++) {
+        items.push(files[fi])
+      }
+    }
+
     // Keep global order crisp when searching across categories
     if (term && cat === "all") {
       sortItems(items)
     }
 
     // Append web search fallback for non-empty non-math queries
-    if (term.length > 0 && cat !== "windows" && cat !== "commands") {
+    if (term.length > 0 && cat !== "windows" && cat !== "commands" && cat !== "files") {
       var webUrl = "https://www.google.com/search?q=" + encodeURIComponent(term)
       items.push({
         kind: "web",
@@ -893,6 +1126,8 @@ function buildResults(opts) {
 if (typeof module !== "undefined") {
   module.exports = {
     evalMath: evalMath,
+    evalUnitConversion: evalUnitConversion,
+    parseFileResults: parseFileResults,
     parseQuery: parseQuery,
     scoreMatch: scoreMatch,
     recentBonusFor: recentBonusFor,

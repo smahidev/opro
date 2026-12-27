@@ -1,0 +1,6 @@
+module OproUi
+OproOutlineButton 1.0 OproOutlineButton.qml
+OproAccentButton 1.0 OproAccentButton.qml
+OproPillBadge 1.0 OproPillBadge.qml
+OproCard 1.0 OproCard.qml
+OproDialogHeader 1.0 OproDialogHeader.qml

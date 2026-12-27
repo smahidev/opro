@@ -151,5 +151,6 @@
   "Unmounted %1": "Afmonterede %1",
   "Updated radio state": "Radiotilstand opdateret",
   "Wireless Radios (rfkill)": "Trådløse radioer (rfkill)",
-  "threads": "tråde"
+  "threads": "tråde",
+  "Save Hardware Report": "Gem hardwarerapport"
 }

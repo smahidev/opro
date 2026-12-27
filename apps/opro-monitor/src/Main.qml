@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
+import OproUi 1.0
 
 ApplicationWindow {
     id: win
@@ -114,77 +115,11 @@ ApplicationWindow {
         confirmSignalDialog.open()
     }
 
-    component OutlineButton: Button {
-        id: ob
-        Material.roundedScale: theme.radius
-        leftPadding: 14
-        rightPadding: 14
-        topPadding: 8
-        bottomPadding: 8
-        contentItem: Label {
-            text: ob.text
-            textFormat: Text.PlainText
-            font: ob.font
-            color: ob.enabled ? theme.foreground : win.mutedColor
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-        }
-        background: Rectangle {
-            implicitHeight: 36
-            radius: Math.min(8, theme.radius)
-            color: ob.down
-                ? Qt.alpha(theme.foreground, 0.14)
-                : (ob.hovered ? Qt.alpha(theme.foreground, 0.08) : Qt.alpha(theme.foreground, 0.03))
-            border.width: 1
-            border.color: ob.activeFocus ? theme.accent : win.borderColor
-        }
-    }
+    component OutlineButton: OproOutlineButton { buttonHeight: 36 }
 
-    component AccentButton: Button {
-        id: ab
-        Material.roundedScale: theme.radius
-        leftPadding: 14
-        rightPadding: 14
-        topPadding: 8
-        bottomPadding: 8
-        contentItem: Label {
-            text: ab.text
-            textFormat: Text.PlainText
-            font: ab.font
-            color: theme.accentForeground
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-        }
-        background: Rectangle {
-            implicitHeight: 36
-            radius: Math.min(8, theme.radius)
-            color: !ab.enabled
-                ? Qt.alpha(theme.accent, 0.35)
-                : (ab.down ? Qt.darker(theme.accent, 1.15) : (ab.hovered ? Qt.lighter(theme.accent, 1.08) : theme.accent))
-        }
-    }
+    component AccentButton: OproAccentButton { buttonHeight: 36 }
 
-    component PillBadge: Rectangle {
-        id: pb
-        property string labelText: ""
-        property color badgeColor: Qt.alpha(theme.foreground, 0.1)
-        property color textColor: theme.foreground
-        implicitHeight: 24
-        implicitWidth: pillLbl.implicitWidth + 16
-        radius: Math.min(12, theme.radius > 0 ? theme.radius : 12)
-        color: pb.badgeColor
-        Label {
-            id: pillLbl
-            anchors.centerIn: parent
-            text: pb.labelText
-            textFormat: Text.PlainText
-            color: pb.textColor
-            font.pixelSize: 11
-            font.weight: Font.Medium
-        }
-    }
+    component PillBadge: OproPillBadge {}
 
     component PerfGraph: Item {
         id: pg
@@ -579,7 +514,7 @@ ApplicationWindow {
                         OutlineButton {
                             Layout.fillWidth: true
                             text: qsTr("Snapshot")
-                            onClicked: backend.exportSnapshot("")
+                            onClicked: filePicker.pickSaveFile("exportSnapshot", qsTr("Save Monitor Snapshot"), "", "opro-monitor-snapshot.txt")
                         }
                     }
                 }
@@ -2555,6 +2490,18 @@ ApplicationWindow {
         }
     }
 
+    Connections {
+        target: filePicker
+        function onPicked(requestId, path) {
+            if (requestId === "exportSnapshot")
+                backend.exportSnapshot(path)
+        }
+        function onFailed(requestId, error) {
+            if (requestId === "exportSnapshot")
+                backend.showNotice(error, true)
+        }
+    }
+
     // =========================================================================
     // WINDOW SHORTCUTS
     // =========================================================================
@@ -2567,7 +2514,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+F"; onActivated: win.focusSearchField() }
     Shortcut { sequence: "Space"; enabled: !win.typing && !win.anyModalOpen; onActivated: backend.togglePaused() }
     Shortcut { sequence: "R"; enabled: !win.typing && !win.anyModalOpen; onActivated: backend.refreshNow() }
-    Shortcut { sequence: "Ctrl+E"; onActivated: backend.exportSnapshot("") }
+    Shortcut { sequence: "Ctrl+E"; onActivated: filePicker.pickSaveFile("exportSnapshot", qsTr("Save Monitor Snapshot"), "", "opro-monitor-snapshot.txt") }
     Shortcut { sequence: "?"; enabled: !win.typing && !win.anyModalOpen; onActivated: helpDialog.open() }
     Shortcut { sequence: "Q"; enabled: !win.typing && !win.anyModalOpen; onActivated: Qt.quit() }
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }

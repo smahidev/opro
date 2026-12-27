@@ -82,6 +82,7 @@ public:
         std::function<void()> cancelStreaming;
         std::function<void(const QString &, std::function<void(const HttpResponse &)>)> httpGet;
         std::function<void(const QStringList &, const QString &)> notifyPolkit;
+        QString stateDir;
         bool autoLoadOnStart = true;
         bool keepAliveDuringOps = true;
     };

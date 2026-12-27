@@ -138,6 +138,34 @@ function parseNotificationList(liveJson, historyJson, nowMs) {
   return out.slice(0, 20)
 }
 
+function parseSuiteStatus(updatesJson, backupEpochSec, backupCount, serialCount, nowMs) {
+  var uCount = 0
+  var hasCache = false
+  try {
+    if (updatesJson && typeof updatesJson === "string") {
+      var parsed = JSON.parse(updatesJson)
+      if (parsed && typeof parsed.updatesCount === "number" && isFinite(parsed.updatesCount)) {
+        uCount = Math.max(0, Math.round(parsed.updatesCount))
+        hasCache = true
+      }
+    }
+  } catch (e) {
+  }
+
+  var bSec = Number(backupEpochSec) || 0
+  var bCnt = Math.max(0, parseInt(backupCount, 10) || 0)
+  var sCnt = Math.max(0, parseInt(serialCount, 10) || 0)
+  var bAge = bSec > 0 ? formatRelativeAge(bSec * 1000, nowMs) : ""
+
+  return {
+    updatesCount: uCount,
+    hasUpdatesCache: hasCache,
+    backupAge: bAge,
+    backupCount: bCnt,
+    serialCount: sCnt
+  }
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     greetingKey: greetingKey,
@@ -145,6 +173,7 @@ if (typeof module !== "undefined") {
     computeCpuPercent: computeCpuPercent,
     pushSparkline: pushSparkline,
     formatRelativeAge: formatRelativeAge,
-    parseNotificationList: parseNotificationList
+    parseNotificationList: parseNotificationList,
+    parseSuiteStatus: parseSuiteStatus
   }
 }

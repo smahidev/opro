@@ -22,5 +22,12 @@
   "dr.emptyNotifsTitle": "لا توجد إشعارات",
   "dr.emptyNotifsSub": "كل شيء هادئ الآن",
   "dr.focusDoneMsg": "انتهت جلسة التركيز",
-  "dr.hintClose": "إغلاق"
+  "dr.hintClose": "إغلاق",
+  "dr.suiteStore": "المتجر",
+  "dr.suiteUpToDate": "محدّث",
+  "dr.suiteUpdates": "%1 تحديث",
+  "dr.suiteBackupNone": "بلا نسخ",
+  "dr.suiteBackupAge": "نسخ %1",
+  "dr.suiteDevices": "الأجهزة",
+  "dr.suiteSerial": "%1 تسلسلي"
 }

@@ -18,16 +18,18 @@ Item {
   property string tabAppsText: "Apps"
   property string tabWindowsText: "Windows"
   property string tabCommandsText: "Commands"
+  property string tabFilesText: "Files"
   property string tabHintText: "Tab"
   property string escHintText: "Esc"
   property string calcCopyHintText: "Press Enter to copy"
   property string emptyTitleText: "No matching results"
-  property string emptySubtitleText: "Try a different keyword, = for math, w for windows, or > for commands"
+  property string emptySubtitleText: "Try a different keyword, = for math, w for windows, > commands, or f files"
   property string footerNavigateText: "Navigate"
   property string footerOpenText: "Open"
   property string footerFilterText: "Filter"
   property string footerMathText: "Math"
   property string footerCommandsText: "Commands"
+  property string footerFilesText: "Files"
   property string footerCloseText: "Close"
 
   signal queryEdited(string nextQuery)
@@ -35,7 +37,7 @@ Item {
   signal activated(var item)
   signal closeRequested()
 
-  readonly property var categoryList: ["all", "apps", "windows", "commands"]
+  readonly property var categoryList: ["all", "apps", "windows", "commands", "files"]
   readonly property bool onlyCalcItem: !!calcResult && resultItems.length === 1 && resultItems[0].kind === "calc"
   readonly property int rowHeight: Style.space(48)
   readonly property int rowGap: Style.space(4)
@@ -368,6 +370,7 @@ Item {
           TabPill { catId: "apps"; labelText: cardRoot.tabAppsText }
           TabPill { catId: "windows"; labelText: cardRoot.tabWindowsText }
           TabPill { catId: "commands"; labelText: cardRoot.tabCommandsText }
+          TabPill { catId: "files"; labelText: cardRoot.tabFilesText }
         }
 
         Row {
@@ -691,7 +694,7 @@ Item {
           anchors.left: parent.left
           anchors.leftMargin: Style.space(16)
           anchors.verticalCenter: parent.verticalCenter
-          spacing: Style.space(14)
+          spacing: Style.space(10)
 
           Row {
             spacing: Style.space(5)
@@ -739,6 +742,19 @@ Item {
               anchors.verticalCenter: parent.verticalCenter
               textFormat: Text.PlainText
               text: cardRoot.footerCommandsText
+              color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.56)
+              font.family: Style.font.family
+              font.pixelSize: Math.max(9, Style.font.caption - 1)
+            }
+          }
+
+          Row {
+            spacing: Style.space(5)
+            Keycap { labelText: "f" }
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              textFormat: Text.PlainText
+              text: cardRoot.footerFilesText
               color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.56)
               font.family: Style.font.family
               font.pixelSize: Math.max(9, Style.font.caption - 1)

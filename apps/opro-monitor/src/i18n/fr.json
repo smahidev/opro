@@ -182,5 +182,6 @@
   "User Scope": "Portée utilisateur",
   "W %1": "É %1",
   "of %1 (%2%)": "sur %1 (%2 %)",
-  "root / hidden": "root / masqué"
+  "root / hidden": "root / masqué",
+  "Save Monitor Snapshot": "Enregistrer la capture du moniteur"
 }

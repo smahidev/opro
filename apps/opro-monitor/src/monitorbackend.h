@@ -294,6 +294,7 @@ public:
     Q_INVOKABLE void refreshStartup();
     Q_INVOKABLE void refreshPorts();
     Q_INVOKABLE void clearBanner();
+    Q_INVOKABLE void showNotice(const QString &message, bool isError = false);
 
     Q_INVOKABLE void terminateProcess(int pid);
     Q_INVOKABLE void killProcess(int pid);

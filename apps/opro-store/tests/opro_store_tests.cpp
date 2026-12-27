@@ -12,11 +12,21 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include "portalfilepicker.h"
 #include "storebackend.h"
 #include "theme.h"
 #include "translator.h"
 
 namespace {
+class TestFilePicker : public FilePicker {
+public:
+    QString nextPath;
+    QString nextError;
+    explicit TestFilePicker(QObject *parent = nullptr) : FilePicker(parent) {}
+    void openFile(const QString &, const QString &, Callback cb) override { cb(nextPath, nextError); }
+    void openDirectory(const QString &, const QString &, Callback cb) override { cb(nextPath, nextError); }
+    void saveFile(const QString &, const QString &, const QString &, Callback cb) override { cb(nextPath, nextError); }
+};
 
 bool writeFile(const QString &path, const QByteArray &contents) {
     QFile file(path);
@@ -404,11 +414,18 @@ private slots:
             [](const QString &) { return StoreBackend::HttpResponse{404, {}, "Not found"}; },
             &ops);
 
+        QTemporaryDir stateTmp;
+        QVERIFY(stateTmp.isValid());
+        deps.stateDir = stateTmp.path();
+
         StoreBackend backend(deps);
         backend.refreshInstalled();
         backend.checkUpdates();
         QCOMPARE(backend.orphanCount(), 2);
         QCOMPARE(backend.updatesCount(), 1);
+        const QJsonObject cached = readCatalog(stateTmp.filePath("opro-store-status.json"));
+        QCOMPARE(cached.value("updatesCount").toInt(), 1);
+        QVERIFY(cached.value("checkedAt").toDouble() > 0);
 
         backend.installPackage("arch", "neovim");
         QCOMPARE(ops.last().program, QString("/mock/bin/pkexec"));
@@ -559,7 +576,9 @@ private slots:
         StoreBackend backend(deps);
         backend.refreshAll();
 
+        TestFilePicker filePicker;
         QQmlApplicationEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
         QStringList warnings;
         connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
             for (const auto &e : errors)
@@ -569,6 +588,7 @@ private slots:
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("filePicker", &filePicker);
         engine.rootContext()->setContextProperty("initialSection", 0);
         engine.rootContext()->setContextProperty("initialQuery", "");
         engine.load(QUrl("qrc:/Main.qml"));

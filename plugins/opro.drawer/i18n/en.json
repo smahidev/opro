@@ -22,5 +22,12 @@
   "dr.emptyNotifsTitle": "All caught up",
   "dr.emptyNotifsSub": "No recent notifications right now",
   "dr.focusDoneMsg": "Focus session complete",
-  "dr.hintClose": "Close"
+  "dr.hintClose": "Close",
+  "dr.suiteStore": "Store",
+  "dr.suiteUpToDate": "Up to date",
+  "dr.suiteUpdates": "%1 updates",
+  "dr.suiteBackupNone": "No backups",
+  "dr.suiteBackupAge": "Backup %1",
+  "dr.suiteDevices": "Devices",
+  "dr.suiteSerial": "%1 serial"
 }

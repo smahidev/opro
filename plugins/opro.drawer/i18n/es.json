@@ -22,5 +22,12 @@
   "dr.emptyNotifsTitle": "Todo al día",
   "dr.emptyNotifsSub": "No hay notificaciones recientes",
   "dr.focusDoneMsg": "Sesión de enfoque completada",
-  "dr.hintClose": "Cerrar"
+  "dr.hintClose": "Cerrar",
+  "dr.suiteStore": "Tienda",
+  "dr.suiteUpToDate": "Al día",
+  "dr.suiteUpdates": "%1 act.",
+  "dr.suiteBackupNone": "Sin copias",
+  "dr.suiteBackupAge": "Copia %1",
+  "dr.suiteDevices": "Equipos",
+  "dr.suiteSerial": "%1 serie"
 }

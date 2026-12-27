@@ -78,6 +78,16 @@ jobs:
             assert.strictEqual(M.evalMath("2^10").formatted, "1024");
             assert.strictEqual(M.evalMath("alert(1)"), null);
             assert.strictEqual(M.evalMath("1 / 0"), null);
+            const conv = M.evalUnitConversion("120 km to mi");
+            assert.ok(conv && conv.targetUnit === "mi" && conv.rawValue > 74.5 && conv.rawValue < 74.6);
+            assert.strictEqual(M.evalUnitConversion("32 f to c").valueText, "0");
+            assert.strictEqual(M.evalUnitConversion("256 mib to mb").valueText, "268.435456");
+            const fp = M.parseQuery("f notes.md", "all");
+            assert.strictEqual(fp.category, "files");
+            assert.strictEqual(fp.term, "notes.md");
+            const fr = M.parseFileResults("/home/demo/Docs/notes.md\n", "/home/demo", { badgeFile: "File" });
+            assert.strictEqual(fr.length, 1);
+            assert.strictEqual(fr[0].subtitle, "~/Docs");
             const apps = [{ id: "opro-settings", name: "Opro Settings", subtitle: "Desktop Preferences", keywords: "config" }];
             const r = M.buildResults({ query: "opro", category: "all", apps, windows: [], commands: M.builtinCommands(), recentIds: [] });
             assert.strictEqual(r.items.filter(x => x.title === "Opro Settings").length, 1);
@@ -127,6 +137,12 @@ jobs:
             const notifs = D.parseNotificationList(JSON.stringify([{ key: "k1", app: "Build", summary: "Done", bodyLine: "Passed", ts: 2000 }]), JSON.stringify([{ key: "k1", summary: "Dup", ts: 1000 }, { key: "k2", app: "Mail", summary: "Hi", ts: 3000 }]), 5000);
             assert.strictEqual(notifs.length, 2);
             assert.strictEqual(notifs[0].key, "k2");
+            const suite = D.parseSuiteStatus("{\"updatesCount\":4}", 1766781000, 3, 2, 1766781600000);
+            assert.strictEqual(suite.hasUpdatesCache, true);
+            assert.strictEqual(suite.updatesCount, 4);
+            assert.strictEqual(suite.backupCount, 3);
+            assert.strictEqual(suite.serialCount, 2);
+            assert.strictEqual(suite.backupAge, "10m ago");
 
             const DK = require("./plugins/opro.dock/DockModel.js");
             assert.strictEqual(DK.normalizePosition("BOTTOM"), "bottom");

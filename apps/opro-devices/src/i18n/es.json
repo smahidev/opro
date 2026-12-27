@@ -157,5 +157,6 @@
   "Unmounted %1": "%1 desmontado",
   "Updated radio state": "Estado de radio actualizado",
   "Wireless Radios (rfkill)": "Radios inalámbricas (rfkill)",
-  "threads": "hilos"
+  "threads": "hilos",
+  "Save Hardware Report": "Guardar informe de hardware"
 }

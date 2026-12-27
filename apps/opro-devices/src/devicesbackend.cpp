@@ -1533,6 +1533,10 @@ void DevicesBackend::dismissStatus() {
     emit statusChanged();
 }
 
+void DevicesBackend::showNotice(const QString &kind, const QString &code, const QString &arg) {
+    setStatus(kind, code, arg);
+}
+
 void DevicesBackend::setStatus(const QString &kind, const QString &code, const QString &arg) {
     m_statusKind = kind;
     m_statusCode = code;

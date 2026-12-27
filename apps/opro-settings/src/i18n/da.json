@@ -89,5 +89,9 @@
   "revert layout": "gendan layout",
   "revert orientation": "gendan orientering",
   "revert resolution": "gendan opløsning",
-  "revert scale": "gendan skalering"
+  "revert scale": "gendan skalering",
+  "Browse…": "Gennemse…",
+  "Choose Export Folder": "Vælg eksportmappe",
+  "Choose Profile Archive": "Vælg profilarkiv",
+  "Export To…": "Eksportér til…"
 }

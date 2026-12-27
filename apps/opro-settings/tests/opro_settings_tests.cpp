@@ -14,10 +14,20 @@
 #include <QtTest>
 
 #include "backend.h"
+#include "portalfilepicker.h"
 #include "theme.h"
 #include "translator.h"
 
 namespace {
+class TestFilePicker : public FilePicker {
+public:
+    QString nextPath;
+    QString nextError;
+    explicit TestFilePicker(QObject *parent = nullptr) : FilePicker(parent) {}
+    void openFile(const QString &, const QString &, Callback cb) override { cb(nextPath, nextError); }
+    void openDirectory(const QString &, const QString &, Callback cb) override { cb(nextPath, nextError); }
+    void saveFile(const QString &, const QString &, const QString &, Callback cb) override { cb(nextPath, nextError); }
+};
 
 bool write(const QString &path, const QByteArray &contents) {
     QFile file(path);
@@ -901,7 +911,9 @@ private slots:
             done(true, {});
         });
 
+        TestFilePicker filePicker;
         QQmlApplicationEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
         QStringList warnings;
         connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
             for (const auto &error : errors)
@@ -910,6 +922,7 @@ private slots:
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("filePicker", &filePicker);
         engine.rootContext()->setContextProperty("startInWelcome", false);
         engine.rootContext()->setContextProperty("initialSection", QVariant(0));
         engine.load(QUrl("qrc:/Main.qml"));
@@ -975,6 +988,12 @@ private slots:
         QTRY_VERIFY(resetDlg->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!resetDlg->property("visible").toBool());
+
+        filePicker.nextPath = QStringLiteral("/tmp/demo-profile.tar.gz");
+        filePicker.pickFile(QStringLiteral("importProfile"), QStringLiteral("Pick"), QString());
+        auto *importField = item(window->contentItem(), "importPathField");
+        QVERIFY(importField);
+        QCOMPARE(importField->property("text").toString(), QStringLiteral("/tmp/demo-profile.tar.gz"));
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);

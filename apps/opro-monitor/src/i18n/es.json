@@ -182,5 +182,6 @@
   "User Scope": "Ámbito usuario",
   "W %1": "E %1",
   "of %1 (%2%)": "de %1 (%2%)",
-  "root / hidden": "root / oculto"
+  "root / hidden": "root / oculto",
+  "Save Monitor Snapshot": "Guardar instantánea del monitor"
 }

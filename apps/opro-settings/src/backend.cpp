@@ -232,6 +232,11 @@ void Backend::clearFeedback() {
     emit statusChanged();
 }
 
+void Backend::reportError(const QString &message) {
+    if (!message.trimmed().isEmpty())
+        setError(message);
+}
+
 void Backend::loadLocalState() {
     const QString preset = readTrimmed(m_paths.configDir + "/opro-preset").toLower();
     if (preset == "hybrid" || preset == "macos" || preset == "windows")

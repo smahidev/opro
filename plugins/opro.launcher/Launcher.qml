@@ -18,6 +18,26 @@ Item {
   property string activeCategory: "all"
   property var recentIds: []
   property int selectedIndex: 0
+  property var fileResults: []
+  property string pendingFileTerm: ""
+
+  readonly property string homeDirPath: Quickshell.env("HOME") || "/home"
+  readonly property var parsedQuery: Model.parseQuery(root.queryText, root.activeCategory)
+  readonly property string activeFileTerm: (root.opened && parsedQuery.category === "files")
+    ? String(parsedQuery.term || "").trim()
+    : ""
+
+  onActiveFileTermChanged: {
+    fileDebounce.stop()
+    if (root.activeFileTerm.length < 2) {
+      if (fileSearchProc.running) fileSearchProc.running = false
+      root.fileResults = []
+      root.pendingFileTerm = ""
+      return
+    }
+    root.pendingFileTerm = root.activeFileTerm
+    fileDebounce.restart()
+  }
 
   readonly property string stateDir: {
     var st = Quickshell.env("XDG_STATE_HOME")
@@ -54,6 +74,41 @@ Item {
   Process {
     id: saveRecentsProc
     running: false
+  }
+
+  Process {
+    id: fileSearchProc
+    running: false
+    stdout: StdioCollector { id: fileSearchOut }
+    onExited: {
+      if (!root.opened || root.activeFileTerm.length < 2) {
+        root.fileResults = []
+        return
+      }
+      root.fileResults = Model.parseFileResults(fileSearchOut.text, root.homeDirPath, {
+        badgeFile: strings.t("pl.badgeFile")
+      })
+    }
+  }
+
+  Timer {
+    id: fileDebounce
+    interval: 140
+    repeat: false
+    onTriggered: {
+      if (!root.opened || root.pendingFileTerm.length < 2) return
+      if (fileSearchProc.running) fileSearchProc.running = false
+      fileSearchProc.command = [
+        "bash", "-c",
+        "if command -v fd >/dev/null 2>&1; then " +
+        "  exec fd --max-depth 5 --max-results 20 --ignore-case --exclude .git --exclude node_modules --exclude build --exclude .cache --exclude CMakeFiles --fixed-strings -- \"$1\" \"$2\"; " +
+        "else " +
+        "  find \"$2\" -maxdepth 5 \\( -name .git -o -name node_modules -o -name build -o -name .cache \\) -prune -o -print 2>/dev/null | grep -iF -m 20 -- \"$1\" || true; " +
+        "fi",
+        "bash", root.pendingFileTerm, root.homeDirPath
+      ]
+      fileSearchProc.running = true
+    }
   }
 
   function persistRecents(nextList) {
@@ -181,6 +236,7 @@ Item {
     apps: root.liveApps,
     windows: root.liveWindows,
     commands: root.builtinCmds,
+    files: root.fileResults,
     recentIds: root.recentIds,
     labels: {
       badgeApp: strings.t("pl.badgeApp"),
@@ -188,6 +244,8 @@ Item {
       badgeActive: strings.t("pl.badgeActive"),
       badgeCommand: strings.t("pl.badgeCommand"),
       badgeCalc: strings.t("pl.badgeCalc"),
+      badgeConvert: strings.t("pl.badgeConvert"),
+      badgeFile: strings.t("pl.badgeFile"),
       badgeWeb: strings.t("pl.badgeWeb"),
       calcSubtitle: strings.t("pl.calcSubtitle"),
       webTitle: strings.t("pl.webTitle"),
@@ -244,6 +302,11 @@ Item {
       return
     }
 
+    if (item.kind === "file" && item.payload && item.payload.path) {
+      Util.execArgv(["xdg-open", String(item.payload.path)])
+      return
+    }
+
     if (item.kind === "web" && item.payload && item.payload.url) {
       Util.execArgv(["omarchy-launch-browser", String(item.payload.url)])
     }
@@ -254,7 +317,8 @@ Item {
     try { payload = JSON.parse(payloadJson || "{}") } catch (e) { payload = ({}) }
 
     var cat = String(payload.category || "all")
-    if (cat !== "all" && cat !== "apps" && cat !== "windows" && cat !== "commands") cat = "all"
+    if (cat !== "all" && cat !== "apps" && cat !== "windows" && cat !== "commands" && cat !== "files") cat = "all"
+    root.fileResults = []
     root.activeCategory = cat
     root.queryText = String(payload.query || "")
     root.selectedIndex = 0
@@ -267,6 +331,9 @@ Item {
   }
 
   function close() {
+    fileDebounce.stop()
+    if (fileSearchProc.running) fileSearchProc.running = false
+    root.fileResults = []
     root.opened = false
   }
 
@@ -331,6 +398,7 @@ Item {
       tabAppsText: strings.t("pl.tabApps")
       tabWindowsText: strings.t("pl.tabWindows")
       tabCommandsText: strings.t("pl.tabCommands")
+      tabFilesText: strings.t("pl.tabFiles")
       tabHintText: strings.t("pl.tabHint")
       escHintText: strings.t("pl.escHint")
       calcCopyHintText: strings.t("pl.calcCopyHint")
@@ -341,6 +409,7 @@ Item {
       footerFilterText: strings.t("pl.footerFilter")
       footerMathText: strings.t("pl.footerMath")
       footerCommandsText: strings.t("pl.footerCommands")
+      footerFilesText: strings.t("pl.footerFiles")
       footerCloseText: strings.t("pl.footerClose")
 
       opacity: root.opened ? 1 : 0

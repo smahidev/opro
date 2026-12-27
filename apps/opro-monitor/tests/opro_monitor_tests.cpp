@@ -21,10 +21,20 @@
 #include <QTest>
 
 #include "monitorbackend.h"
+#include "portalfilepicker.h"
 #include "theme.h"
 #include "translator.h"
 
 namespace {
+class TestFilePicker : public FilePicker {
+public:
+    QString nextPath;
+    QString nextError;
+    explicit TestFilePicker(QObject *parent = nullptr) : FilePicker(parent) {}
+    void openFile(const QString &, const QString &, Callback cb) override { cb(nextPath, nextError); }
+    void openDirectory(const QString &, const QString &, Callback cb) override { cb(nextPath, nextError); }
+    void saveFile(const QString &, const QString &, const QString &, Callback cb) override { cb(nextPath, nextError); }
+};
 bool writeTextFile(const QString &path, const QString &content, QFile::Permissions perms = {}) {
     const QFileInfo fi(path);
     if (!fi.dir().mkpath(QStringLiteral(".")))
@@ -527,7 +537,9 @@ void OproMonitorTests::windowLoadsNavigatesAllTabsAndDialogsWithoutWarnings() {
     };
     MonitorBackend backend(deps, nullptr);
 
+    TestFilePicker filePicker;
     QQmlApplicationEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
     QList<QQmlError> qmlWarnings;
     QObject::connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &warnings) {
         qmlWarnings.append(warnings);
@@ -537,6 +549,7 @@ void OproMonitorTests::windowLoadsNavigatesAllTabsAndDialogsWithoutWarnings() {
     engine.rootContext()->setContextProperty(QStringLiteral("translator"), &translator);
     engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);
     engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
+    engine.rootContext()->setContextProperty(QStringLiteral("filePicker"), &filePicker);
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
 
     QVERIFY(!engine.rootObjects().isEmpty());
@@ -580,6 +593,13 @@ void OproMonitorTests::windowLoadsNavigatesAllTabsAndDialogsWithoutWarnings() {
     QTRY_COMPARE(translator.language(), QStringLiteral("fr"));
     QVERIFY(writeTextFile(langFile, QStringLiteral("en\n")));
     QTRY_COMPARE(translator.language(), QStringLiteral("en"));
+
+    QVERIFY(triggerShortcut(root, QStringLiteral("Ctrl+E")));
+    // When nextPath is set beforehand, Ctrl+E writes directly through filePicker -> exportSnapshot.
+    const QString snapPath = tmp.filePath(QStringLiteral("picked-monitor.txt"));
+    filePicker.nextPath = snapPath;
+    QVERIFY(triggerShortcut(root, QStringLiteral("Ctrl+E")));
+    QVERIFY(QFileInfo::exists(snapPath));
 
     for (const QQmlError &err : qmlWarnings) {
         qWarning() << "Unexpected QML warning:" << err.toString();

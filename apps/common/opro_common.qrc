@@ -1,0 +1,10 @@
+<RCC>
+    <qresource prefix="/OproUi">
+        <file alias="qmldir">qml/OproUi/qmldir</file>
+        <file alias="OproOutlineButton.qml">qml/OproUi/OproOutlineButton.qml</file>
+        <file alias="OproAccentButton.qml">qml/OproUi/OproAccentButton.qml</file>
+        <file alias="OproPillBadge.qml">qml/OproUi/OproPillBadge.qml</file>
+        <file alias="OproCard.qml">qml/OproUi/OproCard.qml</file>
+        <file alias="OproDialogHeader.qml">qml/OproUi/OproDialogHeader.qml</file>
+    </qresource>
+</RCC>
