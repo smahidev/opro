@@ -2,6 +2,17 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [1.11.0] - 2026-12-27
+
+### Added
+- **Opro Backup & Snapshot Manager (`apps/opro-backup`, `opro backup`)**: Native Qt Quick / C++ Btrfs Snapshot, Desktop Config Backup, & Folder Sync suite linked against `apps/common/` (`opro_common`):
+  - **Overview & Quick Protection**: Unified health summary showing root Btrfs/Snapper readiness, latest system snapshot age, latest config archive, automated schedule status, and saved `rsync` job count.
+  - **Btrfs System Snapshots (`snapper`)**: Lists `root` (and configured subvolumes) snapshots via unprivileged query or Polkit unlock (`pkexec`), creates numbered checkpoints, previews `snapper status` diffs, deletes user-created snapshots, and restores via `limine-snapper-restore` or `snapper undochange` + `omarchy-boot-sync` (and automatically invokes `omarchy-boot-sync` for `systemd-boot` or `limine` boot configurations when needed).
+  - **Desktop & Config Backups (`.tar.zst` / `.tar.gz`)**: Atomic archives under `~/.local/share/opro/backups/` with `.manifest.json` metadata, SHA-256 verification, pre-restore safety snapshot before overwriting `~/.config/{omarchy,hypr}`, terminal configs (`foot`/`alacritty`/`kitty`/`ghostty`), and shell rc files (`~/.bashrc`/`~/.zshrc`), retention pruning (`keep`), headless CLI (`opro backup --create-config-backup [--label X] [--keep N]`, `--list-config-backups`), and `systemd --user` `opro-backup-auto.{service,timer}` scheduling.
+  - **Folder Sync (`rsync`)**: Saved mirror/archive jobs with exclusion patterns, optional `--delete` confirmation guard, `--dry-run` simulation, and collapsible live streaming command log drawer.
+  - **Localization & Keyboard Control**: Full `en/da/fr/es/ar` catalogs (with CLDR plurals and RTL mirroring) and keyboard shortcuts (`1–4`, `/` / `Ctrl+F`, `N`, `S`, `R`, `L`, `?`, `Q`).
+- **Ecosystem Wiring**: Wired `opro backup`, `opro status` / `opro doctor` (26 checks), `opro.system-menu`, `extensions/omarchy-menu.jsonc` (`setup.opro-backup`), `opro.launcher` (`cmd:opro-backup` & `cmd:opro-backup-desktop` across `en/fr/es/ar`), `opro.window-controls`, `opro.dock`, `install.sh`, `uninstall.sh`, Arch `PKGBUILD`, CI, and release scripts (`v1.11.0`).
+
 ## [1.10.0] - 2026-12-27
 
 ### Added

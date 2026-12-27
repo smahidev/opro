@@ -22,6 +22,8 @@ Commands:
   devices [--serial]            Launch Opro Devices (Hardware, Drivers & COM/Serial Monitor)
   monitor [--processes|--services|--ports|--startup]
                                 Launch Opro Monitor (Task Manager, Services, Ports & Telemetry)
+  backup [--snapshots|--desktop|--sync]
+                                Launch Opro Backup (Btrfs Snapshots, Config Archives & Rsync)
   welcome                       Launch the 3-step First-Run Welcome Wizard
   auto-theme <status|apply|enable|disable>
                                 Adaptive Day / Night theme schedule (--day, --night, --day-hour, --night-hour)
@@ -73,6 +75,11 @@ cmd_status() {
     echo "opro-monitor: installed"
   else
     echo "opro-monitor: not built"
+  fi
+  if command -v opro-backup >/dev/null 2>&1 || [[ -x "$LOCAL_BIN/opro-backup" ]]; then
+    echo "opro-backup: installed"
+  else
+    echo "opro-backup: not built"
   fi
 
   if [[ -f "$CONFIG_DIR/opro-auto-theme.json" ]] && command -v jq >/dev/null 2>&1; then
@@ -131,6 +138,11 @@ cmd_doctor() {
     pass "binary opro-monitor"
   else
     echo "[WARN] opro-monitor not built (run install.sh without --no-build)"
+  fi
+  if [[ -x "$LOCAL_BIN/opro-backup" ]] || command -v opro-backup >/dev/null 2>&1; then
+    pass "binary opro-backup"
+  else
+    echo "[WARN] opro-backup not built (run install.sh without --no-build)"
   fi
 
   if [[ -f "$CONFIG_DIR/shell.json" ]] && jq empty "$CONFIG_DIR/shell.json" >/dev/null 2>&1; then
@@ -383,6 +395,11 @@ case "${1:-status}" in
     shift || true
     if [[ -x "${LOCAL_BIN}/opro-monitor" ]]; then exec "${LOCAL_BIN}/opro-monitor" "$@"; fi
     exec opro-monitor "$@"
+    ;;
+  backup)
+    shift || true
+    if [[ -x "${LOCAL_BIN}/opro-backup" ]]; then exec "${LOCAL_BIN}/opro-backup" "$@"; fi
+    exec opro-backup "$@"
     ;;
   welcome) shift || true; exec "${LOCAL_BIN}/opro-settings" --welcome "$@" ;;
   update) shift || true; cmd_update "$@" ;;

@@ -86,5 +86,9 @@
   "pl.cmdServicesTitle": "خدمات systemd والمنافذ",
   "pl.cmdServicesSub": "إدارة وحدات systemd وعرض سجلات journalctl وفحص المقابس المستمعة",
   "pl.cmdDisplaysTitle": "ترتيب الشاشات",
-  "pl.cmdDisplaysSub": "ترتيب الشاشات والدقة ومعدل التحديث والمقياس والتدوير والملفات الشخصية"
+  "pl.cmdDisplaysSub": "ترتيب الشاشات والدقة ومعدل التحديث والمقياس والتدوير والملفات الشخصية",
+  "pl.cmdBackupTitle": "نسخ Opro واللقطات",
+  "pl.cmdBackupSub": "إدارة لقطات Btrfs وأرشيفات إعدادات المكتب ومزامنة المجلدات",
+  "pl.cmdBackupDesktopTitle": "نسخ سطح المكتب والإعدادات",
+  "pl.cmdBackupDesktopSub": "إنشاء وفحص واستعادة وجدولة أرشيفات الإعدادات المضغوطة"
 }

@@ -7,6 +7,8 @@ apps/opro-devices/build/
 apps/opro-devices/CMakeFiles/
 apps/opro-monitor/build/
 apps/opro-monitor/CMakeFiles/
+apps/opro-backup/build/
+apps/opro-backup/CMakeFiles/
 dist/
 
 # Backups and temporary files

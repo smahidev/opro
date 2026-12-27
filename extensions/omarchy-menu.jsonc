@@ -40,6 +40,14 @@
     "important": true,
     "action": "opro-settings --displays"
   },
+  "setup.opro-backup": {
+    "icon": "󰁯",
+    "label": "Backup & Snapshots",
+    "description": "Manage Btrfs system snapshots, desktop config archives, and folder sync",
+    "aliases": ["backup", "snapshot", "snapper", "btrfs", "restore", "rsync", "sync"],
+    "important": true,
+    "action": "opro-backup"
+  },
   "setup.desktop-preset": {
     "icon": "󰕮",
     "label": "Desktop Layout",

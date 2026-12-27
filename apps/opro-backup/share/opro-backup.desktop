@@ -1,0 +1,19 @@
+[Desktop Entry]
+Name=Opro Backup
+Name[da]=Opro Sikkerhedskopi
+Name[fr]=Sauvegarde Opro
+Name[es]=Copias Opro
+Name[ar]=النسخ الاحتياطي Opro
+Comment=System Btrfs/Snapper snapshots, desktop config backups, and rsync folder sync
+Comment[da]=Btrfs/Snapper-øjebliksbilleder, sikkerhedskopi af skrivebord og rsync-synkronisering
+Comment[fr]=Instantanés Btrfs/Snapper, sauvegardes de configuration et synchronisation rsync
+Comment[es]=Instantáneas Btrfs/Snapper, copias de configuración y sincronización con rsync
+Comment[ar]=لقطات Btrfs/Snapper والنسخ الاحتياطي للإعدادات ومزامنة المجلدات عبر rsync
+Exec=opro-backup
+Icon=opro-backup
+Terminal=false
+Type=Application
+Categories=System;Utility;Archiving;
+Keywords=backup;snapshot;snapper;btrfs;restore;rsync;sync;timemachine;limine;
+StartupNotify=true
+StartupWMClass=opro-backup

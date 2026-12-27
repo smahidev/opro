@@ -86,5 +86,9 @@
   "pl.cmdServicesTitle": "Systemd Services & Ports",
   "pl.cmdServicesSub": "Manage systemd units, view journalctl logs, and inspect listening sockets",
   "pl.cmdDisplaysTitle": "Display Arrangement",
-  "pl.cmdDisplaysSub": "Arrange monitors, resolution, refresh rate, scale, rotation, and display profiles"
+  "pl.cmdDisplaysSub": "Arrange monitors, resolution, refresh rate, scale, rotation, and display profiles",
+  "pl.cmdBackupTitle": "Opro Backup & Snapshots",
+  "pl.cmdBackupSub": "Manage Btrfs system snapshots, desktop config archives, and folder sync",
+  "pl.cmdBackupDesktopTitle": "Desktop & Config Backups",
+  "pl.cmdBackupDesktopSub": "Create, inspect, restore, or schedule compressed desktop configuration archives"
 }

@@ -25,7 +25,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ "$ASSUME_YES" != true ]]; then
-  echo "This will remove opro plugins, themes, preset CLI, hypr overrides, Opro Settings, Opro Store, Opro Devices, and Opro Monitor."
+  echo "This will remove opro plugins, themes, preset CLI, hypr overrides, Opro Settings, Opro Store, Opro Devices, Opro Monitor, and Opro Backup."
   [[ "$RESTORE_BACKUP" == true ]] && echo "The most recent config backups (*.bak.*) will also be restored."
   read -r -p "Continue? [y/N] " reply
   [[ "$reply" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
@@ -94,11 +94,12 @@ if [[ "$RESTORE_BACKUP" == true ]]; then
   done
 fi
 
-# 7. Remove opro-settings, opro-store, opro-devices, and opro-monitor installed files if present.
+# 7. Remove opro-settings, opro-store, opro-devices, opro-monitor, and opro-backup installed files if present.
 for manifest in "$REPO_DIR/apps/opro-settings/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-store/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-devices/build/install_manifest.txt" \
-                "$REPO_DIR/apps/opro-monitor/build/install_manifest.txt"; do
+                "$REPO_DIR/apps/opro-monitor/build/install_manifest.txt" \
+                "$REPO_DIR/apps/opro-backup/build/install_manifest.txt"; do
   if [[ -f "$manifest" ]]; then
     while IFS= read -r installed_path; do
       [[ -n "$installed_path" ]] && rm -f "$installed_path"
@@ -117,9 +118,18 @@ rm -f "$HOME/.local/bin/opro-settings" \
       "$HOME/.local/bin/opro-monitor" \
       "$HOME/.local/share/applications/opro-monitor.desktop" \
       "$HOME/.local/share/icons/hicolor/scalable/apps/opro-monitor.svg" \
+      "$HOME/.local/bin/opro-backup" \
+      "$HOME/.local/share/applications/opro-backup.desktop" \
+      "$HOME/.local/share/icons/hicolor/scalable/apps/opro-backup.svg" \
       "$HOME/.local/bin/prosettings" \
       "$HOME/.local/share/applications/prosettings.desktop" \
       "$HOME/.local/share/icons/hicolor/scalable/apps/prosettings.svg"
+
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl --user disable --now opro-backup-auto.timer >/dev/null 2>&1 || true
+fi
+rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/opro-backup-auto.timer" \
+      "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/opro-backup-auto.service"
 
 # 8. Restore Omarchy's default bar/shell if running inside a desktop session.
 if command -v omarchy >/dev/null 2>&1 && pgrep -x quickshell >/dev/null 2>&1; then

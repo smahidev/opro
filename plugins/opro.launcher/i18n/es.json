@@ -86,5 +86,9 @@
   "pl.cmdServicesTitle": "Servicios systemd y Puertos",
   "pl.cmdServicesSub": "Gestionar unidades systemd, ver registros de journalctl e inspeccionar sockets",
   "pl.cmdDisplaysTitle": "Organización de pantallas",
-  "pl.cmdDisplaysSub": "Organizar monitores, resolución, frecuencia, escala, rotación y perfiles"
+  "pl.cmdDisplaysSub": "Organizar monitores, resolución, frecuencia, escala, rotación y perfiles",
+  "pl.cmdBackupTitle": "Copias e Instantáneas Opro",
+  "pl.cmdBackupSub": "Gestionar instantáneas Btrfs, archivos de configuración y sincronización",
+  "pl.cmdBackupDesktopTitle": "Copias de escritorio y config",
+  "pl.cmdBackupDesktopSub": "Crear, inspeccionar, restaurar o programar archivos comprimidos de configuración"
 }

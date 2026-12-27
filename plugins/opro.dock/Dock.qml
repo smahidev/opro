@@ -236,6 +236,10 @@ Item {
       Util.execArgv(["opro-monitor"])
       return
     }
+    if (id === "opro-backup") {
+      Util.execArgv(["opro-backup"])
+      return
+    }
     var ent = DesktopEntries.byId(id)
     if (!ent && typeof DesktopEntries.heuristicLookup === "function") ent = DesktopEntries.heuristicLookup(id)
     if (ent && ent.runInTerminal && ent.command) {
