@@ -106,5 +106,11 @@
   "pl.cmdDisksAnalyzerTitle": "Analyseur d'utilisation disque",
   "pl.cmdDisksAnalyzerSub": "Explorer les dossiers et caches volumineux avec suppression vers la corbeille",
   "pl.cmdDisksFlasherTitle": "Créateur USB bootable ISO",
-  "pl.cmdDisksFlasherSub": "Vérifier SHA-256 et écrire des images .iso ou .img sur clé USB amovible"
+  "pl.cmdDisksFlasherSub": "Vérifier SHA-256 et écrire des images .iso ou .img sur clé USB amovible",
+  "pl.cmdAudioTitle": "Audio, Mixeur & Studio Opro",
+  "pl.cmdAudioSub": "Volumes PipeWire par app, routage des flux, micro, codecs Bluetooth et quantum",
+  "pl.cmdAudioMixerTitle": "Volume & Routage par application",
+  "pl.cmdAudioMixerSub": "Ajuster le volume par app et déplacer les flux entre sorties audio",
+  "pl.cmdAudioProfilesTitle": "Codecs audio Bluetooth & Profils",
+  "pl.cmdAudioProfilesSub": "Changer les codecs LDAC/AAC/HFP Bluetooth, profils ALSA/HDMI et latence A/V"
 }

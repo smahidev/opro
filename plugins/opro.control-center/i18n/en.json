@@ -22,6 +22,7 @@
   "cc.stayAwake": "Stay Awake",
   "cc.layout": "Float / Tile",
   "cc.volume": "Sound",
+  "cc.mixer": "Mixer",
   "cc.muted": "Muted",
   "cc.brightness": "Display",
   "cc.powerProfile": "Power Mode",

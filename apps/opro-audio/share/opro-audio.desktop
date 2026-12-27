@@ -1,0 +1,19 @@
+[Desktop Entry]
+Name=Opro Audio
+Name[da]=Opro Lyd
+Name[fr]=Audio Opro
+Name[es]=Audio Opro
+Name[ar]=صوت Opro
+Comment=PipeWire mixer, per-app volume and output routing, mic meter, Bluetooth codecs, and studio engine controls
+Comment[da]=PipeWire-mixer, app-lydstyrke og ruting, mikrofontest, Bluetooth-codecs og lydmotor
+Comment[fr]=Mixeur PipeWire, volume et routage par application, micro, codecs Bluetooth et réglages studio
+Comment[es]=Mezclador PipeWire, volumen y enrutamiento por aplicación, micrófono, códecs Bluetooth y estudio
+Comment[ar]=مازج PipeWire والتحكم بمستوى الصوت والتوجيه لكل تطبيق وترميز البلوتوث ومحرك الصوت
+Exec=opro-audio
+Icon=opro-audio
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Mixer;Settings;
+Keywords=audio;sound;mixer;pipewire;wireplumber;pavucontrol;volume;bluetooth;ldac;microphone;quantum;
+StartupNotify=true
+StartupWMClass=opro-audio

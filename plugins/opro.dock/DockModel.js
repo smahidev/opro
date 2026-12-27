@@ -60,6 +60,7 @@ function fallbackGlyphFor(appId, title) {
   if (/opro-backup|opro backup/.test(hay)) return "\u{F006F}"
   if (/opro-network|opro network/.test(hay)) return "\u{F05A9}"
   if (/opro-disks|opro disks/.test(hay)) return "\u{F02CA}"
+  if (/opro-audio|opro audio/.test(hay)) return "\u{F057E}"
   if (/code|vscode|editor|nvim|omawrite/.test(hay)) return "\u{F0A1E}"
   return "\u{F05AF}"
 }

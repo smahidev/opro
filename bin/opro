@@ -28,6 +28,8 @@ Commands:
                                 Launch Opro Network (Wi-Fi, DNS, VPN, Tailscale & UFW Firewall)
   disks [--drives|--analyzer|--health|--flasher]
                                 Launch Opro Disks (Partitions, LUKS, Analyzer, SMART & USB Flasher)
+  audio [--apps|--devices|--profiles|--studio]
+                                Launch Opro Audio (PipeWire Mixer, App Routing, Mic Meter & Codecs)
   welcome                       Launch the 3-step First-Run Welcome Wizard
   auto-theme <status|apply|enable|disable>
                                 Adaptive Day / Night theme schedule (--day, --night, --day-hour, --night-hour)
@@ -94,6 +96,11 @@ cmd_status() {
     echo "opro-disks: installed"
   else
     echo "opro-disks: not built"
+  fi
+  if command -v opro-audio >/dev/null 2>&1 || [[ -x "$LOCAL_BIN/opro-audio" ]]; then
+    echo "opro-audio: installed"
+  else
+    echo "opro-audio: not built"
   fi
 
   if [[ -f "$CONFIG_DIR/opro-auto-theme.json" ]] && command -v jq >/dev/null 2>&1; then
@@ -167,6 +174,11 @@ cmd_doctor() {
     pass "binary opro-disks"
   else
     echo "[WARN] opro-disks not built (run install.sh without --no-build)"
+  fi
+  if [[ -x "$LOCAL_BIN/opro-audio" ]] || command -v opro-audio >/dev/null 2>&1; then
+    pass "binary opro-audio"
+  else
+    echo "[WARN] opro-audio not built (run install.sh without --no-build)"
   fi
 
   if [[ -f "$CONFIG_DIR/shell.json" ]] && jq empty "$CONFIG_DIR/shell.json" >/dev/null 2>&1; then
@@ -434,6 +446,11 @@ case "${1:-status}" in
     shift || true
     if [[ -x "${LOCAL_BIN}/opro-disks" ]]; then exec "${LOCAL_BIN}/opro-disks" "$@"; fi
     exec opro-disks "$@"
+    ;;
+  audio)
+    shift || true
+    if [[ -x "${LOCAL_BIN}/opro-audio" ]]; then exec "${LOCAL_BIN}/opro-audio" "$@"; fi
+    exec opro-audio "$@"
     ;;
   welcome) shift || true; exec "${LOCAL_BIN}/opro-settings" --welcome "$@" ;;
   update) shift || true; cmd_update "$@" ;;

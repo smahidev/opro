@@ -744,6 +744,36 @@ function builtinCommands(tFn) {
       command: "opro-disks --flasher"
     },
     {
+      id: "cmd:opro-audio",
+      title: tr("pl.cmdAudioTitle", "Opro Audio Mixer & Studio"),
+      subtitle: tr("pl.cmdAudioSub", "PipeWire per-app volume, stream routing, mic meter, Bluetooth codecs & quantum tuning"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F057E}",
+      keywords: "opro audio sound mixer volume pipewire routing mic bluetooth ldac eq",
+      command: "opro-audio"
+    },
+    {
+      id: "cmd:opro-audio-mixer",
+      title: tr("pl.cmdAudioMixerTitle", "Per-App Volume & Routing"),
+      subtitle: tr("pl.cmdAudioMixerSub", "Adjust playback or capture levels per app and move streams between devices"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F062E}",
+      keywords: "opro audio mixer app volume route stream speakers headset",
+      command: "opro-audio --apps"
+    },
+    {
+      id: "cmd:opro-audio-profiles",
+      title: tr("pl.cmdAudioProfilesTitle", "Bluetooth Audio Codecs & Profiles"),
+      subtitle: tr("pl.cmdAudioProfilesSub", "Switch LDAC/AAC/HFP Bluetooth codecs, ALSA/HDMI profiles & A/V sync offset"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F02CB}",
+      keywords: "opro audio bluetooth codec ldac aptx aac hfp profile latency offset",
+      command: "opro-audio --profiles"
+    },
+    {
       id: "cmd:omarchy-menu",
       title: tr("pl.cmdMenuTitle", "Omarchy Menu"),
       subtitle: tr("pl.cmdMenuSub", "Open the full system command menu"),
@@ -1104,6 +1134,7 @@ function buildResults(opts) {
     var matchedOproBackupApp = false
     var matchedOproNetworkApp = false
     var matchedOproDisksApp = false
+    var matchedOproAudioApp = false
     for (var chk = 0; chk < items.length; chk++) {
       if (items[chk].kind === "app" && items[chk].payload) {
         var chkAppId = String(items[chk].payload.id || "").toLowerCase()
@@ -1114,6 +1145,7 @@ function buildResults(opts) {
         if (chkAppId === "opro-backup") matchedOproBackupApp = true
         if (chkAppId === "opro-network") matchedOproNetworkApp = true
         if (chkAppId === "opro-disks") matchedOproDisksApp = true
+        if (chkAppId === "opro-audio") matchedOproAudioApp = true
       }
     }
     if (cat === "all" || cat === "commands") {
@@ -1127,6 +1159,7 @@ function buildResults(opts) {
         if (cat === "all" && matchedOproBackupApp && cmd.id === "cmd:opro-backup") continue
         if (cat === "all" && matchedOproNetworkApp && cmd.id === "cmd:opro-network") continue
         if (cat === "all" && matchedOproDisksApp && cmd.id === "cmd:opro-disks") continue
+        if (cat === "all" && matchedOproAudioApp && cmd.id === "cmd:opro-audio") continue
         var cScore = term
           ? scoreMatch(term, cmd.title, cmd.subtitle, cmd.keywords, 0)
           : (cat === "commands" ? 40 - ci * 0.01 : 20 - ci * 0.01)
@@ -1146,7 +1179,7 @@ function buildResults(opts) {
         }
       }
       sortItems(cmdMatches)
-      var cmdCap = cat === "commands" ? 40 : (term ? 20 : 6)
+      var cmdCap = cat === "commands" ? 40 : (term ? 24 : 6)
       for (var cx = 0; cx < cmdMatches.length && cx < cmdCap; cx++) {
         items.push(cmdMatches[cx])
       }

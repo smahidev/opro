@@ -248,6 +248,10 @@ Item {
       Util.execArgv(["opro-disks"])
       return
     }
+    if (id === "opro-audio") {
+      Util.execArgv(["opro-audio"])
+      return
+    }
     var ent = DesktopEntries.byId(id)
     if (!ent && typeof DesktopEntries.heuristicLookup === "function") ent = DesktopEntries.heuristicLookup(id)
     if (ent && ent.runInTerminal && ent.command) {

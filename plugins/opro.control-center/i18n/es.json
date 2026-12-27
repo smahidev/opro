@@ -22,6 +22,7 @@
   "cc.stayAwake": "Mantener activo",
   "cc.layout": "Flotante / Mosaico",
   "cc.volume": "Sonido",
+  "cc.mixer": "Mezclador",
   "cc.muted": "Silenciado",
   "cc.brightness": "Brillo",
   "cc.powerProfile": "Energía",

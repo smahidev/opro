@@ -94,14 +94,15 @@ if [[ "$RESTORE_BACKUP" == true ]]; then
   done
 fi
 
-# 7. Remove opro-settings, opro-store, opro-devices, opro-monitor, opro-backup, opro-network, and opro-disks installed files if present.
+# 7. Remove opro-settings, opro-store, opro-devices, opro-monitor, opro-backup, opro-network, opro-disks, and opro-audio installed files if present.
 for manifest in "$REPO_DIR/apps/opro-settings/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-store/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-devices/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-monitor/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-backup/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-network/build/install_manifest.txt" \
-                "$REPO_DIR/apps/opro-disks/build/install_manifest.txt"; do
+                "$REPO_DIR/apps/opro-disks/build/install_manifest.txt" \
+                "$REPO_DIR/apps/opro-audio/build/install_manifest.txt"; do
   if [[ -f "$manifest" ]]; then
     while IFS= read -r installed_path; do
       [[ -n "$installed_path" ]] && rm -f "$installed_path"
@@ -129,6 +130,9 @@ rm -f "$HOME/.local/bin/opro-settings" \
       "$HOME/.local/bin/opro-disks" \
       "$HOME/.local/share/applications/opro-disks.desktop" \
       "$HOME/.local/share/icons/hicolor/scalable/apps/opro-disks.svg" \
+      "$HOME/.local/bin/opro-audio" \
+      "$HOME/.local/share/applications/opro-audio.desktop" \
+      "$HOME/.local/share/icons/hicolor/scalable/apps/opro-audio.svg" \
       "$HOME/.local/bin/prosettings" \
       "$HOME/.local/share/applications/prosettings.desktop" \
       "$HOME/.local/share/icons/hicolor/scalable/apps/prosettings.svg"

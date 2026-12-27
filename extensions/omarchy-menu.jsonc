@@ -64,6 +64,14 @@
     "important": true,
     "action": "opro-disks"
   },
+  "setup.opro-audio": {
+    "icon": "󰕾",
+    "label": "Audio Mixer & Studio",
+    "description": "Control PipeWire per-app volumes, output routing, mic peak meter, and Bluetooth codecs",
+    "aliases": ["audio", "sound", "mixer", "volume", "pipewire", "bluetooth", "ldac", "microphone"],
+    "important": true,
+    "action": "opro-audio"
+  },
   "setup.desktop-preset": {
     "icon": "󰕮",
     "label": "Desktop Layout",

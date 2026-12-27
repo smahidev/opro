@@ -106,5 +106,11 @@
   "pl.cmdDisksAnalyzerTitle": "Storage Usage Analyzer",
   "pl.cmdDisksAnalyzerSub": "Inspect largest folders and caches across your drives with safe Trash cleanup",
   "pl.cmdDisksFlasherTitle": "Bootable USB ISO Flasher",
-  "pl.cmdDisksFlasherSub": "Verify SHA-256 and write .iso or .img images safely to removable USB drives"
+  "pl.cmdDisksFlasherSub": "Verify SHA-256 and write .iso or .img images safely to removable USB drives",
+  "pl.cmdAudioTitle": "Opro Audio Mixer & Studio",
+  "pl.cmdAudioSub": "PipeWire per-app volume, stream routing, mic meter, Bluetooth codecs & quantum tuning",
+  "pl.cmdAudioMixerTitle": "Per-App Volume & Routing",
+  "pl.cmdAudioMixerSub": "Adjust playback or capture levels per app and move streams between devices",
+  "pl.cmdAudioProfilesTitle": "Bluetooth Audio Codecs & Profiles",
+  "pl.cmdAudioProfilesSub": "Switch LDAC/AAC/HFP Bluetooth codecs, ALSA/HDMI profiles & A/V sync offset"
 }

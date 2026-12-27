@@ -73,7 +73,13 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
   3. **Storage Analyzer** (Async folder usage explorer with breadcrumb navigation, cache insight strip, and protected move-to-Trash cleanup)
   4. **Health & SMART** (Sysfs NVMe/block scheduler & temperature telemetry, on-demand `pkexec smartctl` reports, SSD TRIM, and Btrfs filesystem allocation viewer)
   5. **USB Flasher** (Removable-only USB target filter blocking internal/system disks, async SHA-256 verification, and confirmation-guarded `.iso`/`.img` writing with live `dd` progress)
-- **Unified `opro` CLI** for status, preset switching, settings/store/devices/monitor/backup/network/disks launching, health checks, and one-command uninstall from anywhere
+- **Standalone Qt Quick / C++ Audio Mixer & Studio** (`apps/opro-audio`, `opro audio`) — Unified PipeWire mixer & audio router across 5 views:
+  1. **Overview** (Default output & mic cards, active streams & PipeWire latency summary, master & microphone faders, live `parec` peak meter, and quick output switcher)
+  2. **App Mixer** (Filterable per-app playback & recording volume/mute sliders, `150%` over-amplification option, and one-click `move-sink-input` / `move-source-output` device routing)
+  3. **Devices** (Output sinks & input sources, physical port selectors, monitor source visibility toggle, and L/R stereo test tone generator via `paplay`)
+  4. **Profiles & BT** (Hardware ALSA/HDMI profiles, Bluetooth codec badge detection — `LDAC`, `aptX HD`, `AAC`, `HFP` — and per-port A/V lip-sync latency offset calibration)
+  5. **Studio & Engine** (`pw-metadata` runtime sample rate & quantum presets, live latency estimation, EasyEffects DSP launcher, and confirmation-guarded audio service restart)
+- **Unified `opro` CLI** for status, preset switching, settings/store/devices/monitor/backup/network/disks/audio launching, health checks, and one-command uninstall from anywhere
 
 ## Quick Install
 
@@ -93,7 +99,7 @@ Or one-line non-interactive install:
 Options:
 - `--preset <hybrid|macos|windows>` (default: `hybrid`)
 - `--theme <opro-glass-dark|opro-glass-light|opro-minimal-dark|opro-minimal-light>` (default: `opro-glass-dark`)
-- `--no-build` — skip building/installing the standalone `opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`, `opro-network`, and `opro-disks` apps
+- `--no-build` — skip building/installing the standalone `opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`, `opro-network`, `opro-disks`, and `opro-audio` apps
 - `--welcome` — launch the 3-step First-Run Welcome Wizard after installing
 - `--yes` — skip confirmation prompt
 
@@ -112,6 +118,7 @@ opro monitor [--services|--ports] # Launch Opro Monitor (Tasks, Telemetry, Servi
 opro backup [--snapshots|--desktop|--sync] # Launch Opro Backup (Btrfs Snapshots, Config Archives & Rsync)
 opro network [--wifi|--ethernet|--vpn|--firewall] # Launch Opro Network (Wi-Fi, DNS, VPN & UFW Firewall)
 opro disks [--drives|--analyzer|--health|--flasher] # Launch Opro Disks (Partitions, Analyzer, SMART & USB Flasher)
+opro audio [--apps|--devices|--profiles|--studio] # Launch Opro Audio (PipeWire Mixer, App Routing & BT Codecs)
 opro welcome                      # Open the 3-step First-Run Welcome Wizard
 opro update                       # Pull & update while keeping custom effects/themes
 opro doctor                       # Validate plugins, JSON, binaries & Hyprland config
@@ -157,7 +164,7 @@ opro uninstall --restore-backup   # Cleanly uninstall & restore previous configs
 | `Super + T` | Toggle Floating / Tiling on Active Window |
 | `Ctrl + Shift + Esc` | Open Opro Monitor (Tasks, Telemetry, Services & Ports) |
 
-## Build & Test Standalone Apps (`opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`, `opro-network`, `opro-disks`)
+## Build & Test Standalone Apps (`opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`, `opro-network`, `opro-disks`, `opro-audio`)
 
 ```bash
 cd apps/opro-settings && ./bin/build && ./bin/test -V
@@ -167,6 +174,7 @@ cd ../opro-monitor && ./bin/build && ./bin/test -V
 cd ../opro-backup && ./bin/build && ./bin/test -V
 cd ../opro-network && ./bin/build && ./bin/test -V
 cd ../opro-disks && ./bin/build && ./bin/test -V
+cd ../opro-audio && ./bin/build && ./bin/test -V
 ```
 
 **Opro Store Keyboard Shortcuts:** `1`–`5` switch tabs (`Discover`, `Search`, `Installed`, `Updates`, `Sources`), `/` or `Ctrl+F` focuses search, `R` refreshes, `U` opens Updates, `L` toggles live build/task output log, `?` shows shortcuts, `Q` / `Ctrl+Q` quits.
@@ -181,12 +189,14 @@ cd ../opro-disks && ./bin/build && ./bin/test -V
 
 **Opro Disks Keyboard Shortcuts:** `1`–`5` switch views (`Overview`, `Drives & Partitions`, `Storage Analyzer`, `Health & SMART`, `USB Flasher`), `/` or `Ctrl+F` focuses drive or folder filters, `L` toggles the live command output drawer, `R` refreshes drives, usage, and health, `?` shows shortcuts, `Q` / `Ctrl+Q` quits, `Esc` closes an active dialog, the log drawer, or clears field focus.
 
+**Opro Audio Keyboard Shortcuts:** `1`–`5` switch views (`Overview`, `App Mixer`, `Devices`, `Profiles & BT`, `Studio & Engine`), `/` or `Ctrl+F` focuses stream filters, `M` toggles mute on the default output device, `L` toggles the live command output drawer, `R` refreshes PipeWire devices and streams, `?` shows shortcuts, `Q` / `Ctrl+Q` quits, `Esc` closes an active dialog, the log drawer, or clears field focus.
+
 ## Release Packaging & Arch PKGBUILD
 
 Create a reproducible tarball + `SHA256SUMS`:
 
 ```bash
-bash scripts/package-release.sh v1.14.0 dist
+bash scripts/package-release.sh v1.15.0 dist
 ```
 
 Or build an Arch package using [packaging/PKGBUILD](packaging/PKGBUILD).

@@ -106,5 +106,11 @@
   "pl.cmdDisksAnalyzerTitle": "محلل استخدام المساحة",
   "pl.cmdDisksAnalyzerSub": "فحص أكبر المجلدات والذاكرة المؤقتة مع النقل الآمن إلى سلة المهملات",
   "pl.cmdDisksFlasherTitle": "حارق أقراص USB القابلة للإقلاع",
-  "pl.cmdDisksFlasherSub": "التحقق من SHA-256 وكتابة صور .iso أو .img بأمان على محركات USB القابلة للإزالة"
+  "pl.cmdDisksFlasherSub": "التحقق من SHA-256 وكتابة صور .iso أو .img بأمان على محركات USB القابلة للإزالة",
+  "pl.cmdAudioTitle": "صوت ومازج واستوديو Opro",
+  "pl.cmdAudioSub": "مستوى PipeWire لكل تطبيق والتوجيه ومقياس الميكروفون وترميز البلوتوث",
+  "pl.cmdAudioMixerTitle": "مستوى الصوت والتوجيه لكل تطبيق",
+  "pl.cmdAudioMixerSub": "ضبط الصوت لكل برنامج ونقل التدفقات الصوتية بين الأجهزة",
+  "pl.cmdAudioProfilesTitle": "ترميز صوت البلوتوث والأوضاع",
+  "pl.cmdAudioProfilesSub": "تبديل ترميز LDAC/AAC/HFP وأوضاع ALSA/HDMI وإزاحة التزامن"
 }

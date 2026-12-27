@@ -106,5 +106,11 @@
   "pl.cmdDisksAnalyzerTitle": "Analizador de uso de disco",
   "pl.cmdDisksAnalyzerSub": "Explorar carpetas y cachés más grandes con envío seguro a la papelera",
   "pl.cmdDisksFlasherTitle": "Grabador USB ISO de arranque",
-  "pl.cmdDisksFlasherSub": "Verificar SHA-256 y escribir imágenes .iso o .img en unidades USB extraíbles"
+  "pl.cmdDisksFlasherSub": "Verificar SHA-256 y escribir imágenes .iso o .img en unidades USB extraíbles",
+  "pl.cmdAudioTitle": "Audio, Mezclador y Estudio Opro",
+  "pl.cmdAudioSub": "Volumen PipeWire por app, enrutamiento, micro, códecs Bluetooth y quantum",
+  "pl.cmdAudioMixerTitle": "Volumen y Enrutamiento por app",
+  "pl.cmdAudioMixerSub": "Ajustar niveles por aplicación y mover flujos entre dispositivos de audio",
+  "pl.cmdAudioProfilesTitle": "Códecs Bluetooth y Perfiles",
+  "pl.cmdAudioProfilesSub": "Cambiar códecs LDAC/AAC/HFP Bluetooth, perfiles ALSA/HDMI y retardo A/V"
 }

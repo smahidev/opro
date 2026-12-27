@@ -331,8 +331,10 @@ BarWidget {
     property real value: 0.5
     property bool muted: false
     property bool showMuteButton: false
+    property string actionLabel: ""
     signal userChanged(real nextValue)
     signal muteToggled()
+    signal actionClicked()
 
     width: parent ? parent.width : Style.space(296)
     spacing: Style.space(4)
@@ -342,7 +344,10 @@ BarWidget {
       spacing: Style.space(6)
 
       Text {
-        width: parent.width - pctText.implicitWidth - (sliderRoot.showMuteButton ? muteBtn.width + Style.space(12) : Style.space(6))
+        width: parent.width
+          - pctText.implicitWidth
+          - (sliderRoot.actionLabel ? actionBtn.width + Style.space(6) : 0)
+          - (sliderRoot.showMuteButton ? muteBtn.width + Style.space(12) : Style.space(6))
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
         text: sliderRoot.glyph + "  " + sliderRoot.titleText
@@ -351,6 +356,39 @@ BarWidget {
         font.pixelSize: Style.font.caption
         font.bold: true
         elide: Text.ElideRight
+      }
+
+      Rectangle {
+        id: actionBtn
+        visible: sliderRoot.actionLabel.length > 0
+        width: actionLbl.implicitWidth + Style.space(10)
+        height: Style.space(18)
+        anchors.verticalCenter: parent.verticalCenter
+        radius: Style.space(5)
+        color: actionMouse.containsMouse
+          ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.28)
+          : Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.16)
+        border.width: 1
+        border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.35)
+
+        Text {
+          id: actionLbl
+          anchors.centerIn: parent
+          textFormat: Text.PlainText
+          text: sliderRoot.actionLabel
+          color: Commons.Color.accent
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+          font.bold: true
+        }
+
+        MouseArea {
+          id: actionMouse
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: sliderRoot.actionClicked()
+        }
       }
 
       Rectangle {
@@ -974,6 +1012,11 @@ BarWidget {
             value: root.volumeLevel
             muted: root.audioMuted
             showMuteButton: true
+            actionLabel: strings.t("cc.mixer")
+            onActionClicked: {
+              root.close()
+              root.runCmd("opro-audio")
+            }
             onMuteToggled: {
               root.audioMuted = !root.audioMuted
               root.runCmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")

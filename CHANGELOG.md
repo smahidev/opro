@@ -2,6 +2,18 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [1.15.0] - 2026-12-27
+
+### Added
+- **Opro Audio Mixer & Studio (`apps/opro-audio`, `opro audio`)**: Native Qt Quick / C++ PipeWire mixer, per-app stream router, live microphone meter, Bluetooth codec switcher, and studio clock controller built on `OproUi 1.0`:
+  - **Overview**: Default output/mic cards, active stream & PipeWire clock/latency summary, master & microphone faders with live `parec` peak meter (auto-pauses when window inactive), and quick output device switcher.
+  - **App Mixer**: Search-filterable playback & capture streams (`pactl -f json`), `150%` over-amplification persisted via `QSaveFile`, and one-click `move-sink-input` / `move-source-output` device routing.
+  - **Devices**: Sink & source management, physical port switching, optional `.monitor` source visibility toggle, and stereo/left/right chime test generator via `paplay`.
+  - **Profiles & BT**: ALSA/HDMI hardware profile switcher, Bluetooth codec badge detection (`LDAC`, `aptX HD`, `aptX`, `AAC`, `SBC-XQ`, `HFP`/`mSBC`), and per-port A/V lip-sync latency offset steppers (`-500..+1000 ms`).
+  - **Studio & Engine**: Event-driven `pactl subscribe` auto-refresh, runtime `pw-metadata` sample rate & buffer quantum controls, EasyEffects DSP launcher, and confirmation-guarded PipeWire/WirePlumber restart (`--apps`, `--devices`, `--profiles`, `--studio`, `--status`, `--demo`).
+  - **Localization & Keyboard Control**: Full `en/da/fr/es/ar` catalogs (with CLDR plurals and RTL mirroring) and keyboard shortcuts (`1–5`, `/` / `Ctrl+F`, `M`, `L`, `R`, `?`, `Q` / `Ctrl+Q`, `Esc`).
+- **Ecosystem Wiring**: Wired `opro audio`, `opro status` / `opro doctor` (29 checks), `opro.control-center` Sound slider `Mixer` button (`opro-audio`), `opro.system-menu`, `extensions/omarchy-menu.jsonc` (`setup.opro-audio`), `opro.launcher` (`cmd:opro-audio`, `cmd:opro-audio-mixer`, `cmd:opro-audio-profiles` across `en/fr/es/ar`, `cmdCap` raised to `24`), `opro.window-controls`, `opro.dock`, `install.sh`, `uninstall.sh`, Arch `PKGBUILD`, CI, and release scripts (`v1.15.0`).
+
 ## [1.14.0] - 2026-12-27
 
 ### Added
