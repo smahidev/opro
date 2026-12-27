@@ -37,5 +37,18 @@
   "dr.suiteNetwork": "Réseau",
   "dr.suiteAudio": "Son %1%",
   "dr.suiteAudioLabel": "Audio",
-  "dr.suiteMuted": "Muet"
+  "dr.suiteMuted": "Muet",
+  "dr.closeTip": "Fermer le tiroir",
+  "dr.dndTip": "Couper les notifications du bureau",
+  "dr.focusTip": "Démarrer un minuteur Focus de 25 minutes",
+  "dr.storeTip": "Ouvrir Boutique Opro et mises à jour",
+  "dr.backupTip": "Ouvrir Sauvegarde Opro et instantanés",
+  "dr.devicesTip": "Ouvrir Périphériques Opro et ports série",
+  "dr.diskTip": "Ouvrir Disques Opro et analyseur",
+  "dr.networkTip": "Ouvrir Réseau Opro Wi-Fi, VPN et UFW",
+  "dr.audioTip": "Ouvrir Audio Opro et mixeur",
+  "dr.notesCopyTip": "Copier le bloc-notes dans le presse-papiers",
+  "dr.notesClearTip": "Effacer le texte du bloc-notes",
+  "dr.clearRemindersTip": "Effacer tous les rappels actifs",
+  "dr.clearNotifsTip": "Tout marquer comme lu et effacer"
 }

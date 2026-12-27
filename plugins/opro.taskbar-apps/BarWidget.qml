@@ -64,24 +64,28 @@ BarWidget {
     {
       glyph: "\u{F024B}",
       tip: strings.t("tb.files"),
+      shortcut: "Super + E",
       cmd: "omarchy-launch-files",
       desktopIds: ["folio", "org.gnome.Nautilus", "nautilus", "dolphin", "thunar"]
     },
     {
       glyph: "\u{F059F}",
       tip: strings.t("tb.browser"),
+      shortcut: "Super + Shift + B",
       cmd: "omarchy-launch-browser",
       desktopIds: ["omarchy-browser", "chromium", "firefox", "google-chrome", "brave-browser"]
     },
     {
       glyph: "\u{F018D}",
       tip: strings.t("tb.terminal"),
-      cmd: "xdg-terminal-exec",
+      shortcut: "Super + Return",
+      cmd: "omarchy-launch-terminal",
       desktopIds: ["omarchy-terminal", "com.mitchellh.ghostty", "ghostty", "Alacritty", "kitty", "foot"]
     },
     {
       glyph: "\ue615",
       tip: strings.t("tb.settings"),
+      shortcut: root.isMacos ? "Super + ," : "Super + I",
       cmd: "opro-settings",
       desktopIds: ["opro-settings"]
     }
@@ -175,14 +179,29 @@ BarWidget {
     directory: Qt.resolvedUrl("i18n")
   }
 
+  function splitKeys(shortcut) {
+    var raw = String(shortcut || "").trim()
+    if (!raw) return []
+    var parts = raw.split(/\s*\+\s*/)
+    var out = []
+    for (var i = 0; i < parts.length; i++) {
+      var tok = String(parts[i] || "").trim()
+      if (tok) out.push(tok)
+    }
+    return out.slice(0, 4)
+  }
+
   component CtxMenuItem: Rectangle {
     id: mi
     required property string glyph
     required property string labelText
+    property string shortcutHint: ""
     property bool destructive: false
     signal triggered()
 
-    width: parent ? parent.width : Style.space(184)
+    readonly property var scKeys: root.splitKeys(shortcutHint)
+
+    width: parent ? parent.width : Style.space(226)
     height: Style.space(30)
     radius: Style.space(6)
     color: miMouse.containsMouse
@@ -194,7 +213,7 @@ BarWidget {
     Row {
       anchors.fill: parent
       anchors.leftMargin: Style.space(10)
-      anchors.rightMargin: Style.space(10)
+      anchors.rightMargin: Style.space(8)
       spacing: Style.space(8)
 
       Text {
@@ -210,13 +229,47 @@ BarWidget {
 
       Text {
         anchors.verticalCenter: parent.verticalCenter
-        width: parent.width - Style.space(24)
+        width: Math.max(Style.space(40), parent.width - Style.space(24) - (ctxScRow.visible ? ctxScRow.implicitWidth + Style.space(8) : 0))
         textFormat: Text.PlainText
         text: mi.labelText
         color: mi.destructive ? Commons.Color.urgent : Commons.Color.popups.text
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
         elide: Text.ElideRight
+      }
+    }
+
+    Row {
+      id: ctxScRow
+      visible: mi.scKeys.length > 0
+      anchors.right: parent.right
+      anchors.rightMargin: Style.space(8)
+      anchors.verticalCenter: parent.verticalCenter
+      spacing: Style.space(2)
+
+      Repeater {
+        model: mi.scKeys
+        delegate: Rectangle {
+          required property string modelData
+          anchors.verticalCenter: parent.verticalCenter
+          height: Style.space(16)
+          width: Math.max(Style.space(16), ctxKbdLbl.implicitWidth + Style.space(7))
+          radius: Style.space(4)
+          color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08)
+          border.width: 1
+          border.color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.16)
+
+          Text {
+            id: ctxKbdLbl
+            anchors.centerIn: parent
+            textFormat: Text.PlainText
+            text: modelData
+            color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.72)
+            font.family: Style.font.family
+            font.pixelSize: Math.max(8, Style.font.caption - 2)
+            font.bold: true
+          }
+        }
       }
     }
 
@@ -289,7 +342,7 @@ BarWidget {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(searchPill, root.isMacos ? strings.t("tb.spotlight") : strings.t("tb.search"))
+        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(searchPill, root.isMacos ? strings.t("tb.spotlight") : strings.t("tb.search"), "Super + Space")
         onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(searchPill)
         onClicked: root.openLauncher()
       }
@@ -351,7 +404,7 @@ BarWidget {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(pinTile, pinTile.modelData.tip)
+            onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(pinTile, pinTile.modelData.tip, pinTile.modelData.shortcut)
             onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(pinTile)
             onClicked: root.launchCmd(pinTile.modelData.cmd)
           }
@@ -464,7 +517,7 @@ BarWidget {
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             cursorShape: Qt.PointingHandCursor
-            onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(winTile, winTile.modelData.title)
+            onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(winTile, winTile.modelData.title + " \u00b7 " + strings.t("tb.rightClickHint"), "Alt + Tab")
             onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(winTile)
             onClicked: function(mouse) {
               if (mouse.button === Qt.RightButton) {
@@ -489,7 +542,7 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.ctxMenuOpen && !!root.ctxWindow
-    contentWidth: ctxPopup.fittedContentWidth(Style.space(204))
+    contentWidth: ctxPopup.fittedContentWidth(Style.space(248))
     contentHeight: ctxPopup.fittedContentHeight(ctxCol.implicitHeight)
 
     Column {
@@ -542,18 +595,21 @@ BarWidget {
       CtxMenuItem {
         glyph: "\u{F0374}"
         labelText: strings.t("tb.ctxMinimize")
+        shortcutHint: "Super + M"
         onTriggered: root.runWindowAction("minimize", root.ctxWindow)
       }
 
       CtxMenuItem {
         glyph: "\u{F05AF}"
         labelText: strings.t("tb.ctxMaximize")
+        shortcutHint: root.isWindows ? "Super + Up" : "Super + Alt + F"
         onTriggered: root.runWindowAction("maximize", root.ctxWindow)
       }
 
       CtxMenuItem {
         glyph: "\u{F05B2}"
         labelText: strings.t("tb.ctxToggleFloat")
+        shortcutHint: "Super + T"
         onTriggered: root.runWindowAction("float", root.ctxWindow)
       }
 
@@ -566,6 +622,7 @@ BarWidget {
       CtxMenuItem {
         glyph: "\u{F0156}"
         labelText: strings.t("tb.ctxClose")
+        shortcutHint: "Super + Q"
         destructive: true
         onTriggered: root.runWindowAction("close", root.ctxWindow)
       }

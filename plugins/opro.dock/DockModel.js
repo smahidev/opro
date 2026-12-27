@@ -243,6 +243,31 @@ function parseRecentFiles(rawText, nowMs) {
   return parsed.slice(0, 8)
 }
 
+function shortcutForApp(key) {
+  var norm = stripDesktopSuffix(key)
+  if (!norm) return ""
+  if (norm === "folio" || norm === "omarchy-files" || norm === "org.gnome.nautilus" || norm === "nautilus" || norm === "dolphin" || norm === "thunar") {
+    return "Super + E"
+  }
+  if (norm === "omarchy-browser") return "Super + Shift + B"
+  if (norm === "omarchy-terminal") return "Super + Return"
+  if (norm === "opro-settings") return "Super + I"
+  if (norm === "opro-monitor") return "Ctrl + Shift + Esc"
+  return ""
+}
+
+function splitShortcutKeys(shortcut) {
+  var raw = String(shortcut || "").trim()
+  if (!raw) return []
+  var parts = raw.split(/\s*\+\s*/)
+  var out = []
+  for (var i = 0; i < parts.length; i++) {
+    var tok = String(parts[i] || "").trim()
+    if (tok) out.push(tok)
+  }
+  return out.slice(0, 4)
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     clamp: clamp,
@@ -258,6 +283,8 @@ if (typeof module !== "undefined" && module.exports) {
     buildDockItems: buildDockItems,
     classifyFileKind: classifyFileKind,
     formatAgeParts: formatAgeParts,
-    parseRecentFiles: parseRecentFiles
+    parseRecentFiles: parseRecentFiles,
+    shortcutForApp: shortcutForApp,
+    splitShortcutKeys: splitShortcutKeys
   };
 }

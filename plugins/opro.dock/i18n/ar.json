@@ -5,6 +5,11 @@
   "pd.openFolder": "فتح المجلد",
   "pd.refreshFiles": "تحديث",
   "pd.emptyFiles": "لا توجد ملفات أو لقطات حديثة",
+  "pd.closeWindowTip": "إغلاق النافذة",
+  "pd.newWindowTip": "تشغيل نافذة جديدة",
+  "pd.refreshTip": "تحديث الملفات الحديثة",
+  "pd.openFolderTip": "فتح مجلد التنزيلات",
+  "pd.closePopoverTip": "إغلاق القائمة",
   "pd.settingsTooltip": "إعدادات Pro",
   "pd.trashTooltip": "سلة المهملات",
   "pd.windowCount": {

@@ -37,5 +37,18 @@
   "dr.suiteNetwork": "Red",
   "dr.suiteAudio": "Vol %1%",
   "dr.suiteAudioLabel": "Audio",
-  "dr.suiteMuted": "Silencio"
+  "dr.suiteMuted": "Silencio",
+  "dr.closeTip": "Cerrar panel",
+  "dr.dndTip": "Silenciar avisos del escritorio",
+  "dr.focusTip": "Iniciar temporizador de enfoque de 25 minutos",
+  "dr.storeTip": "Abrir Tienda Opro y actualizaciones",
+  "dr.backupTip": "Abrir Copias Opro e instantáneas",
+  "dr.devicesTip": "Abrir Dispositivos Opro y monitor serie",
+  "dr.diskTip": "Abrir Discos Opro y analizador",
+  "dr.networkTip": "Abrir Red Opro Wi-Fi, VPN y cortafuegos",
+  "dr.audioTip": "Abrir Audio Opro y mezclador",
+  "dr.notesCopyTip": "Copiar notas al portapapeles",
+  "dr.notesClearTip": "Limpiar texto de notas rápidas",
+  "dr.clearRemindersTip": "Borrar todos los recordatorios activos",
+  "dr.clearNotifsTip": "Descartar todas las notificaciones"
 }

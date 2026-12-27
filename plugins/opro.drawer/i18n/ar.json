@@ -37,5 +37,18 @@
   "dr.suiteNetwork": "الشبكة",
   "dr.suiteAudio": "الصوت %1%",
   "dr.suiteAudioLabel": "الصوت",
-  "dr.suiteMuted": "مكتوم"
+  "dr.suiteMuted": "مكتوم",
+  "dr.closeTip": "إغلاق الدرج",
+  "dr.dndTip": "كتم إشعارات سطح المكتب",
+  "dr.focusTip": "بدء مؤقت تركيز لمدة 25 دقيقة",
+  "dr.storeTip": "فتح متجر Opro وتحديثات الحزم",
+  "dr.backupTip": "فتح النسخ الاحتياطي Opro واللقطات",
+  "dr.devicesTip": "فتح أجهزة Opro ومراقب السيريال",
+  "dr.diskTip": "فتح أقراص Opro ومحلل المساحة",
+  "dr.networkTip": "فتح شبكة Opro والاتصال وجدار الحماية",
+  "dr.audioTip": "فتح مازج صوت Opro والملفات",
+  "dr.notesCopyTip": "نسخ نص المفكرة إلى الحافظة",
+  "dr.notesClearTip": "مسح نص المفكرة",
+  "dr.clearRemindersTip": "مسح جميع التذكيرات النشطة",
+  "dr.clearNotifsTip": "تجاهل جميع الإشعارات"
 }

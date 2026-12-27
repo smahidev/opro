@@ -1,5 +1,7 @@
 {
   "win.desktop": "Bureau",
+  "win.desktopTip": "Bureau vide · Lanceur avec Super + Space",
+  "win.dblClickMax": "Double-clic pour agrandir",
   "win.minimize": "Réduire la fenêtre",
   "win.maximize": "Agrandir ou restaurer",
   "win.float": "Basculer flottant / pavé",

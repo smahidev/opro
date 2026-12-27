@@ -56,6 +56,27 @@ Item {
   property string audioGlyph: "\u{F057E}"
   property bool audioUrgent: false
 
+  property string closeTipText: "Close drawer"
+  property string dndTipText: "Silence notification toasts"
+  property string focusTipText: "Start a 25-minute focus timer"
+  property string storeTipText: "Open Opro Store"
+  property string backupTipText: "Open Opro Backup"
+  property string devicesTipText: "Open Opro Devices"
+  property string diskTipText: "Open Opro Disks"
+  property string networkTipText: "Open Opro Network"
+  property string audioTipText: "Open Opro Audio"
+  property string notesCopyTipText: "Copy scratchpad to clipboard"
+  property string notesClearTipText: "Clear scratchpad text"
+  property string clearRemindersTipText: "Clear all active reminders"
+  property string clearNotifsTipText: "Dismiss all notifications"
+
+  property string tipText: ""
+  property string tipShortcut: ""
+  property var tipTarget: null
+  property real tipX: 0
+  property real tipY: 0
+  property real tipH: 0
+
   signal toggleDndRequested()
   signal startFocusRequested()
   signal openStoreRequested()
@@ -82,12 +103,56 @@ Item {
   }
 
   function resetFocus() {
+    clearInlineTip(null)
     keyRoot.forceActiveFocus()
+  }
+
+  function splitKeys(shortcut) {
+    var raw = String(shortcut || "").trim()
+    if (!raw) return []
+    var parts = raw.split(/\s*\+\s*/)
+    var out = []
+    for (var i = 0; i < parts.length; i++) {
+      var tok = String(parts[i] || "").trim()
+      if (tok) out.push(tok)
+    }
+    return out.slice(0, 4)
+  }
+
+  function showInlineTip(target, text, shortcut) {
+    var clean = String(text || "").trim()
+    if (!target || !clean) {
+      clearInlineTip(target)
+      return
+    }
+    tipTarget = target
+    tipText = clean
+    tipShortcut = String(shortcut || "").trim()
+    var pt = target.mapToItem(modal, target.width / 2, 0)
+    tipX = pt.x
+    tipY = pt.y
+    tipH = target.height
+    inlineTipTimer.restart()
+  }
+
+  function clearInlineTip(target) {
+    if (target && tipTarget && target !== tipTarget) return
+    inlineTipTimer.stop()
+    tipTarget = null
+    tipText = ""
+    tipShortcut = ""
+  }
+
+  Timer {
+    id: inlineTipTimer
+    interval: 220
+    repeat: false
   }
 
   component MicroChip: Rectangle {
     id: mc
     required property string labelText
+    property string tipText: ""
     property bool urgentStyle: false
     signal clicked()
 
@@ -116,7 +181,12 @@ Item {
       anchors.fill: parent
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
-      onClicked: mc.clicked()
+      onEntered: if (mc.tipText) panelRoot.showInlineTip(mc, mc.tipText, "")
+      onExited: panelRoot.clearInlineTip(mc)
+      onClicked: {
+        panelRoot.clearInlineTip(mc)
+        mc.clicked()
+      }
     }
   }
 
@@ -224,6 +294,95 @@ Item {
       opacity: 0.16
     }
 
+    // Floating frosted inline tooltip inside drawer modal
+    TextMetrics {
+      id: drTipMetrics
+      font.family: Style.font.family
+      font.pixelSize: Style.font.caption
+      font.weight: Font.Medium
+      text: panelRoot.tipText
+    }
+
+    Rectangle {
+      id: drawerInlineTip
+      readonly property var keys: panelRoot.splitKeys(panelRoot.tipShortcut)
+      readonly property bool shown: panelRoot.tipText !== "" && !inlineTipTimer.running
+      visible: opacity > 0
+      opacity: shown ? 1 : 0
+      scale: shown ? 1.0 : 0.96
+      z: 100
+      width: Math.min(modal.width - Style.space(16), drTipRow.implicitWidth + Style.space(18))
+      height: Math.max(Style.space(26), drTipRow.implicitHeight + Style.space(10))
+      radius: Style.space(7)
+      color: Commons.Color.tooltip.background
+      border.width: 1
+      border.color: Commons.Color.tooltip.border
+      x: Math.max(Style.space(8), Math.min(modal.width - width - Style.space(8), Math.round(panelRoot.tipX - width / 2)))
+      y: panelRoot.tipY < height + Style.space(12)
+        ? Math.min(modal.height - height - Style.space(8), Math.round(panelRoot.tipY + panelRoot.tipH + Style.space(6)))
+        : Math.max(Style.space(8), Math.round(panelRoot.tipY - height - Style.space(6)))
+
+      Behavior on opacity {
+        NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
+      }
+      Behavior on scale {
+        NumberAnimation { duration: Style.duration(120); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+      }
+
+      Row {
+        id: drTipRow
+        anchors.centerIn: parent
+        spacing: Style.space(6)
+
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          width: Math.min(
+            Math.ceil(drTipMetrics.advanceWidth) + 2,
+            modal.width - Style.space(38) - (drInlineKeys.visible ? drInlineKeys.implicitWidth + Style.space(12) : 0)
+          )
+          textFormat: Text.PlainText
+          text: panelRoot.tipText
+          color: Commons.Color.tooltip.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+          font.weight: Font.Medium
+          elide: Text.ElideRight
+        }
+
+        Row {
+          id: drInlineKeys
+          visible: drawerInlineTip.keys.length > 0
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: Style.space(2)
+
+          Repeater {
+            model: drawerInlineTip.keys
+            delegate: Rectangle {
+              required property string modelData
+              anchors.verticalCenter: parent.verticalCenter
+              height: Style.space(17)
+              width: Math.max(Style.space(17), drKbdLbl.implicitWidth + Style.space(8))
+              radius: Style.space(4)
+              color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18)
+              border.width: 1
+              border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
+
+              Text {
+                id: drKbdLbl
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: modelData
+                color: Commons.Color.tooltip.text
+                font.family: Style.font.family
+                font.pixelSize: Math.max(9, Style.font.caption - 1)
+                font.bold: true
+              }
+            }
+          }
+        }
+      }
+    }
+
     Flickable {
       anchors.fill: parent
       anchors.margins: Style.space(16)
@@ -237,7 +396,7 @@ Item {
         width: parent.width
         spacing: Style.space(12)
 
-        // 1. Header: Greeting + Date + Esc close pill
+        // 1. Header: Greeting + Date + Super+N badge & Esc close pill
         Item {
           width: parent.width
           height: greetCol.implicitHeight
@@ -245,7 +404,7 @@ Item {
           Column {
             id: greetCol
             anchors.left: parent.left
-            anchors.right: closeBtn.left
+            anchors.right: headerRightRow.left
             anchors.rightMargin: Style.space(8)
             spacing: Style.space(2)
 
@@ -271,32 +430,76 @@ Item {
             }
           }
 
-          Rectangle {
-            id: closeBtn
+          Row {
+            id: headerRightRow
             anchors.right: parent.right
             anchors.top: parent.top
-            width: Style.space(28)
-            height: Style.space(28)
-            radius: width / 2
-            color: closeMouse.containsMouse
-              ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.18)
-              : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08)
+            spacing: Style.space(6)
 
-            Text {
-              anchors.centerIn: parent
-              textFormat: Text.PlainText
-              text: "\u00D7"
-              color: Commons.Color.popups.text
-              font.family: Style.font.family
-              font.pixelSize: Style.font.title
+            Row {
+              anchors.verticalCenter: parent.verticalCenter
+              spacing: Style.space(2)
+
+              Repeater {
+                model: ["Super", "N"]
+                delegate: Rectangle {
+                  required property string modelData
+                  anchors.verticalCenter: parent.verticalCenter
+                  height: Style.space(18)
+                  width: Math.max(Style.space(18), hdrKbdTxt.implicitWidth + Style.space(8))
+                  radius: Style.space(4)
+                  color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.07)
+                  border.width: 1
+                  border.color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14)
+
+                  Text {
+                    id: hdrKbdTxt
+                    anchors.centerIn: parent
+                    textFormat: Text.PlainText
+                    text: modelData
+                    color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.58)
+                    font.family: Style.font.family
+                    font.pixelSize: Math.max(8, Style.font.caption - 2)
+                    font.bold: true
+                  }
+                }
+              }
             }
 
-            MouseArea {
-              id: closeMouse
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onClicked: panelRoot.closeRequested()
+            Rectangle {
+              id: closeBtn
+              width: Style.space(28)
+              height: Style.space(28)
+              radius: width / 2
+              color: closeMouse.containsMouse
+                ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.18)
+                : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08)
+              scale: closeMouse.pressed ? 0.90 : 1.0
+              Behavior on scale {
+                NumberAnimation { duration: Style.duration(100); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+              }
+
+              Text {
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: "\u00D7"
+                color: Commons.Color.popups.text
+                font.family: Style.font.family
+                font.pixelSize: Style.font.title
+              }
+
+              MouseArea {
+                id: closeMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onEntered: panelRoot.showInlineTip(closeBtn, panelRoot.closeTipText, "Esc")
+                onExited: panelRoot.clearInlineTip(closeBtn)
+                onClicked: {
+                  panelRoot.clearInlineTip(closeBtn)
+                  panelRoot.closeRequested()
+                }
+              }
             }
           }
         }
@@ -307,6 +510,7 @@ Item {
           spacing: Style.space(8)
 
           Rectangle {
+            id: dndModeBtn
             width: Math.floor((parent.width - Style.space(8)) / 2)
             height: Style.space(36)
             radius: Style.space(10)
@@ -319,6 +523,10 @@ Item {
             border.color: panelRoot.dndEnabled
               ? Commons.Color.accent
               : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
+            scale: dndMouse.pressed ? 0.96 : 1.0
+            Behavior on scale {
+              NumberAnimation { duration: Style.duration(100); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+            }
 
             Row {
               anchors.centerIn: parent
@@ -347,11 +555,14 @@ Item {
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
+              onEntered: panelRoot.showInlineTip(dndModeBtn, panelRoot.dndTipText, "")
+              onExited: panelRoot.clearInlineTip(dndModeBtn)
               onClicked: panelRoot.toggleDndRequested()
             }
           }
 
           Rectangle {
+            id: focusModeBtn
             width: Math.floor((parent.width - Style.space(8)) / 2)
             height: Style.space(36)
             radius: Style.space(10)
@@ -360,6 +571,10 @@ Item {
               : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.06)
             border.width: 1
             border.color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
+            scale: focusMouse.pressed ? 0.96 : 1.0
+            Behavior on scale {
+              NumberAnimation { duration: Style.duration(100); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+            }
 
             Row {
               anchors.centerIn: parent
@@ -388,6 +603,8 @@ Item {
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
+              onEntered: panelRoot.showInlineTip(focusModeBtn, panelRoot.focusTipText, "")
+              onExited: panelRoot.clearInlineTip(focusModeBtn)
               onClicked: panelRoot.startFocusRequested()
             }
           }
@@ -486,12 +703,12 @@ Item {
 
           Repeater {
             model: [
-              { glyph: "\u{F03D7}", label: panelRoot.storeBadgeText, active: panelRoot.storeHighlight, urgent: false, action: 0 },
-              { glyph: "\u{F006F}", label: panelRoot.backupBadgeText, active: false, urgent: false, action: 1 },
-              { glyph: "\u{F0322}", label: panelRoot.serialBadgeText, active: panelRoot.serialHighlight, urgent: false, action: 2 },
-              { glyph: "\u{F02CA}", label: panelRoot.diskBadgeText, active: panelRoot.diskHighlight, urgent: panelRoot.diskUrgent, action: 3 },
-              { glyph: panelRoot.networkGlyph, label: panelRoot.networkBadgeText, active: panelRoot.networkHighlight, urgent: panelRoot.networkUrgent, action: 4 },
-              { glyph: panelRoot.audioGlyph, label: panelRoot.audioBadgeText, active: false, urgent: panelRoot.audioUrgent, action: 5 }
+              { glyph: "\u{F03D7}", label: panelRoot.storeBadgeText, tip: panelRoot.storeTipText, active: panelRoot.storeHighlight, urgent: false, action: 0 },
+              { glyph: "\u{F006F}", label: panelRoot.backupBadgeText, tip: panelRoot.backupTipText, active: false, urgent: false, action: 1 },
+              { glyph: "\u{F0322}", label: panelRoot.serialBadgeText, tip: panelRoot.devicesTipText, active: panelRoot.serialHighlight, urgent: false, action: 2 },
+              { glyph: "\u{F02CA}", label: panelRoot.diskBadgeText, tip: panelRoot.diskTipText, active: panelRoot.diskHighlight, urgent: panelRoot.diskUrgent, action: 3 },
+              { glyph: panelRoot.networkGlyph, label: panelRoot.networkBadgeText, tip: panelRoot.networkTipText, active: panelRoot.networkHighlight, urgent: panelRoot.networkUrgent, action: 4 },
+              { glyph: panelRoot.audioGlyph, label: panelRoot.audioBadgeText, tip: panelRoot.audioTipText, active: false, urgent: panelRoot.audioUrgent, action: 5 }
             ]
             delegate: Rectangle {
               id: suitePill
@@ -510,6 +727,10 @@ Item {
               border.color: pillEmphasized
                 ? Qt.rgba(pillAccent.r, pillAccent.g, pillAccent.b, 0.45)
                 : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.11)
+              scale: suiteMouse.pressed ? 0.96 : 1.0
+              Behavior on scale {
+                NumberAnimation { duration: Style.duration(100); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+              }
 
               Row {
                 anchors.fill: parent
@@ -544,7 +765,10 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
+                onEntered: panelRoot.showInlineTip(suitePill, suitePill.modelData.tip, "")
+                onExited: panelRoot.clearInlineTip(suitePill)
                 onClicked: {
+                  panelRoot.clearInlineTip(suitePill)
                   if (suitePill.modelData.action === 0) panelRoot.openStoreRequested()
                   else if (suitePill.modelData.action === 1) panelRoot.openBackupRequested()
                   else if (suitePill.modelData.action === 2) panelRoot.openDevicesRequested()
@@ -611,10 +835,12 @@ Item {
 
                 MicroChip {
                   labelText: panelRoot.notesCopyLabel
+                  tipText: panelRoot.notesCopyTipText
                   onClicked: panelRoot.copyNotesRequested()
                 }
                 MicroChip {
                   labelText: panelRoot.notesClearLabel
+                  tipText: panelRoot.notesClearTipText
                   onClicked: {
                     notesEdit.text = ""
                     panelRoot.clearNotesRequested()
@@ -705,6 +931,7 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 labelText: panelRoot.clearLabel
+                tipText: panelRoot.clearRemindersTipText
                 onClicked: panelRoot.clearRemindersRequested()
               }
             }
@@ -806,6 +1033,7 @@ Item {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             labelText: panelRoot.clearAllLabel
+            tipText: panelRoot.clearNotifsTipText
             urgentStyle: true
             onClicked: panelRoot.clearNotificationsRequested()
           }

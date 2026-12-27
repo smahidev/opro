@@ -67,10 +67,29 @@ jobs:
           print(f"Verified {len(plugins)} plugin manifests.")
           PY
 
-      - name: Unit test LauncherModel, SwitcherModel, OverviewModel, DrawerModel, ControlCenterModel, DockModel, SnapModel, LockModel, PowerModel, ClipboardModel & WindowControlsModel
+      - name: Unit test BarModel, LauncherModel, SwitcherModel, OverviewModel, DrawerModel, ControlCenterModel, DockModel, SnapModel, LockModel, PowerModel, ClipboardModel & WindowControlsModel
         run: |
           node -e '
             const assert = require("assert");
+            const BM = require("./plugins/opro.bar/BarModel.js");
+            assert.deepStrictEqual(BM.splitShortcutKeys("Super + Shift + S"), ["Super", "Shift", "S"]);
+            assert.deepStrictEqual(BM.splitShortcutKeys("Super + ,"), ["Super", ","]);
+            assert.deepStrictEqual(BM.splitShortcutKeys(""), []);
+            const sp1 = BM.parseTooltipSpec("Notifications & Widgets (Super + N)", "");
+            assert.strictEqual(sp1.label, "Notifications & Widgets");
+            assert.strictEqual(sp1.shortcut, "Super + N");
+            assert.deepStrictEqual(sp1.keys, ["Super", "N"]);
+            const sp2 = BM.parseTooltipSpec("Workspace 3", "Super + 3");
+            assert.strictEqual(sp2.label, "Workspace 3");
+            assert.deepStrictEqual(sp2.keys, ["Super", "3"]);
+            const sp3 = BM.parseTooltipSpec("Cycle layout (right-click for previous)", "");
+            assert.strictEqual(sp3.label, "Cycle layout (right-click for previous)");
+            assert.strictEqual(sp3.shortcut, "");
+            assert.deepStrictEqual(sp3.keys, []);
+            const sp4 = BM.parseTooltipSpec("<img src=x> (Super + Q)", "");
+            assert.strictEqual(sp4.label, "<img src=x>");
+            assert.deepStrictEqual(sp4.keys, ["Super", "Q"]);
+
             const M = require("./plugins/opro.launcher/LauncherModel.js");
             assert.strictEqual(M.evalMath("24 * 18").formatted, "432");
             assert.strictEqual(M.evalMath("(1920 / 16) * 9").formatted, "1080");
@@ -231,6 +250,12 @@ jobs:
             assert.strictEqual(recents[0].kind, "image");
             assert.strictEqual(recents[0].ageKey, "pd.minutesAgo");
             assert.strictEqual(recents[1].kind, "archive");
+            assert.strictEqual(DK.shortcutForApp("folio"), "Super + E");
+            assert.strictEqual(DK.shortcutForApp("omarchy-terminal"), "Super + Return");
+            assert.strictEqual(DK.shortcutForApp("opro-settings.desktop"), "Super + I");
+            assert.strictEqual(DK.shortcutForApp("opro-monitor"), "Ctrl + Shift + Esc");
+            assert.strictEqual(DK.shortcutForApp("unknown-app"), "");
+            assert.deepStrictEqual(DK.splitShortcutKeys("Super + Shift + B"), ["Super", "Shift", "B"]);
 
             const SN = require("./plugins/opro.snap/SnapModel.js");
             const lays = SN.getLayouts();

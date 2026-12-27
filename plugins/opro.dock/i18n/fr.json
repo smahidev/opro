@@ -5,6 +5,11 @@
   "pd.openFolder": "Ouvrir le dossier",
   "pd.refreshFiles": "Actualiser",
   "pd.emptyFiles": "Aucun fichier récent",
+  "pd.closeWindowTip": "Fermer la fenêtre",
+  "pd.newWindowTip": "Nouvelle fenêtre",
+  "pd.refreshTip": "Actualiser les fichiers récents",
+  "pd.openFolderTip": "Ouvrir le dossier Téléchargements",
+  "pd.closePopoverTip": "Fermer la fenêtre contextuelle",
   "pd.settingsTooltip": "Paramètres Pro",
   "pd.trashTooltip": "Corbeille",
   "pd.windowCount": {

@@ -1,5 +1,7 @@
 {
   "win.desktop": "Escritorio",
+  "win.desktopTip": "Escritorio vacío · Lanzador con Super + Space",
+  "win.dblClickMax": "Doble clic para maximizar",
   "win.minimize": "Minimizar ventana",
   "win.maximize": "Maximizar o restaurar",
   "win.float": "Alternar flotante / mosaico",

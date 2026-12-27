@@ -1,6 +1,6 @@
 {
   "ws.new": "Nouvel espace",
-  "ws.overview": "Mission Control (Super + Tab)",
+  "ws.overview": "Mission Control",
   "ws.tooltip": "Espace %1",
   "ws.taskView": "Bureau %1",
   "ws.layoutToggle": "Changer la disposition : pavage, flottant, défilement (clic droit : précédent)",

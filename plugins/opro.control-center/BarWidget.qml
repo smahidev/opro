@@ -33,6 +33,14 @@ BarWidget {
   property int vpnProfileCount: 0
   property string ufwState: "inactive"
 
+  // Local inline tooltip state for controls inside PopupCard
+  property string tipText: ""
+  property string tipShortcut: ""
+  property var tipTarget: null
+  property real tipX: 0
+  property real tipY: 0
+  property real tipH: 0
+
   // Optional mock payload used by offscreen verification screenshots
   property var previewMedia: null
 
@@ -86,7 +94,50 @@ BarWidget {
     : !!(activePlayer && activePlayer.isPlaying)
 
   function close() {
+    clearInlineTip(null)
     popupOpen = false
+  }
+
+  function splitKeys(shortcut) {
+    var raw = String(shortcut || "").trim()
+    if (!raw) return []
+    var parts = raw.split(/\s*\+\s*/)
+    var out = []
+    for (var i = 0; i < parts.length; i++) {
+      var tok = String(parts[i] || "").trim()
+      if (tok) out.push(tok)
+    }
+    return out.slice(0, 4)
+  }
+
+  function showInlineTip(target, text, shortcut) {
+    var clean = String(text || "").trim()
+    if (!target || !clean || !popupOpen) {
+      clearInlineTip(target)
+      return
+    }
+    tipTarget = target
+    tipText = clean
+    tipShortcut = String(shortcut || "").trim()
+    var pt = target.mapToItem(popupStage, target.width / 2, 0)
+    tipX = pt.x
+    tipY = pt.y
+    tipH = target.height
+    inlineTipTimer.restart()
+  }
+
+  function clearInlineTip(target) {
+    if (target && tipTarget && target !== tipTarget) return
+    inlineTipTimer.stop()
+    tipTarget = null
+    tipText = ""
+    tipShortcut = ""
+  }
+
+  Timer {
+    id: inlineTipTimer
+    interval: 220
+    repeat: false
   }
 
   function runCmd(cmd) {
@@ -118,7 +169,10 @@ BarWidget {
 
   onPopupOpenChanged: {
     if (popupOpen) refreshStatus()
-    else expandedDrawer = ""
+    else {
+      expandedDrawer = ""
+      clearInlineTip(null)
+    }
   }
 
   Process {
@@ -208,6 +262,8 @@ BarWidget {
     required property string glyph
     required property string labelText
     property string subText: ""
+    property string tipText: ""
+    property string shortcutHint: ""
     property bool tileActive: false
     property bool expandable: false
     property bool expanded: false
@@ -307,6 +363,8 @@ BarWidget {
       anchors.fill: parent
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
+      onEntered: root.showInlineTip(tile, tile.tipText || tile.labelText, tile.shortcutHint)
+      onExited: root.clearInlineTip(tile)
       onClicked: tile.toggled()
     }
   }
@@ -314,6 +372,7 @@ BarWidget {
   component MediaButton: Rectangle {
     id: mb
     required property string glyph
+    property string tipText: ""
     property bool primary: false
     signal clicked()
 
@@ -347,6 +406,8 @@ BarWidget {
       anchors.fill: parent
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
+      onEntered: if (mb.tipText) root.showInlineTip(mb, mb.tipText, "")
+      onExited: root.clearInlineTip(mb)
       onClicked: mb.clicked()
     }
   }
@@ -359,6 +420,9 @@ BarWidget {
     property bool muted: false
     property bool showMuteButton: false
     property string actionLabel: ""
+    property string actionTip: ""
+    property string muteTip: ""
+    property string sliderTip: ""
     signal userChanged(real nextValue)
     signal muteToggled()
     signal actionClicked()
@@ -414,6 +478,8 @@ BarWidget {
           anchors.fill: parent
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
+          onEntered: if (sliderRoot.actionTip) root.showInlineTip(actionBtn, sliderRoot.actionTip, "")
+          onExited: root.clearInlineTip(actionBtn)
           onClicked: sliderRoot.actionClicked()
         }
       }
@@ -442,6 +508,8 @@ BarWidget {
           anchors.fill: parent
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
+          onEntered: if (sliderRoot.muteTip) root.showInlineTip(muteBtn, sliderRoot.muteTip, "")
+          onExited: root.clearInlineTip(muteBtn)
           onClicked: sliderRoot.muteToggled()
         }
       }
@@ -479,12 +547,15 @@ BarWidget {
 
       MouseArea {
         anchors.fill: parent
+        hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         function updateFromX(px) {
           var v = Math.max(0, Math.min(1, px / track.width))
           sliderRoot.value = v
           sliderRoot.userChanged(v)
         }
+        onEntered: if (sliderRoot.sliderTip) root.showInlineTip(track, sliderRoot.sliderTip, "")
+        onExited: root.clearInlineTip(track)
         onPressed: function(mouse) { updateFromX(mouse.x) }
         onPositionChanged: function(mouse) { if (pressed) updateFromX(mouse.x) }
       }
@@ -505,7 +576,7 @@ BarWidget {
     Rectangle {
       id: triggerPill
       implicitWidth: root.vertical ? root.barSize : pillRow.implicitWidth + (root.isMacos ? Style.space(10) : Style.space(16))
-      implicitHeight: root.vertical ? Style.space(32) : (root.isWindows ? Style.space(34) : (root.isMacos ? Style.space(24) : Math.max(Style.space(24), root.barSize - Style.space(8))))
+      implicitHeight: root.vertical ? Style.space(32) : (root.isWindows ? Style.space(34) : (root.isMacos ? Style.space(24) : Math.max(Style.space(26), root.barSize - Style.space(8))))
       width: implicitWidth
       height: implicitHeight
       radius: root.isWindows ? Style.space(6) : height / 2
@@ -520,7 +591,7 @@ BarWidget {
       border.width: root.isMacos ? 0 : 1
       border.color: root.popupOpen
         ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
-        : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.isWindows ? 0.10 : 0.12)
+        : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.isWindows ? 0.10 : 0.13)
 
       Row {
         id: pillRow
@@ -606,7 +677,13 @@ BarWidget {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(triggerPill, strings.t("cc.tooltip"))
+        onEntered: {
+          if (root.bar && typeof root.bar.showTooltip === "function") {
+            var volTxt = root.audioMuted ? strings.t("cc.muted") : (Commons.I18n.formatNumber(Math.round(root.volumeLevel * 100), 0) + "%")
+            var netTxt = root.wifiEnabled ? (root.wifiSsid || strings.t("cc.wifiOn")) : strings.t("cc.wifiOff")
+            root.bar.showTooltip(triggerPill, strings.t("cc.tooltipSummary").arg(volTxt).arg(netTxt), "")
+          }
+        }
         onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(triggerPill)
         onClicked: root.popupOpen = !root.popupOpen
       }
@@ -615,8 +692,8 @@ BarWidget {
     // Bell Notification & Widgets Drawer button
     Rectangle {
       id: drawerBtn
-      implicitWidth: root.vertical ? root.barSize : (root.isWindows ? Style.space(32) : (root.isMacos ? Style.space(24) : Math.max(Style.space(24), root.barSize - Style.space(8))))
-      implicitHeight: root.vertical ? Style.space(28) : (root.isWindows ? Style.space(34) : (root.isMacos ? Style.space(24) : Math.max(Style.space(24), root.barSize - Style.space(8))))
+      implicitWidth: root.vertical ? root.barSize : (root.isWindows ? Style.space(32) : (root.isMacos ? Style.space(24) : Math.max(Style.space(26), root.barSize - Style.space(8))))
+      implicitHeight: root.vertical ? Style.space(28) : (root.isWindows ? Style.space(34) : (root.isMacos ? Style.space(24) : Math.max(Style.space(26), root.barSize - Style.space(8))))
       width: implicitWidth
       height: implicitHeight
       radius: root.isWindows ? Style.space(6) : height / 2
@@ -628,7 +705,7 @@ BarWidget {
           : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.08)
       }
       border.width: root.isMacos ? 0 : 1
-      border.color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.isWindows ? 0.10 : 0.12)
+      border.color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.isWindows ? 0.10 : 0.13)
 
       Text {
         anchors.centerIn: parent
@@ -644,7 +721,7 @@ BarWidget {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(drawerBtn, strings.t("cc.drawerTooltip"))
+        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(drawerBtn, strings.t("cc.drawerTooltip"), "Super + N")
         onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(drawerBtn)
         onClicked: root.toggleDrawerOverlay()
       }
@@ -658,7 +735,101 @@ BarWidget {
     owner: root
     open: root.popupOpen
     contentWidth: popup.fittedContentWidth(Style.space(324))
-    contentHeight: popup.fittedContentHeight(contentCol.implicitHeight)
+    contentHeight: popup.fittedContentHeight(popupStage.implicitHeight)
+
+    Item {
+      id: popupStage
+      width: parent.width
+      implicitHeight: contentCol.implicitHeight
+      height: implicitHeight
+
+      TextMetrics {
+        id: ccTipMetrics
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+        font.weight: Font.Medium
+        text: root.tipText
+      }
+
+      Rectangle {
+        id: ccInlineTip
+        readonly property var keys: root.splitKeys(root.tipShortcut)
+        readonly property bool shown: root.popupOpen && root.tipText !== "" && !inlineTipTimer.running
+        visible: opacity > 0
+        opacity: shown ? 1 : 0
+        scale: shown ? 1.0 : 0.96
+        z: 100
+        width: Math.min(popupStage.width - Style.space(8), ccTipRow.implicitWidth + Style.space(18))
+        height: Math.max(Style.space(26), ccTipRow.implicitHeight + Style.space(10))
+        radius: Style.space(7)
+        color: Commons.Color.tooltip.background
+        border.width: 1
+        border.color: Commons.Color.tooltip.border
+        x: Math.max(Style.space(4), Math.min(popupStage.width - width - Style.space(4), Math.round(root.tipX - width / 2)))
+        y: root.tipY < height + Style.space(10)
+          ? Math.min(popupStage.height - height - Style.space(2), Math.round(root.tipY + root.tipH + Style.space(6)))
+          : Math.max(Style.space(2), Math.round(root.tipY - height - Style.space(6)))
+
+        Behavior on opacity {
+          NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
+        }
+        Behavior on scale {
+          NumberAnimation { duration: Style.duration(120); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+        }
+
+        Row {
+          id: ccTipRow
+          anchors.centerIn: parent
+          spacing: Style.space(6)
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(
+              Math.ceil(ccTipMetrics.advanceWidth) + 2,
+              popupStage.width - Style.space(30) - (ccInlineKeys.visible ? ccInlineKeys.implicitWidth + Style.space(12) : 0)
+            )
+            textFormat: Text.PlainText
+            text: root.tipText
+            color: Commons.Color.tooltip.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            font.weight: Font.Medium
+            elide: Text.ElideRight
+          }
+
+          Row {
+            id: ccInlineKeys
+            visible: ccInlineTip.keys.length > 0
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Style.space(2)
+
+            Repeater {
+              model: ccInlineTip.keys
+              delegate: Rectangle {
+                required property string modelData
+                anchors.verticalCenter: parent.verticalCenter
+                height: Style.space(17)
+                width: Math.max(Style.space(17), ccKbdLbl.implicitWidth + Style.space(8))
+                radius: Style.space(4)
+                color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18)
+                border.width: 1
+                border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
+
+                Text {
+                  id: ccKbdLbl
+                  anchors.centerIn: parent
+                  textFormat: Text.PlainText
+                  text: modelData
+                  color: Commons.Color.tooltip.text
+                  font.family: Style.font.family
+                  font.pixelSize: Math.max(9, Style.font.caption - 1)
+                  font.bold: true
+                }
+              }
+            }
+          }
+        }
+      }
 
     Column {
       id: contentCol
@@ -682,6 +853,7 @@ BarWidget {
         }
 
         Rectangle {
+          id: battBadge
           visible: root.batteryPresent
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
@@ -722,6 +894,14 @@ BarWidget {
               font.pixelSize: Style.font.caption
               font.bold: true
             }
+          }
+
+          MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.NoButton
+            onEntered: root.showInlineTip(battBadge, (root.batteryCharging ? strings.t("cc.batteryChargingTip") : strings.t("cc.batteryTip")).arg(Commons.I18n.formatNumber(root.batteryPercent, 0)), "")
+            onExited: root.clearInlineTip(battBadge)
           }
         }
       }
@@ -806,6 +986,7 @@ BarWidget {
 
             MediaButton {
               glyph: "\u{F04AE}"
+              tipText: strings.t("cc.prevTrackTip")
               onClicked: {
                 if (root.activePlayer && typeof root.activePlayer.previous === "function") {
                   root.activePlayer.previous()
@@ -816,6 +997,7 @@ BarWidget {
             MediaButton {
               primary: true
               glyph: root.mediaPlaying ? "\u{F03E4}" : "\u{F040A}"
+              tipText: root.mediaPlaying ? strings.t("cc.pauseTip") : strings.t("cc.playTip")
               onClicked: {
                 if (root.activePlayer && typeof root.activePlayer.togglePlaying === "function") {
                   root.activePlayer.togglePlaying()
@@ -829,6 +1011,7 @@ BarWidget {
 
             MediaButton {
               glyph: "\u{F04AD}"
+              tipText: strings.t("cc.nextTrackTip")
               onClicked: {
                 if (root.activePlayer && typeof root.activePlayer.next === "function") {
                   root.activePlayer.next()
@@ -849,6 +1032,7 @@ BarWidget {
           glyph: root.wifiEnabled ? "\u{F05A9}" : "\u{F05AA}"
           labelText: strings.t("cc.wifi")
           subText: root.wifiEnabled ? (root.wifiSsid || strings.t("cc.wifiOn")) : strings.t("cc.wifiOff")
+          tipText: strings.t("cc.wifiTip")
           tileActive: root.wifiEnabled
           expandable: true
           expanded: root.expandedDrawer === "wifi"
@@ -859,6 +1043,7 @@ BarWidget {
           glyph: root.btEnabled ? "\u{F00AF}" : "\u{F00B2}"
           labelText: strings.t("cc.bluetooth")
           subText: root.btEnabled ? (root.btDevice || strings.t("cc.btOn")) : strings.t("cc.btOff")
+          tipText: strings.t("cc.btTip")
           tileActive: root.btEnabled
           expandable: true
           expanded: root.expandedDrawer === "bluetooth"
@@ -871,6 +1056,7 @@ BarWidget {
           subText: root.vpnActive
             ? (root.vpnName || strings.t("cc.vpnOn"))
             : (root.vpnMode !== "none" ? strings.t("cc.vpnOff") : strings.t("cc.vpnNone"))
+          tipText: strings.t("cc.vpnTip")
           tileActive: root.vpnActive
           expandable: true
           expanded: root.expandedDrawer === "vpn"
@@ -883,6 +1069,7 @@ BarWidget {
           subText: root.ufwState === "active"
             ? strings.t("cc.ufwOn")
             : (root.ufwState === "missing" ? strings.t("cc.ufwMissing") : strings.t("cc.ufwOff"))
+          tipText: strings.t("cc.firewallTip")
           tileActive: root.ufwState === "active"
           onToggled: {
             root.close()
@@ -893,6 +1080,7 @@ BarWidget {
         QuickTile {
           glyph: "\u{F050E}"
           labelText: strings.t("cc.nightLight")
+          tipText: strings.t("cc.nightLightTip")
           tileActive: root.nightLightOn
           onToggled: {
             root.nightLightOn = !root.nightLightOn
@@ -903,6 +1091,7 @@ BarWidget {
         QuickTile {
           glyph: "\u{F009B}"
           labelText: strings.t("cc.dnd")
+          tipText: strings.t("cc.dndTip")
           tileActive: root.dndOn
           onToggled: {
             root.dndOn = !root.dndOn
@@ -913,6 +1102,7 @@ BarWidget {
         QuickTile {
           glyph: "\uef59"
           labelText: strings.t("cc.stayAwake")
+          tipText: strings.t("cc.stayAwakeTip")
           tileActive: root.stayAwakeOn
           onToggled: {
             root.stayAwakeOn = !root.stayAwakeOn
@@ -923,6 +1113,8 @@ BarWidget {
         QuickTile {
           glyph: "\u{F0570}"
           labelText: strings.t("cc.layout")
+          tipText: strings.t("cc.layoutTip")
+          shortcutHint: "Super + Alt + L"
           tileActive: false
           onToggled: root.runCmd("omarchy-hyprland-workspace-layout-toggle")
         }
@@ -1005,7 +1197,10 @@ BarWidget {
 
               MouseArea {
                 anchors.fill: parent
+                hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
+                onEntered: root.showInlineTip(toggleRadioBtn, toggleRadioLbl.text, "")
+                onExited: root.clearInlineTip(toggleRadioBtn)
                 onClicked: {
                   if (drawerCard.isWifi) {
                     var nextWifi = !root.wifiEnabled
@@ -1037,6 +1232,7 @@ BarWidget {
           }
 
           Rectangle {
+            id: fullPanelBtn
             width: parent.width
             height: Style.space(26)
             radius: Style.space(6)
@@ -1059,6 +1255,8 @@ BarWidget {
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
+              onEntered: root.showInlineTip(fullPanelBtn, strings.t("cc.openFullPanelTip"), "")
+              onExited: root.clearInlineTip(fullPanelBtn)
               onClicked: {
                 if (drawerCard.isWifi) {
                   root.close()
@@ -1097,6 +1295,9 @@ BarWidget {
             muted: root.audioMuted
             showMuteButton: true
             actionLabel: strings.t("cc.mixer")
+            actionTip: strings.t("cc.mixerTip")
+            muteTip: strings.t("cc.muteTip")
+            sliderTip: strings.t("cc.volumeSliderTip")
             onActionClicked: {
               root.close()
               root.runCmd("opro-audio")
@@ -1116,6 +1317,7 @@ BarWidget {
             titleText: strings.t("cc.brightness")
             glyph: "\u{F00DF}"
             value: root.brightnessLevel
+            sliderTip: strings.t("cc.brightnessSliderTip")
             onUserChanged: function(v) {
               var pct = Math.max(5, Math.round(v * 100))
               root.runCmd("omarchy brightness display --no-osd " + String(pct) + "%")
@@ -1150,6 +1352,7 @@ BarWidget {
             ]
 
             delegate: Rectangle {
+              id: profBtn
               required property var modelData
               readonly property bool selected: root.activeProfile === modelData.id
               width: Math.floor((contentCol.width - Style.space(12)) / 3)
@@ -1157,26 +1360,32 @@ BarWidget {
               radius: Math.max(Style.space(6), Math.min(Style.cornerRadius, Style.space(8)))
               color: selected
                 ? Commons.Color.accent
-                : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08)
+                : (profMouse.containsMouse
+                    ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14)
+                    : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08))
 
               Text {
                 anchors.centerIn: parent
                 textFormat: Text.PlainText
-                text: parent.modelData.label
-                color: parent.selected
+                text: profBtn.modelData.label
+                color: profBtn.selected
                   ? (Commons.Color.accent.hslLightness > 0.55 ? "#11131a" : "#ffffff")
                   : Commons.Color.popups.text
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
-                font.bold: parent.selected
+                font.bold: profBtn.selected
               }
 
               MouseArea {
+                id: profMouse
                 anchors.fill: parent
+                hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
+                onEntered: root.showInlineTip(profBtn, strings.t("cc.powerProfileTip").arg(profBtn.modelData.label), "")
+                onExited: root.clearInlineTip(profBtn)
                 onClicked: {
-                  root.activeProfile = parent.modelData.id
-                  root.runCmd("omarchy powerprofiles set autodetect " + Util.shellQuote(parent.modelData.id))
+                  root.activeProfile = profBtn.modelData.id
+                  root.runCmd("omarchy powerprofiles set autodetect " + Util.shellQuote(profBtn.modelData.id))
                 }
               }
             }
@@ -1191,13 +1400,14 @@ BarWidget {
 
         Repeater {
           model: [
-            { icon: "\ue615", label: strings.t("cc.settings"), cmd: "opro-settings", panel: "" },
-            { icon: "\u{F0100}", label: strings.t("cc.screenshot"), cmd: "omarchy capture screenshot", panel: "" },
-            { icon: "\uf023", label: strings.t("cc.lock"), cmd: "omarchy-system-lock", panel: "" },
-            { icon: "\u{F0425}", label: strings.t("cc.power"), cmd: "", panel: "opro.power" }
+            { icon: "\ue615", label: strings.t("cc.settings"), tip: strings.t("cc.settingsTip"), sc: root.isMacos ? "Super + ," : "Super + I", cmd: "opro-settings", panel: "" },
+            { icon: "\u{F0100}", label: strings.t("cc.screenshot"), tip: strings.t("cc.screenshotTip"), sc: "Super + Shift + S", cmd: "omarchy capture screenshot", panel: "" },
+            { icon: "\uf023", label: strings.t("cc.lock"), tip: strings.t("cc.lockTip"), sc: "Super + L", cmd: "omarchy-system-lock", panel: "" },
+            { icon: "\u{F0425}", label: strings.t("cc.power"), tip: strings.t("cc.powerTip"), sc: "Super + Esc", cmd: "", panel: "opro.power" }
           ]
 
           delegate: Rectangle {
+            id: footBtn
             required property var modelData
             width: Math.floor((contentCol.width - Style.space(18)) / 4)
             height: Style.space(30)
@@ -1209,7 +1419,7 @@ BarWidget {
             Text {
               anchors.centerIn: parent
               textFormat: Text.PlainText
-              text: parent.modelData.icon + " " + parent.modelData.label
+              text: footBtn.modelData.icon + " " + footBtn.modelData.label
               color: Commons.Color.popups.text
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
@@ -1221,17 +1431,20 @@ BarWidget {
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
+              onEntered: root.showInlineTip(footBtn, footBtn.modelData.tip, footBtn.modelData.sc)
+              onExited: root.clearInlineTip(footBtn)
               onClicked: {
-                if (parent.modelData.panel) root.openPanel(parent.modelData.panel)
+                if (footBtn.modelData.panel) root.openPanel(footBtn.modelData.panel)
                 else {
                   root.popupOpen = false
-                  root.runCmd(parent.modelData.cmd)
+                  root.runCmd(footBtn.modelData.cmd)
                 }
               }
             }
           }
         }
       }
+    }
     }
   }
 }

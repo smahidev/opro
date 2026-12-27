@@ -37,5 +37,18 @@
   "dr.suiteNetwork": "Network",
   "dr.suiteAudio": "Vol %1%",
   "dr.suiteAudioLabel": "Audio",
-  "dr.suiteMuted": "Muted"
+  "dr.suiteMuted": "Muted",
+  "dr.closeTip": "Close drawer",
+  "dr.dndTip": "Silence desktop notification toasts",
+  "dr.focusTip": "Start a 25-minute focus session timer",
+  "dr.storeTip": "Open Opro Store package updates & apps",
+  "dr.backupTip": "Open Opro Backup snapshots & verification",
+  "dr.devicesTip": "Open Opro Devices hardware & serial monitor",
+  "dr.diskTip": "Open Opro Disks storage analyzer & flasher",
+  "dr.networkTip": "Open Opro Network Wi-Fi, VPN & firewall",
+  "dr.audioTip": "Open Opro Audio mixer & device profiles",
+  "dr.notesCopyTip": "Copy scratchpad text to clipboard",
+  "dr.notesClearTip": "Clear scratchpad text",
+  "dr.clearRemindersTip": "Clear all active reminders",
+  "dr.clearNotifsTip": "Dismiss all notifications"
 }

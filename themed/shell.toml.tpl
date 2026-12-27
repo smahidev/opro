@@ -77,7 +77,7 @@ background       = "{{ darker_background }}"
 background-alpha = 0.96
 text             = "{{ foreground }}"
 border           = "{{ foreground }}"
-border-alpha     = 0.18
+border-alpha     = 0.24
 
 [notifications]
 background       = "{{ background }}"

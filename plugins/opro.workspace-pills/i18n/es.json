@@ -1,6 +1,6 @@
 {
   "ws.new": "Nuevo espacio",
-  "ws.overview": "Mission Control (Super + Tab)",
+  "ws.overview": "Mission Control",
   "ws.tooltip": "Espacio %1",
   "ws.taskView": "Escritorio %1",
   "ws.layoutToggle": "Cambiar diseño: mosaico, flotante, desplazamiento (clic derecho: anterior)",

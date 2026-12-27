@@ -23,6 +23,11 @@ Item {
   property string openFolderText: "Open Folder"
   property string refreshFilesText: "Refresh"
   property string emptyFilesText: "No recent downloads or screenshots"
+  property string closeWindowTipText: "Close window"
+  property string newWindowTipText: "Launch a new window"
+  property string refreshTipText: "Refresh recent files"
+  property string openFolderTipText: "Open Downloads folder"
+  property string closePopoverTipText: "Dismiss popup"
   property string previewHintText: "Click thumbnail to focus"
   property string notRunningText: "Click to launch"
   property string launchNewText: "New Window"
@@ -37,8 +42,15 @@ Item {
   property real hoveredSlotFloat: -1
   property real maxMagScale: 1.36
   property string hoveredLabel: ""
+  property string hoveredShortcut: ""
+  readonly property var hoveredKeys: Model.splitShortcutKeys(hoveredShortcut)
   property real hoveredCenterX: 0
   property real hoveredCenterY: 0
+  property string popoverTipText: ""
+  property var popoverTipTarget: null
+  property real popoverTipX: 0
+  property real popoverTipY: 0
+  property real popoverTipTargetH: 0
 
   signal launchAppRequested(var item)
   signal focusWindowRequested(var winObj)
@@ -59,8 +71,9 @@ Item {
   readonly property int padOuter: Style.space(10)
   readonly property int popoverGap: Style.space(18)
 
-  function setHoveredTooltip(label, item) {
+  function setHoveredTooltip(label, item, shortcut) {
     hoveredLabel = label ? String(label) : ""
+    hoveredShortcut = shortcut ? String(shortcut) : ""
     if (!hoveredLabel || !item) return
     var pt = item.mapToItem(shelfRoot, item.width / 2, item.height / 2)
     hoveredCenterX = pt.x
@@ -69,6 +82,29 @@ Item {
 
   function clearHoveredTooltip() {
     hoveredLabel = ""
+    hoveredShortcut = ""
+  }
+
+  function showPopoverTip(text, item) {
+    var clean = text ? String(text).trim() : ""
+    if (!clean || !item) {
+      clearPopoverTip()
+      return
+    }
+    popoverTipText = clean
+    popoverTipTarget = item
+    var pt = item.mapToItem(popoverCard, item.width / 2, 0)
+    popoverTipX = pt.x
+    popoverTipY = pt.y
+    popoverTipTargetH = item.height
+    popoverTipTimer.restart()
+  }
+
+  function clearPopoverTip(item) {
+    if (item && popoverTipTarget && item !== popoverTipTarget) return
+    popoverTipTimer.stop()
+    popoverTipText = ""
+    popoverTipTarget = null
   }
 
   readonly property var previewItem: {
@@ -93,6 +129,8 @@ Item {
     previewKey = ""
     hoveredSlotFloat = -1
     hoveredLabel = ""
+    hoveredShortcut = ""
+    clearPopoverTip()
     popoverInteracted(false)
   }
 
@@ -193,17 +231,41 @@ Item {
       : Math.min(shelfRoot.height - y, popoverCard.height + shelfRoot.popoverGap + Style.space(10))
   }
 
-  // Lightweight hover tooltip pill
+  Timer {
+    id: popoverTipTimer
+    interval: 220
+    repeat: false
+  }
+
+  TextMetrics {
+    id: hoverTipTextMetrics
+    font.family: Style.font.family
+    font.pixelSize: Style.font.bodySmall
+    font.weight: Font.Medium
+    text: shelfRoot.hoveredLabel
+  }
+
+  // Frosted shortcut-aware hover tooltip pill matching opro.bar
   Rectangle {
     id: hoverTip
-    visible: shelfRoot.hoveredLabel !== "" && shelfRoot.activePopover === ""
-    width: hoverTipLbl.implicitWidth + Style.space(16)
-    height: Style.space(26)
-    radius: Style.space(8)
-    color: Util.alpha(Commons.Color.popups.background, 0.94)
-    border.width: Style.normalBorderWidth
-    border.color: Util.alpha(Commons.Color.popups.border, 0.55)
+    readonly property bool active: shelfRoot.hoveredLabel !== "" && shelfRoot.activePopover === ""
+    visible: opacity > 0
+    opacity: active ? 1 : 0
+    scale: active ? 1.0 : 0.96
+    width: Math.min(Style.space(420), hoverTipRow.implicitWidth + Style.space(20))
+    height: Math.max(Style.space(28), hoverTipRow.implicitHeight + Style.space(12))
+    radius: Math.max(Style.space(7), Math.min(Style.cornerRadius, Style.space(10)))
+    color: Commons.Color.tooltip.background
+    border.width: 1
+    border.color: Commons.Color.tooltip.border
     z: 30
+
+    Behavior on opacity {
+      NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
+    }
+    Behavior on scale {
+      NumberAnimation { duration: Style.duration(120); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+    }
 
     x: {
       if (shelfRoot.position === "left") return pill.x + pill.width + Style.space(10)
@@ -216,15 +278,90 @@ Item {
       return Math.max(Style.space(8), Math.min(shelfRoot.height - height - Style.space(8), Math.round(shelfRoot.hoveredCenterY - height / 2)))
     }
 
-    Text {
-      id: hoverTipLbl
+    // Top inner frosted sheen
+    Rectangle {
+      anchors.top: parent.top
+      anchors.topMargin: 1
+      anchors.horizontalCenter: parent.horizontalCenter
+      width: Math.max(Style.space(20), parent.width - Math.round(parent.radius * 2))
+      height: 1
+      color: "#ffffff"
+      opacity: 0.16
+    }
+
+    Row {
+      id: hoverTipRow
       anchors.centerIn: parent
-      textFormat: Text.PlainText
-      text: shelfRoot.hoveredLabel
-      color: Commons.Color.popups.text
-      font.family: Style.font.family
-      font.pixelSize: Style.font.bodySmall
-      font.bold: true
+      spacing: Style.space(8)
+
+      Text {
+        id: hoverTipLbl
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(Math.ceil(hoverTipTextMetrics.advanceWidth) + 2, Style.space(260))
+        textFormat: Text.PlainText
+        text: shelfRoot.hoveredLabel
+        color: Commons.Color.tooltip.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.bodySmall
+        font.weight: Font.Medium
+        elide: Text.ElideRight
+      }
+
+      Rectangle {
+        visible: shelfRoot.hoveredKeys.length > 0
+        anchors.verticalCenter: parent.verticalCenter
+        width: 1
+        height: Style.space(12)
+        color: Qt.rgba(Commons.Color.tooltip.text.r, Commons.Color.tooltip.text.g, Commons.Color.tooltip.text.b, 0.22)
+      }
+
+      Row {
+        visible: shelfRoot.hoveredKeys.length > 0
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Style.space(3)
+
+        Repeater {
+          model: shelfRoot.hoveredKeys
+
+          delegate: Row {
+            required property string modelData
+            required property int index
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Style.space(3)
+
+            Text {
+              visible: index > 0
+              anchors.verticalCenter: parent.verticalCenter
+              textFormat: Text.PlainText
+              text: "+"
+              color: Qt.rgba(Commons.Color.tooltip.text.r, Commons.Color.tooltip.text.g, Commons.Color.tooltip.text.b, 0.48)
+              font.family: Style.font.family
+              font.pixelSize: Math.max(9, Style.font.caption - 1)
+            }
+
+            Rectangle {
+              anchors.verticalCenter: parent.verticalCenter
+              height: Style.space(18)
+              width: Math.max(Style.space(18), dockKbdTxt.implicitWidth + Style.space(10))
+              radius: Style.space(5)
+              color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.16)
+              border.width: 1
+              border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.42)
+
+              Text {
+                id: dockKbdTxt
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: modelData
+                color: Commons.Color.tooltip.text
+                font.family: Style.font.family
+                font.pixelSize: Math.max(9, Style.font.caption - 1)
+                font.bold: true
+              }
+            }
+          }
+        }
+      }
     }
   }
 
@@ -301,6 +438,46 @@ Item {
       width: Math.max(Style.space(48), parent.width - Math.round(parent.radius * 2.2))
       height: 1
       color: Qt.rgba(1, 1, 1, 0.26)
+    }
+
+    // Inline tooltip overlay for buttons inside Dock popovers
+    Rectangle {
+      id: popoverTip
+      readonly property bool shown: shelfRoot.popoverTipText !== "" && shelfRoot.activePopover !== "" && !popoverTipTimer.running
+      visible: opacity > 0
+      opacity: shown ? 1 : 0
+      scale: shown ? 1.0 : 0.96
+      z: 40
+      width: Math.min(popoverCard.width - Style.space(12), popoverTipLbl.implicitWidth + Style.space(18))
+      height: Style.space(26)
+      radius: Style.space(7)
+      color: Commons.Color.tooltip.background
+      border.width: 1
+      border.color: Commons.Color.tooltip.border
+      x: Math.max(Style.space(6), Math.min(popoverCard.width - width - Style.space(6), Math.round(shelfRoot.popoverTipX - width / 2)))
+      y: shelfRoot.popoverTipY < Style.space(42)
+        ? Math.round(shelfRoot.popoverTipY + shelfRoot.popoverTipTargetH + Style.space(6))
+        : Math.max(Style.space(6), Math.round(shelfRoot.popoverTipY - height - Style.space(6)))
+
+      Behavior on opacity {
+        NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
+      }
+      Behavior on scale {
+        NumberAnimation { duration: Style.duration(120); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+      }
+
+      Text {
+        id: popoverTipLbl
+        anchors.centerIn: parent
+        width: Math.min(implicitWidth, popoverCard.width - Style.space(28))
+        textFormat: Text.PlainText
+        text: shelfRoot.popoverTipText
+        color: Commons.Color.tooltip.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+        font.weight: Font.Medium
+        elide: Text.ElideRight
+      }
     }
 
     Column {
@@ -380,6 +557,8 @@ Item {
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
+              onEntered: shelfRoot.showPopoverTip(shelfRoot.newWindowTipText, newWinBtn)
+              onExited: shelfRoot.clearPopoverTip(newWinBtn)
               onClicked: if (shelfRoot.previewItem) shelfRoot.launchAppRequested(shelfRoot.previewItem)
             }
           }
@@ -479,6 +658,7 @@ Item {
 
                       // Quick close window pill
                       Rectangle {
+                        id: closeWinPill
                         anchors.top: parent.top
                         anchors.right: parent.right
                         anchors.margins: Style.space(4)
@@ -502,8 +682,11 @@ Item {
                           anchors.fill: parent
                           hoverEnabled: true
                           cursorShape: Qt.PointingHandCursor
-                          onClicked: {
+                          onEntered: shelfRoot.showPopoverTip(shelfRoot.closeWindowTipText, closeWinPill)
+                          onExited: shelfRoot.clearPopoverTip(closeWinPill)
+                          onClicked: function(mouse) {
                             mouse.accepted = true
+                            shelfRoot.clearPopoverTip(closeWinPill)
                             shelfRoot.closeWindowRequested(modelData)
                           }
                         }
@@ -576,6 +759,8 @@ Item {
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
+              onEntered: shelfRoot.showPopoverTip(shelfRoot.refreshTipText, refreshStackBtn)
+              onExited: shelfRoot.clearPopoverTip(refreshStackBtn)
               onClicked: shelfRoot.refreshDownloadsRequested()
             }
           }
@@ -608,6 +793,8 @@ Item {
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
+              onEntered: shelfRoot.showPopoverTip(shelfRoot.openFolderTipText, openFolderBtn)
+              onExited: shelfRoot.clearPopoverTip(openFolderBtn)
               onClicked: {
                 shelfRoot.openDownloadsFolderRequested()
                 shelfRoot.closePopovers()
@@ -642,6 +829,8 @@ Item {
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
+              onEntered: shelfRoot.showPopoverTip(shelfRoot.closePopoverTipText, closeDlBtn)
+              onExited: shelfRoot.clearPopoverTip(closeDlBtn)
               onClicked: shelfRoot.closePopovers()
             }
           }
@@ -781,6 +970,8 @@ Item {
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
+              onEntered: shelfRoot.showPopoverTip(shelfRoot.closePopoverTipText, closeCtxBtn)
+              onExited: shelfRoot.clearPopoverTip(closeCtxBtn)
               onClicked: shelfRoot.closePopovers()
             }
           }
@@ -944,7 +1135,7 @@ Item {
           anchors.fill: parent
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onEntered: shelfRoot.setHoveredTooltip(shelfRoot.appsTooltipText, appsBtnItem)
+          onEntered: shelfRoot.setHoveredTooltip(shelfRoot.appsTooltipText, appsBtnItem, "Super + Space")
           onExited: if (shelfRoot.hoveredLabel === shelfRoot.appsTooltipText) shelfRoot.clearHoveredTooltip()
           onClicked: {
             shelfRoot.closePopovers()
@@ -1124,13 +1315,16 @@ Item {
               cursorShape: Qt.PointingHandCursor
               onEntered: {
                 previewDismissTimer.stop()
-                shelfRoot.setHoveredTooltip(modelData.name, slotItem)
+                var slotTip = modelData.count > 1
+                  ? (modelData.name + " \u00b7 " + shelfRoot.windowCountFormatter(modelData.count))
+                  : modelData.name
+                shelfRoot.setHoveredTooltip(slotTip, slotItem, Model.shortcutForApp(modelData.key))
                 if (modelData.running) hoverPreviewTimer.restart()
                 else if (shelfRoot.activePopover === "preview") shelfRoot.closePopovers()
               }
               onExited: {
                 hoverPreviewTimer.stop()
-                if (shelfRoot.hoveredLabel === modelData.name) shelfRoot.clearHoveredTooltip()
+                if (shelfRoot.hoveredLabel && shelfRoot.hoveredLabel.indexOf(modelData.name) === 0) shelfRoot.clearHoveredTooltip()
               }
               onPressed: hoverPreviewTimer.stop()
               onClicked: function(mouse) {
@@ -1262,7 +1456,7 @@ Item {
           anchors.fill: parent
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onEntered: shelfRoot.setHoveredTooltip(shelfRoot.downloadsTooltipText, dlBtnItem)
+          onEntered: shelfRoot.setHoveredTooltip(shelfRoot.downloadsTooltipText, dlBtnItem, "")
           onExited: if (shelfRoot.hoveredLabel === shelfRoot.downloadsTooltipText) shelfRoot.clearHoveredTooltip()
           onClicked: shelfRoot.toggleDownloadsPopover()
         }
@@ -1299,7 +1493,7 @@ Item {
           anchors.fill: parent
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onEntered: shelfRoot.setHoveredTooltip(shelfRoot.settingsTooltipText, cfgBtnItem)
+          onEntered: shelfRoot.setHoveredTooltip(shelfRoot.settingsTooltipText, cfgBtnItem, "Super + I")
           onExited: if (shelfRoot.hoveredLabel === shelfRoot.settingsTooltipText) shelfRoot.clearHoveredTooltip()
           onClicked: {
             shelfRoot.closePopovers()
@@ -1339,7 +1533,7 @@ Item {
           anchors.fill: parent
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onEntered: shelfRoot.setHoveredTooltip(shelfRoot.trashTooltipText, trashBtnItem)
+          onEntered: shelfRoot.setHoveredTooltip(shelfRoot.trashTooltipText, trashBtnItem, "")
           onExited: if (shelfRoot.hoveredLabel === shelfRoot.trashTooltipText) shelfRoot.clearHoveredTooltip()
           onClicked: {
             shelfRoot.closePopovers()

@@ -1,5 +1,7 @@
 {
   "win.desktop": "سطح المكتب",
+  "win.desktopTip": "سطح مكتب فارغ · المشغل عبر Super + Space",
+  "win.dblClickMax": "نقر مزدوج للتكبير",
   "win.minimize": "تصغير النافذة",
   "win.maximize": "تكبير أو استعادة",
   "win.float": "تبديل عائم / متجانب",

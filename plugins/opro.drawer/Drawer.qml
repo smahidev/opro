@@ -253,6 +253,7 @@ Item {
   }
 
   function close() {
+    drawerPanel.clearInlineTip(null)
     root.opened = false
   }
 
@@ -344,6 +345,20 @@ Item {
       notificationsTitle: strings.t("dr.notificationsTitle")
       emptyTitle: strings.t("dr.emptyNotifsTitle")
       emptySub: strings.t("dr.emptyNotifsSub")
+
+      closeTipText: strings.t("dr.closeTip")
+      dndTipText: strings.t("dr.dndTip")
+      focusTipText: strings.t("dr.focusTip")
+      storeTipText: strings.t("dr.storeTip")
+      backupTipText: strings.t("dr.backupTip")
+      devicesTipText: strings.t("dr.devicesTip")
+      diskTipText: strings.t("dr.diskTip")
+      networkTipText: strings.t("dr.networkTip")
+      audioTipText: strings.t("dr.audioTip")
+      notesCopyTipText: strings.t("dr.notesCopyTip")
+      notesClearTipText: strings.t("dr.notesClearTip")
+      clearRemindersTipText: strings.t("dr.clearRemindersTip")
+      clearNotifsTipText: strings.t("dr.clearNotifsTip")
 
       storeBadgeText: root.storeHasUpdatesCache
         ? (root.storeUpdatesCount > 0 ? strings.t("dr.suiteUpdates").replace("%1", String(root.storeUpdatesCount)) : strings.t("dr.suiteUpToDate"))

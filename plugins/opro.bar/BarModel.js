@@ -93,3 +93,57 @@ function slotEdge(count, index, defaultEdge, firstEdge, lastEdge) {
   if (lastEdge && index === count - 1) return lastEdge
   return defaultEdge
 }
+
+function splitShortcutKeys(shortcut) {
+  var raw = String(shortcut || "").trim()
+  if (!raw) return []
+  var parts = raw.split(/\s*\+\s*/)
+  var out = []
+  for (var i = 0; i < parts.length; i++) {
+    var tok = String(parts[i] || "").trim()
+    if (tok) out.push(tok)
+  }
+  return out.slice(0, 4)
+}
+
+function parseTooltipSpec(text, shortcut) {
+  var label = String(text || "").trim()
+  var explicitSc = String(shortcut || "").trim()
+  if (explicitSc) {
+    return {
+      label: label,
+      shortcut: explicitSc,
+      keys: splitShortcutKeys(explicitSc)
+    }
+  }
+  var m = label.match(/^(.*?)\s*\(((?:Super|Ctrl|Control|Alt|Shift|Esc|Escape|Tab|Space|Return|Enter|Print|XF86\w+|F(?:1[0-2]|[1-9]))(?:\s*\+\s*[^\s()]+){0,3})\)\s*$/i)
+  if (m && String(m[1] || "").trim()) {
+    var extracted = String(m[2] || "").trim()
+    return {
+      label: String(m[1] || "").trim(),
+      shortcut: extracted,
+      keys: splitShortcutKeys(extracted)
+    }
+  }
+  return {
+    label: label,
+    shortcut: "",
+    keys: []
+  }
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    normalizeLayout: normalizeLayout,
+    normalizePosition: normalizePosition,
+    normalizeBackground: normalizeBackground,
+    normalizeStyle: normalizeStyle,
+    entryId: entryId,
+    entrySettings: entrySettings,
+    canonicalWidgetId: canonicalWidgetId,
+    sectionEntries: sectionEntries,
+    slotEdge: slotEdge,
+    splitShortcutKeys: splitShortcutKeys,
+    parseTooltipSpec: parseTooltipSpec
+  };
+}

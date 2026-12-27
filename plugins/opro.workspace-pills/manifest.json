@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "opro.workspace-pills",
   "name": "Workspace Pills",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "author": "opro",
   "description": "Modern pill-shaped workspace switcher with add button and tiling/floating toggle",
   "kinds": ["bar-widget"],

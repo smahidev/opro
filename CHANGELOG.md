@@ -2,6 +2,21 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [1.17.0] - 2026-12-27
+
+### Added
+- **Universal Shortcut-Aware Frosted Tooltip Engine (`opro.bar` `1.1.0`, `opro.dock` `1.5.0`)**:
+  - Added `splitShortcutKeys` & `parseTooltipSpec` helpers in `plugins/opro.bar/BarModel.js` and `shortcutForApp` & `splitShortcutKeys` in `plugins/opro.dock/DockModel.js` with full CI regression coverage.
+  - Upgraded `Bar.qml` `showTooltip(target, text, shortcut)` with frosted `1px` top specular sheen, smooth micro-scale/opacity motion (`Style.duration(130)`), all-4-edge (`top`/`bottom`/`left`/`right`) positioning, and tactile `<kbd>` keycap chips inside the tooltip pill.
+  - Upgraded `DockShelf.qml` `hoverTip` and added local `popoverTip` inside Dock popovers (`+ New Window`, `Refresh`, `Open Folder`, close buttons), wiring exact verified Hyprland keybindings (`Super + Space`, `Super + E`, `Super + Shift + B`, `Super + Return`, `Super + I`, `Ctrl + Shift + Esc`).
+- **Redesigned System Menu & First-Use Hero Experience (`opro.system-menu` `1.2.0`)**:
+  - Reorganized Hybrid & macOS System Menu with a frosted **Opro Hero Header** (live active preset badge + **Welcome Tour** and **About** icon buttons), keycap-badged core rows (**All Applications**, **Opro Settings**, **Opro Monitor**), a clean **3×2 Opro Suite Grid** (**Store**, **Devices**, **Backup**, **Network**, **Disks**, **Audio**), a **Quick Overlays Strip** (**Overview** `Super + Tab`, **Snap** `Super + Z`, **Clipboard** `Super + Shift + V`), a unified **Layout & Appearance** card with active theme detection, and a compact **4-button Session Footer** (`Lock` `Super + L`, `Sleep`, `Restart`, `Power` `Super + Esc`).
+  - Upgraded the Windows 11 Start Menu with a `Super + Space` search pill badge, fixed dead `omacalc` slot (`Opro Backup` + `omarchy-launch-terminal`), added Welcome Tour trigger, and added inline hover tooltips with keycaps on every interactive control (`en/fr/es/ar`).
+- **100% Interactive Bar & Drawer Tooltip Coverage**:
+  - Upgraded `opro.workspace-pills` (`1.2.0`, including vertical-bar tooltips), `opro.window-controls` (`1.2.0`, keycap-badged close/min/max/float + empty-desktop & double-click hints), `opro.clock` (`1.2.0`, Dynamic Island recording `Alt + Print`/reminder/media + Calendar popup tooltips), `opro.taskbar-apps` (`1.2.0`, pinned shortcuts + keycap-badged context menu), `opro.control-center` (`1.2.0`, `26px` Hybrid capsule height parity + live status summary + inline tooltips/keycaps across all tiles, media, sliders, power profiles & footer actions), and `opro.drawer` (`1.4.0`, `Super + N` header badge + inline tooltips on DND, Focus 25m, all 6 Suite pills, Scratchpad, Reminders, Notifications, and close `Esc`).
+- **Theme Tooltip Contrast & First-Run Guided Setup**:
+  - Refined `[tooltip]` contrast/border opacity in `opro-glass-dark`, `opro-glass-light`, and `themed/shell.toml.tpl`, and offered launching the 4-step Opro Welcome Tour at the end of interactive `install.sh` setup.
+
 ## [1.16.0] - 2026-12-27
 
 ### Added

@@ -5,6 +5,11 @@
   "pd.openFolder": "Open Folder",
   "pd.refreshFiles": "Refresh",
   "pd.emptyFiles": "No recent downloads or screenshots",
+  "pd.closeWindowTip": "Close window",
+  "pd.newWindowTip": "Launch a new window",
+  "pd.refreshTip": "Refresh recent files",
+  "pd.openFolderTip": "Open Downloads folder",
+  "pd.closePopoverTip": "Dismiss popup",
   "pd.settingsTooltip": "Opro Settings",
   "pd.trashTooltip": "Trash",
   "pd.windowCount": {

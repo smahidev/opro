@@ -70,6 +70,12 @@ Item {
   // Shared tooltip state rendered in a small popup above the hovered widget.
   property var tooltipTarget: null
   property string tooltipText: ""
+  property string tooltipShortcut: ""
+  property var tooltipKeys: []
+
+  onActivePopoutChanged: {
+    if (activePopout) hideTooltip(null)
+  }
 
   function barSizeFor(screenName) {
     return root.barSize + root.outerMargin
@@ -152,13 +158,16 @@ Item {
     widgetRegistryInstances = next
   }
 
-  function showTooltip(target, text) {
-    if (!target || !text) {
+  function showTooltip(target, text, shortcut) {
+    var spec = BarModel.parseTooltipSpec(text, shortcut)
+    if (!target || !spec.label) {
       hideTooltip(target)
       return
     }
     tooltipTarget = target
-    tooltipText = String(text)
+    tooltipText = spec.label
+    tooltipShortcut = spec.shortcut
+    tooltipKeys = spec.keys
     tooltipShowTimer.restart()
   }
 
@@ -167,6 +176,8 @@ Item {
     tooltipShowTimer.stop()
     tooltipTarget = null
     tooltipText = ""
+    tooltipShortcut = ""
+    tooltipKeys = []
   }
 
   function run(command) {
@@ -195,7 +206,7 @@ Item {
 
   Timer {
     id: tooltipShowTimer
-    interval: 380
+    interval: 260
   }
 
   // Watch the toggle file written by `omarchy toggle bar`.
@@ -499,6 +510,21 @@ Item {
                 border.width: root.isHybrid ? 1 : 0
                 border.color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
 
+                Behavior on width {
+                  NumberAnimation { duration: Style.duration(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+                }
+
+                // Subtle top inner sheen on Dynamic Island capsule
+                Rectangle {
+                  visible: root.isHybrid && root.glassy && !root.transparent
+                  anchors.top: parent.top
+                  anchors.topMargin: 1
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  width: Math.max(Style.space(24), parent.width - Math.round(parent.radius * 2))
+                  height: 1
+                  color: Qt.rgba(1, 1, 1, 0.14)
+                }
+
                 Row {
                   id: centerGroup
                   anchors.centerIn: parent
@@ -621,13 +647,21 @@ Item {
   }
   }
 
-  // Shared hover tooltip popup.
+  // Shared shortcut-aware frosted hover tooltip popup.
+  TextMetrics {
+    id: tipTextMetrics
+    font.family: Style.font.family
+    font.pixelSize: Style.font.bodySmall
+    font.weight: Font.Medium
+    text: root.tooltipText
+  }
+
   PopupWindow {
     id: tooltipPopup
     visible: root.tooltipText !== "" && root.tooltipTarget !== null && !tooltipShowTimer.running
     color: "transparent"
-    implicitWidth: Math.min(Style.space(320), tooltipLabel.implicitWidth + Style.space(18))
-    implicitHeight: tooltipLabel.implicitHeight + Style.space(12)
+    implicitWidth: Math.min(Style.space(420), tooltipRow.implicitWidth + Style.space(20))
+    implicitHeight: Math.max(Style.space(28), tooltipRow.implicitHeight + Style.space(12))
 
     anchor {
       window: root.tooltipTarget && root.tooltipTarget.QsWindow ? root.tooltipTarget.QsWindow.window : null
@@ -640,31 +674,131 @@ Item {
         if (!root.tooltipTarget) return
         var win = root.tooltipTarget.QsWindow ? root.tooltipTarget.QsWindow.window : null
         if (!win) return
-        var lx = root.tooltipTarget.width / 2 - tooltipPopup.implicitWidth / 2
-        var ly = root.position === "bottom" ? -tooltipPopup.implicitHeight - Style.space(6) : root.tooltipTarget.height + Style.space(6)
+        var lx = 0
+        var ly = 0
+        if (root.vertical) {
+          lx = root.position === "right"
+            ? (-tooltipPopup.implicitWidth - Style.space(6))
+            : (root.tooltipTarget.width + Style.space(6))
+          ly = root.tooltipTarget.height / 2 - tooltipPopup.implicitHeight / 2
+        } else {
+          lx = root.tooltipTarget.width / 2 - tooltipPopup.implicitWidth / 2
+          ly = root.position === "bottom"
+            ? (-tooltipPopup.implicitHeight - Style.space(6))
+            : (root.tooltipTarget.height + Style.space(6))
+        }
         var pt = win.contentItem.mapFromItem(root.tooltipTarget, lx, ly)
-        tooltipPopup.anchor.rect.x = Math.round(Math.max(Style.space(6), Math.min(pt.x, win.width - tooltipPopup.implicitWidth - Style.space(6))))
-        tooltipPopup.anchor.rect.y = Math.round(pt.y)
+        if (root.vertical) {
+          tooltipPopup.anchor.rect.x = Math.round(pt.x)
+          tooltipPopup.anchor.rect.y = Math.round(Math.max(Style.space(6), Math.min(pt.y, win.height - tooltipPopup.implicitHeight - Style.space(6))))
+        } else {
+          tooltipPopup.anchor.rect.x = Math.round(Math.max(Style.space(6), Math.min(pt.x, win.width - tooltipPopup.implicitWidth - Style.space(6))))
+          tooltipPopup.anchor.rect.y = Math.round(pt.y)
+        }
       }
     }
 
     Rectangle {
       anchors.fill: parent
-      radius: Math.max(Style.space(6), Math.min(Style.cornerRadius, Style.space(10)))
+      radius: Math.max(Style.space(7), Math.min(Style.cornerRadius, Style.space(10)))
       color: Commons.Color.tooltip.background
       border.width: 1
       border.color: Commons.Color.tooltip.border
+      opacity: tooltipPopup.visible ? 1 : 0
+      scale: tooltipPopup.visible ? 1.0 : 0.96
 
-      Text {
-        id: tooltipLabel
+      Behavior on opacity {
+        NumberAnimation { duration: Style.duration(130); easing.type: Easing.OutCubic }
+      }
+      Behavior on scale {
+        NumberAnimation { duration: Style.duration(130); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+      }
+
+      // Top inner frosted sheen
+      Rectangle {
+        anchors.top: parent.top
+        anchors.topMargin: 1
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.max(Style.space(20), parent.width - Math.round(parent.radius * 2))
+        height: 1
+        color: "#ffffff"
+        opacity: 0.16
+      }
+
+      Row {
+        id: tooltipRow
         anchors.centerIn: parent
-        textFormat: Text.PlainText
-        text: root.tooltipText
-        color: Commons.Color.tooltip.text
-        font.family: Style.font.family
-        font.pixelSize: Style.font.bodySmall
-        elide: Text.ElideRight
-        maximumLineCount: 2
+        spacing: Style.space(8)
+
+        Text {
+          id: tooltipLabel
+          anchors.verticalCenter: parent.verticalCenter
+          width: Math.min(Math.ceil(tipTextMetrics.advanceWidth) + 2, Style.space(260))
+          textFormat: Text.PlainText
+          text: root.tooltipText
+          color: Commons.Color.tooltip.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.bodySmall
+          font.weight: Font.Medium
+          elide: Text.ElideRight
+          maximumLineCount: 1
+        }
+
+        Rectangle {
+          visible: root.tooltipKeys.length > 0
+          anchors.verticalCenter: parent.verticalCenter
+          width: 1
+          height: Style.space(12)
+          color: Qt.rgba(Commons.Color.tooltip.text.r, Commons.Color.tooltip.text.g, Commons.Color.tooltip.text.b, 0.22)
+        }
+
+        Row {
+          visible: root.tooltipKeys.length > 0
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: Style.space(3)
+
+          Repeater {
+            model: root.tooltipKeys
+
+            delegate: Row {
+              required property string modelData
+              required property int index
+              anchors.verticalCenter: parent.verticalCenter
+              spacing: Style.space(3)
+
+              Text {
+                visible: index > 0
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: "+"
+                color: Qt.rgba(Commons.Color.tooltip.text.r, Commons.Color.tooltip.text.g, Commons.Color.tooltip.text.b, 0.48)
+                font.family: Style.font.family
+                font.pixelSize: Math.max(9, Style.font.caption - 1)
+              }
+
+              Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                height: Style.space(18)
+                width: Math.max(Style.space(18), kbdTxt.implicitWidth + Style.space(10))
+                radius: Style.space(5)
+                color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.16)
+                border.width: 1
+                border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.42)
+
+                Text {
+                  id: kbdTxt
+                  anchors.centerIn: parent
+                  textFormat: Text.PlainText
+                  text: modelData
+                  color: Commons.Color.tooltip.text
+                  font.family: Style.font.family
+                  font.pixelSize: Math.max(9, Style.font.caption - 1)
+                  font.bold: true
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

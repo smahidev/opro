@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "opro.taskbar-apps",
   "name": "Taskbar Apps & Search",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "author": "opro",
   "description": "Preset-aware Search pill, pinned quick-launch apps, and live running windows (Windows 11 taskbar / macOS Spotlight)",
   "kinds": ["bar-widget"],

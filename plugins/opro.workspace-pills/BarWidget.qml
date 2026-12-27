@@ -310,7 +310,12 @@ BarWidget {
           anchors.margins: -4
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(macDot, strings.t("ws.tooltip").arg(String(macDot.pillSlot === root.slots ? "0" : macDot.pillSlot)))
+          onEntered: {
+            if (root.bar && typeof root.bar.showTooltip === "function") {
+              var sTxt = String(macDot.pillSlot === root.slots ? "0" : macDot.pillSlot)
+              root.bar.showTooltip(macDot, strings.t("ws.tooltip").arg(sTxt), "Super + " + sTxt)
+            }
+          }
           onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(macDot)
           onClicked: root.focusWorkspace(macDot.modelData)
         }
@@ -351,7 +356,7 @@ BarWidget {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(macLayoutBtn, root.modeLabel(root.layoutMode) + " · " + strings.t("ws.layoutToggle"))
+        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(macLayoutBtn, root.modeLabel(root.layoutMode) + " \u00b7 " + strings.t("ws.layoutToggle"), "Super + Alt + L")
         onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(macLayoutBtn)
         onClicked: function(mouse) { root.cycleLayout(mouse.button === Qt.RightButton) }
       }
@@ -381,7 +386,7 @@ BarWidget {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(macOvBtn, strings.t("ws.overview"))
+        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(macOvBtn, strings.t("ws.overview"), "Super + Tab")
         onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(macOvBtn)
         onClicked: root.openOverview()
       }
@@ -434,7 +439,7 @@ BarWidget {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(taskViewBtn, strings.t("ws.overview"))
+        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(taskViewBtn, strings.t("ws.overview"), "Super + Tab")
         onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(taskViewBtn)
         onClicked: root.openOverview()
       }
@@ -464,7 +469,7 @@ BarWidget {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(winAddBtn, strings.t("ws.new"))
+        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(winAddBtn, strings.t("ws.new"), "")
         onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(winAddBtn)
         onClicked: root.focusWorkspace(root.nextFreeWorkspace())
       }
@@ -509,7 +514,7 @@ BarWidget {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(winLayoutBtn, strings.t("ws.layoutToggle"))
+        onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(winLayoutBtn, root.modeLabel(root.layoutMode) + " \u00b7 " + strings.t("ws.layoutToggle"), "Super + Alt + L")
         onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(winLayoutBtn)
         onClicked: function(mouse) { root.cycleLayout(mouse.button === Qt.RightButton) }
       }
@@ -585,7 +590,7 @@ BarWidget {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(pill, strings.t("ws.tooltip").arg(pill.pillText))
+            onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(pill, strings.t("ws.tooltip").arg(pill.pillText), "Super + " + pill.pillText)
             onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(pill)
             onClicked: root.focusWorkspace(pill.modelData)
           }
@@ -621,7 +626,7 @@ BarWidget {
           anchors.fill: parent
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(addBtn, strings.t("ws.new"))
+          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(addBtn, strings.t("ws.new"), "")
           onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(addBtn)
           onClicked: root.focusWorkspace(root.nextFreeWorkspace())
         }
@@ -688,7 +693,7 @@ BarWidget {
           acceptedButtons: Qt.LeftButton | Qt.RightButton
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(layoutPill, strings.t("ws.layoutToggle"))
+          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(layoutPill, root.modeLabel(root.layoutMode) + " \u00b7 " + strings.t("ws.layoutToggle"), "Super + Alt + L")
           onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(layoutPill)
           onClicked: function(mouse) { root.cycleLayout(mouse.button === Qt.RightButton) }
         }
@@ -718,7 +723,7 @@ BarWidget {
           anchors.fill: parent
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(hybridOvBtn, strings.t("ws.overview"))
+          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(hybridOvBtn, strings.t("ws.overview"), "Super + Tab")
           onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(hybridOvBtn)
           onClicked: root.openOverview()
         }
@@ -738,24 +743,33 @@ BarWidget {
         id: vPill
         required property int modelData
         readonly property int pillSlot: root.slotOf(modelData)
+        readonly property string pillText: pillSlot === root.slots ? "0" : String(pillSlot)
         readonly property bool isActive: modelData === root.activeId
         width: Style.space(22)
         height: isActive ? Style.space(22) : Style.space(18)
         radius: Style.space(9)
-        color: isActive ? Commons.Color.accent : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.10)
+        color: isActive
+          ? Commons.Color.accent
+          : (vPillMouse.containsMouse
+              ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.18)
+              : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.10))
 
         Text {
           anchors.centerIn: parent
           textFormat: Text.PlainText
-          text: vPill.pillSlot === root.slots ? "0" : String(vPill.pillSlot)
+          text: vPill.pillText
           color: vPill.isActive ? "#ffffff" : Commons.Color.bar.text
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
         }
 
         MouseArea {
+          id: vPillMouse
           anchors.fill: parent
+          hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
+          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(vPill, strings.t("ws.tooltip").arg(vPill.pillText), "Super + " + vPill.pillText)
+          onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(vPill)
           onClicked: root.focusWorkspace(vPill.modelData)
         }
       }

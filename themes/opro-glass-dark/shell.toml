@@ -72,10 +72,10 @@ border-width     = 1
 
 [tooltip]
 background       = "#0c0e14"
-background-alpha = 0.94
+background-alpha = 0.95
 text             = "#eef2f9"
 border           = "#eef2f9"
-border-alpha     = 0.20
+border-alpha     = 0.24
 
 [notifications]
 background       = "#161923"

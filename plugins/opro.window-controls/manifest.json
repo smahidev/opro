@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "opro.window-controls",
   "name": "Window Controls",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "author": "opro",
   "description": "Active window title with clickable minimize, maximize, float, and close controls",
   "kinds": ["bar-widget"],

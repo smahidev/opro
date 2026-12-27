@@ -174,6 +174,7 @@ BarWidget {
     required property color dotColor
     required property string hoverGlyph
     required property string tip
+    property string shortcut: ""
     required property bool groupHovered
     signal clicked()
 
@@ -206,7 +207,7 @@ BarWidget {
       anchors.fill: parent
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
-      onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(dot, dot.tip)
+      onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(dot, dot.tip, dot.shortcut)
       onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(dot)
       onClicked: dot.clicked()
     }
@@ -216,6 +217,7 @@ BarWidget {
     id: btn
     required property string glyph
     required property string tip
+    property string shortcut: ""
     property color hoverTint: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.16)
     property color hoverIconColor: root.bar ? root.bar.barForeground : Commons.Color.bar.text
     signal clicked()
@@ -249,7 +251,7 @@ BarWidget {
       anchors.fill: parent
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
-      onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(btn, btn.tip)
+      onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(btn, btn.tip, btn.shortcut)
       onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(btn)
       onClicked: btn.clicked()
     }
@@ -279,6 +281,7 @@ BarWidget {
           dotColor: root.hasWindow ? "#ff5f57" : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.25)
           hoverGlyph: "\u00d7"
           tip: strings.t("win.close")
+          shortcut: root.hasWindow ? "Super + Q" : ""
           groupHovered: root.hasWindow && trafficHover.hovered
           onClicked: if (root.hasWindow) root.closeWindow()
         }
@@ -286,6 +289,7 @@ BarWidget {
           dotColor: root.hasWindow ? "#febc2e" : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.25)
           hoverGlyph: "\u2212"
           tip: strings.t("win.minimize")
+          shortcut: root.hasWindow ? "Super + M" : ""
           groupHovered: root.hasWindow && trafficHover.hovered
           onClicked: if (root.hasWindow) root.minimizeWindow()
         }
@@ -293,6 +297,7 @@ BarWidget {
           dotColor: root.hasWindow ? "#28c840" : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.25)
           hoverGlyph: "+"
           tip: strings.t("win.maximize")
+          shortcut: root.hasWindow ? (root.isWindows ? "Super + Up" : "Super + Alt + F") : ""
           groupHovered: root.hasWindow && trafficHover.hovered
           onClicked: if (root.hasWindow) root.maximizeWindow()
         }
@@ -358,7 +363,12 @@ BarWidget {
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton
         cursorShape: root.hasWindow ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onEntered: if (root.bar && typeof root.bar.showTooltip === "function" && root.hasWindow) root.bar.showTooltip(macAppWrap, root.fullTooltip)
+        onEntered: {
+          if (root.bar && typeof root.bar.showTooltip === "function") {
+            if (root.hasWindow) root.bar.showTooltip(macAppWrap, root.fullTooltip + " \u00b7 " + strings.t("win.dblClickMax"), "")
+            else root.bar.showTooltip(macAppWrap, strings.t("win.desktopTip"), "")
+          }
+        }
         onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(macAppWrap)
         onDoubleClicked: if (root.hasWindow) root.maximizeWindow()
       }
@@ -395,6 +405,16 @@ BarWidget {
       elide: Text.ElideRight
     }
 
+    MouseArea {
+      id: desktopHoverMa
+      visible: !root.hasWindow
+      anchors.fill: parent
+      hoverEnabled: true
+      acceptedButtons: Qt.NoButton
+      onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(hybridCapsule, strings.t("win.desktopTip"), "")
+      onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(hybridCapsule)
+    }
+
     Row {
       id: hybridContent
       visible: root.hasWindow
@@ -411,21 +431,25 @@ BarWidget {
         WinBtn {
           glyph: "\u{F0374}"
           tip: strings.t("win.minimize")
+          shortcut: "Super + M"
           onClicked: root.minimizeWindow()
         }
         WinBtn {
           glyph: "\u{F05AF}"
           tip: strings.t("win.maximize")
+          shortcut: root.isWindows ? "Super + Up" : "Super + Alt + F"
           onClicked: root.maximizeWindow()
         }
         WinBtn {
           glyph: "\u{F05B2}"
           tip: strings.t("win.float")
+          shortcut: "Super + T"
           onClicked: root.toggleFloat()
         }
         WinBtn {
           glyph: "\u{F0156}"
           tip: strings.t("win.close")
+          shortcut: "Super + Q"
           hoverTint: Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.85)
           hoverIconColor: "#ffffff"
           onClicked: root.closeWindow()
@@ -497,7 +521,7 @@ BarWidget {
           hoverEnabled: true
           acceptedButtons: Qt.LeftButton
           cursorShape: Qt.PointingHandCursor
-          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(hybridAppWrap, root.fullTooltip)
+          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(hybridAppWrap, root.fullTooltip + " \u00b7 " + strings.t("win.dblClickMax"), "")
           onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(hybridAppWrap)
           onDoubleClicked: root.maximizeWindow()
         }

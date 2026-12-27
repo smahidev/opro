@@ -75,6 +75,12 @@ if [[ "$ASSUME_YES" != true && -t 0 && -z "$PRESET" && -z "$THEME" ]]; then
   echo
   read -r -p "Build standalone Opro apps (opro-settings, opro-store, opro-devices, opro-monitor, opro-backup, opro-network, opro-disks, opro-audio)? [Y/n]: " bchoice
   [[ "${bchoice:-Y}" =~ ^[Nn]$ ]] && BUILD_APP=false
+
+  if [[ "$BUILD_APP" == true && "$LAUNCH_WELCOME" != true ]]; then
+    echo
+    read -r -p "Launch guided 4-step Opro Welcome Tour after install? [Y/n]: " wchoice
+    [[ ! "${wchoice:-Y}" =~ ^[Nn]$ ]] && LAUNCH_WELCOME=true
+  fi
 fi
 
 PRESET="${PRESET:-hybrid}"

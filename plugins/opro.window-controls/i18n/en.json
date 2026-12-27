@@ -1,5 +1,7 @@
 {
   "win.desktop": "Desktop",
+  "win.desktopTip": "Empty desktop · Open Launcher with Super + Space",
+  "win.dblClickMax": "Double-click to maximize",
   "win.minimize": "Minimize window",
   "win.maximize": "Maximize or restore window",
   "win.float": "Toggle floating / tiled",

@@ -1,6 +1,6 @@
 {
   "ws.new": "New workspace",
-  "ws.overview": "Mission Control (Super + Tab)",
+  "ws.overview": "Mission Control",
   "ws.tooltip": "Workspace %1",
   "ws.taskView": "Desktop %1",
   "ws.layoutToggle": "Cycle layout: tiling, floating, scrolling (right-click for previous)",

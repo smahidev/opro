@@ -26,6 +26,44 @@ BarWidget {
   property int selMonth: now.getMonth()
   property int selDay: now.getDate()
 
+  // Local inline tooltip state for controls inside PopupCard
+  property string tipText: ""
+  property string tipShortcut: ""
+  property var tipTarget: null
+  property real tipX: 0
+  property real tipY: 0
+  property real tipH: 0
+
+  function showInlineTip(target, text, shortcut) {
+    var clean = String(text || "").trim()
+    if (!target || !clean || !popupOpen) {
+      clearInlineTip(target)
+      return
+    }
+    tipTarget = target
+    tipText = clean
+    tipShortcut = String(shortcut || "").trim()
+    var pt = target.mapToItem(popupStage, target.width / 2, 0)
+    tipX = pt.x
+    tipY = pt.y
+    tipH = target.height
+    inlineTipTimer.restart()
+  }
+
+  function clearInlineTip(target) {
+    if (target && tipTarget && target !== tipTarget) return
+    inlineTipTimer.stop()
+    tipTarget = null
+    tipText = ""
+    tipShortcut = ""
+  }
+
+  Timer {
+    id: inlineTipTimer
+    interval: 220
+    repeat: false
+  }
+
   // Morphing Dynamic Island live state + offscreen preview overrides
   property var previewMedia: null
   property string previewActivity: ""
@@ -89,6 +127,7 @@ BarWidget {
   readonly property var weekHeaders: Cal.weekdayHeaders(root.activeLocale)
 
   function close() {
+    clearInlineTip(null)
     popupOpen = false
   }
 
@@ -144,6 +183,7 @@ BarWidget {
 
   onPopupOpenChanged: {
     if (popupOpen) jumpToToday()
+    else clearInlineTip(null)
   }
 
   onSettingsChanged: {
@@ -275,7 +315,7 @@ BarWidget {
       acceptedButtons: Qt.LeftButton | Qt.RightButton
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
-      onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(triggerBtn, strings.t("clock.tooltip"))
+      onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(triggerBtn, strings.t("clock.tooltip"), "")
       onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(triggerBtn)
       onClicked: function(mouse) {
         if (mouse.button === Qt.RightButton) root.use24h = !root.use24h
@@ -346,35 +386,52 @@ BarWidget {
           anchors.fill: parent
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(recChip, strings.t("clock.recordingTip"))
+          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(recChip, strings.t("clock.recordingTip"), "Alt + Print")
           onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(recChip)
           onClicked: if (root.bar) root.bar.run("omarchy capture screenrecord")
         }
       }
 
       // 2. Active Reminder countdown chip
-      Row {
+      Item {
+        id: remChip
         visible: root.showReminder
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Style.space(4)
+        implicitWidth: remInner.implicitWidth
+        implicitHeight: remInner.implicitHeight
 
-        Text {
-          anchors.verticalCenter: parent.verticalCenter
-          textFormat: Text.PlainText
-          text: "\u{F051F}"
-          color: Commons.Color.accent
-          font.family: Style.font.family
-          font.pixelSize: Style.font.caption
+        Row {
+          id: remInner
+          anchors.centerIn: parent
+          spacing: Style.space(4)
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: "\u{F051F}"
+            color: Commons.Color.accent
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: root.effectiveReminder
+            color: Commons.Color.accent
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            font.bold: true
+          }
         }
 
-        Text {
-          anchors.verticalCenter: parent.verticalCenter
-          textFormat: Text.PlainText
-          text: root.effectiveReminder
-          color: Commons.Color.accent
-          font.family: Style.font.family
-          font.pixelSize: Style.font.caption
-          font.bold: true
+        MouseArea {
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(remChip, strings.t("clock.reminderTip") + " \u00b7 " + root.effectiveReminder, "")
+          onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(remChip)
+          onClicked: root.popupOpen = !root.popupOpen
         }
       }
 
@@ -462,7 +519,7 @@ BarWidget {
           onEntered: {
             if (root.bar && typeof root.bar.showTooltip === "function") {
               var summary = root.mediaArtist ? (root.mediaTitle + " — " + root.mediaArtist) : root.mediaTitle
-              root.bar.showTooltip(mediaChip, summary + " · " + strings.t("clock.mediaTip"))
+              root.bar.showTooltip(mediaChip, summary + " · " + strings.t("clock.mediaTip"), "")
             }
           }
           onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(mediaChip)
@@ -538,12 +595,65 @@ BarWidget {
     owner: root
     open: root.popupOpen
     contentWidth: popup.fittedContentWidth(Style.space(332))
-    contentHeight: popup.fittedContentHeight(cardCol.implicitHeight)
+    contentHeight: popup.fittedContentHeight(popupStage.implicitHeight)
 
-    Column {
-      id: cardCol
+    Item {
+      id: popupStage
       width: parent.width
-      spacing: Style.space(12)
+      implicitHeight: cardCol.implicitHeight
+      height: implicitHeight
+
+      TextMetrics {
+        id: clockTipMetrics
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+        font.weight: Font.Medium
+        text: root.tipText
+      }
+
+      Rectangle {
+        id: clockInlineTip
+        readonly property bool shown: root.popupOpen && root.tipText !== "" && !inlineTipTimer.running
+        visible: opacity > 0
+        opacity: shown ? 1 : 0
+        scale: shown ? 1.0 : 0.96
+        z: 100
+        width: Math.min(popupStage.width - Style.space(8), clockTipLbl.width + Style.space(18))
+        height: Style.space(26)
+        radius: Style.space(7)
+        color: Commons.Color.tooltip.background
+        border.width: 1
+        border.color: Commons.Color.tooltip.border
+        x: Math.max(Style.space(4), Math.min(popupStage.width - width - Style.space(4), Math.round(root.tipX - width / 2)))
+        y: root.tipY < height + Style.space(10)
+          ? Math.min(popupStage.height - height - Style.space(2), Math.round(root.tipY + root.tipH + Style.space(6)))
+          : Math.max(Style.space(2), Math.round(root.tipY - height - Style.space(6)))
+
+        Behavior on opacity {
+          NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
+        }
+        Behavior on scale {
+          NumberAnimation { duration: Style.duration(120); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+        }
+
+        Text {
+          id: clockTipLbl
+          anchors.centerIn: parent
+          width: Math.min(Math.ceil(clockTipMetrics.advanceWidth) + 2, popupStage.width - Style.space(26))
+          textFormat: Text.PlainText
+          text: root.tipText
+          color: Commons.Color.tooltip.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+          font.weight: Font.Medium
+          elide: Text.ElideRight
+        }
+      }
+
+      Column {
+        id: cardCol
+        width: parent.width
+        spacing: Style.space(12)
 
       // Hero Clock Header
       Item {
@@ -588,6 +698,7 @@ BarWidget {
 
         // Return-to-today chip when browsing another month
         Rectangle {
+          id: todayChip
           visible: !root.viewingCurrentMonth
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
@@ -611,7 +722,10 @@ BarWidget {
 
           MouseArea {
             anchors.fill: parent
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            onEntered: root.showInlineTip(todayChip, strings.t("clock.todayTip"), "")
+            onExited: root.clearInlineTip(todayChip)
             onClicked: root.jumpToToday()
           }
         }
@@ -698,9 +812,9 @@ BarWidget {
 
             Repeater {
               model: [
-                { id: "prev", glyph: "\u{F04AE}", highlight: false },
-                { id: "toggle", glyph: root.mediaPlaying ? "\u{F03E4}" : "\u{F040A}", highlight: true },
-                { id: "next", glyph: "\u{F04AD}", highlight: false }
+                { id: "prev", glyph: "\u{F04AE}", highlight: false, tip: strings.t("clock.prevTrackTip") },
+                { id: "toggle", glyph: root.mediaPlaying ? "\u{F03E4}" : "\u{F040A}", highlight: true, tip: root.mediaPlaying ? strings.t("clock.pauseTip") : strings.t("clock.playTip") },
+                { id: "next", glyph: "\u{F04AD}", highlight: false, tip: strings.t("clock.nextTrackTip") }
               ]
 
               delegate: Rectangle {
@@ -733,6 +847,8 @@ BarWidget {
                   anchors.fill: parent
                   hoverEnabled: true
                   cursorShape: Qt.PointingHandCursor
+                  onEntered: root.showInlineTip(tBtn, tBtn.modelData.tip, "")
+                  onExited: root.clearInlineTip(tBtn)
                   onClicked: {
                     if (tBtn.modelData.id === "prev") root.prevMedia()
                     else if (tBtn.modelData.id === "next") root.nextMedia()
@@ -816,6 +932,8 @@ BarWidget {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    onEntered: root.showInlineTip(navBtn, navBtn.modelData.tip, "")
+                    onExited: root.clearInlineTip(navBtn)
                     onClicked: root.stepMonth(navBtn.modelData.delta)
                   }
                 }
@@ -936,13 +1054,14 @@ BarWidget {
           width: parent.width
           spacing: Style.space(6)
 
-          Repeater {
+            Repeater {
             model: [
               { label: strings.t("clock.rem15"), mins: 15 },
               { label: strings.t("clock.rem30"), mins: 30 },
               { label: strings.t("clock.rem60"), mins: 60 }
             ]
             delegate: Rectangle {
+              id: remBtn
               required property var modelData
               width: Style.space(48)
               height: Style.space(28)
@@ -956,7 +1075,7 @@ BarWidget {
               Text {
                 anchors.centerIn: parent
                 textFormat: Text.PlainText
-                text: parent.modelData.label
+                text: remBtn.modelData.label
                 color: Commons.Color.popups.text
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
@@ -968,13 +1087,16 @@ BarWidget {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.scheduleReminder(parent.modelData.mins)
+                onEntered: root.showInlineTip(remBtn, strings.t("clock.remTip").arg(remBtn.modelData.label), "")
+                onExited: root.clearInlineTip(remBtn)
+                onClicked: root.scheduleReminder(remBtn.modelData.mins)
               }
             }
           }
 
           // 12h / 24h toggle pill
           Rectangle {
+            id: fmtBtn
             width: Style.space(46)
             height: Style.space(28)
             radius: Math.max(Style.space(6), Math.min(Style.cornerRadius, Style.space(8)))
@@ -999,12 +1121,15 @@ BarWidget {
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
+              onEntered: root.showInlineTip(fmtBtn, strings.t("clock.formatTip"), "")
+              onExited: root.clearInlineTip(fmtBtn)
               onClicked: root.use24h = !root.use24h
             }
           }
 
           // DND toggle pill (takes remaining width)
           Rectangle {
+            id: dndBtn
             width: cardCol.width - Style.space(48 * 3 + 46 + 24)
             height: Style.space(28)
             radius: Math.max(Style.space(6), Math.min(Style.cornerRadius, Style.space(8)))
@@ -1034,6 +1159,8 @@ BarWidget {
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
+              onEntered: root.showInlineTip(dndBtn, strings.t("clock.dndTip"), "")
+              onExited: root.clearInlineTip(dndBtn)
               onClicked: {
                 root.dndOn = !root.dndOn
                 if (root.bar) root.bar.run("omarchy toggle notification silencing")
@@ -1044,4 +1171,5 @@ BarWidget {
       }
     }
   }
+}
 }

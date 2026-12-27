@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "opro.drawer",
   "name": "Pro Notification & Widget Drawer",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "author": "opro",
   "description": "Slide-out frosted-glass Notification Center, System Vitals, Reminders, and Quick Scratchpad drawer.",
   "kinds": [

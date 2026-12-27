@@ -5,6 +5,7 @@
   "tb.browser": "Browser",
   "tb.terminal": "Terminal",
   "tb.settings": "Opro Settings",
+  "tb.rightClickHint": "Right-click for window actions",
   "tb.ctxFocus": "Focus Window",
   "tb.ctxMinimize": "Minimize",
   "tb.ctxMaximize": "Maximize / Restore",
