@@ -40,12 +40,12 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
   6. **Network & Power** (Power Mode, Stay Awake, Screensaver & Lock timeouts, **Lock Screen Media & Power Confirmation** controls, Quick Panels)
   7. **Input & Shortcuts** (**Display Language `en/fr/es/ar` + RTL Support & Multi-Keyboard Layout Manager**, Touchpad Natural Scroll & Speed, Browser/Terminal/Editor defaults, **Default File Associations** for Files/Media/PDF/Markdown/Text/Email, **Login Startup Apps** XDG autostart manager, searchable shortcut table)
   8. **System & Reset** (Version, Update, live **Health Check / Doctor**, **Backup / Export / Restore Profile**, Reset to Defaults)
-- **Standalone Qt Quick / C++ Software Center** (`opro-store`) — Unified native App Store spanning **Arch Repos (`pacman`)**, **AUR (`yay`/`paru` + AUR RPC v5 + PKGBUILD Inspector)**, **Flatpak & Flathub** (with 1-click enablement), and **Snap (`snapd`)** (with 1-click enablement):
-  1. **Discover** (Curated catalog across Browsers, Dev Tools, AI Tools, Creative, Gaming, Media, Productivity with multi-source switching)
-  2. **Search** (`/` or `Ctrl+F`, live multi-source search with Arch/AUR/Flatpak/Snap source filters & installed badges)
-  3. **Installed** (Filterable list of Arch, AUR, Flatpak, and Snap packages with details & removal)
-  4. **Updates** (One-click Update All + Orphan package & cache cleanup)
-  5. **Sources** (Live availability status & 1-click **Enable Flatpak & Flathub** / **Enable Snap (`snapd`)** setup)
+- **Standalone Qt Quick / C++ Software Center** (`opro-store`) — Unified native App Store spanning **Arch Repos (`pacman`)**, **AUR (`yay`/`paru` + AUR RPC v5 + PKGBUILD Inspector)**, **Flatpak & Flathub** (1-click install & enablement), **Snap (`snapd`)** (1-click AUR install & socket activation), and **Mise** (`node`, `python`, `go`, `rust`, `flutter`, CLI tools) with real desktop/theme & cached app icons:
+  1. **Discover** (Curated catalog across Browsers, Dev Tools, **Runtimes (mise)**, AI Tools, Creative, Gaming, Media, Productivity with multi-source switching & inline 1-click provider setup)
+  2. **Search** (`/` or `Ctrl+F`, live multi-source search with Arch/AUR/Flatpak/Snap/Mise source filters, inline setup callouts & installed badges)
+  3. **Installed** (Filterable list of Arch, AUR, Flatpak, Snap, and Mise packages/runtimes with details & removal)
+  4. **Updates** (One-click Update All including Mise upgrades + Orphan package & cache cleanup)
+  5. **Sources** (Live availability status & 1-click **Install Flatpak & Flathub**, **Install Snap (`snapd`)**, and **Install Mise** setup)
 - **Standalone Qt Quick / C++ Device Manager & COM/Serial Console** (`opro-devices`) — Unified hardware & driver inspector across 8 categories:
   1. **Overview** (CPU, RAM, GPU, Kernel, Battery pills + live `udevadm` Hotplug feed + Hardware Report export)
   2. **COM & Serial** (USB-to-Serial & active UART enumeration, chip detection, `uucp`/ACL permission fixer, busy-PID check, and built-in POSIX serial monitor with baud `9600–921600`, `8N1`, Hex View/TX, DTR/RTS toggles, and `Reset Pulse`)

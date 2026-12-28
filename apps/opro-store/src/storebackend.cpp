@@ -28,12 +28,15 @@ QVariantMap makeAlt(const QString &source, const QString &name, const QString &r
 
 QVariantMap makeCuratedApp(const QString &id, const QString &title, const QString &category, const QString &glyph,
                            const QString &summary, const QString &source, const QString &name, const QString &repo,
-                           const QVariantList &alternatives = {}) {
+                           const QVariantList &alternatives = {}, const QString &iconName = QString(),
+                           const QString &iconUrl = QString()) {
     QVariantMap app;
     app.insert("id", id);
     app.insert("title", title);
     app.insert("category", category);
     app.insert("glyph", glyph);
+    app.insert("iconName", iconName.isEmpty() ? id : iconName);
+    app.insert("iconUrl", iconUrl.isEmpty() ? AppIconResolver::remoteIconUrlFor(source, name, iconName.isEmpty() ? id : iconName) : iconUrl);
     app.insert("summary", summary);
     app.insert("source", source);
     app.insert("name", name);
@@ -54,11 +57,13 @@ int sourceRank(const QString &source) {
         return 0;
     if (source == "flatpak")
         return 1;
-    if (source == "aur")
+    if (source == "mise")
         return 2;
-    if (source == "snap")
+    if (source == "aur")
         return 3;
-    return 4;
+    if (source == "snap")
+        return 4;
+    return 5;
 }
 
 int matchQuality(const QString &queryLower, const QVariantMap &item) {
@@ -162,6 +167,7 @@ StoreBackend::Dependencies StoreBackend::defaultDependencies() {
     Dependencies d;
     const QString xdgState = qEnvironmentVariable("XDG_STATE_HOME", QDir::homePath() + "/.local/state");
     d.stateDir = xdgState + "/omarchy";
+    d.iconConfig = AppIconResolver::defaultConfig();
     d.findExecutable = [](const QString &name) { return QStandardPaths::findExecutable(name); };
 
     d.runAsync = [this](const QString &program, const QStringList &args, std::function<void(const CommandResult &)> done) {
@@ -304,6 +310,14 @@ StoreBackend::Dependencies StoreBackend::defaultDependencies() {
 }
 
 void StoreBackend::init() {
+    m_iconResolver = std::make_shared<AppIconResolver>(m_deps.iconConfig);
+    m_iconEmitDebounce.setSingleShot(true);
+    m_iconEmitDebounce.setInterval(120);
+    connect(&m_iconEmitDebounce, &QTimer::timeout, this, [this]() {
+        ++m_iconRevision;
+        emit iconsUpdated();
+    });
+
     m_curatedApps = buildCuratedCatalog();
     refreshSources();
     if (m_deps.autoLoadOnStart) {
@@ -321,6 +335,8 @@ int StoreBackend::enabledSourceCount() const {
     if (m_flatpakAvailable && m_flathubConfigured)
         ++count;
     if (m_snapAvailable)
+        ++count;
+    if (m_miseAvailable)
         ++count;
     return count;
 }
@@ -690,97 +706,290 @@ QVariantList StoreBackend::parseSnapUpdates(const QString &output) {
     return updates;
 }
 
+QVariantList StoreBackend::parseMiseSearch(const QString &output) {
+    QVariantList results;
+    QString clean = output;
+    clean.replace("\r\n", "\n");
+    static const QRegularExpression rowRe("^(\\S+)\\s*(.*)$");
+    static const QRegularExpression urlRe("(https?://\\S+)\\s*$");
+    for (const QString &rawLine : clean.split('\n', Qt::SkipEmptyParts)) {
+        const QString line = rawLine.trimmed();
+        if (line.isEmpty())
+            continue;
+        if (line.startsWith(QLatin1String("Tool ")) || line.startsWith(QLatin1String("Tool\t")))
+            continue;
+        const QRegularExpressionMatch m = rowRe.match(line);
+        if (!m.hasMatch())
+            continue;
+        const QString name = m.captured(1).trimmed();
+        if (name.isEmpty() || name == QLatin1String("Tool"))
+            continue;
+        QString desc = m.captured(2).trimmed();
+        QString url;
+        const QRegularExpressionMatch um = urlRe.match(desc);
+        if (um.hasMatch()) {
+            url = um.captured(1).trimmed();
+            desc = desc.left(um.capturedStart()).trimmed();
+            while (desc.endsWith('.'))
+                desc.chop(1);
+            desc = desc.trimmed();
+        }
+        QVariantMap item;
+        item.insert("source", "mise");
+        item.insert("repo", "mise");
+        item.insert("name", name);
+        item.insert("title", name);
+        item.insert("summary", desc.isEmpty() ? QStringLiteral("mise registry tool") : desc);
+        item.insert("url", url);
+        item.insert("installed", false);
+        results.append(item);
+        if (results.size() >= 50)
+            break;
+    }
+    return results;
+}
+
+QVariantList StoreBackend::parseMiseInstalled(const QByteArray &json) {
+    QVariantList items;
+    const QJsonObject root = QJsonDocument::fromJson(json).object();
+    for (auto it = root.begin(); it != root.end(); ++it) {
+        const QString name = it.key().trimmed();
+        const QJsonArray arr = it.value().toArray();
+        if (name.isEmpty() || arr.isEmpty())
+            continue;
+        QStringList activeVersions;
+        QStringList otherVersions;
+        QString installPath;
+        bool hasConfigSource = false;
+        for (const QJsonValue &v : arr) {
+            const QJsonObject obj = v.toObject();
+            if (!obj.value("installed").toBool(true))
+                continue;
+            const QString ver = obj.value("version").toString().trimmed();
+            const bool active = obj.value("active").toBool();
+            if (!ver.isEmpty()) {
+                if (active)
+                    activeVersions.append(ver);
+                else
+                    otherVersions.append(ver);
+            }
+            if (installPath.isEmpty())
+                installPath = obj.value("install_path").toString().trimmed();
+            if (!obj.value("source").toObject().isEmpty()
+                || !obj.value("requested_version").toString().isEmpty()) {
+                hasConfigSource = true;
+            }
+        }
+        QStringList allVersions = activeVersions + otherVersions;
+        if (allVersions.isEmpty())
+            continue;
+        QVariantMap item;
+        item.insert("source", "mise");
+        item.insert("repo", "mise");
+        item.insert("name", name);
+        item.insert("title", name);
+        item.insert("version", allVersions.join(", "));
+        item.insert("summary", installPath.isEmpty() ? QStringLiteral("mise runtime") : installPath);
+        item.insert("hasConfigSource", hasConfigSource);
+        item.insert("installed", true);
+        items.append(item);
+    }
+    std::sort(items.begin(), items.end(), [](const QVariant &a, const QVariant &b) {
+        return a.toMap().value("name").toString().compare(b.toMap().value("name").toString(), Qt::CaseInsensitive) < 0;
+    });
+    return items;
+}
+
+QVariantList StoreBackend::parseMiseUpdates(const QByteArray &json) {
+    QVariantList updates;
+    const QJsonDocument doc = QJsonDocument::fromJson(json);
+    auto appendObj = [&updates](const QString &keyName, const QJsonObject &obj) {
+        const QString name = obj.value("name").toString(keyName).trimmed();
+        const QString current = obj.value("current").toString().trimmed();
+        const QString latest = obj.value("latest").toString().trimmed();
+        if (name.isEmpty() || latest.isEmpty() || latest == current)
+            return;
+        QVariantMap u;
+        u.insert("source", "mise");
+        u.insert("repo", "mise");
+        u.insert("name", name);
+        u.insert("title", name);
+        u.insert("currentVersion", current);
+        u.insert("version", latest);
+        u.insert("installed", true);
+        updates.append(u);
+    };
+
+    if (doc.isObject()) {
+        const QJsonObject root = doc.object();
+        for (auto it = root.begin(); it != root.end(); ++it)
+            appendObj(it.key(), it.value().toObject());
+    } else if (doc.isArray()) {
+        for (const QJsonValue &v : doc.array())
+            appendObj(QString(), v.toObject());
+    }
+    return updates;
+}
+
+QVariantMap StoreBackend::parseMiseToolInfo(const QByteArray &json, const QString &fallbackName) {
+    QVariantMap info;
+    const QJsonObject obj = QJsonDocument::fromJson(json).object();
+    if (obj.isEmpty())
+        return info;
+    const QString backend = obj.value("backend").toString().trimmed();
+    const QString desc = obj.value("description").toString().trimmed();
+    const QString url = obj.value("url").toString().trimmed();
+    QString version = joinStringArray(obj.value("active_versions").toArray());
+    if (version.isEmpty())
+        version = joinStringArray(obj.value("installed_versions").toArray());
+    const QJsonObject cfgSrc = obj.value("config_source").toObject();
+    QString sourceDesc;
+    if (!cfgSrc.isEmpty()) {
+        sourceDesc = cfgSrc.value("path").toString(cfgSrc.value("type").toString()).trimmed();
+    } else if (!obj.value("config_source").toString().isEmpty()) {
+        sourceDesc = obj.value("config_source").toString().trimmed();
+    }
+
+    info.insert("source", "mise");
+    info.insert("repo", backend.isEmpty() ? QStringLiteral("mise") : backend);
+    info.insert("name", obj.value("name").toString(fallbackName));
+    if (!desc.isEmpty())
+        info.insert("summary", desc);
+    if (!url.isEmpty())
+        info.insert("url", url);
+    if (!version.isEmpty())
+        info.insert("version", version);
+    if (!backend.isEmpty())
+        info.insert("maintainer", QStringLiteral("mise (%1)").arg(backend));
+    info.insert("depends", sourceDesc.isEmpty() ? QStringLiteral("Standalone global install") : sourceDesc);
+    return info;
+}
+
 QVariantList StoreBackend::buildCuratedCatalog() {
     return {
         makeCuratedApp("firefox", "Firefox", "browsers", "\u{F0239}", "Fast, private, open-source web browser",
                        "arch", "firefox", "extra",
-                       {makeAlt("flatpak", "org.mozilla.firefox", "flathub"), makeAlt("snap", "firefox", "mozilla")}),
+                       {makeAlt("flatpak", "org.mozilla.firefox", "flathub"), makeAlt("snap", "firefox", "mozilla")}, "firefox"),
         makeCuratedApp("brave", "Brave Browser", "browsers", "\u{F059F}", "Privacy-first browser with built-in blocker",
                        "aur", "brave-bin", "AUR",
-                       {makeAlt("flatpak", "com.brave.Browser", "flathub"), makeAlt("snap", "brave", "brave")}),
+                       {makeAlt("flatpak", "com.brave.Browser", "flathub"), makeAlt("snap", "brave", "brave")}, "brave-browser"),
         makeCuratedApp("zen-browser", "Zen Browser", "browsers", "\u{F059F}", "Focused, customizable Firefox-based browser",
                        "aur", "zen-browser-bin", "AUR",
-                       {makeAlt("flatpak", "app.zen_browser.zen", "flathub")}),
+                       {makeAlt("flatpak", "app.zen_browser.zen", "flathub")}, "zen-browser"),
         makeCuratedApp("chromium", "Chromium", "browsers", "\u{F02AF}", "Open-source browser project behind Chrome",
                        "arch", "chromium", "extra",
-                       {makeAlt("flatpak", "org.chromium.Chromium", "flathub")}),
+                       {makeAlt("flatpak", "org.chromium.Chromium", "flathub")}, "chromium"),
 
         makeCuratedApp("vscode", "Visual Studio Code", "dev", "\u{F0A1E}", "Extensible code editor with built-in Git and debugging",
                        "aur", "visual-studio-code-bin", "AUR",
-                       {makeAlt("flatpak", "com.visualstudio.code", "flathub"), makeAlt("snap", "code", "vscode")}),
+                       {makeAlt("flatpak", "com.visualstudio.code", "flathub"), makeAlt("snap", "code", "vscode")}, "vscode"),
         makeCuratedApp("zed", "Zed Editor", "dev", "\u{F018D}", "High-performance multiplayer code editor written in Rust",
                        "arch", "zed", "extra",
-                       {makeAlt("flatpak", "dev.zed.Zed", "flathub")}),
+                       {makeAlt("flatpak", "dev.zed.Zed", "flathub")}, "zed"),
         makeCuratedApp("neovim", "Neovim", "dev", "\u{F0A1E}", "Hyperextensible Vim-based terminal editor",
-                       "arch", "neovim", "extra"),
+                       "arch", "neovim", "extra",
+                       {makeAlt("mise", "neovim", "mise")}, "nvim"),
         makeCuratedApp("docker", "Docker Engine", "dev", "\u{F0868}", "Build, ship, and run containers effortlessly",
-                       "arch", "docker", "extra"),
+                       "arch", "docker", "extra", {}, "docker"),
         makeCuratedApp("lazygit", "Lazygit", "dev", "\u{F02A2}", "Simple terminal UI for everyday Git workflows",
-                       "arch", "lazygit", "extra"),
+                       "arch", "lazygit", "extra",
+                       {makeAlt("mise", "lazygit", "mise")}, "lazygit"),
         makeCuratedApp("github-cli", "GitHub CLI", "dev", "\u{F02A4}", "Official command-line companion for GitHub",
-                       "arch", "github-cli", "extra"),
+                       "arch", "github-cli", "extra",
+                       {makeAlt("mise", "github-cli", "mise")}, "github"),
 
         makeCuratedApp("ollama", "Ollama", "ai", "\u{F06A9}", "Run open-weight LLMs locally with GPU acceleration",
-                       "arch", "ollama", "extra"),
+                       "arch", "ollama", "extra", {}, "ollama"),
         makeCuratedApp("lm-studio", "LM Studio", "ai", "\u{F06A9}", "Discover, download, and chat with local AI models",
-                       "aur", "lmstudio", "AUR"),
+                       "aur", "lmstudio", "AUR", {}, "lm-studio"),
         makeCuratedApp("claude-code", "Claude Code", "ai", "\u{F09D1}", "Agentic terminal coding assistant by Anthropic",
-                       "aur", "claude-code", "AUR"),
+                       "aur", "claude-code", "AUR", {}, "claude"),
         makeCuratedApp("opencode", "OpenCode", "ai", "\u{F09D1}", "Open-source AI coding agent for your terminal",
-                       "aur", "opencode-bin", "AUR"),
+                       "aur", "opencode-bin", "AUR",
+                       {makeAlt("mise", "opencode", "mise")}, "opencode"),
+
+        // Runtimes & Dev Tools (Mise)
+        makeCuratedApp("node", "Node.js", "runtimes", "\u{F0399}", "JavaScript & TypeScript runtime environment via Mise",
+                       "mise", "node", "mise", {}, "nodejs"),
+        makeCuratedApp("python", "Python", "runtimes", "\u{F0320}", "Managed Python toolchain installed cleanly via Mise",
+                       "mise", "python", "mise", {}, "python"),
+        makeCuratedApp("go", "Go", "runtimes", "\u{F07D3}", "Official Go compiler and SDK managed by Mise",
+                       "mise", "go", "mise", {}, "go"),
+        makeCuratedApp("rust", "Rust", "runtimes", "\u{F1617}", "Rust toolchain, Cargo, and rustup via Mise",
+                       "mise", "rust", "mise", {}, "rust"),
+        makeCuratedApp("bun", "Bun", "runtimes", "\u{F0399}", "Ultra-fast all-in-one JavaScript runtime and bundler",
+                       "mise", "bun", "mise", {}, "bun"),
+        makeCuratedApp("deno", "Deno", "runtimes", "\u{F0399}", "Modern secure runtime for JavaScript and TypeScript",
+                       "mise", "deno", "mise", {}, "deno"),
+        makeCuratedApp("java", "Java (OpenJDK)", "runtimes", "\u{F0B37}", "Java Development Kit managed without global conflicts",
+                       "mise", "java", "mise", {}, "java"),
+        makeCuratedApp("flutter", "Flutter SDK", "runtimes", "\u{F023F}", "Cross-platform UI framework and Dart SDK",
+                       "mise", "flutter", "mise", {}, "flutter"),
+        makeCuratedApp("ruby", "Ruby", "runtimes", "\u{F0D2D}", "Ruby interpreter managed cleanly per-user via Mise",
+                       "mise", "ruby", "mise", {}, "ruby"),
+        makeCuratedApp("zig", "Zig", "runtimes", "\u{F023F}", "General-purpose systems programming language and C toolchain",
+                       "mise", "zig", "mise", {}, "zig"),
+        makeCuratedApp("uv", "uv (Python)", "runtimes", "\u{F0320}", "Blazing-fast Python package and project manager",
+                       "mise", "uv", "mise", {}, "uv"),
+        makeCuratedApp("kubectl", "kubectl", "runtimes", "\u{F10FE}", "Kubernetes cluster control command-line client",
+                       "mise", "kubectl", "mise", {}, "kubectl"),
+        makeCuratedApp("terraform", "Terraform", "runtimes", "\u{F1062}", "Infrastructure as code provisioning CLI",
+                       "mise", "terraform", "mise", {}, "terraform"),
+        makeCuratedApp("ripgrep", "ripgrep", "runtimes", "\u{F0349}", "Line-oriented recursive code search tool",
+                       "mise", "ripgrep", "mise", {}, "ripgrep"),
 
         makeCuratedApp("blender", "Blender", "creative", "\u{F00AB}", "Complete open-source 3D modeling, animation, and VFX suite",
                        "arch", "blender", "extra",
-                       {makeAlt("flatpak", "org.blender.Blender", "flathub"), makeAlt("snap", "blender", "blenderfoundation")}),
+                       {makeAlt("flatpak", "org.blender.Blender", "flathub"), makeAlt("snap", "blender", "blenderfoundation")}, "blender"),
         makeCuratedApp("gimp", "GIMP", "creative", "\u{F02E9}", "GNU Image Manipulation Program for retouching and design",
                        "arch", "gimp", "extra",
-                       {makeAlt("flatpak", "org.gimp.GIMP", "flathub")}),
+                       {makeAlt("flatpak", "org.gimp.GIMP", "flathub")}, "gimp"),
         makeCuratedApp("inkscape", "Inkscape", "creative", "\u{F02E9}", "Professional vector graphics illustrator and SVG editor",
                        "arch", "inkscape", "extra",
-                       {makeAlt("flatpak", "org.inkscape.Inkscape", "flathub")}),
+                       {makeAlt("flatpak", "org.inkscape.Inkscape", "flathub")}, "inkscape"),
         makeCuratedApp("kdenlive", "Kdenlive", "creative", "\u{F0567}", "Non-linear multi-track video editor",
                        "arch", "kdenlive", "extra",
-                       {makeAlt("flatpak", "org.kde.kdenlive", "flathub")}),
+                       {makeAlt("flatpak", "org.kde.kdenlive", "flathub")}, "kdenlive"),
         makeCuratedApp("obs-studio", "OBS Studio", "creative", "\u{F0567}", "Live streaming and lossless screen recording",
                        "arch", "obs-studio", "extra",
-                       {makeAlt("flatpak", "com.obsproject.Studio", "flathub")}),
+                       {makeAlt("flatpak", "com.obsproject.Studio", "flathub")}, "com.obsproject.Studio"),
 
         makeCuratedApp("steam", "Steam", "gaming", "\u{F04D3}", "PC gaming platform with Proton compatibility layer",
                        "arch", "steam", "multilib",
-                       {makeAlt("flatpak", "com.valvesoftware.Steam", "flathub")}),
+                       {makeAlt("flatpak", "com.valvesoftware.Steam", "flathub")}, "steam"),
         makeCuratedApp("heroic", "Heroic Games Launcher", "gaming", "\u{F02BA}", "Open launcher for Epic, GOG, and Amazon games",
                        "aur", "heroic-games-launcher-bin", "AUR",
-                       {makeAlt("flatpak", "com.heroicgameslauncher.hgl", "flathub")}),
+                       {makeAlt("flatpak", "com.heroicgameslauncher.hgl", "flathub")}, "heroic"),
         makeCuratedApp("lutris", "Lutris", "gaming", "\u{F02BA}", "Unified open gaming manager for Wine and emulators",
                        "arch", "lutris", "extra",
-                       {makeAlt("flatpak", "net.lutris.Lutris", "flathub")}),
+                       {makeAlt("flatpak", "net.lutris.Lutris", "flathub")}, "lutris"),
         makeCuratedApp("mangohud", "MangoHud", "gaming", "\u{F04C5}", "Vulkan and OpenGL performance overlay",
-                       "arch", "mangohud", "extra"),
+                       "arch", "mangohud", "extra", {}, "mangohud"),
 
         makeCuratedApp("spotify", "Spotify", "media", "\u{F04C7}", "Music streaming client and podcast player",
                        "aur", "spotify", "AUR",
-                       {makeAlt("flatpak", "com.spotify.Client", "flathub"), makeAlt("snap", "spotify", "spotify")}),
+                       {makeAlt("flatpak", "com.spotify.Client", "flathub"), makeAlt("snap", "spotify", "spotify")}, "spotify"),
         makeCuratedApp("vlc", "VLC Media Player", "media", "\u{F057C}", "Universal cross-platform media and stream player",
                        "arch", "vlc", "extra",
-                       {makeAlt("flatpak", "org.videolan.VLC", "flathub"), makeAlt("snap", "vlc", "videolan")}),
+                       {makeAlt("flatpak", "org.videolan.VLC", "flathub"), makeAlt("snap", "vlc", "videolan")}, "vlc"),
         makeCuratedApp("mpv", "mpv", "media", "\u{F0387}", "Minimalist GPU-accelerated video player",
-                       "arch", "mpv", "extra"),
+                       "arch", "mpv", "extra", {}, "mpv"),
 
         makeCuratedApp("obsidian", "Obsidian", "productivity", "\u{F03EB}", "Local-first Markdown knowledge base and graph",
                        "arch", "obsidian", "extra",
-                       {makeAlt("flatpak", "md.obsidian.Obsidian", "flathub"), makeAlt("snap", "obsidian", "obsidianmd")}),
+                       {makeAlt("flatpak", "md.obsidian.Obsidian", "flathub"), makeAlt("snap", "obsidian", "obsidianmd")}, "obsidian"),
         makeCuratedApp("libreoffice", "LibreOffice Fresh", "productivity", "\u{F0219}", "Full open-source office productivity suite",
                        "arch", "libreoffice-fresh", "extra",
-                       {makeAlt("flatpak", "org.libreoffice.LibreOffice", "flathub")}),
+                       {makeAlt("flatpak", "org.libreoffice.LibreOffice", "flathub")}, "libreoffice-startcenter"),
         makeCuratedApp("discord", "Discord", "productivity", "\u{F066F}", "Voice, video, and community chat platform",
                        "arch", "discord", "extra",
-                       {makeAlt("flatpak", "com.discordapp.Discord", "flathub"), makeAlt("snap", "discord", "snapcrafters")}),
+                       {makeAlt("flatpak", "com.discordapp.Discord", "flathub"), makeAlt("snap", "discord", "snapcrafters")}, "discord"),
         makeCuratedApp("bitwarden", "Bitwarden", "productivity", "\u{F0306}", "Open-source end-to-end encrypted password manager",
                        "arch", "bitwarden", "extra",
-                       {makeAlt("flatpak", "com.bitwarden.desktop", "flathub")}),
+                       {makeAlt("flatpak", "com.bitwarden.desktop", "flathub")}, "bitwarden"),
         makeCuratedApp("telegram", "Telegram Desktop", "productivity", "\u{F04E0}", "Fast cloud messaging desktop client",
                        "arch", "telegram-desktop", "extra",
-                       {makeAlt("flatpak", "org.telegram.desktop", "flathub")})
+                       {makeAlt("flatpak", "org.telegram.desktop", "flathub")}, "telegram")
     };
 }
 
@@ -807,6 +1016,7 @@ void StoreBackend::refreshSources() {
     m_flatpakBin = m_deps.findExecutable("flatpak");
     m_snapBin = m_deps.findExecutable("snap");
     m_systemctlBin = m_deps.findExecutable("systemctl");
+    m_miseBin = m_deps.findExecutable("mise");
 
     const QString yay = m_deps.findExecutable("yay");
     const QString paru = m_deps.findExecutable("paru");
@@ -816,13 +1026,31 @@ void StoreBackend::refreshSources() {
     m_aurAvailable = !m_aurHelper.isEmpty();
     m_flatpakAvailable = !m_flatpakBin.isEmpty();
     m_snapAvailable = !m_snapBin.isEmpty();
+    m_miseAvailable = !m_miseBin.isEmpty();
 
     if (!m_flatpakAvailable)
         m_flathubConfigured = false;
     if (!m_snapAvailable)
         m_snapServiceActive = false;
+    if (!m_miseAvailable)
+        m_miseVersion.clear();
+
+    if (m_iconResolver)
+        m_iconResolver->rebuildLocalIndex();
 
     emit sourcesChanged();
+
+    if (m_miseAvailable) {
+        m_deps.runAsync(m_miseBin, {"--version"}, [this](const CommandResult &res) {
+            if (res.exitCode != 0)
+                return;
+            const QString line = res.stdoutText.trimmed().section('\n', 0, 0).section(' ', 0, 0).trimmed();
+            if (!line.isEmpty() && line != m_miseVersion) {
+                m_miseVersion = line;
+                emit sourcesChanged();
+            }
+        });
+    }
 
     if (m_flatpakAvailable) {
         m_deps.runAsync(m_flatpakBin, {"remotes", "--columns=name"}, [this](const CommandResult &res) {
@@ -856,6 +1084,8 @@ void StoreBackend::refreshInstalled() {
     if (m_flatpakAvailable)
         ++m_installedPending;
     if (m_snapAvailable)
+        ++m_installedPending;
+    if (m_miseAvailable)
         ++m_installedPending;
 
     m_loadingInstalled = m_installedPending > 0;
@@ -944,6 +1174,12 @@ void StoreBackend::refreshInstalled() {
             finishOne(res.exitCode == 0 ? parseSnapInstalled(res.stdoutText) : QVariantList());
         });
     }
+
+    if (m_miseAvailable) {
+        m_deps.runAsync(m_miseBin, {"ls", "--installed", "--json"}, [finishOne](const CommandResult &res) {
+            finishOne(res.exitCode == 0 ? parseMiseInstalled(res.stdoutText.toUtf8()) : QVariantList());
+        });
+    }
 }
 
 void StoreBackend::checkUpdates() {
@@ -958,6 +1194,8 @@ void StoreBackend::checkUpdates() {
     if (m_flatpakAvailable)
         ++m_updatesPending;
     if (m_snapAvailable)
+        ++m_updatesPending;
+    if (m_miseAvailable)
         ++m_updatesPending;
 
     m_checkingUpdates = m_updatesPending > 0;
@@ -1036,6 +1274,12 @@ void StoreBackend::checkUpdates() {
             finishOne(res.exitCode == 0 ? parseSnapUpdates(res.stdoutText) : QVariantList());
         });
     }
+
+    if (m_miseAvailable) {
+        m_deps.runAsync(m_miseBin, {"outdated", "--json"}, [finishOne](const CommandResult &res) {
+            finishOne(res.exitCode == 0 ? parseMiseUpdates(res.stdoutText.toUtf8()) : QVariantList());
+        });
+    }
 }
 
 void StoreBackend::clearSearch() {
@@ -1069,8 +1313,9 @@ void StoreBackend::search(const QString &query, const QString &sourceFilter) {
     const bool wantAur = m_aurAvailable && !m_offlineMode && (filter == "all" || filter == "aur");
     const bool wantFlatpak = m_flatpakAvailable && (filter == "all" || filter == "flatpak");
     const bool wantSnap = m_snapAvailable && (filter == "all" || filter == "snap");
+    const bool wantMise = m_miseAvailable && !m_offlineMode && (filter == "all" || filter == "mise");
 
-    m_searchPending = (wantArch ? 1 : 0) + (wantAur ? 1 : 0) + (wantFlatpak ? 1 : 0) + (wantSnap ? 1 : 0);
+    m_searchPending = (wantArch ? 1 : 0) + (wantAur ? 1 : 0) + (wantFlatpak ? 1 : 0) + (wantSnap ? 1 : 0) + (wantMise ? 1 : 0);
     m_searching = m_searchPending > 0;
     emit searchChanged();
 
@@ -1137,6 +1382,12 @@ void StoreBackend::search(const QString &query, const QString &sourceFilter) {
     if (wantSnap) {
         m_deps.runAsync(m_snapBin, {"find", clean}, [finishOne](const CommandResult &res) {
             finishOne(res.exitCode == 0 ? parseSnapSearch(res.stdoutText) : QVariantList());
+        });
+    }
+
+    if (wantMise) {
+        m_deps.runAsync(m_miseBin, {"search", "--no-header", clean}, [finishOne](const CommandResult &res) {
+            finishOne(res.exitCode == 0 ? parseMiseSearch(res.stdoutText) : QVariantList());
         });
     }
 }
@@ -1252,6 +1503,13 @@ void StoreBackend::loadPackageDetails(const QVariantMap &pkgMap) {
         return;
     }
 
+    if (source == "mise" && m_miseAvailable) {
+        m_deps.runAsync(m_miseBin, {"tool", name, "--json"}, [mergeDetails, name](const CommandResult &res) {
+            mergeDetails(res.exitCode == 0 ? parseMiseToolInfo(res.stdoutText.toUtf8(), name) : QVariantMap());
+        });
+        return;
+    }
+
     m_loadingDetails = false;
     emit detailsChanged();
 }
@@ -1262,7 +1520,11 @@ void StoreBackend::switchSelectedSource(const QString &source, const QString &na
     QVariantMap next = m_selectedPackage;
     next.insert("source", source);
     next.insert("name", name);
-    next.insert("repo", source == "aur" ? "AUR" : (source == "flatpak" ? "flathub" : (source == "snap" ? "snapcraft" : "Arch")));
+    next.insert("repo", source == "aur"
+                            ? "AUR"
+                            : (source == "flatpak"
+                                   ? "flathub"
+                                   : (source == "snap" ? "snapcraft" : (source == "mise" ? "mise" : "Arch"))));
     next.remove("version");
     next.remove("license");
     next.remove("size");
@@ -1357,6 +1619,13 @@ void StoreBackend::installPackage(const QString &source, const QString &name) {
             return;
         }
         steps.append({m_pkexecBin, {m_snapBin, "install", name}, "Opro Store: Install snap " + name});
+    } else if (source == "mise") {
+        if (!m_miseAvailable) {
+            setStatus("error", "backendMissing", "mise");
+            return;
+        }
+        const QString targetSpec = name.contains('@') ? name : (name + QStringLiteral("@latest"));
+        steps.append({m_miseBin, {"use", "--global", "-y", targetSpec}, {}});
     } else {
         setStatus("error", "backendMissing", source);
         return;
@@ -1394,6 +1663,16 @@ void StoreBackend::removePackage(const QString &source, const QString &name) {
             return;
         }
         steps.append({m_pkexecBin, {m_snapBin, "remove", name}, "Opro Store: Remove snap " + name});
+    } else if (source == "mise") {
+        if (!m_miseAvailable) {
+            setStatus("error", "backendMissing", "mise");
+            return;
+        }
+        const bool hasCfg = installedEntryFor("mise", name).value("hasConfigSource").toBool();
+        if (hasCfg)
+            steps.append({m_miseBin, {"unuse", "--global", name}, {}});
+        else
+            steps.append({m_miseBin, {"uninstall", "--all", "-y", name}, {}});
     } else {
         setStatus("error", "backendMissing", source);
         return;
@@ -1442,6 +1721,12 @@ void StoreBackend::updatePackage(const QString &source, const QString &name) {
             return;
         }
         steps.append({m_pkexecBin, {m_snapBin, "refresh", name}, "Opro Store: Update snap " + name});
+    } else if (source == "mise") {
+        if (!m_miseAvailable) {
+            setStatus("error", "backendMissing", "mise");
+            return;
+        }
+        steps.append({m_miseBin, {"upgrade", "--yes", "--bump", name}, {}});
     } else {
         setStatus("error", "backendMissing", source);
         return;
@@ -1474,8 +1759,11 @@ void StoreBackend::updateAll() {
     if (m_snapAvailable && !m_pkexecBin.isEmpty())
         steps.append({m_pkexecBin, {m_snapBin, "refresh"}, "Opro Store: Refresh snaps"});
 
+    if (m_miseAvailable)
+        steps.append({m_miseBin, {"upgrade", "--yes"}, {}});
+
     if (steps.isEmpty()) {
-        setStatus("error", "backendMissing", "pacman/flatpak/snap");
+        setStatus("error", "backendMissing", "pacman/flatpak/snap/mise");
         return;
     }
 
@@ -1492,9 +1780,17 @@ void StoreBackend::enableFlatpak() {
         return;
     }
 
-    const QString script = "pacman -S --noconfirm --needed flatpak && flatpak remote-add --if-not-exists flathub "
-                           "https://dl.flathub.org/repo/flathub.flatpakrepo";
-    QList<CommandStep> steps{{m_pkexecBin, {"sh", "-c", script}, "Opro Store: Enable Flatpak & Flathub"}};
+    QList<CommandStep> steps;
+    if (!m_flatpakAvailable) {
+        const QString script = "pacman -S --noconfirm --needed flatpak && flatpak remote-add --if-not-exists flathub "
+                               "https://dl.flathub.org/repo/flathub.flatpakrepo";
+        steps.append({m_pkexecBin, {"sh", "-c", script}, "Opro Store: Enable Flatpak & Flathub"});
+    } else {
+        steps.append({m_pkexecBin,
+                      {m_flatpakBin, "remote-add", "--if-not-exists", "flathub",
+                       "https://dl.flathub.org/repo/flathub.flatpakrepo"},
+                      "Opro Store: Add Flathub repository"});
+    }
     startStepQueue("enableFlatpak", "Flatpak", steps, "enableFlatpakOk", {});
 }
 
@@ -1503,7 +1799,7 @@ void StoreBackend::enableSnap() {
         setStatus("info", "busy");
         return;
     }
-    if (!m_aurAvailable) {
+    if (!m_snapAvailable && !m_aurAvailable) {
         setStatus("error", "aurRequiredForSnap");
         return;
     }
@@ -1524,10 +1820,72 @@ void StoreBackend::enableSnap() {
     if (!m_snapAvailable)
         steps.append({m_aurHelper, aurArgs, {}});
     steps.append({m_pkexecBin,
-                  {"sh", "-c", "systemctl enable --now snapd.socket && ln -sfn /var/lib/snapd/snap /snap"},
+                  {"sh", "-c",
+                   "systemctl enable --now snapd.socket && (systemctl enable --now snapd.apparmor.service 2>/dev/null || true) && ln -sfn /var/lib/snapd/snap /snap"},
                   "Opro Store: Enable snapd socket"});
 
     startStepQueue("enableSnap", "Snap", steps, "enableSnapOk", {});
+}
+
+void StoreBackend::enableMise() {
+    if (m_operationRunning) {
+        setStatus("info", "busy");
+        return;
+    }
+    if (!m_archAvailable || m_pkexecBin.isEmpty()) {
+        setStatus("error", "backendMissing", "pacman/pkexec");
+        return;
+    }
+    QList<CommandStep> steps{{m_pkexecBin,
+                              {m_pacmanBin, "-S", "--noconfirm", "--needed", "mise"},
+                              "Opro Store: Install Mise runtime manager"}};
+    startStepQueue("enableMise", "Mise", steps, "enableMiseOk", {});
+}
+
+QString StoreBackend::iconUrlFor(const QString &source, const QString &name, const QString &iconHint,
+                                 const QString &explicitUrl) {
+    if (m_iconResolver) {
+        const QString local = m_iconResolver->resolveLocalIcon(source, name, iconHint);
+        if (local.isEmpty() && !m_offlineMode && m_deps.httpGet) {
+            const QString cacheKey = AppIconResolver::safeCacheKey(source, name, iconHint);
+            if (!m_iconAttemptedKeys.contains(cacheKey) && !m_iconInFlightKeys.contains(cacheKey)) {
+                const QString remoteUrl = AppIconResolver::remoteIconUrlFor(source, name, iconHint, explicitUrl);
+                if (!remoteUrl.isEmpty()) {
+                    m_iconAttemptedKeys.insert(cacheKey);
+                    m_iconQueue.append({cacheKey, remoteUrl});
+                    pumpIconFetchQueue();
+                }
+            }
+        }
+    }
+
+    return QStringLiteral("image://appicon/")
+           + QString::fromUtf8(QUrl::toPercentEncoding(source))
+           + QStringLiteral("/")
+           + QString::fromUtf8(QUrl::toPercentEncoding(name))
+           + QStringLiteral("?icon=")
+           + QString::fromUtf8(QUrl::toPercentEncoding(iconHint))
+           + QStringLiteral("&v=")
+           + QString::number(m_iconRevision);
+}
+
+void StoreBackend::pumpIconFetchQueue() {
+    if (!m_deps.httpGet || !m_iconResolver)
+        return;
+    while (m_iconInFlightKeys.size() < 4 && !m_iconQueue.isEmpty()) {
+        const IconFetchJob job = m_iconQueue.takeFirst();
+        if (m_iconInFlightKeys.contains(job.cacheKey))
+            continue;
+        m_iconInFlightKeys.insert(job.cacheKey);
+        m_deps.httpGet(job.url, [this, job](const HttpResponse &res) {
+            m_iconInFlightKeys.remove(job.cacheKey);
+            if (res.errorText.isEmpty() && res.statusCode == 200 && !res.body.isEmpty()) {
+                if (m_iconResolver && m_iconResolver->saveCachedIcon(job.cacheKey, res.body, job.url))
+                    m_iconEmitDebounce.start();
+            }
+            pumpIconFetchQueue();
+        });
+    }
 }
 
 void StoreBackend::cleanOrphans() {

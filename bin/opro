@@ -24,7 +24,8 @@ Commands:
   settings [--displays|--startup|--defaults]
                                 Launch the standalone Opro Settings app
   displays                      Open Visual Multi-Monitor & Display Arrangement Studio
-  store [--updates]             Launch Opro Store (Arch, AUR, Flatpak, Snap software center)
+  store [--updates|--sources|--installed]
+                                Launch Opro Store (Arch, AUR, Flatpak, Snap & Mise software center)
   devices [--serial|--bluetooth]
                                 Launch Opro Devices (Hardware, Drivers & COM/Serial Monitor)
   monitor [--processes|--services|--ports|--startup]

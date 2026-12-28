@@ -45,6 +45,7 @@ ApplicationWindow {
         if (src === "aur") return "AUR"
         if (src === "flatpak") return "Flatpak"
         if (src === "snap") return "Snap"
+        if (src === "mise") return "Mise"
         return src || ""
     }
 
@@ -53,7 +54,44 @@ ApplicationWindow {
         if (src === "aur") return theme.colors.magenta || theme.colors.yellow || theme.accent
         if (src === "flatpak") return theme.colors.cyan || theme.colors.blue || theme.accent
         if (src === "snap") return theme.colors.orange || theme.colors.green || theme.accent
+        if (src === "mise") return theme.colors.green || "#2ee6a6"
         return theme.accent
+    }
+
+    function isSourceReady(src) {
+        if (src === "arch") return backend.archAvailable
+        if (src === "aur") return backend.aurAvailable
+        if (src === "flatpak") return backend.flatpakAvailable && backend.flathubConfigured
+        if (src === "snap") return backend.snapAvailable && backend.snapServiceActive
+        if (src === "mise") return backend.miseAvailable
+        return false
+    }
+
+    function canOneClickSetup(src) {
+        return (src === "flatpak" || src === "snap" || src === "mise") && !isSourceReady(src)
+    }
+
+    function setupButtonText(src) {
+        if (src === "flatpak")
+            return backend.flatpakAvailable ? qsTr("Add Flathub Repo") : qsTr("Install Flatpak & Flathub")
+        if (src === "snap")
+            return backend.snapAvailable ? qsTr("Start snapd Service") : qsTr("Install Snap (snapd)")
+        if (src === "mise")
+            return qsTr("Install Mise")
+        return qsTr("Setup")
+    }
+
+    function canRunOneClickSetup(src) {
+        if (src === "flatpak") return backend.archAvailable
+        if (src === "snap") return backend.snapAvailable ? true : backend.aurAvailable
+        if (src === "mise") return backend.archAvailable
+        return false
+    }
+
+    function enableSource(src) {
+        if (src === "flatpak") backend.enableFlatpak()
+        else if (src === "snap") backend.enableSnap()
+        else if (src === "mise") backend.enableMise()
     }
 
     function statusBannerText() {
@@ -65,6 +103,7 @@ ApplicationWindow {
         if (code === "updateAllOk") return qsTr("All sources are updated")
         if (code === "enableFlatpakOk") return qsTr("Flatpak and Flathub are enabled")
         if (code === "enableSnapOk") return qsTr("Snap (snapd) is enabled")
+        if (code === "enableMiseOk") return qsTr("Mise runtime manager is enabled")
         if (code === "cleanOrphansOk") return qsTr("%Ln orphan packages removed", "", parseInt(arg) || 0)
         if (code === "cleanCacheOk") return qsTr("Package cache cleaned")
         if (code === "opFailed") return qsTr("Operation failed (exit code %1)").arg(arg)
@@ -89,6 +128,8 @@ ApplicationWindow {
             source: pkg.installed && pkg.installedSource ? pkg.installedSource : pkg.source,
             name: pkg.installed && pkg.installedName ? pkg.installedName : pkg.name,
             title: pkg.title || pkg.name,
+            iconName: pkg.iconName || "",
+            iconUrl: pkg.iconUrl || "",
             repo: pkg.repo || sourceLabel(pkg.source),
             version: pkg.version || "",
             summary: pkg.summary || "",
@@ -246,6 +287,38 @@ ApplicationWindow {
         }
     }
 
+    component AppIcon: Rectangle {
+        id: iconRoot
+        required property string sourceName
+        required property string pkgName
+        property string iconHint: ""
+        property string iconUrl: ""
+        property int iconSize: 36
+        Layout.preferredWidth: iconSize
+        Layout.preferredHeight: iconSize
+        radius: Math.max(8, Math.round(iconSize * 0.22))
+        color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.05 : 0.08)
+        border.width: 1
+        border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.28)
+        clip: true
+
+        Image {
+            anchors.fill: parent
+            anchors.margins: 4
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            mipmap: true
+            asynchronous: true
+            cache: false
+            sourceSize.width: iconRoot.iconSize * 2
+            sourceSize.height: iconRoot.iconSize * 2
+            source: {
+                const _rev = backend.iconRevision
+                return backend.iconUrlFor(iconRoot.sourceName, iconRoot.pkgName, iconRoot.iconHint, iconRoot.iconUrl)
+            }
+        }
+    }
+
     Item {
         anchors.fill: parent
         LayoutMirroring.enabled: win.rightToLeft
@@ -308,14 +381,14 @@ ApplicationWindow {
                     // Active sources mini status bar
                     Rectangle {
                         Layout.fillWidth: true
-                        implicitHeight: 28
+                        implicitHeight: sourcesStatusFlow.implicitHeight + 12
                         radius: win.smallRadius
                         color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.04)
 
-                        RowLayout {
+                        Flow {
+                            id: sourcesStatusFlow
                             anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 8
+                            anchors.margins: 6
                             spacing: 8
 
                             Repeater {
@@ -323,7 +396,8 @@ ApplicationWindow {
                                     { label: "Arch", on: backend.archAvailable },
                                     { label: "AUR", on: backend.aurAvailable },
                                     { label: "Flatpak", on: backend.flatpakAvailable && backend.flathubConfigured },
-                                    { label: "Snap", on: backend.snapAvailable }
+                                    { label: "Snap", on: backend.snapAvailable && backend.snapServiceActive },
+                                    { label: "Mise", on: backend.miseAvailable }
                                 ]
                                 delegate: RowLayout {
                                     required property var modelData
@@ -492,7 +566,7 @@ ApplicationWindow {
                                 id: searchField
                                 objectName: "searchField"
                                 Layout.fillWidth: true
-                                placeholderText: qsTr("Search Arch, AUR, Flatpak, and Snap packages…")
+                                placeholderText: qsTr("Search Arch, AUR, Flatpak, Snap, and Mise packages…")
                                 horizontalAlignment: Text.AlignLeft
                                 Material.roundedScale: theme.radius
                                 onAccepted: {
@@ -531,7 +605,8 @@ ApplicationWindow {
                                         { id: "arch", label: "Arch" },
                                         { id: "aur", label: "AUR" },
                                         { id: "flatpak", label: "Flatpak" },
-                                        { id: "snap", label: "Snap" }
+                                        { id: "snap", label: "Snap" },
+                                        { id: "mise", label: "Mise" }
                                     ]
                                 }
                                 delegate: PillChip {
@@ -553,6 +628,58 @@ ApplicationWindow {
                                 visible: running
                                 Layout.preferredWidth: 22
                                 Layout.preferredHeight: 22
+                            }
+                        }
+
+                        // Inline 1-click provider setup callout when filtering a missing backend
+                        Rectangle {
+                            id: sourceSetupCallout
+                            Layout.fillWidth: true
+                            visible: win.canOneClickSetup(backend.sourceFilter)
+                            implicitHeight: setupCalloutRow.implicitHeight + 16
+                            radius: win.smallRadius
+                            color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.10)
+                            border.width: 1
+                            border.color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.36)
+
+                            RowLayout {
+                                id: setupCalloutRow
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                spacing: 10
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    font.pixelSize: 12
+                                    horizontalAlignment: Text.AlignLeft
+                                    text: {
+                                        const _l = translator.language
+                                        if (backend.sourceFilter === "flatpak") {
+                                            return backend.flatpakAvailable
+                                                ? qsTr("Flatpak is installed, but the Flathub repository is not configured yet.")
+                                                : qsTr("Flatpak is not installed yet. Install Flatpak & Flathub in one click to search and install sandboxed apps.")
+                                        }
+                                        if (backend.sourceFilter === "snap") {
+                                            return backend.snapAvailable
+                                                ? qsTr("Snap is installed, but snapd.socket is currently inactive.")
+                                                : qsTr("Snap (snapd) is not installed yet. Install snapd in one click via AUR to browse Snapcraft.")
+                                        }
+                                        if (backend.sourceFilter === "mise") {
+                                            return qsTr("Mise runtime manager is not installed yet. Install Mise in one click to search and manage dev runtimes.")
+                                        }
+                                        return ""
+                                    }
+                                }
+
+                                AccentButton {
+                                    enabled: win.canRunOneClickSetup(backend.sourceFilter) && !backend.operationRunning
+                                    text: {
+                                        const _l = translator.language
+                                        return win.setupButtonText(backend.sourceFilter)
+                                    }
+                                    onClicked: win.enableSource(backend.sourceFilter)
+                                }
                             }
                         }
 
@@ -618,7 +745,7 @@ ApplicationWindow {
                                             }
                                             Label {
                                                 Layout.fillWidth: true
-                                                text: qsTr("Curated apps plus full Arch, AUR, Flatpak, and Snap search")
+                                                text: qsTr("Curated apps plus full Arch, AUR, Flatpak, Snap, and Mise search")
                                                 color: win.mutedText
                                                 wrapMode: Text.Wrap
                                                 horizontalAlignment: Text.AlignLeft
@@ -662,6 +789,44 @@ ApplicationWindow {
                                             }
                                         }
                                     }
+
+                                    Flow {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        visible: !win.isSourceReady("flatpak") || !win.isSourceReady("snap") || !win.isSourceReady("mise")
+
+                                        Label {
+                                            text: qsTr("One-click provider setup:")
+                                            color: win.mutedText
+                                            font.pixelSize: 12
+                                            height: 32
+                                            verticalAlignment: Text.AlignVCenter
+                                        }
+                                        OutlineButton {
+                                            visible: !win.isSourceReady("flatpak")
+                                            enabled: backend.archAvailable && !backend.operationRunning
+                                            text: {
+                                                const _l = translator.language
+                                                return win.setupButtonText("flatpak")
+                                            }
+                                            onClicked: backend.enableFlatpak()
+                                        }
+                                        OutlineButton {
+                                            visible: !win.isSourceReady("snap")
+                                            enabled: (backend.snapAvailable || backend.aurAvailable) && !backend.operationRunning
+                                            text: {
+                                                const _l = translator.language
+                                                return win.setupButtonText("snap")
+                                            }
+                                            onClicked: backend.enableSnap()
+                                        }
+                                        OutlineButton {
+                                            visible: !win.isSourceReady("mise")
+                                            enabled: backend.archAvailable && !backend.operationRunning
+                                            text: qsTr("Install Mise")
+                                            onClicked: backend.enableMise()
+                                        }
+                                    }
                                 }
 
                                 Flow {
@@ -675,6 +840,7 @@ ApplicationWindow {
                                                 { id: "all", label: qsTr("All") },
                                                 { id: "browsers", label: qsTr("Browsers") },
                                                 { id: "dev", label: qsTr("Dev Tools") },
+                                                { id: "runtimes", label: qsTr("Runtimes (mise)") },
                                                 { id: "ai", label: qsTr("AI Tools") },
                                                 { id: "creative", label: qsTr("Creative") },
                                                 { id: "gaming", label: qsTr("Gaming") },
@@ -732,17 +898,12 @@ ApplicationWindow {
                                                     Layout.fillWidth: true
                                                     spacing: 10
 
-                                                    Rectangle {
-                                                        Layout.preferredWidth: 36
-                                                        Layout.preferredHeight: 36
-                                                        radius: win.smallRadius
-                                                        color: Qt.rgba(win.sourceColor(modelData.source).r, win.sourceColor(modelData.source).g, win.sourceColor(modelData.source).b, 0.16)
-                                                        Label {
-                                                            anchors.centerIn: parent
-                                                            text: modelData.glyph || "\u{F03D7}"
-                                                            font.pixelSize: 18
-                                                            color: win.sourceColor(modelData.source)
-                                                        }
+                                                    AppIcon {
+                                                        iconSize: 40
+                                                        sourceName: modelData.installed && modelData.installedSource ? modelData.installedSource : modelData.source
+                                                        pkgName: modelData.installed && modelData.installedName ? modelData.installedName : modelData.name
+                                                        iconHint: modelData.iconName || ""
+                                                        iconUrl: modelData.iconUrl || ""
                                                     }
 
                                                     ColumnLayout {
@@ -798,8 +959,15 @@ ApplicationWindow {
                                                         onClicked: win.openPackage(modelData)
                                                     }
 
+                                                    OutlineButton {
+                                                        visible: !modelData.installed && win.canOneClickSetup(modelData.source)
+                                                        enabled: win.canRunOneClickSetup(modelData.source) && !backend.operationRunning
+                                                        text: qsTr("Setup")
+                                                        onClicked: win.enableSource(modelData.source)
+                                                    }
+
                                                     AccentButton {
-                                                        visible: !modelData.installed
+                                                        visible: !modelData.installed && !win.canOneClickSetup(modelData.source)
                                                         enabled: !backend.operationRunning
                                                         text: qsTr("Install")
                                                         onClicked: backend.installPackage(modelData.source, modelData.name)
@@ -873,6 +1041,14 @@ ApplicationWindow {
                                             anchors.fill: parent
                                             anchors.margins: 10
                                             spacing: 12
+
+                                            AppIcon {
+                                                iconSize: 36
+                                                sourceName: modelData.source
+                                                pkgName: modelData.name
+                                                iconHint: modelData.iconName || ""
+                                                iconUrl: modelData.iconUrl || ""
+                                            }
 
                                             ColumnLayout {
                                                 Layout.fillWidth: true
@@ -1027,6 +1203,14 @@ ApplicationWindow {
                                             anchors.margins: 10
                                             spacing: 12
 
+                                            AppIcon {
+                                                iconSize: 34
+                                                sourceName: modelData.source
+                                                pkgName: modelData.name
+                                                iconHint: modelData.iconName || ""
+                                                iconUrl: modelData.iconUrl || ""
+                                            }
+
                                             ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 2
@@ -1167,6 +1351,14 @@ ApplicationWindow {
                                             anchors.fill: parent
                                             anchors.margins: 10
                                             spacing: 12
+
+                                            AppIcon {
+                                                iconSize: 34
+                                                sourceName: modelData.source
+                                                pkgName: modelData.name
+                                                iconHint: modelData.iconName || ""
+                                                iconUrl: modelData.iconUrl || ""
+                                            }
 
                                             ColumnLayout {
                                                 Layout.fillWidth: true
@@ -1427,7 +1619,10 @@ ApplicationWindow {
                                         AccentButton {
                                             visible: !backend.flatpakAvailable || !backend.flathubConfigured
                                             enabled: backend.archAvailable && !backend.operationRunning
-                                            text: qsTr("Enable Flatpak & Flathub")
+                                            text: {
+                                                const _l = translator.language
+                                                return win.setupButtonText("flatpak")
+                                            }
                                             onClicked: backend.enableFlatpak()
                                         }
                                     }
@@ -1468,9 +1663,57 @@ ApplicationWindow {
                                         }
                                         AccentButton {
                                             visible: !backend.snapAvailable || !backend.snapServiceActive
-                                            enabled: backend.aurAvailable && !backend.operationRunning
-                                            text: qsTr("Enable Snap (snapd)")
+                                            enabled: (backend.snapAvailable || backend.aurAvailable) && !backend.operationRunning
+                                            text: {
+                                                const _l = translator.language
+                                                return win.setupButtonText("snap")
+                                            }
                                             onClicked: backend.enableSnap()
+                                        }
+                                    }
+                                }
+
+                                StoreCard {
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 12
+                                        SourceBadge { src: "mise" }
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label {
+                                                text: qsTr("Mise (Dev Runtimes & Tools)")
+                                                font.pixelSize: 15
+                                                font.bold: true
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Polyglot runtime and CLI tool version manager (Node.js, Python, Go, Rust, Flutter, Java, CLI tools).")
+                                                font.pixelSize: 12
+                                                color: win.mutedText
+                                                wrapMode: Text.Wrap
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                        }
+                                        Label {
+                                            text: {
+                                                const _l = translator.language
+                                                if (!backend.miseAvailable)
+                                                    return qsTr("Not installed")
+                                                return backend.miseVersion.length > 0
+                                                    ? qsTr("Active (%1)").arg(backend.miseVersion)
+                                                    : qsTr("Active")
+                                            }
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                            color: backend.miseAvailable ? (theme.colors.green || theme.accent) : win.mutedText
+                                        }
+                                        AccentButton {
+                                            visible: !backend.miseAvailable
+                                            enabled: backend.archAvailable && !backend.operationRunning
+                                            text: qsTr("Install Mise")
+                                            onClicked: backend.enableMise()
                                         }
                                     }
                                 }
@@ -1591,7 +1834,15 @@ ApplicationWindow {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: 12
+                AppIcon {
+                    iconSize: 48
+                    visible: (detailContent.pkg.name || "").length > 0
+                    sourceName: detailContent.pkg.source || "arch"
+                    pkgName: detailContent.pkg.name || ""
+                    iconHint: detailContent.pkg.iconName || ""
+                    iconUrl: detailContent.pkg.iconUrl || ""
+                }
                 Label {
                     Layout.fillWidth: true
                     text: detailContent.pkg.title || detailContent.pkg.name || ""
@@ -1708,7 +1959,20 @@ ApplicationWindow {
                 }
 
                 AccentButton {
-                    visible: !detailContent.pkg.installed
+                    visible: !detailContent.pkg.installed && win.canOneClickSetup(detailContent.pkg.source)
+                    enabled: win.canRunOneClickSetup(detailContent.pkg.source) && !backend.operationRunning
+                    text: {
+                        const _l = translator.language
+                        return win.setupButtonText(detailContent.pkg.source)
+                    }
+                    onClicked: {
+                        win.enableSource(detailContent.pkg.source)
+                        detailDialog.close()
+                    }
+                }
+
+                AccentButton {
+                    visible: !detailContent.pkg.installed && !win.canOneClickSetup(detailContent.pkg.source)
                     enabled: !backend.operationRunning
                     text: qsTr("Install")
                     onClicked: {

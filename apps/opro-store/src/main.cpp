@@ -85,6 +85,7 @@ int main(int argc, char *argv[]) {
     PortalFilePicker filePicker;
     QQmlApplicationEngine engine;
     engine.addImportPath(QStringLiteral("qrc:/"));
+    engine.addImageProvider(QStringLiteral("appicon"), new AppIconProvider(backend.iconResolver()));
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);

@@ -7,11 +7,14 @@
 #include <QProcess>
 #include <QSet>
 #include <QStringList>
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
 #include <functional>
 #include <memory>
+
+#include "appiconprovider.h"
 
 class StoreBackend : public QObject {
     Q_OBJECT
@@ -22,7 +25,10 @@ class StoreBackend : public QObject {
     Q_PROPERTY(bool flathubConfigured READ flathubConfigured NOTIFY sourcesChanged)
     Q_PROPERTY(bool snapAvailable READ snapAvailable NOTIFY sourcesChanged)
     Q_PROPERTY(bool snapServiceActive READ snapServiceActive NOTIFY sourcesChanged)
+    Q_PROPERTY(bool miseAvailable READ miseAvailable NOTIFY sourcesChanged)
+    Q_PROPERTY(QString miseVersion READ miseVersion NOTIFY sourcesChanged)
     Q_PROPERTY(int enabledSourceCount READ enabledSourceCount NOTIFY sourcesChanged)
+    Q_PROPERTY(int iconRevision READ iconRevision NOTIFY iconsUpdated)
     Q_PROPERTY(bool offlineMode READ offlineMode WRITE setOfflineMode NOTIFY offlineModeChanged)
 
     Q_PROPERTY(QVariantList curatedApps READ curatedApps NOTIFY curatedChanged)
@@ -85,6 +91,7 @@ public:
         QString stateDir;
         bool autoLoadOnStart = true;
         bool keepAliveDuringOps = true;
+        AppIconResolver::Config iconConfig = {};
     };
 
     explicit StoreBackend(QObject *parent = nullptr);
@@ -98,7 +105,11 @@ public:
     bool flathubConfigured() const { return m_flathubConfigured; }
     bool snapAvailable() const { return m_snapAvailable; }
     bool snapServiceActive() const { return m_snapServiceActive; }
+    bool miseAvailable() const { return m_miseAvailable; }
+    QString miseVersion() const { return m_miseVersion; }
     int enabledSourceCount() const;
+    int iconRevision() const { return m_iconRevision; }
+    std::shared_ptr<AppIconResolver> iconResolver() const { return m_iconResolver; }
     bool offlineMode() const { return m_offlineMode; }
     void setOfflineMode(bool offline);
 
@@ -151,7 +162,15 @@ public:
     static QVariantList parseSnapSearch(const QString &output);
     static QVariantList parseSnapInstalled(const QString &output);
     static QVariantList parseSnapUpdates(const QString &output);
+    static QVariantList parseMiseSearch(const QString &output);
+    static QVariantList parseMiseInstalled(const QByteArray &json);
+    static QVariantList parseMiseUpdates(const QByteArray &json);
+    static QVariantMap parseMiseToolInfo(const QByteArray &json, const QString &fallbackName = QString());
     static QVariantList buildCuratedCatalog();
+
+    Q_INVOKABLE QString iconUrlFor(const QString &source, const QString &name,
+                                   const QString &iconHint = QString(),
+                                   const QString &explicitUrl = QString());
 
     Q_INVOKABLE void refreshAll();
     Q_INVOKABLE void refreshSources();
@@ -169,6 +188,7 @@ public:
     Q_INVOKABLE void updateAll();
     Q_INVOKABLE void enableFlatpak();
     Q_INVOKABLE void enableSnap();
+    Q_INVOKABLE void enableMise();
     Q_INVOKABLE void cleanOrphans();
     Q_INVOKABLE void cleanCache();
 
@@ -188,6 +208,7 @@ signals:
     void operationChanged();
     void statusChanged();
     void offlineModeChanged();
+    void iconsUpdated();
 
 private:
     struct CommandStep {
@@ -201,6 +222,7 @@ private:
     void refreshCuratedState();
     void annotateListWithInstalled(QVariantList &list) const;
     void applySelectedInstalledState();
+    void pumpIconFetchQueue();
     void startStepQueue(const QString &opKey, const QString &target, const QList<CommandStep> &steps,
                         const QString &successCode, const QString &successArg);
     void runNextStep();
@@ -221,6 +243,7 @@ private:
     QString m_flatpakBin;
     QString m_snapBin;
     QString m_systemctlBin;
+    QString m_miseBin;
 
     bool m_archAvailable = false;
     bool m_aurAvailable = false;
@@ -229,7 +252,20 @@ private:
     bool m_flathubConfigured = false;
     bool m_snapAvailable = false;
     bool m_snapServiceActive = false;
+    bool m_miseAvailable = false;
+    QString m_miseVersion;
     bool m_offlineMode = false;
+
+    std::shared_ptr<AppIconResolver> m_iconResolver;
+    int m_iconRevision = 0;
+    QSet<QString> m_iconAttemptedKeys;
+    QSet<QString> m_iconInFlightKeys;
+    struct IconFetchJob {
+        QString cacheKey;
+        QString url;
+    };
+    QList<IconFetchJob> m_iconQueue;
+    QTimer m_iconEmitDebounce;
 
     QVariantList m_curatedApps;
     QVariantList m_searchResults;

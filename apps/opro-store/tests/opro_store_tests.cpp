@@ -12,6 +12,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include "appiconprovider.h"
 #include "portalfilepicker.h"
 #include "storebackend.h"
 #include "theme.h"
@@ -579,6 +580,7 @@ private slots:
         TestFilePicker filePicker;
         QQmlApplicationEngine engine;
         engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImageProvider(QStringLiteral("appicon"), new AppIconProvider(backend.iconResolver()));
         QStringList warnings;
         connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
             for (const auto &e : errors)
@@ -664,6 +666,177 @@ private slots:
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
+    }
+
+    void parsesMiseSearchInstalledUpdatesAndInfo() {
+        const QString searchOut =
+            "Tool  Description\n"
+            "node  Node.js runtime environment. https://mise.jdx.dev/lang/node.html\n"
+            "uv    An extremely fast Python package manager. https://github.com/astral-sh/uv\n";
+        const QVariantList sr = StoreBackend::parseMiseSearch(searchOut);
+        QCOMPARE(sr.size(), 2);
+        QCOMPARE(sr[0].toMap().value("source").toString(), QString("mise"));
+        QCOMPARE(sr[0].toMap().value("name").toString(), QString("node"));
+        QCOMPARE(sr[0].toMap().value("url").toString(), QString("https://mise.jdx.dev/lang/node.html"));
+        QCOMPARE(sr[0].toMap().value("summary").toString(), QString("Node.js runtime environment"));
+
+        const QByteArray lsJson =
+            "{\"node\":[{\"version\":\"26.15.1\",\"install_path\":\"/tmp/mise/node/26.15.1\",\"installed\":true,\"active\":true,\"source\":{\"type\":\"mise.toml\",\"path\":\"/tmp/config.toml\"}}],"
+            "\"python\":[{\"version\":\"3.13.1\",\"install_path\":\"/tmp/mise/python/3.13.1\",\"installed\":true,\"active\":false}]}";
+        const QVariantList inst = StoreBackend::parseMiseInstalled(lsJson);
+        QCOMPARE(inst.size(), 2);
+        QCOMPARE(inst[0].toMap().value("name").toString(), QString("node"));
+        QCOMPARE(inst[0].toMap().value("hasConfigSource").toBool(), true);
+        QCOMPARE(inst[1].toMap().value("name").toString(), QString("python"));
+        QCOMPARE(inst[1].toMap().value("hasConfigSource").toBool(), false);
+
+        const QByteArray updJson =
+            "{\"node\":{\"name\":\"node\",\"current\":\"24.0.0\",\"latest\":\"26.15.1\",\"requested\":\"latest\"},"
+            "\"same\":{\"name\":\"same\",\"current\":\"1.0\",\"latest\":\"1.0\",\"requested\":\"1.0\"}}";
+        const QVariantList upds = StoreBackend::parseMiseUpdates(updJson);
+        QCOMPARE(upds.size(), 1);
+        QCOMPARE(upds[0].toMap().value("source").toString(), QString("mise"));
+        QCOMPARE(upds[0].toMap().value("currentVersion").toString(), QString("24.0.0"));
+        QCOMPARE(upds[0].toMap().value("version").toString(), QString("26.15.1"));
+
+        const QByteArray toolJson =
+            "{\"backend\":\"core:node\","
+            "\"description\":\"Node.js JavaScript runtime\","
+            "\"url\":\"https://nodejs.org\","
+            "\"installed_versions\":[\"26.15.1\"],"
+            "\"active_versions\":[\"26.15.1\"],"
+            "\"config_source\":{\"type\":\"mise.toml\",\"path\":\"/home/user/.config/mise/config.toml\"}}";
+        const QVariantMap info = StoreBackend::parseMiseToolInfo(toolJson, "node");
+        QCOMPARE(info.value("repo").toString(), QString("core:node"));
+        QCOMPARE(info.value("version").toString(), QString("26.15.1"));
+        QCOMPARE(info.value("summary").toString(), QString("Node.js JavaScript runtime"));
+    }
+
+    void miseProviderSearchInstallRemoveUpdateAndEnable() {
+        QList<RecordedOp> ops;
+        auto deps = makeStubDeps(
+            {"pacman", "pkexec", "mise"},
+            [](const QString &prog, const QStringList &args) {
+                StoreBackend::CommandResult r;
+                r.exitCode = 0;
+                if (prog.endsWith("/mise") && args == QStringList{"--version"})
+                    r.stdoutText = "2026.12.16 linux-x64\n";
+                else if (prog.endsWith("/mise") && args.contains("ls"))
+                    r.stdoutText = "{\"node\":[{\"version\":\"26.15.1\",\"install_path\":\"/tmp/node\",\"installed\":true,\"active\":true,\"source\":{\"type\":\"mise.toml\"}}],\"zig\":[{\"version\":\"0.14.0\",\"install_path\":\"/tmp/zig\",\"installed\":true,\"active\":false}]}";
+                else if (prog.endsWith("/mise") && args.contains("search"))
+                    r.stdoutText = "node  Node.js runtime. https://nodejs.org\n";
+                else if (prog.endsWith("/mise") && args.contains("outdated"))
+                    r.stdoutText = "{\"node\":{\"name\":\"node\",\"current\":\"24.0.0\",\"latest\":\"26.15.1\"}}";
+                return r;
+            },
+            [](const QString &) { return StoreBackend::HttpResponse{404, {}, "Not found"}; },
+            &ops);
+
+        StoreBackend backend(deps);
+        backend.refreshAll();
+        QVERIFY(backend.miseAvailable());
+        QCOMPARE(backend.miseVersion(), QString("2026.12.16"));
+        QCOMPARE(backend.enabledSourceCount(), 2);
+        QCOMPARE(backend.installedCount(), 2);
+        QCOMPARE(backend.updatesCount(), 1);
+
+        backend.search("node", "mise");
+        QCOMPARE(backend.searchResults().size(), 1);
+        QCOMPARE(backend.searchResults()[0].toMap().value("source").toString(), QString("mise"));
+
+        backend.installPackage("mise", "python");
+        QCOMPARE(ops.last().program, QString("/mock/bin/mise"));
+        QCOMPARE(ops.last().args, (QStringList{"use", "--global", "-y", "python@latest"}));
+
+        backend.removePackage("mise", "node");
+        QCOMPARE(ops.last().program, QString("/mock/bin/mise"));
+        QCOMPARE(ops.last().args, (QStringList{"unuse", "--global", "node"}));
+
+        backend.removePackage("mise", "zig");
+        QCOMPARE(ops.last().program, QString("/mock/bin/mise"));
+        QCOMPARE(ops.last().args, (QStringList{"uninstall", "--all", "-y", "zig"}));
+
+        backend.updatePackage("mise", "node");
+        QCOMPARE(ops.last().args, (QStringList{"upgrade", "--yes", "--bump", "node"}));
+
+        ops.clear();
+        backend.updateAll();
+        QCOMPARE(ops.size(), 2);
+        QCOMPARE(ops[0].program, QString("/mock/bin/pkexec"));
+        QCOMPARE(ops[1].program, QString("/mock/bin/mise"));
+        QCOMPARE(ops[1].args, (QStringList{"upgrade", "--yes"}));
+
+        // 1-click enableMise when mise binary is missing
+        auto depsNoMise = makeStubDeps(
+            {"pacman", "pkexec"},
+            [](const QString &, const QStringList &) { return StoreBackend::CommandResult{0, {}, {}, {}}; },
+            [](const QString &) { return StoreBackend::HttpResponse{404, {}, {}}; },
+            &ops);
+        ops.clear();
+        StoreBackend noMiseBackend(depsNoMise);
+        QVERIFY(!noMiseBackend.miseAvailable());
+        noMiseBackend.enableMise();
+        QCOMPARE(ops.size(), 1);
+        QCOMPARE(ops[0].program, QString("/mock/bin/pkexec"));
+        QVERIFY(ops[0].args.contains("mise"));
+    }
+
+    void resolvesRealDesktopThemeAndCachedAppIcons() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("apps"));
+        QVERIFY(QDir(dir.path()).mkpath("icons/hicolor/scalable/apps"));
+        QVERIFY(QDir(dir.path()).mkpath("cache"));
+
+        QVERIFY(writeFile(dir.path() + "/apps/code.desktop",
+                          "[Desktop Entry]\nType=Application\nName=VS Code\nExec=/usr/bin/code\nIcon=vscode\n"));
+        const QByteArray sampleSvg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 64 64\"><rect width=\"64\" height=\"64\" rx=\"12\" fill=\"#007ACC\"/></svg>";
+        QVERIFY(writeFile(dir.path() + "/icons/hicolor/scalable/apps/vscode.svg", sampleSvg));
+
+        AppIconResolver::Config cfg;
+        cfg.applicationDirs = {dir.path() + "/apps"};
+        cfg.iconRoots = {dir.path() + "/icons"};
+        cfg.cacheDir = dir.path() + "/cache";
+
+        auto resolver = std::make_shared<AppIconResolver>(cfg);
+        const QString resolved = resolver->resolveLocalIcon("aur", "visual-studio-code-bin");
+        QVERIFY(resolved.endsWith("/vscode.svg"));
+
+        AppIconProvider provider(resolver);
+        QSize outSz;
+        const QImage realImg = provider.requestImage("aur/visual-studio-code-bin?v=0", &outSz, QSize(48, 48));
+        QVERIFY(!realImg.isNull());
+        QCOMPARE(outSz, QSize(48, 48));
+
+        const QImage fallbackImg = provider.requestImage("arch/totally-unknown-cli?v=0", &outSz, QSize(48, 48));
+        QVERIFY(!fallbackImg.isNull());
+        QCOMPARE(outSz, QSize(48, 48));
+
+        // Validates remote URL mapping and host allowlist
+        QVERIFY(AppIconResolver::remoteIconUrlFor("mise", "node").contains("nodejs.svg"));
+        QVERIFY(AppIconResolver::remoteIconUrlFor("flatpak", "org.acme.CustomApp").contains("dl.flathub.org"));
+        QVERIFY(!AppIconResolver::remoteIconUrlFor("arch", "custom", {}, "https://evil.invalid/bad.svg").contains("evil.invalid"));
+
+        // Rejects unsafe SVG script payloads and saves clean ones via StoreBackend async download
+        QVERIFY(!resolver->saveCachedIcon("mise_node", "<svg><script>alert(1)</script></svg>", "https://cdn.jsdelivr.net/x.svg"));
+        QVERIFY(!resolver->saveCachedIcon("mise_big", QByteArray(600 * 1024, 'a'), "https://cdn.jsdelivr.net/x.svg"));
+
+        auto deps = makeStubDeps(
+            {"pacman", "mise"},
+            [](const QString &, const QStringList &) { return StoreBackend::CommandResult{0, {}, {}, {}}; },
+            [sampleSvg](const QString &url) {
+                if (url.contains("nodejs.svg"))
+                    return StoreBackend::HttpResponse{200, sampleSvg, {}};
+                return StoreBackend::HttpResponse{404, {}, "Not found"};
+            });
+        deps.iconConfig = cfg;
+
+        StoreBackend backend(deps);
+        QSignalSpy iconSpy(&backend, &StoreBackend::iconsUpdated);
+        const QString imgUrl = backend.iconUrlFor("mise", "node");
+        QVERIFY(imgUrl.startsWith("image://appicon/mise/node"));
+        QTRY_COMPARE(iconSpy.count(), 1);
+        QCOMPARE(backend.iconRevision(), 1);
+        QVERIFY(QFileInfo::exists(dir.path() + "/cache/mise_node.svg"));
     }
 };
 

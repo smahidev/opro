@@ -2,6 +2,16 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [1.22.0] - 2026-12-28
+
+### Added
+- **Mise Provider in `opro-store` (`apps/opro-store`)**:
+  - Added full `mise` backend support (`search`, `ls --installed --json`, `outdated --json`, `tool --json`, global `use`, `unuse`/`uninstall`, `upgrade`, `updateAll`, and 1-click `Install Mise` bootstrap), sidebar status dot, `Mise` source filter, **Runtimes (mise)** Discover category with curated tools (`Node.js`, `Python`, `Go`, `Rust`, `Bun`, `Deno`, `Java`, `Flutter`, `Ruby`, `Zig`, `uv`, `kubectl`, `terraform`, `ripgrep`), and `mise` source alternatives on developer tools.
+- **One-Click Flatpak, Flathub & Snap Bootstrap Everywhere in `opro-store`**:
+  - Added prominent 1-click **Install Flatpak & Flathub** / **Add Flathub Repo**, **Install Snap (`snapd`)** / **Start snapd Service**, and **Install Mise** controls directly in the Discover hero card, Search filter callout, Package Details dialog footer, and Sources tab.
+- **Real Desktop, Theme & Cached Brand App Icons (`AppIconResolver`, `AppIconProvider`)**:
+  - Added thread-safe local `.desktop` / `hicolor` / theme / Flatpak / Snap / cached SVG+PNG icon resolver with bounded async CDN fetching (`dashboard-icons`, `devicon`, Flathub AppStream) and source-tinted monogram fallback badges across Discover, Search, Installed, Updates, and Details (`en/da/fr/es/ar`).
+
 ## [1.21.0] - 2026-12-28
 
 ### Added
