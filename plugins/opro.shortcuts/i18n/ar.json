@@ -63,9 +63,15 @@
   "sc.monitor": "مراقب Opro",
   "sc.monitorSub": "إدارة المهام والأداء والخدمات والمنافذ",
   "sc.store": "متجر Opro",
-  "sc.storeSub": "تثبيت وتحديث تطبيقات Arch وAUR وFlatpak وSnap",
+  "sc.storeSub": "تثبيت وتحديث تطبيقات Arch وAUR وFlatpak وSnap وMise",
   "sc.devices": "أجهزة Opro",
   "sc.devicesSub": "فحص العتاد وUSB وPCI ومنافذ السيريال COM",
   "sc.backup": "نسخ Opro الاحتياطي",
-  "sc.backupSub": "لقطات Btrfs وأرشيفات الإعداد والمزامنة"
+  "sc.backupSub": "لقطات Btrfs وأرشيفات الإعداد والمزامنة",
+  "sc.network": "شبكة Opro",
+  "sc.networkSub": "إدارة Wi-Fi وDNS وVPN وTailscale وجدار الحماية UFW",
+  "sc.disks": "أقراص Opro",
+  "sc.disksSub": "التقسيمات وLUKS ومحلل المساحة وSMART وحرق ISO",
+  "sc.audio": "صوت Opro",
+  "sc.audioSub": "مازج PipeWire والتوجيه وقياس الميكروفون والترميز"
 }

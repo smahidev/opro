@@ -306,6 +306,7 @@ public:
     Q_INVOKABLE void setStartupEnabled(const QString &unit, const QString &scope, bool enabled);
 
     Q_INVOKABLE QString exportSnapshot(const QString &targetPath = {});
+    Q_INVOKABLE void openLoginStartupApps();
 
     // Pure testable validators & parsers.
     static bool isValidPidForSignal(int pid);

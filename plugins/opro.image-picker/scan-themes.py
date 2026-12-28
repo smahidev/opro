@@ -5,11 +5,14 @@ from __future__ import annotations
 
 import argparse
 import colorsys
+import hashlib
 import json
 import os
 import pathlib
 import re
+import shutil
 import struct
+import subprocess
 import sys
 import tomllib
 
@@ -160,6 +163,7 @@ def synthesize_preview_variant(source: dict[str, object], target_mode: str, fami
         "slug": f"{family_id}-{target_mode}",
         "exists": False,
         "wallpaperPath": str(source.get("wallpaperPath") or ""),
+        "thumbnailPath": str(source.get("thumbnailPath") or source.get("wallpaperPath") or ""),
         "wallpaperCount": int(source.get("wallpaperCount") or 0),
         "background": tinted(0.965) if is_light else tinted(0.085),
         "surface": "#ffffff" if is_light else tinted(0.135),
@@ -215,11 +219,45 @@ def read_active_theme(state_dir: pathlib.Path) -> str:
     return ""
 
 
+def get_thumbnail_path(src: pathlib.Path, thumb_dir: pathlib.Path | None, vips_bin: str | None) -> str:
+    if not src.is_file():
+        return ""
+    if not thumb_dir or not vips_bin:
+        return str(src)
+    try:
+        real = os.path.realpath(src)
+        st = os.stat(real)
+        if st.st_size < 180_000 and src.suffix.lower() in (".jpg", ".jpeg"):
+            return str(src)
+        key = hashlib.sha1(f"{real}|{st.st_mtime_ns}|{st.st_size}".encode("utf-8")).hexdigest()
+        dst = thumb_dir / f"{key}.jpg"
+        if dst.is_file() and dst.stat().st_size > 0:
+            return str(dst)
+        thumb_dir.mkdir(parents=True, exist_ok=True)
+        tmp = thumb_dir / f".{key}.{os.getpid()}.tmp.jpg"
+        res = subprocess.run(
+            [vips_bin, real, "--size", "480x270", "-o", f"{tmp}[Q=82,strip]"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+            check=False,
+        )
+        if res.returncode == 0 and tmp.is_file() and tmp.stat().st_size > 0:
+            tmp.replace(dst)
+            return str(dst)
+        if tmp.exists():
+            tmp.unlink()
+    except Exception:
+        pass
+    return str(src)
+
+
 def variant_payload(item: dict[str, object]) -> dict[str, object]:
     return {
         "slug": item["slug"],
         "exists": True,
         "wallpaperPath": item["wallpaperPath"],
+        "thumbnailPath": item.get("thumbnailPath") or item["wallpaperPath"],
         "wallpaperCount": item["wallpaperCount"],
         "background": item["background"],
         "surface": item["surface"],
@@ -233,7 +271,13 @@ def variant_payload(item: dict[str, object]) -> dict[str, object]:
     }
 
 
-def scan_themes(user_dir: pathlib.Path, stock_dir: pathlib.Path, state_dir: pathlib.Path) -> dict[str, object]:
+def scan_themes(
+    user_dir: pathlib.Path,
+    stock_dir: pathlib.Path,
+    state_dir: pathlib.Path,
+    thumb_dir: pathlib.Path | None = None,
+    vips_bin: str | None = None,
+) -> dict[str, object]:
     active_theme = read_active_theme(state_dir)
     stock_slugs = {p.name for p in stock_dir.iterdir() if p.is_dir()} if stock_dir.is_dir() else set()
     user_real_slugs = {p.name for p in user_dir.iterdir() if p.is_dir() and not p.is_symlink()} if user_dir.is_dir() else set()
@@ -284,6 +328,7 @@ def scan_themes(user_dir: pathlib.Path, stock_dir: pathlib.Path, state_dir: path
                         break
 
             is_opro = slug.startswith("opro-")
+            thumb_path = get_thumbnail_path(pathlib.Path(preview_path), thumb_dir, vips_bin) if preview_path else ""
             themes.append(
                 {
                     "slug": slug,
@@ -295,6 +340,7 @@ def scan_themes(user_dir: pathlib.Path, stock_dir: pathlib.Path, state_dir: path
                     "isActive": slug == active_theme,
                     "isDeletable": (slug in user_real_slugs) and (slug not in stock_slugs),
                     "wallpaperPath": preview_path,
+                    "thumbnailPath": thumb_path,
                     "wallpaperCount": len(bg_images),
                     "background": bg,
                     "surface": surface,
@@ -387,6 +433,8 @@ def scan_wallpapers(
     stock_dir: pathlib.Path,
     state_dir: pathlib.Path,
     user_bg_dir: pathlib.Path,
+    thumb_dir: pathlib.Path | None = None,
+    vips_bin: str | None = None,
 ) -> dict[str, object]:
     active_theme = read_active_theme(state_dir)
     bg_link = state_dir / "current" / "background"
@@ -405,9 +453,11 @@ def scan_wallpapers(
         if theme_slug:
             seen_theme_files.add(key)
         w, h = image_dimensions(img_path)
+        thumb_path = get_thumbnail_path(img_path, thumb_dir, vips_bin)
         wallpapers.append(
             {
                 "filePath": str(img_path),
+                "thumbnailPath": thumb_path,
                 "fileName": img_path.name,
                 "title": format_wallpaper_title(img_path.name),
                 "themeSlug": theme_slug,
@@ -464,17 +514,21 @@ def main() -> int:
     parser.add_argument("--stock-themes", default=str(pathlib.Path(omarchy_path) / "themes"))
     parser.add_argument("--state-dir", default=str(xdg_state / "omarchy"))
     parser.add_argument("--user-bg-dir", default=str(xdg_config / "omarchy" / "backgrounds"))
+    parser.add_argument("--no-thumbs", action="store_true")
     args = parser.parse_args()
 
     user_dir = pathlib.Path(args.user_themes)
     stock_dir = pathlib.Path(args.stock_themes)
     state_dir = pathlib.Path(args.state_dir)
     user_bg_dir = pathlib.Path(args.user_bg_dir)
+    xdg_cache = pathlib.Path(os.environ.get("XDG_CACHE_HOME", home / ".cache"))
+    thumb_dir = None if args.no_thumbs else (xdg_cache / "opro" / "thumbs")
+    vips_bin = None if args.no_thumbs else shutil.which("vipsthumbnail")
 
     if args.mode == "themes":
-        payload = scan_themes(user_dir, stock_dir, state_dir)
+        payload = scan_themes(user_dir, stock_dir, state_dir, thumb_dir=thumb_dir, vips_bin=vips_bin)
     else:
-        payload = scan_wallpapers(user_dir, stock_dir, state_dir, user_bg_dir)
+        payload = scan_wallpapers(user_dir, stock_dir, state_dir, user_bg_dir, thumb_dir=thumb_dir, vips_bin=vips_bin)
 
     json.dump(payload, sys.stdout, ensure_ascii=False)
     sys.stdout.write("\n")

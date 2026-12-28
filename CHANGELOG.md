@@ -2,6 +2,35 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.0.0] - 2026-12-28
+
+### Fixed
+- **Live Shell IPC Calls (`presets/`, `opro.shortcuts`, `opro.drawer`, `opro.launcher`)**: Removed erroneous `ipc call` arguments from all 10 `omarchy-shell` invocations so `Alt + Tab` window switcher, Notification Drawer **Do Not Disturb** / **Clear All**, and Launcher calculator OSD toasts work live.
+- **Control Center Night Light Schedule (`plugins/opro.control-center`)**: Added missing `import Quickshell` so `opro-nightlight.json` loads without `ReferenceError: Quickshell is not defined`.
+- **Opro Settings Display Grid Canvas (`apps/opro-settings`)**: Fixed `ReferenceError: parent is not defined` inside `Connections` on theme changes using explicit `displayGridCanvas.requestPaint()`.
+- **Non-Destructive Uninstaller Rollback (`uninstall.sh`)**: Preserved restored `shell.json` on `--restore-backup` instead of running `omarchy bar reset` / `omarchy refresh shell`, updated confirmation prompt to list all 8 apps, and removed orphaned license directories on uninstall.
+- **XDG & System Package Compatibility (`apps/common/theme.cpp`, `bin/opro`, `bin/opro-preset`, `packaging/PKGBUILD`)**: Honored `XDG_STATE_HOME` across all 8 Qt apps, resolved `/usr/bin` and `/usr/share/opro` paths cleanly for system packages, added missing `python` dependency and updated `22 Quickshell plugins` description in `PKGBUILD`, and eliminated double theme switches in `opro update`.
+
+### Added & Improved
+- **Single `VERSION` Source of Truth (`2.0.0`)**: Added root `VERSION` read dynamically by `CMakeLists.txt`, `bin/opro`, `scripts/package-release.sh` (also excluding `__pycache__`/`*.pyc`), and CI.
+- **Disk-Cached Thumbnails & Single-Decode Galleries (`plugins/opro.image-picker`)**: Added best-effort atomic `vipsthumbnail` caching under `~/.cache/opro/thumbs/` and avoided duplicate 5K decoding on single-variant split cards.
+- **Unified Branding & Completeness**: Renamed all 6 `"Pro ..."` manifests and 5 unprefixed bar widget manifests to `"Opro ..."`, added **Mise** to `opro-store.desktop` and menu metadata, added **Opro Network**, **Opro Disks**, and **Opro Audio** to `opro.shortcuts` (`en/fr/es/ar`), and added `omarchy.system-update` to `macos` and `windows` presets.
+- **UI Polish**: Fixed `opro-settings` Welcome modal dark scrim, per-step height, and hex accent field alignment; added offline `PipeWire unavailable` / muted state in `opro-audio`; aligned `Audio & Input` counts in `opro-devices`; labeled `0 B` removable readers as `Empty Slot` in `opro-disks`; added mode-aware option dimming and divider clarity in `opro.capture`.
+- **Deep Live-Data App Audit Fixes (`opro-devices`, `opro-network`, `opro-store`, `opro-monitor`, `opro-disks`, `opro-audio`, `opro-settings`)**:
+  - `opro-devices`: Fixed compact `lspci -nnk` parsing (all 26 real PCI devices & drivers now appear), replaced broken LUKS `Mount` actions with `Manage in Opro Disks`, added `Open Opro Disks` / `Open Opro Audio` / `Open Opro Network` handoffs, removed duplicate COM `Refresh`, and disabled/muted Bluetooth `Scan` while off.
+  - `opro-network`: Fixed `Connectivity: Online` (`nmcli -t -f CONNECTIVITY g` + `connected` fallback) and `Primary IP` (`ip -j addr` + family inference), filtered virtual `wifi-p2p` interfaces, added non-privileged `/etc/ufw/ufw.conf` status detection (`Active (Locked)`), and made `Disable Wi-Fi` a neutral `OutlineButton`.
+  - `opro-store`: Enabled progressive search result streaming with an `8s` timeout for quick searches so fast Arch/Snap/AUR/Mise results never block behind stalled providers; removed duplicate search bars on `Installed` and hid search/provider bars on `Sources`.
+  - `opro-monitor`: Fixed headless `--help` crash (`SIGABRT`) by handling `-h/--help` before `QGuiApplication`, widened `All Protocols` dropdown, balanced CPU cores into a 4+4 grid, hid unloaded `0` sidebar badges, removed duplicate per-tab `Refresh` buttons, renamed `Startup` to `Boot Units` with a `Login Apps` handoff, and labeled `@.service` template units as `Template`.
+  - `opro-disks`: Auto-selected the system/non-empty NVMe drive instead of `0 B` `/dev/sda`, protected top-level `$HOME` dotdirs from one-click `Trash`, disabled `Inspect SMART` when `smartctl` is unavailable or drive is `0 B`, and unwrapped the Drives subtitle.
+  - `opro-audio`: Hid unavailable HDMI profiles behind a `Show unavailable (N)` toggle so Latency Offsets fit above the fold, and switched `stopLiveProcesses()` to synchronous kill/reap/delete.
+  - `opro-settings`: Fixed `Power HUD Confirmation` overlap (`192px`), moved `Opro Audio` onto the Volume row, compacted the Language `ComboBox` (`280×36`), wired `Wi-Fi & Network` / `Bluetooth` / `Opro Audio` directly to Opro Suite apps, and added `Open Opro Backup` in System & Reset.
+- **CI Hardening (`.github/workflows/ci.yml`)**: Added `VERSION` parity, `omarchy-shell` IPC syntax, `Quickshell` import, and fake-`$HOME` install → uninstall round-trip checks.
+
+## [1.23.0] - 2026-12-28
+
+### Added
+- Unified Opro About/Screensaver branding (`branding/about.txt`, `screensaver.txt`, `fastfetch.jsonc`), 4 paired Dark/Light flagship theme families (`opro-aurora-light`, `opro-sunset-light`), split theme family cards, follow-current Auto Day/Night switching (`bin/opro-theme-helper`), scheduled Night Light, and end-to-end config preservation (`scripts/test-config-preservation.sh`).
+
 ## [1.22.0] - 2026-12-28
 
 ### Added

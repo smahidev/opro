@@ -22,7 +22,7 @@ function getShortcuts(preset) {
     { id: "sc:power", cat: "essentials", keys: "Super + Esc", titleKey: "sc.power", subKey: "sc.powerSub", argv: ["omarchy-shell", "shell", "toggle", "opro.power"] },
 
     // Windows & Snap
-    { id: "sc:switcher", cat: "windows", keys: "Alt + Tab", titleKey: "sc.switcher", subKey: "sc.switcherSub", argv: ["omarchy-shell", "ipc", "call", "switcher", "next"] },
+    { id: "sc:switcher", cat: "windows", keys: "Alt + Tab", titleKey: "sc.switcher", subKey: "sc.switcherSub", argv: ["omarchy-shell", "switcher", "next"] },
     { id: "sc:snap", cat: "windows", keys: "Super + Z", titleKey: "sc.snap", subKey: "sc.snapSub", argv: ["omarchy-shell", "shell", "toggle", "opro.snap"] },
     { id: "sc:closeWin", cat: "windows", keys: "Super + W", titleKey: "sc.closeWin", subKey: "sc.closeWinSub", argv: [] },
     { id: "sc:minimize", cat: "windows", keys: "Super + M", titleKey: "sc.minimize", subKey: "sc.minimizeSub", argv: [] },
@@ -45,7 +45,10 @@ function getShortcuts(preset) {
     { id: "sc:monitor", cat: "suite", keys: "Ctrl + Shift + Esc", titleKey: "sc.monitor", subKey: "sc.monitorSub", argv: ["opro-monitor"] },
     { id: "sc:store", cat: "suite", keys: "Opro Store", titleKey: "sc.store", subKey: "sc.storeSub", argv: ["opro-store"] },
     { id: "sc:devices", cat: "suite", keys: "Opro Devices", titleKey: "sc.devices", subKey: "sc.devicesSub", argv: ["opro-devices"] },
-    { id: "sc:backup", cat: "suite", keys: "Opro Backup", titleKey: "sc.backup", subKey: "sc.backupSub", argv: ["opro-backup"] }
+    { id: "sc:backup", cat: "suite", keys: "Opro Backup", titleKey: "sc.backup", subKey: "sc.backupSub", argv: ["opro-backup"] },
+    { id: "sc:network", cat: "suite", keys: "Opro Network", titleKey: "sc.network", subKey: "sc.networkSub", argv: ["opro-network"] },
+    { id: "sc:disks", cat: "suite", keys: "Opro Disks", titleKey: "sc.disks", subKey: "sc.disksSub", argv: ["opro-disks"] },
+    { id: "sc:audio", cat: "suite", keys: "Opro Audio", titleKey: "sc.audio", subKey: "sc.audioSub", argv: ["opro-audio"] }
   ]
 
   for (var i = 0; i < items.length; i++) {

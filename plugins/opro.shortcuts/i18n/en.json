@@ -63,9 +63,15 @@
   "sc.monitor": "Opro Monitor",
   "sc.monitorSub": "Task manager, live telemetry, services & ports",
   "sc.store": "Opro Store",
-  "sc.storeSub": "Install and update Arch, AUR, Flatpak & Snap apps",
+  "sc.storeSub": "Install and update Arch, AUR, Flatpak, Snap & Mise apps",
   "sc.devices": "Opro Devices",
   "sc.devicesSub": "Inspect hardware, USB, PCI & COM/serial ports",
   "sc.backup": "Opro Backup",
-  "sc.backupSub": "Manage Btrfs snapshots, config archives & rsync"
+  "sc.backupSub": "Manage Btrfs snapshots, config archives & rsync",
+  "sc.network": "Opro Network",
+  "sc.networkSub": "Manage Wi-Fi, DNS, VPN, Tailscale & UFW firewall",
+  "sc.disks": "Opro Disks",
+  "sc.disksSub": "Partitions, LUKS, space analyzer, SMART & ISO flasher",
+  "sc.audio": "Opro Audio",
+  "sc.audioSub": "PipeWire per-app mixer, routing, mic meter & codecs"
 }

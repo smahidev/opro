@@ -193,6 +193,7 @@ public:
     Q_INVOKABLE void toggleRfkill(int rfkillId, bool currentlyBlocked);
     Q_INVOKABLE void refreshFirmwareMetadata();
     Q_INVOKABLE void exportHardwareReport(const QString &path = QString());
+    Q_INVOKABLE void launchSuiteApp(const QString &appName, const QStringList &args = {});
 
     Q_INVOKABLE void selectDevice(const QVariantMap &device);
     Q_INVOKABLE void clearHotplugEvents();

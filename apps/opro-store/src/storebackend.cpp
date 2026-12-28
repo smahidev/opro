@@ -175,7 +175,11 @@ StoreBackend::Dependencies StoreBackend::defaultDependencies() {
         auto *proc = new QProcess(this);
         auto *timer = new QTimer(proc);
         timer->setSingleShot(true);
-        timer->setInterval(30000);
+        const bool isQuickSearch = (args.contains(QStringLiteral("search")) || args.contains(QStringLiteral("find")))
+                                   && !args.contains(QStringLiteral("install"))
+                                   && !args.contains(QStringLiteral("update"))
+                                   && !args.contains(QStringLiteral("upgrade"));
+        timer->setInterval(isQuickSearch ? 8000 : 30000);
         m_activeOneShots.append(proc);
 
         auto finishedOnce = std::make_shared<bool>(false);
@@ -1976,11 +1980,13 @@ void StoreBackend::search(const QString &query, const QString &sourceFilter) {
             return;
         for (const QVariant &v : batch)
             m_searchAccumulator.append(v);
-        if (--m_searchPending > 0)
-            return;
+        --m_searchPending;
+        if (m_searchPending < 0)
+            m_searchPending = 0;
 
-        annotateListWithInstalled(m_searchAccumulator);
-        std::sort(m_searchAccumulator.begin(), m_searchAccumulator.end(),
+        QVariantList snapshot = m_searchAccumulator;
+        annotateListWithInstalled(snapshot);
+        std::sort(snapshot.begin(), snapshot.end(),
                   [&queryLower](const QVariant &a, const QVariant &b) {
                       const QVariantMap am = a.toMap();
                       const QVariantMap bm = b.toMap();
@@ -1998,11 +2004,12 @@ void StoreBackend::search(const QString &query, const QString &sourceFilter) {
                           return av > bv;
                       return am.value("title").toString().compare(bm.value("title").toString(), Qt::CaseInsensitive) < 0;
                   });
-        if (m_searchAccumulator.size() > 1000)
-            m_searchAccumulator.erase(m_searchAccumulator.begin() + 1000, m_searchAccumulator.end());
-        m_allSearchResults = m_searchAccumulator;
-        m_searchVisibleCount = 60;
-        m_searching = false;
+        if (snapshot.size() > 1000)
+            snapshot.erase(snapshot.begin() + 1000, snapshot.end());
+        m_allSearchResults = snapshot;
+        if (m_searchVisibleCount < 60)
+            m_searchVisibleCount = 60;
+        m_searching = (m_searchPending > 0);
         rebuildSearchView();
     };
 

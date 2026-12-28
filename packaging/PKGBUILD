@@ -1,10 +1,10 @@
 # Maintainer: opro contributors
 pkgname=opro
-pkgver=1.23.0
+pkgver=2.0.0
 pkgrel=1
-pkgdesc="Opro — premium frosted-glass desktop override suite (17 Quickshell plugins, themes, presets, Opro Settings, Opro Store, Opro Devices, Opro Monitor, Opro Backup, Opro Network, Opro Disks, and Opro Audio) for Omarchy"
+pkgdesc="Opro — premium frosted-glass desktop override suite (22 Quickshell plugins, themes, presets, Opro Settings, Opro Store, Opro Devices, Opro Monitor, Opro Backup, Opro Network, Opro Disks, and Opro Audio) for Omarchy"
 arch=('x86_64')
-url="https://github.com/opro/opro"
+url="https://github.com/smahidev/opro"
 license=('MIT')
 depends=(
   'qt6-base'
@@ -12,6 +12,7 @@ depends=(
   'qt6-svg'
   'qt6-5compat'
   'jq'
+  'python'
   'hyprland'
   'quickshell'
 )
@@ -57,6 +58,7 @@ package() {
   install -Dm755 bin/opro-theme-helper "${pkgdir}/usr/bin/opro-theme-helper"
   install -Dm755 install.sh "${pkgdir}/usr/share/opro/install.sh"
   install -Dm755 uninstall.sh "${pkgdir}/usr/share/opro/uninstall.sh"
+  install -Dm644 VERSION "${pkgdir}/usr/share/opro/VERSION"
 
   install -dm755 "${pkgdir}/usr/share/opro"
   cp -a presets themes themed extensions branding "${pkgdir}/usr/share/opro/"

@@ -359,6 +359,24 @@ private slots:
         QCOMPARE(pci[0].toMap().value("driver").toString(), QString("i915"));
         QCOMPARE(pci[1].toMap().value("category").toString(), QString("usb_serial"));
 
+        // Real lspci -nnk has no blank lines between device blocks
+        const QString lspciCompact =
+            "00:00.0 Host bridge [0600]: Intel Corporation Host Bridge [8086:5914] (rev 08)\n"
+            "\tSubsystem: Lenovo Device [17aa:2258]\n"
+            "\tKernel driver in use: skl_uncore\n"
+            "00:02.0 VGA compatible controller [0300]: Intel Corporation UHD Graphics 620 [8086:5917] (rev 07)\n"
+            "\tSubsystem: Lenovo Device [17aa:2258]\n"
+            "\tKernel driver in use: i915\n"
+            "02:00.0 Non-Volatile memory controller [0108]: Sandisk Corp PC SN720 NVMe SSD [15b7:5002]\n"
+            "\tKernel driver in use: nvme\n";
+        const QVariantList pciCompact = DevicesBackend::parseLspciNnk(lspciCompact);
+        QCOMPARE(pciCompact.size(), 3);
+        QCOMPARE(pciCompact[0].toMap().value("driver").toString(), QString("skl_uncore"));
+        QCOMPARE(pciCompact[1].toMap().value("category").toString(), QString("gpu"));
+        QCOMPARE(pciCompact[1].toMap().value("driver").toString(), QString("i915"));
+        QCOMPARE(pciCompact[2].toMap().value("category").toString(), QString("storage"));
+        QCOMPARE(pciCompact[2].toMap().value("driver").toString(), QString("nvme"));
+
         const QString wpctlOut =
             "Audio\n"
             " ├─ Sinks:\n"

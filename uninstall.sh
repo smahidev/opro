@@ -25,7 +25,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ "$ASSUME_YES" != true ]]; then
-  echo "This will remove opro plugins, themes, preset CLI, hypr overrides, Opro Settings, Opro Store, Opro Devices, Opro Monitor, and Opro Backup."
+  echo "This will remove opro plugins, themes, preset CLI, hypr overrides, Opro Settings, Opro Store, Opro Devices, Opro Monitor, Opro Backup, Opro Network, Opro Disks, and Opro Audio."
   [[ "$RESTORE_BACKUP" == true ]] && echo "The most recent config backups (*.bak.*) will also be restored."
   read -r -p "Continue? [y/N] " reply
   [[ "$reply" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
@@ -156,6 +156,14 @@ rm -f "$HOME/.local/bin/opro-settings" \
       "$HOME/.local/bin/prosettings" \
       "$HOME/.local/share/applications/prosettings.desktop" \
       "$HOME/.local/share/icons/hicolor/scalable/apps/prosettings.svg"
+rm -rf "$HOME/.local/share/licenses/opro-settings" \
+       "$HOME/.local/share/licenses/opro-store" \
+       "$HOME/.local/share/licenses/opro-devices" \
+       "$HOME/.local/share/licenses/opro-monitor" \
+       "$HOME/.local/share/licenses/opro-backup" \
+       "$HOME/.local/share/licenses/opro-network" \
+       "$HOME/.local/share/licenses/opro-disks" \
+       "$HOME/.local/share/licenses/opro-audio"
 
 if command -v systemctl >/dev/null 2>&1; then
   systemctl --user disable --now opro-backup-auto.timer >/dev/null 2>&1 || true
@@ -165,8 +173,15 @@ rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/opro-backup-auto.timer" \
 
 # 8. Restore Omarchy's default bar/shell if running inside a desktop session.
 if command -v omarchy >/dev/null 2>&1 && pgrep -x quickshell >/dev/null 2>&1; then
-  omarchy bar reset >/dev/null 2>&1 || true
-  omarchy refresh shell >/dev/null 2>&1 || true
+  if [[ "$RESTORE_BACKUP" == true ]]; then
+    if command -v omarchy-shell >/dev/null 2>&1; then
+      omarchy-shell -q shell rescanPlugins || true
+      omarchy-shell -q shell reloadPlugins || true
+    fi
+  else
+    omarchy bar reset >/dev/null 2>&1 || true
+    omarchy refresh shell >/dev/null 2>&1 || true
+  fi
 fi
 if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
   hyprctl reload >/dev/null 2>&1 || true

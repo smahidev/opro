@@ -8,16 +8,34 @@ HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
 LOCAL_BIN="${HOME}/.local/bin"
 LOCAL_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/opro"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-OPRO_VERSION="1.23.0"
+
+resolve_version() {
+  local vf
+  for vf in "$SCRIPT_DIR/../VERSION" "$LOCAL_SHARE/VERSION" "/usr/share/opro/VERSION"; do
+    if [[ -f "$vf" ]]; then
+      tr -d '[:space:]' < "$vf"
+      return 0
+    fi
+  done
+  printf '%s\n' "2.0.0"
+}
+OPRO_VERSION="$(resolve_version)"
+
+resolve_bin() {
+  local name="$1"
+  if [[ -x "$LOCAL_BIN/$name" ]]; then
+    printf '%s\n' "$LOCAL_BIN/$name"
+  elif [[ -x "$SCRIPT_DIR/$name" ]]; then
+    printf '%s\n' "$SCRIPT_DIR/$name"
+  elif command -v "$name" >/dev/null 2>&1; then
+    command -v "$name"
+  else
+    return 1
+  fi
+}
 
 resolve_theme_helper() {
-  if [[ -x "$SCRIPT_DIR/opro-theme-helper" ]]; then
-    printf '%s\n' "$SCRIPT_DIR/opro-theme-helper"
-  elif [[ -x "$LOCAL_BIN/opro-theme-helper" ]]; then
-    printf '%s\n' "$LOCAL_BIN/opro-theme-helper"
-  else
-    printf '%s\n' "opro-theme-helper"
-  fi
+  resolve_bin "opro-theme-helper" || printf '%s\n' "opro-theme-helper"
 }
 
 usage() {
@@ -68,8 +86,9 @@ USAGE
 
 cmd_status() {
   echo "=== opro status ==="
-  if [[ -x "$LOCAL_BIN/opro-preset" ]]; then
-    "$LOCAL_BIN/opro-preset" status
+  local preset_bin
+  if preset_bin="$(resolve_bin opro-preset)"; then
+    "$preset_bin" status
   else
     echo "preset: not installed"
   fi
@@ -313,22 +332,11 @@ cmd_update() {
     [[ -n "$t" ]] && cur_theme="$t"
   fi
 
-  local install_theme="$cur_theme"
-  if [[ ! -d "$repo/themes/$install_theme" ]]; then
-    install_theme="opro-glass-dark"
-  fi
-
-  local args=(--preset "$cur_preset" --theme "$install_theme" --yes)
+  local args=(--preset "$cur_preset" --yes)
   [[ "$no_build" == true ]] && args+=(--no-build)
 
   echo "Updating opro (preset=$cur_preset, preserving custom effects and themes)..."
   bash "$repo/install.sh" "${args[@]}"
-
-  if [[ "$cur_theme" != "$install_theme" ]] \
-     && ([[ -d "$CONFIG_DIR/themes/$cur_theme" ]] || [[ -d "/usr/share/omarchy/themes/$cur_theme" ]]) \
-     && command -v omarchy >/dev/null 2>&1; then
-    omarchy theme set "$cur_theme" >/dev/null 2>&1 || true
-  fi
 }
 
 cmd_theme_mode() {
@@ -646,7 +654,11 @@ CONF
 case "${1:-status}" in
   version|--version|-v) echo "$OPRO_VERSION" ;;
   status) shift || true; cmd_status "$@" ;;
-  preset) shift || true; exec "$LOCAL_BIN/opro-preset" apply "$@" ;;
+  preset)
+    shift || true
+    preset_bin="$(resolve_bin opro-preset || printf '%s' "$LOCAL_BIN/opro-preset")"
+    exec "$preset_bin" apply "$@"
+    ;;
   theme) shift || true; exec omarchy theme set "$@" ;;
   theme-mode) shift || true; cmd_theme_mode "$@" ;;
   themes) shift || true; exec omarchy-shell shell summon omarchy.image-picker '{"source":"themes"}' ;;
@@ -701,7 +713,11 @@ case "${1:-status}" in
     if [[ -x "${LOCAL_BIN}/opro-audio" ]]; then exec "${LOCAL_BIN}/opro-audio" "$@"; fi
     exec opro-audio "$@"
     ;;
-  welcome) shift || true; exec "${LOCAL_BIN}/opro-settings" --welcome "$@" ;;
+  welcome)
+    shift || true
+    settings_bin="$(resolve_bin opro-settings || printf '%s' "$LOCAL_BIN/opro-settings")"
+    exec "$settings_bin" --welcome "$@"
+    ;;
   update) shift || true; cmd_update "$@" ;;
   doctor) shift || true; cmd_doctor "$@" ;;
   uninstall)

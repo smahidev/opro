@@ -1022,16 +1022,24 @@ void AudioBackend::updateMicMeterProcess() {
 
 void AudioBackend::stopLiveProcesses() {
     if (m_subscribeProcess) {
-        m_subscribeProcess->kill();
-        m_subscribeProcess->waitForFinished(300);
-        m_subscribeProcess->deleteLater();
+        QProcess *proc = m_subscribeProcess;
         m_subscribeProcess = nullptr;
+        proc->disconnect();
+        if (proc->state() != QProcess::NotRunning) {
+            proc->kill();
+            proc->waitForFinished(1000);
+        }
+        delete proc;
     }
     if (m_micMeterProcess) {
-        m_micMeterProcess->kill();
-        m_micMeterProcess->waitForFinished(300);
-        m_micMeterProcess->deleteLater();
+        QProcess *proc = m_micMeterProcess;
         m_micMeterProcess = nullptr;
+        proc->disconnect();
+        if (proc->state() != QProcess::NotRunning) {
+            proc->kill();
+            proc->waitForFinished(1000);
+        }
+        delete proc;
     }
 }
 

@@ -29,13 +29,36 @@ QString formatRunnerError(const NetworkBackend::CommandResult &res) {
 
 QString normalizeConnectivityWord(const QString &raw) {
     const QString lower = raw.trimmed().toLower();
-    if (lower == QLatin1String("full"))
+    if (lower == QLatin1String("full") || lower == QLatin1String("connected")
+        || lower == QLatin1String("connected (global)"))
         return QStringLiteral("online");
-    if (lower == QLatin1String("limited") || lower == QLatin1String("portal"))
+    if (lower == QLatin1String("limited") || lower == QLatin1String("portal")
+        || lower == QLatin1String("connected (local only)") || lower == QLatin1String("connected (site only)"))
         return QStringLiteral("limited");
     if (lower == QLatin1String("none") || lower == QLatin1String("unknown") || lower.isEmpty())
         return QStringLiteral("offline");
     return QStringLiteral("offline");
+}
+
+int readUfwConfEnabled() {
+    QFile f(QStringLiteral("/etc/ufw/ufw.conf"));
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+        return -1;
+    const QString text = QString::fromUtf8(f.readAll());
+    const QStringList lines = text.split(QLatin1Char('\n'));
+    for (const QString &raw : lines) {
+        const QString line = raw.trimmed();
+        if (line.startsWith(QLatin1Char('#')) || line.isEmpty())
+            continue;
+        if (line.startsWith(QLatin1String("ENABLED="))) {
+            const QString val = line.mid(8).trimmed().toLower();
+            if (val == QLatin1String("yes") || val == QLatin1String("true") || val == QLatin1String("1"))
+                return 1;
+            if (val == QLatin1String("no") || val == QLatin1String("false") || val == QLatin1String("0"))
+                return 0;
+        }
+    }
+    return -1;
 }
 } // namespace
 
@@ -457,7 +480,8 @@ QVariantList NetworkBackend::parseNmcliDevices(const QString &text) {
             continue;
         const QString dev = f[0].trimmed();
         const QString type = f[1].trimmed();
-        if (dev.isEmpty() || type == QLatin1String("loopback") || dev == QLatin1String("lo"))
+        if (dev.isEmpty() || type == QLatin1String("loopback") || dev == QLatin1String("lo")
+            || type == QLatin1String("wifi-p2p") || dev.startsWith(QLatin1String("p2p-dev-")))
             continue;
         QVariantMap m;
         m.insert(QStringLiteral("device"), dev);
@@ -486,11 +510,13 @@ QVariantMap NetworkBackend::parseIpAddrJson(const QByteArray &json) {
         QString ipv6;
         for (const QJsonValue &av : obj.value(QStringLiteral("addr_info")).toArray()) {
             const QJsonObject a = av.toObject();
-            const QString family = a.value(QStringLiteral("family")).toString();
+            QString family = a.value(QStringLiteral("family")).toString();
             const QString local = a.value(QStringLiteral("local")).toString();
             const int prefix = a.value(QStringLiteral("prefixlen")).toInt();
             if (local.isEmpty())
                 continue;
+            if (family.isEmpty())
+                family = local.contains(QLatin1Char(':')) ? QStringLiteral("inet6") : QStringLiteral("inet");
             const QString formatted = prefix > 0 ? QStringLiteral("%1/%2").arg(local).arg(prefix) : local;
             if (family == QLatin1String("inet") && ipv4.isEmpty())
                 ipv4 = formatted;
@@ -758,7 +784,7 @@ void NetworkBackend::refreshAll() {
 }
 
 void NetworkBackend::queryConnectivity() {
-    runCommand(QStringLiteral("nmcli"), {QStringLiteral("-t"), QStringLiteral("-f"), QStringLiteral("STATE"), QStringLiteral("g")},
+    runCommand(QStringLiteral("nmcli"), {QStringLiteral("-t"), QStringLiteral("-f"), QStringLiteral("CONNECTIVITY"), QStringLiteral("g")},
                false, nullptr, [this](const CommandResult &res) {
                    if (m_demoMode || res.exitCode != 0)
                        return;
@@ -872,7 +898,7 @@ void NetworkBackend::queryDevicesAndIps() {
                    });
     }
 
-    runCommand(QStringLiteral("ip"), {QStringLiteral("-j"), QStringLiteral("-br"), QStringLiteral("addr")},
+    runCommand(QStringLiteral("ip"), {QStringLiteral("-j"), QStringLiteral("addr")},
                false, nullptr, [this](const CommandResult &res) {
                    if (m_demoMode || res.exitCode != 0)
                        return;
@@ -971,6 +997,11 @@ void NetworkBackend::queryFirewall(bool elevated) {
     // Never elevate silently on startup; only use pkexec when elevated == true.
     if (!elevated) {
         m_firewallLocked = true;
+        const int confState = readUfwConfEnabled();
+        if (confState == 1)
+            m_firewallActive = true;
+        else if (confState == 0)
+            m_firewallActive = false;
         m_firewallNotice = tr("Click Unlock Firewall above to inspect and manage UFW rules.");
         emit firewallChanged();
         return;

@@ -1,16 +1,18 @@
 {
   "schemaVersion": 1,
   "id": "opro.window-controls",
-  "name": "Window Controls",
+  "name": "Opro Window Controls",
   "version": "1.2.0",
   "author": "opro",
   "description": "Active window title with clickable minimize, maximize, float, and close controls",
-  "kinds": ["bar-widget"],
+  "kinds": [
+    "bar-widget"
+  ],
   "entryPoints": {
     "barWidget": "BarWidget.qml"
   },
   "barWidget": {
-    "displayName": "Window Controls",
+    "displayName": "Opro Window Controls",
     "description": "Active window title and clickable window buttons",
     "category": "Windows",
     "allowMultiple": false,

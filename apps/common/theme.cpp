@@ -46,7 +46,10 @@ double luminance(const QColor &c) {
 
 Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, const QString &hyprlandEvents)
     : QObject(parent),
-      m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory) {
+      m_directory(!directory.isEmpty() ? directory
+                  : (!qEnvironmentVariable("XDG_STATE_HOME").isEmpty()
+                         ? qEnvironmentVariable("XDG_STATE_HOME") + "/omarchy/current"
+                         : QDir::homePath() + "/.local/state/omarchy/current")) {
     oproCommonInitResources();
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);

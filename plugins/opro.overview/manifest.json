@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "opro.overview",
-  "name": "Pro Mission Control",
+  "name": "Opro Mission Control",
   "version": "1.1.0",
   "author": "opro",
   "description": "Full-screen frosted-glass workspace overview and live window grid (Mission Control).",

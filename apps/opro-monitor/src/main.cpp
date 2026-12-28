@@ -40,6 +40,20 @@ bool shortcutMatches(const QObject *shortcut, const QKeySequence &target) {
 
 int main(int argc, char *argv[]) {
     for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
+            std::puts(
+                "Usage: opro-monitor [options]\n\n"
+                "Opro System Monitor, Task Manager, Services & Ports\n\n"
+                "Options:\n"
+                "  --processes                Open directly on the Processes tab\n"
+                "  --services                 Open directly on the Services tab\n"
+                "  --ports                    Open directly on the Ports & Net tab\n"
+                "  --startup                  Open directly on the Boot Units tab\n"
+                "  --paused                   Start with live sampling paused\n"
+                "  -v, --version              Print application version and exit\n"
+                "  -h, --help                 Show this help and exit");
+            return 0;
+        }
         if (std::strcmp(argv[i], "-v") == 0 || std::strcmp(argv[i], "--version") == 0) {
             std::puts("opro-monitor " OPRO_SUITE_VERSION);
             return 0;

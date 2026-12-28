@@ -1150,8 +1150,28 @@ QVariantMap DisksBackend::selectedPartition() const {
 }
 
 void DisksBackend::ensureValidSelection() {
-    if (findDriveByPath(m_selectedDrivePath).isEmpty() && !m_drives.isEmpty())
-        m_selectedDrivePath = m_drives.constFirst().toMap().value(QStringLiteral("path")).toString();
+    if (findDriveByPath(m_selectedDrivePath).isEmpty() && !m_drives.isEmpty()) {
+        QString best;
+        for (const QVariant &dv : std::as_const(m_drives)) {
+            const QVariantMap dm = dv.toMap();
+            if (dm.value(QStringLiteral("hasSystemMount")).toBool()) {
+                best = dm.value(QStringLiteral("path")).toString();
+                break;
+            }
+        }
+        if (best.isEmpty()) {
+            for (const QVariant &dv : std::as_const(m_drives)) {
+                const QVariantMap dm = dv.toMap();
+                if (dm.value(QStringLiteral("sizeBytes")).toLongLong() > 0) {
+                    best = dm.value(QStringLiteral("path")).toString();
+                    break;
+                }
+            }
+        }
+        if (best.isEmpty())
+            best = m_drives.constFirst().toMap().value(QStringLiteral("path")).toString();
+        m_selectedDrivePath = best;
+    }
 
     const QVariantMap curDrive = findDriveByPath(m_selectedDrivePath);
     const QVariantList parts = curDrive.value(QStringLiteral("partitions")).toList();

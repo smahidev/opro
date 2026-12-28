@@ -607,8 +607,9 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 spacing: 0
 
-                // Top Unified Search & Source Filter Bar
+                // Top Unified Search & Source Filter Bar (hidden on Sources; search hidden on Installed to avoid duplicate bars)
                 Rectangle {
+                    visible: win.section !== 4
                     Layout.fillWidth: true
                     implicitHeight: topBarCol.implicitHeight + 20
                     color: win.surfaceColor
@@ -620,6 +621,7 @@ ApplicationWindow {
                         spacing: 10
 
                         RowLayout {
+                            visible: win.section !== 2
                             Layout.fillWidth: true
                             spacing: 8
 
@@ -627,9 +629,21 @@ ApplicationWindow {
                                 id: searchField
                                 objectName: "searchField"
                                 Layout.fillWidth: true
+                                Layout.preferredHeight: 38
+                                topPadding: 8
+                                bottomPadding: 8
+                                leftPadding: 12
+                                rightPadding: 12
                                 placeholderText: qsTr("Search Arch, AUR, Flatpak, Snap, and Mise packages…")
                                 horizontalAlignment: Text.AlignLeft
-                                Material.roundedScale: theme.radius
+                                background: Rectangle {
+                                    radius: Math.max(6, theme.radius)
+                                    color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.06)
+                                    border.width: searchField.activeFocus ? 1.5 : 1
+                                    border.color: searchField.activeFocus
+                                        ? theme.accent
+                                        : Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.65)
+                                }
                                 onAccepted: {
                                     win.section = 1
                                     backend.search(text, backend.sourceFilter)

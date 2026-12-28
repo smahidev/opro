@@ -481,56 +481,77 @@ Item {
           anchors.horizontalCenter: parent.horizontalCenter
           height: Style.space(28)
           spacing: Style.space(6)
+          readonly property bool shotModeActive: root.selectedIndex >= 0 && root.selectedIndex <= 2
+          readonly property bool recordModeActive: root.selectedIndex === 3
 
-          ToggleChip {
+          Row {
             anchors.verticalCenter: parent.verticalCenter
-            labelText: capStrings.t("cap.outDefault")
-            activeChip: root.shotOutput === "default"
-            onToggled: root.shotOutput = "default"
-          }
-          ToggleChip {
-            anchors.verticalCenter: parent.verticalCenter
-            labelText: capStrings.t("cap.outCopy")
-            activeChip: root.shotOutput === "copy"
-            onToggled: root.shotOutput = "copy"
-          }
-          ToggleChip {
-            anchors.verticalCenter: parent.verticalCenter
-            labelText: capStrings.t("cap.outSave")
-            activeChip: root.shotOutput === "save"
-            onToggled: root.shotOutput = "save"
+            spacing: Style.space(6)
+            opacity: parent.shotModeActive ? 1.0 : 0.45
+            Behavior on opacity { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+
+            ToggleChip {
+              anchors.verticalCenter: parent.verticalCenter
+              labelText: capStrings.t("cap.outDefault")
+              activeChip: root.shotOutput === "default"
+              onToggled: root.shotOutput = "default"
+            }
+            ToggleChip {
+              anchors.verticalCenter: parent.verticalCenter
+              labelText: capStrings.t("cap.outCopy")
+              activeChip: root.shotOutput === "copy"
+              onToggled: root.shotOutput = "copy"
+            }
+            ToggleChip {
+              anchors.verticalCenter: parent.verticalCenter
+              labelText: capStrings.t("cap.outSave")
+              activeChip: root.shotOutput === "save"
+              onToggled: root.shotOutput = "save"
+            }
           }
 
-          Rectangle {
+          Item {
             anchors.verticalCenter: parent.verticalCenter
-            width: 1
-            height: Style.space(16)
-            color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.16)
+            width: Style.space(14)
+            height: Style.space(18)
+            Rectangle {
+              anchors.centerIn: parent
+              width: 1
+              height: parent.height
+              color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.30)
+            }
           }
 
-          ToggleChip {
+          Row {
             anchors.verticalCenter: parent.verticalCenter
-            labelText: capStrings.t("cap.optFullscreen")
-            activeChip: root.recordFullscreen
-            onToggled: root.recordFullscreen = !root.recordFullscreen
-          }
-          ToggleChip {
-            anchors.verticalCenter: parent.verticalCenter
-            labelText: capStrings.t("cap.optSysAudio")
-            activeChip: root.desktopAudio
-            onToggled: root.desktopAudio = !root.desktopAudio
-          }
-          ToggleChip {
-            anchors.verticalCenter: parent.verticalCenter
-            labelText: capStrings.t("cap.optMic")
-            activeChip: root.micAudio
-            onToggled: root.micAudio = !root.micAudio
-          }
-          ToggleChip {
-            anchors.verticalCenter: parent.verticalCenter
-            labelText: capStrings.t("cap.optWebcam")
-            activeChip: root.webcam
-            onToggled: root.webcam = !root.webcam
+            spacing: Style.space(6)
+            opacity: parent.recordModeActive ? 1.0 : 0.45
+            Behavior on opacity { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+
+            ToggleChip {
+              anchors.verticalCenter: parent.verticalCenter
+              labelText: capStrings.t("cap.optFullscreen")
+              activeChip: root.recordFullscreen
+              onToggled: root.recordFullscreen = !root.recordFullscreen
+            }
+            ToggleChip {
+              anchors.verticalCenter: parent.verticalCenter
+              labelText: capStrings.t("cap.optSysAudio")
+              activeChip: root.desktopAudio
+              onToggled: root.desktopAudio = !root.desktopAudio
+            }
+            ToggleChip {
+              anchors.verticalCenter: parent.verticalCenter
+              labelText: capStrings.t("cap.optMic")
+              activeChip: root.micAudio
+              onToggled: root.micAudio = !root.micAudio
+            }
+            ToggleChip {
+              anchors.verticalCenter: parent.verticalCenter
+              labelText: capStrings.t("cap.optWebcam")
+              activeChip: root.webcam
+              onToggled: root.webcam = !root.webcam
+            }
           }
         }
 

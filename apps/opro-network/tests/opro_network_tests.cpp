@@ -143,12 +143,13 @@ void OproNetworkTests::validatorsAndParsers() {
     QVERIFY(wifiList[0].toMap().value(QStringLiteral("inUse")).toBool());
     QCOMPARE(wifiList[1].toMap().value(QStringLiteral("signal")).toInt(), 76);
 
-    // Interfaces merge nmcli + ip -j -br addr
+    // Interfaces merge nmcli + ip -j addr (filtering wifi-p2p & inferring missing family)
     const QVariantList devs = NetworkBackend::parseNmcliDevices(
-        QStringLiteral("lo:loopback:connected (externally):lo\nwlan0:wifi:connected:Home-Fiber\nenp0s31f6:ethernet:disconnected:--\n"));
+        QStringLiteral("lo:loopback:connected (externally):lo\np2p-dev-wlp61s0:wifi-p2p:disconnected:--\nwlan0:wifi:connected:Home-Fiber\nenp0s31f6:ethernet:disconnected:--\n"));
+    QCOMPARE(devs.size(), 2);
     const QVariantMap ips = NetworkBackend::parseIpAddrJson(QByteArrayLiteral(
-        "[{\"ifname\":\"lo\",\"operstate\":\"UNKNOWN\",\"addr_info\":[{\"family\":\"inet\",\"local\":\"127.0.0.1\",\"prefixlen\":8}]},"
-        "{\"ifname\":\"wlan0\",\"operstate\":\"UP\",\"addr_info\":[{\"family\":\"inet\",\"local\":\"192.168.1.42\",\"prefixlen\":24}]},"
+        "[{\"ifname\":\"lo\",\"operstate\":\"UNKNOWN\",\"addr_info\":[{\"local\":\"127.0.0.1\",\"prefixlen\":8}]},"
+        "{\"ifname\":\"wlan0\",\"operstate\":\"UP\",\"addr_info\":[{\"local\":\"192.168.1.42\",\"prefixlen\":24}]},"
         "{\"ifname\":\"wg0\",\"operstate\":\"UNKNOWN\",\"addr_info\":[{\"family\":\"inet\",\"local\":\"10.8.0.2\",\"prefixlen\":24}]}]"));
     const QVariantList merged = NetworkBackend::mergeInterfaces(devs, ips);
     QCOMPARE(merged.size(), 3);
@@ -227,7 +228,7 @@ void OproNetworkTests::wifiDnsVpnAndFirewallActions() {
                         std::function<void(const NetworkBackend::CommandResult &)> done) {
         calls.append({prog, args});
         NetworkBackend::CommandResult res;
-        if (prog == QLatin1String("nmcli") && args.contains(QStringLiteral("STATE"))) {
+        if (prog == QLatin1String("nmcli") && args.contains(QStringLiteral("CONNECTIVITY"))) {
             res.stdOut = QStringLiteral("full\n");
         } else if (prog == QLatin1String("nmcli") && args.contains(QStringLiteral("radio"))) {
             res.stdOut = QStringLiteral("enabled\n");

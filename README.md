@@ -147,7 +147,7 @@ In **Opro Settings -> Appearance & Themes** and the fullscreen **Frosted Theme G
 
 You can also generate live `opro-custom` overlays from any hex color, extract an accent directly from your current wallpaper (**Match Wallpaper Accent**), run **Follow-Current Auto Day/Night Theme** (`opro auto-theme enable`, switching only between Light and Dark of your current theme), and schedule **Automatic Day/Night Light** color warmth via `opro nightlight enable` (backed by native `hyprsunset`).
 
-Opro also unifies desktop branding (`Opro 1.23.0`) in **About** (`fastfetch` via `~/.config/fastfetch/config.jsonc`) and **Screensaver** (`~/.config/omarchy/branding/`), preserving any custom user branding with automatic `.pre-opro` backups and SHA-256 customization tracking.
+Opro also unifies desktop branding (`Opro 2.0.0`) in **About** (`fastfetch` via `~/.config/fastfetch/config.jsonc`) and **Screensaver** (`~/.config/omarchy/branding/`), preserving any custom user branding with automatic `.pre-opro` backups and SHA-256 customization tracking.
 
 ---
 
@@ -223,7 +223,7 @@ Built with **Qt 6**, **Qt Quick**, and **C++** atop the shared [apps/common](app
 Automatically migrates any legacy `omarchy-pro` setup while backing up prior configs:
 
 ```bash
-git clone <your-repo-url> opro
+git clone https://github.com/smahidev/opro.git opro
 cd opro
 ./install.sh
 ```
@@ -365,7 +365,7 @@ done
 Build a reproducible release archive with verified `SHA256SUMS`:
 
 ```bash
-bash scripts/package-release.sh v1.23.0 dist
+bash scripts/package-release.sh v2.0.0 dist
 ```
 
 Or build an Arch Linux package using [packaging/PKGBUILD](packaging/PKGBUILD).

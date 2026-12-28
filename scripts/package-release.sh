@@ -4,7 +4,8 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TAG="${1:-v1.16.0}"
+DEFAULT_VER="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION" 2>/dev/null || echo 2.0.0)"
+TAG="${1:-v${DEFAULT_VER}}"
 VER="${TAG#v}"
 OUT_DIR="${2:-$ROOT_DIR/dist}"
 ARCHIVE_NAME="opro-${VER}.tar.gz"
@@ -34,6 +35,9 @@ tar -C "$ROOT_DIR" \
   --exclude='apps/opro-disks/CMakeFiles' \
   --exclude='apps/opro-audio/build' \
   --exclude='apps/opro-audio/CMakeFiles' \
+  --exclude='__pycache__' \
+  --exclude='*.pyc' \
+  --exclude='.DS_Store' \
   --exclude='dist' \
   --exclude='*.bak.*' \
   --exclude='*.tmp' \

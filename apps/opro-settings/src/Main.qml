@@ -898,9 +898,24 @@ ApplicationWindow {
                                             id: customAccentField
                                             objectName: "customAccentField"
                                             Layout.preferredWidth: 112
+                                            Layout.preferredHeight: 34
+                                            Layout.alignment: Qt.AlignVCenter
+                                            topPadding: 6
+                                            bottomPadding: 6
+                                            leftPadding: 10
+                                            rightPadding: 10
                                             text: win.customAccentHex
-                                            placeholderText: "#5e9eff"
-                                            Material.roundedScale: theme.radius
+                                            font.family: "monospace"
+                                            font.pixelSize: 13
+                                            horizontalAlignment: Text.AlignHCenter
+                                            background: Rectangle {
+                                                radius: Math.max(6, theme.radius)
+                                                color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.06)
+                                                border.width: customAccentField.activeFocus ? 1.5 : 1
+                                                border.color: customAccentField.activeFocus
+                                                    ? theme.accent
+                                                    : Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.65)
+                                            }
                                             onTextEdited: win.customAccentHex = text.trim()
                                         }
                                     }
@@ -1678,6 +1693,10 @@ ApplicationWindow {
                                             activeChoice: backend.audioMuted
                                             onClicked: backend.toggleMute()
                                         }
+                                        ChoiceButton {
+                                            text: qsTr("Opro Audio")
+                                            onClicked: backend.launchSuiteApp("opro-audio")
+                                        }
                                     }
 
                                     RowLayout {
@@ -1689,7 +1708,6 @@ ApplicationWindow {
                                             value: backend.brightnessPercent
                                             onMoved: backend.setBrightness(Math.round(value))
                                         }
-                                        ChoiceButton { text: qsTr("Audio Panel"); onClicked: backend.openPanel("omarchy.audio") }
                                     }
                                 }
 
@@ -1786,12 +1804,13 @@ ApplicationWindow {
                                         readonly property real curOffsetY: win.draggedMonitor !== "" ? dragOffsetY : liveOffsetY
 
                                         Canvas {
+                                            id: displayGridCanvas
                                             anchors.fill: parent
                                             onWidthChanged: requestPaint()
                                             onHeightChanged: requestPaint()
                                             Connections {
                                                 target: theme
-                                                function onChanged() { parent.requestPaint() }
+                                                function onChanged() { displayGridCanvas.requestPaint() }
                                             }
                                             onPaint: {
                                                 const ctx = getContext("2d")
@@ -2407,7 +2426,7 @@ ApplicationWindow {
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 8
-                                        Label { Layout.preferredWidth: 150; text: qsTr("Power HUD Confirmation"); color: win.mutedText }
+                                        Label { Layout.preferredWidth: 192; text: qsTr("Power HUD Confirmation"); color: win.mutedText }
                                         ChoiceButton { text: qsTr("Off"); activeChoice: backend.powerConfirmSeconds === 0; onClicked: backend.setPowerConfirmSeconds(0) }
                                         ChoiceButton { text: qsTr("3 s"); activeChoice: backend.powerConfirmSeconds === 3; onClicked: backend.setPowerConfirmSeconds(3) }
                                         ChoiceButton { text: qsTr("5 s"); activeChoice: backend.powerConfirmSeconds === 5; onClicked: backend.setPowerConfirmSeconds(5) }
@@ -2420,8 +2439,8 @@ ApplicationWindow {
                                     Label { Layout.fillWidth: true; text: qsTr("Quick Panels"); font.pixelSize: 15; font.bold: true }
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 8
-                                        ChoiceButton { text: qsTr("Wi-Fi & Network"); onClicked: backend.openPanel("omarchy.network") }
-                                        ChoiceButton { text: qsTr("Bluetooth"); onClicked: backend.openPanel("omarchy.bluetooth") }
+                                        ChoiceButton { text: qsTr("Wi-Fi & Network"); onClicked: backend.launchSuiteApp("opro-network") }
+                                        ChoiceButton { text: qsTr("Bluetooth"); onClicked: backend.launchSuiteApp("opro-devices", ["--bluetooth"]) }
                                         ChoiceButton { text: qsTr("Battery & Power"); onClicked: backend.openPanel("omarchy.power") }
                                         Item { Layout.fillWidth: true }
                                     }
@@ -2456,7 +2475,8 @@ ApplicationWindow {
                                         ComboBox {
                                             id: languageBox
                                             objectName: "languageBox"
-                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: 280
+                                            Layout.preferredHeight: 36
                                             model: backend.availableLanguages
                                             textRole: "label"
                                             currentIndex: win.languageIndexForCode(backend.activeLanguage)
@@ -2868,7 +2888,11 @@ ApplicationWindow {
                                 }
 
                                 SectionCard {
-                                    Label { Layout.fillWidth: true; text: qsTr("Backup & Profile Portability"); font.pixelSize: 15; font.bold: true }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Label { Layout.fillWidth: true; text: qsTr("Backup & Profile Portability"); font.pixelSize: 15; font.bold: true }
+                                        ChoiceButton { text: qsTr("Open Opro Backup"); onClicked: backend.launchSuiteApp("opro-backup") }
+                                    }
                                     Label {
                                         Layout.fillWidth: true
                                         text: qsTr("Export your preset, effects, language, custom theme, and dock pins to a single archive, or restore on another machine.")
@@ -2991,6 +3015,9 @@ ApplicationWindow {
         modal: true
         title: qsTr("Welcome to Opro")
         Material.roundedScale: theme.radius
+        Overlay.modal: Rectangle {
+            color: Qt.rgba(0, 0, 0, theme.light ? 0.36 : 0.62)
+        }
         background: Rectangle {
             color: theme.background
             border.width: 1
@@ -3056,10 +3083,13 @@ ApplicationWindow {
                     }
                 }
 
-                // 4-step scrollable container (fits cleanly at 1080x740 without scrollbar and scales down to 800x540)
+                // 4-step scrollable container (fits tightly per step and scales down at 800x540)
                 ScrollView {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(welcomeStack.implicitHeight, Math.max(260, win.height - 220))
+                    readonly property real activeStepHeight: (welcomeStack.children[win.welcomeStep] && welcomeStack.children[win.welcomeStep].implicitHeight > 0)
+                        ? welcomeStack.children[win.welcomeStep].implicitHeight
+                        : welcomeStack.implicitHeight
+                    Layout.preferredHeight: Math.min(activeStepHeight, Math.max(240, win.height - 220))
                     contentWidth: availableWidth
                     clip: true
 

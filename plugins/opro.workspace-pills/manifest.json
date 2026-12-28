@@ -1,16 +1,18 @@
 {
   "schemaVersion": 1,
   "id": "opro.workspace-pills",
-  "name": "Workspace Pills",
+  "name": "Opro Workspace Pills",
   "version": "1.2.0",
   "author": "opro",
   "description": "Modern pill-shaped workspace switcher with add button and tiling/floating toggle",
-  "kinds": ["bar-widget"],
+  "kinds": [
+    "bar-widget"
+  ],
   "entryPoints": {
     "barWidget": "BarWidget.qml"
   },
   "barWidget": {
-    "displayName": "Workspace Pills",
+    "displayName": "Opro Workspace Pills",
     "description": "Pill-shaped workspace switcher with layout mode pill",
     "category": "Windows",
     "allowMultiple": false,

@@ -20,7 +20,9 @@
         { "id": "opro.taskbar-apps" },
         { "id": "opro.workspace-pills" }
       ],
-      "centerEnd": [],
+      "centerEnd": [
+        { "id": "omarchy.system-update" }
+      ],
       "right": [
         { "id": "omarchy.tray" },
         { "id": "opro.control-center" },

@@ -569,13 +569,20 @@ ApplicationWindow {
                                                     labelText: qsTr("%1 °C").arg(win.fmtInt(modelData.tempC, translator.language))
                                                 }
                                                 PillBadge {
+                                                    readonly property bool emptyRemovable: modelData.removable && Number(modelData.sizeBytes || 0) === 0
                                                     labelText: modelData.hasSystemMount
                                                         ? qsTr("System")
-                                                        : (modelData.removable ? qsTr("Removable") : qsTr("Internal"))
+                                                        : (emptyRemovable
+                                                            ? qsTr("Empty Slot")
+                                                            : (modelData.removable ? qsTr("Removable") : qsTr("Internal")))
                                                     badgeColor: modelData.hasSystemMount
                                                         ? Qt.alpha(theme.accent, 0.20)
-                                                        : Qt.alpha(win.okColor, 0.20)
-                                                    textColor: modelData.hasSystemMount ? theme.accent : win.okColor
+                                                        : (emptyRemovable
+                                                            ? Qt.alpha(theme.foreground, 0.08)
+                                                            : Qt.alpha(win.okColor, 0.20))
+                                                    textColor: modelData.hasSystemMount
+                                                        ? theme.accent
+                                                        : (emptyRemovable ? win.mutedColor : win.okColor)
                                                 }
                                                 OutlineButton {
                                                     text: qsTr("Open")
@@ -629,11 +636,11 @@ ApplicationWindow {
                                     }
                                     Label {
                                         Layout.fillWidth: true
-                                        text: qsTr("Inspect partition layout, mount/unmount volumes, unlock LUKS encryption, or format non-system partitions")
+                                        text: qsTr("Inspect partition layout, mounts, LUKS encryption, or non-system volumes")
                                         textFormat: Text.PlainText
                                         font.pixelSize: 13
                                         color: win.mutedColor
-                                        elide: Text.ElideRight
+                                        wrapMode: Text.Wrap
                                         horizontalAlignment: Text.AlignLeft
                                     }
                                 }
@@ -1191,6 +1198,9 @@ ApplicationWindow {
                                             onClicked: backend.openPath(modelData.path)
                                         }
                                         OutlineButton {
+                                            readonly property var protectedDotdirs: [".config", ".local", ".ssh", ".gnupg", ".mozilla", ".gemini", ".pki", ".var"]
+                                            readonly property bool isProtected: protectedDotdirs.indexOf(modelData.name) >= 0 && backend.analyzerPath.split("/").filter(Boolean).length <= 2
+                                            visible: !isProtected
                                             destructive: true
                                             text: qsTr("Trash")
                                             onClicked: {
@@ -1324,7 +1334,13 @@ ApplicationWindow {
                                                 }
                                             }
 
+                                            OutlineButton {
+                                                visible: !backend.smartctlAvailable || Number(modelData.sizeBytes || 0) === 0
+                                                enabled: false
+                                                text: qsTr("Inspect SMART")
+                                            }
                                             AccentButton {
+                                                visible: backend.smartctlAvailable && Number(modelData.sizeBytes || 0) > 0
                                                 text: qsTr("Inspect SMART")
                                                 onClicked: backend.inspectSmart(modelData.path)
                                             }

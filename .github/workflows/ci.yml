@@ -485,6 +485,9 @@ jobs:
             assert.strictEqual(winSc.find(x => x.id === "sc:max").keys, "Super + Up");
             assert.strictEqual(winSc.find(x => x.id === "sc:capture").keys, "Super + Shift + S");
             assert.strictEqual(SCMod.filterShortcuts(SCMod.getShortcuts("hybrid"), "all", "clipboard", k => k).items.length, 1);
+            assert(SCMod.getShortcuts("hybrid").some(x => x.id === "sc:network"));
+            assert(SCMod.getShortcuts("hybrid").some(x => x.id === "sc:disks"));
+            assert(SCMod.getShortcuts("hybrid").some(x => x.id === "sc:audio"));
 
             const EMMod = require("./plugins/opro.emojis/EmojiModel.js");
             const emParsed = EMMod.parseEmojis(JSON.stringify([{ e: "🔥", k: "fire flame hot" }, { e: "😀", k: "grinning face smile" }]));
@@ -496,6 +499,37 @@ jobs:
 
             console.log("All plugin JS model tests passed.");
           '
+
+      - name: Verify VERSION parity, IPC syntax, Quickshell imports & install/uninstall round-trip
+        run: |
+          VER="$(tr -d '[:space:]' < VERSION)"
+          test -n "$VER"
+          grep -q "^pkgver=${VER}$" packaging/PKGBUILD
+          test "$(bash bin/opro version)" = "$VER"
+          grep -q "22 Quickshell plugins" packaging/PKGBUILD
+          ! grep -rnE 'omarchy-shell["'"'"' ,]+ipc["'"'"' ,]+call' presets/ plugins/ apps/ bin/ scripts/ extensions/ --exclude-dir=build
+          python3 - <<'PY'
+          import pathlib, re
+          for qml in sorted(pathlib.Path("plugins").rglob("*.qml")):
+              txt = "\n".join(ln for ln in qml.read_text(encoding="utf-8").splitlines() if not ln.lstrip().startswith("import "))
+              if re.search(r"\bQuickshell\.", txt):
+                  assert re.search(r"^\s*import\s+Quickshell\s*$", qml.read_text(encoding="utf-8"), re.M), f"Missing import Quickshell in {qml}"
+          print("Verified VERSION parity, IPC calls, and Quickshell imports.")
+          PY
+          FAKE="$(mktemp -d)"
+          trap 'rm -rf "$FAKE"' EXIT
+          mkdir -p "$FAKE/.config/omarchy/branding" "$FAKE/.config/hypr" "$FAKE/.config/omarchy/extensions" "$FAKE/.local/state/omarchy/current"
+          echo '{"bar":{"id":"omarchy.bar","position":"top"},"dock":{"pinned":["my-app"]}}' > "$FAKE/.config/omarchy/shell.json"
+          echo '-- user hypr' > "$FAKE/.config/hypr/hyprland.lua"
+          echo 'STOCK_ABOUT' > "$FAKE/.config/omarchy/branding/about.txt"
+          echo 'STOCK_SCREENSAVER' > "$FAKE/.config/omarchy/branding/screensaver.txt"
+          HOME="$FAKE" XDG_CONFIG_HOME="$FAKE/.config" XDG_DATA_HOME="$FAKE/.local/share" XDG_STATE_HOME="$FAKE/.local/state" OPRO_PRESET_NO_RELOAD=1 bash install.sh --no-build --yes
+          test "$(jq -r '.dock.pinned[0]' "$FAKE/.config/omarchy/shell.json")" = "my-app"
+          test "$(ls -1 "$FAKE/.config/omarchy/plugins" | wc -l)" -eq 22
+          HOME="$FAKE" XDG_CONFIG_HOME="$FAKE/.config" XDG_DATA_HOME="$FAKE/.local/share" XDG_STATE_HOME="$FAKE/.local/state" bash "$FAKE/.local/share/opro/uninstall.sh" --yes --restore-backup
+          test -z "$(ls -A "$FAKE/.config/omarchy/plugins" 2>/dev/null || true)"
+          test "$(cat "$FAKE/.config/omarchy/branding/about.txt")" = "STOCK_ABOUT"
+          test "$(jq -r '.bar.id' "$FAKE/.config/omarchy/shell.json")" = "omarchy.bar"
 
       - name: Run preset pin and config preservation regression tests
         run: |

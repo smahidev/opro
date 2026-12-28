@@ -406,18 +406,22 @@ ApplicationWindow {
                                         Label { text: qsTr("Audio Clock"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
                                         Label {
                                             Layout.fillWidth: true
-                                            text: qsTr("%1 ms").arg(backend.estimatedLatencyMs)
+                                            text: backend.serverConnected
+                                                ? qsTr("%1 ms").arg(backend.estimatedLatencyMs)
+                                                : qsTr("Offline")
                                             textFormat: Text.PlainText
                                             font.pixelSize: 20
                                             font.weight: Font.Bold
-                                            color: win.okColor
+                                            color: backend.serverConnected ? win.okColor : win.mutedColor
                                             elide: Text.ElideRight
                                         }
                                         Label {
                                             Layout.fillWidth: true
-                                            text: qsTr("%1 Hz · %2 samples")
-                                                .arg(win.fmtInt(backend.forceRate > 0 ? backend.forceRate : backend.clockRate, translator.language))
-                                                .arg(win.fmtInt(backend.forceQuantum > 0 ? backend.forceQuantum : backend.clockQuantum, translator.language))
+                                            text: backend.serverConnected
+                                                ? qsTr("%1 Hz · %2 samples")
+                                                    .arg(win.fmtInt(backend.forceRate > 0 ? backend.forceRate : backend.clockRate, translator.language))
+                                                    .arg(win.fmtInt(backend.forceQuantum > 0 ? backend.forceQuantum : backend.clockQuantum, translator.language))
+                                                : qsTr("PipeWire unavailable")
                                             textFormat: Text.PlainText
                                             font.pixelSize: 12
                                             color: win.mutedColor
@@ -504,7 +508,8 @@ ApplicationWindow {
                                         }
                                         OutlineButton {
                                             text: backend.micMeterEnabled ? qsTr("Meter On") : qsTr("Meter Off")
-                                            activeChoice: backend.micMeterEnabled
+                                            enabled: backend.serverConnected && backend.defaultSourceName.length > 0
+                                            activeChoice: backend.micMeterEnabled && enabled
                                             onClicked: backend.micMeterEnabled = !backend.micMeterEnabled
                                         }
                                     }
@@ -1235,10 +1240,32 @@ ApplicationWindow {
                                         }
 
                                         Flow {
+                                            id: profilesFlow
+                                            property bool showUnavailable: false
+                                            readonly property var allProfiles: hwCard.modelData.profiles || []
+                                            readonly property int unavailableCount: {
+                                                let n = 0
+                                                for (let i = 0; i < allProfiles.length; i++) {
+                                                    if (allProfiles[i].available === false && !allProfiles[i].active)
+                                                        n++
+                                                }
+                                                return n
+                                            }
+                                            readonly property var visibleProfiles: {
+                                                if (showUnavailable)
+                                                    return allProfiles
+                                                const out = []
+                                                for (let i = 0; i < allProfiles.length; i++) {
+                                                    const p = allProfiles[i]
+                                                    if (p.available !== false || p.active)
+                                                        out.push(p)
+                                                }
+                                                return out
+                                            }
                                             Layout.fillWidth: true
                                             spacing: 6
                                             Repeater {
-                                                model: hwCard.modelData.profiles || []
+                                                model: profilesFlow.visibleProfiles
                                                 delegate: OutlineButton {
                                                     required property var modelData
                                                     buttonHeight: 30
@@ -1249,6 +1276,14 @@ ApplicationWindow {
                                                     enabled: modelData.available !== false
                                                     onClicked: backend.setCardProfile(hwCard.modelData.name, modelData.name)
                                                 }
+                                            }
+                                            OutlineButton {
+                                                visible: profilesFlow.unavailableCount > 0
+                                                buttonHeight: 30
+                                                text: profilesFlow.showUnavailable
+                                                    ? qsTr("Hide unavailable")
+                                                    : qsTr("Show unavailable (%1)").arg(profilesFlow.unavailableCount)
+                                                onClicked: profilesFlow.showUnavailable = !profilesFlow.showUnavailable
                                             }
                                         }
 

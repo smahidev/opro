@@ -325,7 +325,7 @@ ApplicationWindow {
                             { key: "processes", title: qsTr("Processes"), shortcutHint: "2", count: backend.totalProcessCount, warn: false },
                             { key: "services", title: qsTr("Services"), shortcutHint: "3", count: backend.failedServiceCount > 0 ? backend.failedServiceCount : backend.totalServiceCount, warn: backend.failedServiceCount > 0 },
                             { key: "ports", title: qsTr("Ports & Net"), shortcutHint: "4", count: backend.totalPortCount, warn: false },
-                            { key: "startup", title: qsTr("Startup"), shortcutHint: "5", count: backend.totalStartupCount, warn: false }
+                            { key: "startup", title: qsTr("Boot Units"), shortcutHint: "5", count: backend.totalStartupCount, warn: false }
                         ]
                         delegate: Rectangle {
                             id: navItem
@@ -357,7 +357,7 @@ ApplicationWindow {
                                     elide: Text.ElideRight
                                 }
                                 PillBadge {
-                                    visible: navItem.modelData.count >= 0
+                                    visible: navItem.modelData.count > 0
                                     labelText: win.fmtInt(Math.max(0, navItem.modelData.count), translator.language)
                                     badgeColor: navItem.modelData.warn
                                         ? Qt.alpha(win.dangerColor, 0.24)
@@ -817,16 +817,18 @@ ApplicationWindow {
                                                 autoScale: false
                                                 maxValue: 100
                                             }
-                                            Flow {
+                                            GridLayout {
                                                 Layout.fillWidth: true
-                                                spacing: 6
+                                                columns: 4
+                                                columnSpacing: 6
+                                                rowSpacing: 6
                                                 Repeater {
                                                     model: backend.perCoreUsage
                                                     delegate: Rectangle {
                                                         required property int index
                                                         required property real modelData
-                                                        width: 78
-                                                        height: 22
+                                                        Layout.fillWidth: true
+                                                        implicitHeight: 24
                                                         radius: Math.min(4, theme.radius)
                                                         color: Qt.alpha(theme.foreground, 0.05)
                                                         RowLayout {
@@ -1475,11 +1477,6 @@ ApplicationWindow {
                                     }
                                     onActivated: function(idx) { backend.serviceStateFilter = model[idx].key }
                                 }
-                                OutlineButton {
-                                    text: backend.servicesBusy ? qsTr("Loading…") : qsTr("Refresh")
-                                    enabled: !backend.servicesBusy
-                                    onClicked: backend.refreshServices()
-                                }
                             }
 
                             Rectangle {
@@ -1684,7 +1681,7 @@ ApplicationWindow {
                                     Material.roundedScale: theme.radius
                                 }
                                 ComboBox {
-                                    implicitWidth: 145
+                                    implicitWidth: 168
                                     Material.roundedScale: theme.radius
                                     model: [
                                         { key: "all", label: qsTr("All Protocols") },
@@ -1694,11 +1691,6 @@ ApplicationWindow {
                                     textRole: "label"
                                     currentIndex: backend.portProtoFilter === "tcp" ? 1 : (backend.portProtoFilter === "udp" ? 2 : 0)
                                     onActivated: function(idx) { backend.portProtoFilter = model[idx].key }
-                                }
-                                OutlineButton {
-                                    text: backend.portsBusy ? qsTr("Scanning…") : qsTr("Refresh")
-                                    enabled: !backend.portsBusy
-                                    onClicked: backend.refreshPorts()
                                 }
                             }
 
@@ -1908,7 +1900,7 @@ ApplicationWindow {
                                     spacing: 2
                                     Label {
                                         Layout.fillWidth: true
-                                        text: qsTr("Startup Services")
+                                        text: qsTr("Boot Units (systemd)")
                                         textFormat: Text.PlainText
                                         font.pixelSize: 20
                                         font.weight: Font.DemiBold
@@ -1923,6 +1915,10 @@ ApplicationWindow {
                                         horizontalAlignment: Text.AlignLeft
                                         elide: Text.ElideRight
                                     }
+                                }
+                                OutlineButton {
+                                    text: qsTr("Login Apps")
+                                    onClicked: backend.openLoginStartupApps()
                                 }
                                 PillBadge {
                                     labelText: qsTr("%Ln unit files", "", backend.filteredStartupCount)
@@ -1964,11 +1960,6 @@ ApplicationWindow {
                                     textRole: "label"
                                     currentIndex: backend.startupStateFilter === "enabled" ? 1 : (backend.startupStateFilter === "disabled" ? 2 : 0)
                                     onActivated: function(idx) { backend.startupStateFilter = model[idx].key }
-                                }
-                                OutlineButton {
-                                    text: backend.startupBusy ? qsTr("Loading…") : qsTr("Refresh")
-                                    enabled: !backend.startupBusy
-                                    onClicked: backend.refreshStartup()
                                 }
                             }
 
@@ -2032,10 +2023,13 @@ ApplicationWindow {
                                                 textColor: stRow.modelData.enabled ? win.okColor : win.mutedColor
                                             }
                                             OutlineButton {
-                                                enabled: !backend.actionBusy && stRow.modelData.toggleable
-                                                text: stRow.modelData.toggleable
-                                                    ? (stRow.modelData.enabled ? qsTr("Disable") : qsTr("Enable"))
-                                                    : stRow.modelData.state
+                                                readonly property bool isTemplate: stRow.modelData.unit.indexOf("@.") >= 0
+                                                enabled: !backend.actionBusy && stRow.modelData.toggleable && !isTemplate
+                                                text: isTemplate
+                                                    ? qsTr("Template")
+                                                    : (stRow.modelData.toggleable
+                                                        ? (stRow.modelData.enabled ? qsTr("Disable") : qsTr("Enable"))
+                                                        : stRow.modelData.state)
                                                 onClicked: backend.setStartupEnabled(
                                                     stRow.modelData.unit,
                                                     stRow.modelData.scope,

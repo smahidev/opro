@@ -619,7 +619,7 @@ ApplicationWindow {
                                                 { tab: 2, title: qsTr("USB Devices"), sub: qsTr("%Ln USB devices", "", backend.usbCount), tone: theme.colors.cyan || theme.accent },
                                                 { tab: 3, title: qsTr("Storage & Drives"), sub: qsTr("%Ln physical drives", "", backend.storageCount), tone: theme.colors.blue || theme.accent },
                                                 { tab: 4, title: qsTr("PCI & Graphics"), sub: qsTr("%Ln PCI devices", "", backend.pciCount), tone: theme.colors.magenta || theme.accent },
-                                                { tab: 5, title: qsTr("Audio & Input"), sub: qsTr("%Ln audio nodes", "", backend.audioCount), tone: theme.colors.green || theme.accent },
+                                                { tab: 5, title: qsTr("Audio & Input"), sub: qsTr("%1 audio · %2 input").arg(backend.audioCount).arg(backend.cameraCount + backend.inputCount), tone: theme.colors.green || theme.accent },
                                                 { tab: 6, title: qsTr("Network & BT"), sub: qsTr("%Ln network adapters", "", backend.networkCount), tone: theme.colors.orange || theme.accent }
                                             ]
                                         }
@@ -763,10 +763,6 @@ ApplicationWindow {
                                     }
                                 }
 
-                                OutlineButton {
-                                    text: qsTr("Refresh")
-                                    onClicked: backend.refreshSerialPorts()
-                                }
                                 AccentButton {
                                     text: win.serialMonitorOpen ? qsTr("Hide Monitor") : qsTr("Serial Monitor")
                                     onClicked: win.serialMonitorOpen = !win.serialMonitorOpen
@@ -1259,12 +1255,20 @@ ApplicationWindow {
                                     return win.filteredStorageList()
                                 }
 
-                                Label {
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    text: qsTr("%Ln physical drives", "", storageCol.activeDrives.length)
-                                    font.pixelSize: 15
-                                    font.bold: true
-                                    horizontalAlignment: Text.AlignLeft
+                                    spacing: 10
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("%Ln physical drives", "", storageCol.activeDrives.length)
+                                        font.pixelSize: 15
+                                        font.bold: true
+                                        horizontalAlignment: Text.AlignLeft
+                                    }
+                                    OutlineButton {
+                                        text: qsTr("Open Opro Disks")
+                                        onClicked: backend.launchSuiteApp("opro-disks")
+                                    }
                                 }
 
                                 Repeater {
@@ -1295,8 +1299,8 @@ ApplicationWindow {
                                                     }
                                                     TagPill {
                                                         visible: !!modelData.removable
-                                                        text: qsTr("Removable")
-                                                        tone: theme.colors.yellow || theme.accent
+                                                        text: Number(modelData.sizeBytes || 0) === 0 ? qsTr("Empty Slot") : qsTr("Removable")
+                                                        tone: Number(modelData.sizeBytes || 0) === 0 ? win.mutedText : (theme.colors.yellow || theme.accent)
                                                     }
                                                     Item { Layout.fillWidth: true }
                                                 }
@@ -1379,8 +1383,13 @@ ApplicationWindow {
                                                         text: qsTr("Unmount")
                                                         onClicked: backend.unmountPartition(modelData.path)
                                                     }
+                                                    OutlineButton {
+                                                        visible: !modelData.mounted && modelData.fstype === "crypto_LUKS"
+                                                        text: qsTr("Manage in Opro Disks")
+                                                        onClicked: backend.launchSuiteApp("opro-disks", ["--drives"])
+                                                    }
                                                     AccentButton {
-                                                        visible: !modelData.mounted && (modelData.fstype || "").length > 0 && modelData.fstype !== "swap"
+                                                        visible: !modelData.mounted && (modelData.fstype || "").length > 0 && modelData.fstype !== "swap" && modelData.fstype !== "crypto_LUKS"
                                                         text: qsTr("Mount")
                                                         onClicked: backend.mountPartition(modelData.path)
                                                     }
@@ -1543,12 +1552,20 @@ ApplicationWindow {
                                 spacing: 14
 
                                 DeviceCard {
-                                    Label {
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        text: qsTr("Audio Sinks & Sources")
-                                        font.pixelSize: 16
-                                        font.bold: true
-                                        horizontalAlignment: Text.AlignLeft
+                                        spacing: 10
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: qsTr("Audio Sinks & Sources")
+                                            font.pixelSize: 16
+                                            font.bold: true
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                        OutlineButton {
+                                            text: qsTr("Open Opro Audio")
+                                            onClicked: backend.launchSuiteApp("opro-audio")
+                                        }
                                     }
                                     Label {
                                         Layout.fillWidth: true
@@ -1693,12 +1710,20 @@ ApplicationWindow {
                                 spacing: 14
 
                                 DeviceCard {
-                                    Label {
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        text: qsTr("Network Interfaces")
-                                        font.pixelSize: 16
-                                        font.bold: true
-                                        horizontalAlignment: Text.AlignLeft
+                                        spacing: 10
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: qsTr("Network Interfaces")
+                                            font.pixelSize: 16
+                                            font.bold: true
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                        OutlineButton {
+                                            text: qsTr("Open Opro Network")
+                                            onClicked: backend.launchSuiteApp("opro-network")
+                                        }
                                     }
                                     Repeater {
                                         model: backend.networkDevices
@@ -1837,9 +1862,15 @@ ApplicationWindow {
                                             onClicked: backend.stopBluetoothScan()
                                         }
 
+                                        OutlineButton {
+                                            visible: !backend.bluetoothScanning && (!backend.bluetoothAvailable || !backend.bluetoothPowered)
+                                            enabled: false
+                                            text: qsTr("Scan for Devices")
+                                        }
+
                                         AccentButton {
-                                            visible: !backend.bluetoothScanning
-                                            enabled: backend.bluetoothAvailable && backend.bluetoothPowered
+                                            visible: !backend.bluetoothScanning && backend.bluetoothAvailable && backend.bluetoothPowered
+                                            enabled: true
                                             text: qsTr("Scan for Devices")
                                             onClicked: backend.startBluetoothScan()
                                         }

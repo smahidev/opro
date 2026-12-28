@@ -426,6 +426,7 @@ if [[ -d "$REPO_DIR/branding" ]]; then
 fi
 cp "$REPO_DIR/uninstall.sh" "$LOCAL_SHARE/uninstall.sh"
 chmod +x "$LOCAL_SHARE/uninstall.sh"
+[[ -f "$REPO_DIR/VERSION" ]] && cp "$REPO_DIR/VERSION" "$LOCAL_SHARE/VERSION"
 printf '%s\n' "$REPO_DIR" > "$LOCAL_SHARE/repo-dir"
 cp "$REPO_DIR/bin/opro-preset" "$LOCAL_BIN/opro-preset"
 cp "$REPO_DIR/bin/opro" "$LOCAL_BIN/opro"

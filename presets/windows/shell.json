@@ -19,7 +19,9 @@
         { "id": "opro.system-menu" },
         { "id": "opro.taskbar-apps" }
       ],
-      "centerEnd": [],
+      "centerEnd": [
+        { "id": "omarchy.system-update" }
+      ],
       "right": [
         { "id": "omarchy.tray" },
         { "id": "opro.control-center" },

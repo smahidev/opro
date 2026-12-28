@@ -295,7 +295,7 @@ Item {
         Util.execArgv(["wl-copy", "--", val])
         var toastMsg = strings.t("pl.copiedToast").replace("%1", val)
         Util.execArgv([
-          "omarchy-shell", "ipc", "call", "osd", "show",
+          "omarchy-shell", "osd", "show",
           JSON.stringify({ icon: "\u{F00EC}", message: toastMsg, duration: 1100 })
         ])
       }

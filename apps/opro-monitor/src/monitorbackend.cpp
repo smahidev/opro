@@ -1653,3 +1653,12 @@ QString MonitorBackend::exportSnapshot(const QString &targetPath) {
     setBanner(tr("Exported snapshot to %1").arg(path), false);
     return path;
 }
+
+void MonitorBackend::openLoginStartupApps() {
+    QString bin = QDir::homePath() + QStringLiteral("/.local/bin/opro-settings");
+    if (!QFileInfo::exists(bin) || !QFileInfo(bin).isExecutable())
+        bin = QStandardPaths::findExecutable(QStringLiteral("opro-settings"));
+    if (bin.isEmpty())
+        bin = QStringLiteral("opro-settings");
+    QProcess::startDetached(bin, {QStringLiteral("--startup")});
+}

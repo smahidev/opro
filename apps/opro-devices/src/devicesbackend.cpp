@@ -749,15 +749,26 @@ QVariantList DevicesBackend::parseLspciNnk(const QString &output) {
     QVariantList list;
     QString clean = output;
     clean.replace("\r\n", "\n");
-    const QStringList blocks = clean.split(QRegularExpression("\\n{2,}"), Qt::SkipEmptyParts);
     static const QRegularExpression hdrRe(
         "^([0-9a-fA-F:.]+)\\s+(.+?)\\s+\\[([0-9a-fA-F]{4})\\]:\\s+(.+?)(?:\\s+\\[([0-9a-fA-F]{4}:[0-9a-fA-F]{4})\\])?(?:\\s+\\(rev\\s+([^)]+)\\))?$");
 
-    for (const QString &block : blocks) {
-        const QStringList lines = block.split('\n', Qt::SkipEmptyParts);
+    QList<QStringList> blocks;
+    const QStringList allLines = clean.split('\n');
+    for (const QString &rawLine : allLines) {
+        if (rawLine.trimmed().isEmpty())
+            continue;
+        const bool indented = rawLine.startsWith('\t') || rawLine.startsWith(' ');
+        if (!indented) {
+            blocks.append(QStringList{rawLine.trimmed()});
+        } else if (!blocks.isEmpty()) {
+            blocks.last().append(rawLine.trimmed());
+        }
+    }
+
+    for (const QStringList &lines : std::as_const(blocks)) {
         if (lines.isEmpty())
             continue;
-        const QRegularExpressionMatch m = hdrRe.match(lines.first().trimmed());
+        const QRegularExpressionMatch m = hdrRe.match(lines.first());
         if (!m.hasMatch())
             continue;
 
@@ -1926,6 +1937,22 @@ void DevicesBackend::clearHotplugEvents() {
         return;
     m_hotplugEvents.clear();
     emit hotplugChanged();
+}
+
+void DevicesBackend::launchSuiteApp(const QString &appName, const QStringList &args) {
+    static const QStringList allowed{
+        QStringLiteral("opro-disks"),
+        QStringLiteral("opro-audio"),
+        QStringLiteral("opro-network"),
+    };
+    if (!allowed.contains(appName))
+        return;
+    QString bin = QDir::homePath() + "/.local/bin/" + appName;
+    if (!QFileInfo::exists(bin) || !QFileInfo(bin).isExecutable())
+        bin = m_deps.findExecutable(appName);
+    if (bin.isEmpty())
+        bin = appName;
+    QProcess::startDetached(bin, args);
 }
 
 void DevicesBackend::dismissStatus() {

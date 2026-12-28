@@ -871,11 +871,12 @@ Item {
               readonly property var lightVariant: (isThemeMode && modelData.light) ? modelData.light : modelData
               readonly property string activeVariantMode: isThemeMode ? String(modelData.activeMode || "") : ""
               readonly property string imgPath: isThemeMode
-                ? String((darkVariant && darkVariant.wallpaperPath) || modelData.wallpaperPath || "")
+                ? String((darkVariant && (darkVariant.thumbnailPath || darkVariant.wallpaperPath)) || modelData.thumbnailPath || modelData.wallpaperPath || "")
                 : String(modelData.thumbnailPath || modelData.filePath || "")
               readonly property string lightImgPath: isThemeMode
-                ? String((lightVariant && lightVariant.wallpaperPath) || imgPath)
+                ? String((lightVariant && (lightVariant.thumbnailPath || lightVariant.wallpaperPath)) || imgPath)
                 : ""
+              readonly property bool sharedThemeImg: isThemeMode && imgPath.length > 0 && imgPath === lightImgPath
               readonly property string resTier: isThemeMode ? "" : Model.resolutionTier(modelData.width, modelData.height)
               readonly property string cardTitle: isThemeMode
                 ? Model.sanitizeLabel(modelData.name)
@@ -951,6 +952,18 @@ Item {
                     anchors.right: parent.right
                     anchors.bottom: tileCaptionBar.top
 
+                    // Shared single decode when Dark & Light use the same wallpaper (avoids 2x 5K decode)
+                    Image {
+                      visible: tileSlot.sharedThemeImg
+                      anchors.fill: parent
+                      source: tileSlot.sharedThemeImg ? Util.fileUrl(tileSlot.imgPath) : ""
+                      sourceSize.width: 480
+                      sourceSize.height: 270
+                      fillMode: Image.PreserveAspectCrop
+                      asynchronous: true
+                      smooth: true
+                    }
+
                     // Left half: Dark Variant
                     Item {
                       anchors.top: parent.top
@@ -960,13 +973,15 @@ Item {
                       clip: true
 
                       Rectangle {
+                        visible: !tileSlot.sharedThemeImg
                         anchors.fill: parent
                         color: (tileSlot.darkVariant && tileSlot.darkVariant.background) || "#11131a"
                       }
 
                       Image {
+                        visible: !tileSlot.sharedThemeImg
                         anchors.fill: parent
-                        source: tileSlot.imgPath ? Util.fileUrl(tileSlot.imgPath) : ""
+                        source: !tileSlot.sharedThemeImg && tileSlot.imgPath ? Util.fileUrl(tileSlot.imgPath) : ""
                         sourceSize.width: 320
                         sourceSize.height: 180
                         fillMode: Image.PreserveAspectCrop
@@ -1024,13 +1039,15 @@ Item {
                       clip: true
 
                       Rectangle {
+                        visible: !tileSlot.sharedThemeImg
                         anchors.fill: parent
                         color: (tileSlot.lightVariant && tileSlot.lightVariant.background) || "#f4f7fc"
                       }
 
                       Image {
+                        visible: !tileSlot.sharedThemeImg
                         anchors.fill: parent
-                        source: tileSlot.lightImgPath ? Util.fileUrl(tileSlot.lightImgPath) : ""
+                        source: !tileSlot.sharedThemeImg && tileSlot.lightImgPath ? Util.fileUrl(tileSlot.lightImgPath) : ""
                         sourceSize.width: 320
                         sourceSize.height: 180
                         fillMode: Image.PreserveAspectCrop

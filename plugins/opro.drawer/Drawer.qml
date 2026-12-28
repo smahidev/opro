@@ -409,7 +409,7 @@ Item {
 
       onToggleDndRequested: {
         root.dndEnabled = !root.dndEnabled
-        Util.execArgv(["omarchy-shell", "ipc", "call", "notifications", "toggleDnd"])
+        Util.execArgv(["omarchy-shell", "notifications", "toggleDnd"])
       }
       onStartFocusRequested: {
         Util.execArgv(["omarchy", "reminder", "25", strings.t("dr.focusDoneMsg")])
@@ -438,7 +438,7 @@ Item {
         root.notificationItems = []
         root.liveNotifRaw = "[]"
         root.histNotifRaw = "[]"
-        Util.execArgv(["omarchy-shell", "ipc", "call", "notifications", "dismissAll"])
+        Util.execArgv(["omarchy-shell", "notifications", "dismissAll"])
       }
       onOpenStoreRequested: {
         root.close()

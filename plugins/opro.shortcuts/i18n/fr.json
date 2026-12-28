@@ -63,9 +63,15 @@
   "sc.monitor": "Moniteur Opro",
   "sc.monitorSub": "Processus, télémétrie, services et ports",
   "sc.store": "Boutique Opro",
-  "sc.storeSub": "Installer et mettre à jour Arch, AUR, Flatpak & Snap",
+  "sc.storeSub": "Installer et mettre à jour Arch, AUR, Flatpak, Snap & Mise",
   "sc.devices": "Périphériques Opro",
   "sc.devicesSub": "Matériel, USB, PCI et console série COM",
   "sc.backup": "Sauvegarde Opro",
-  "sc.backupSub": "Instantanés Btrfs, archives config et rsync"
+  "sc.backupSub": "Instantanés Btrfs, archives config et rsync",
+  "sc.network": "Réseau Opro",
+  "sc.networkSub": "Wi-Fi, DNS, VPN, Tailscale et pare-feu UFW",
+  "sc.disks": "Disques Opro",
+  "sc.disksSub": "Partitions, LUKS, analyseur, SMART et flash ISO",
+  "sc.audio": "Audio Opro",
+  "sc.audioSub": "Mixeur PipeWire, routage, micro et codecs Bluetooth"
 }

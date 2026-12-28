@@ -73,7 +73,7 @@
       "type": "command",
       "key": "\ue900 OS",
       "keyColor": "blue",
-      "text": "ver=$(${HOME}/.local/bin/opro version 2>/dev/null || opro version 2>/dev/null || echo 1.23.0); echo \"Opro $ver\""
+      "text": "ver=$(${HOME}/.local/bin/opro version 2>/dev/null || opro version 2>/dev/null || echo 2.0.0); echo \"Opro $ver\""
     },
     {
       "type": "command",

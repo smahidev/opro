@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "opro.osd",
-  "name": "Pro On-screen display",
+  "name": "Opro On-screen display",
   "version": "1.0.0",
   "author": "opro",
   "description": "Frosted-glass volume, brightness, media, and status overlay pill.",

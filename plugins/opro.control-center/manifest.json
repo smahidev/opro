@@ -1,16 +1,18 @@
 {
   "schemaVersion": 1,
   "id": "opro.control-center",
-  "name": "Control Center",
+  "name": "Opro Control Center",
   "version": "1.2.0",
   "author": "opro",
   "description": "Unified macOS/Windows-style quick settings card with toggles, sliders, and power profiles",
-  "kinds": ["bar-widget"],
+  "kinds": [
+    "bar-widget"
+  ],
   "entryPoints": {
     "barWidget": "BarWidget.qml"
   },
   "barWidget": {
-    "displayName": "Control Center",
+    "displayName": "Opro Control Center",
     "description": "Unified quick settings card with toggles, sliders, and power controls",
     "category": "System",
     "allowMultiple": false,

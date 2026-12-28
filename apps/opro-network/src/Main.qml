@@ -282,12 +282,14 @@ ApplicationWindow {
                                 }
                                 Label {
                                     text: backend.firewallLocked
-                                        ? qsTr("Locked")
+                                        ? (backend.firewallActive ? qsTr("Active (Locked)") : qsTr("Inactive (Locked)"))
                                         : (backend.firewallActive ? qsTr("Active") : qsTr("Inactive"))
                                     textFormat: Text.PlainText
                                     font.pixelSize: 11
                                     font.weight: Font.DemiBold
-                                    color: backend.firewallLocked ? win.mutedColor : (backend.firewallActive ? win.okColor : win.warnColor)
+                                    color: backend.firewallLocked
+                                        ? (backend.firewallActive ? win.okColor : win.mutedColor)
+                                        : (backend.firewallActive ? win.okColor : win.warnColor)
                                 }
                             }
                         }
@@ -530,12 +532,12 @@ ApplicationWindow {
                                             Label {
                                                 Layout.fillWidth: true
                                                 text: backend.firewallLocked
-                                                    ? qsTr("Locked")
+                                                    ? (backend.firewallActive ? qsTr("Active (Locked)") : qsTr("Inactive (Locked)"))
                                                     : (backend.firewallActive ? qsTr("Protected") : qsTr("Disabled"))
                                                 textFormat: Text.PlainText
                                                 font.pixelSize: 18
                                                 font.weight: Font.Bold
-                                                color: backend.firewallLocked ? theme.accent : (backend.firewallActive ? win.okColor : win.warnColor)
+                                                color: backend.firewallActive ? win.okColor : (backend.firewallLocked ? theme.accent : win.warnColor)
                                                 horizontalAlignment: Text.AlignLeft
                                             }
                                             Label {
@@ -716,7 +718,7 @@ ApplicationWindow {
                                 }
                                 OutlineButton {
                                     text: backend.wifiEnabled ? qsTr("Disable Wi-Fi") : qsTr("Enable Wi-Fi")
-                                    activeChoice: backend.wifiEnabled
+                                    activeChoice: !backend.wifiEnabled
                                     enabled: !backend.busy && backend.nmcliAvailable
                                     onClicked: backend.setWifiEnabled(!backend.wifiEnabled)
                                 }
