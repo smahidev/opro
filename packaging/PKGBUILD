@@ -22,8 +22,8 @@ makedepends=(
   'ninja'
   'gcc'
 )
-source=("${pkgname}-${pkgver}.tar.gz")
-sha256sums=('SKIP')
+source=("https://github.com/smahidev/opro/releases/download/v${pkgver}/${pkgname}-${pkgver}.tar.gz")
+sha256sums=('8895174942c2a04d6ce33b422a4dcca667aaa3fa76f7a24f02d7c18a9f57cccc')
 
 build() {
   cd "${srcdir}/${pkgname}-${pkgver}"
