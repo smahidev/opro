@@ -1202,7 +1202,8 @@ void MonitorBackend::reniceProcess(int pid, int niceValue) {
         }
     }
 
-    const bool needsRoot = !isMine || (niceValue < currentNice && geteuid() != 0);
+    const bool isRoot = (m_deps.currentUser == QLatin1String("root"));
+    const bool needsRoot = !isRoot && (!isMine || niceValue < currentNice);
     auto locker = std::make_shared<QEventLoopLocker>();
     m_actionBusy = true;
     emit actionBusyChanged();
