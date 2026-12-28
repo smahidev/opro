@@ -32,7 +32,14 @@ class StoreBackend : public QObject {
     Q_PROPERTY(bool offlineMode READ offlineMode WRITE setOfflineMode NOTIFY offlineModeChanged)
 
     Q_PROPERTY(QVariantList curatedApps READ curatedApps NOTIFY curatedChanged)
+    Q_PROPERTY(QVariantList catalogItems READ catalogItems NOTIFY catalogChanged)
+    Q_PROPERTY(int catalogTotalCount READ catalogTotalCount NOTIFY catalogChanged)
+    Q_PROPERTY(bool catalogLoading READ catalogLoading NOTIFY catalogChanged)
+    Q_PROPERTY(bool catalogHasMore READ catalogHasMore NOTIFY catalogChanged)
+    Q_PROPERTY(QString catalogFilter READ catalogFilter WRITE setCatalogFilter NOTIFY catalogChanged)
     Q_PROPERTY(QVariantList searchResults READ searchResults NOTIFY searchChanged)
+    Q_PROPERTY(int searchTotalCount READ searchTotalCount NOTIFY searchChanged)
+    Q_PROPERTY(bool searchHasMore READ searchHasMore NOTIFY searchChanged)
     Q_PROPERTY(QVariantList installedPackages READ installedPackages NOTIFY installedChanged)
     Q_PROPERTY(QVariantList updates READ updates NOTIFY updatesChanged)
 
@@ -115,7 +122,18 @@ public:
     void setOfflineMode(bool offline);
 
     QVariantList curatedApps() const { return m_curatedApps; }
+    QVariantList catalogItems() const { return m_catalogItems; }
+    int catalogTotalCount() const { return m_catalogTotalCount; }
+    bool catalogLoading() const {
+        return m_archCatalogLoading || m_miseCatalogLoading || m_flatpakCatalogLoading
+            || m_aurCatalogLoading || m_snapCatalogLoading;
+    }
+    bool catalogHasMore() const { return m_catalogHasMore; }
+    QString catalogFilter() const { return m_catalogFilter; }
+    void setCatalogFilter(const QString &filter);
     QVariantList searchResults() const { return m_searchResults; }
+    int searchTotalCount() const { return m_allSearchResults.size(); }
+    bool searchHasMore() const { return m_allSearchResults.size() > m_searchResults.size(); }
     QVariantList installedPackages() const { return m_installedPackages; }
     QVariantList updates() const { return m_updates; }
 
@@ -156,15 +174,17 @@ public:
     static QVariantList parsePacmanInstalled(const QString &qiOutput, const QSet<QString> &foreignSet);
     static QVariantList parsePacmanUpdates(const QString &output, const QString &source);
     static QVariantMap parsePacmanInfo(const QString &output, const QString &source, bool installed = false);
-    static QVariantList parseAurRpcSearch(const QByteArray &json);
+    static QVariantList parseAurRpcSearch(const QByteArray &json, int maxResults = 500);
     static QVariantMap parseAurRpcInfo(const QByteArray &json);
+    static QVariantList parseFlathubCollection(const QByteArray &json, bool *hasMoreOut = nullptr, int *totalOut = nullptr);
+    static QVariantList parseSnapcraftFind(const QByteArray &json);
     static QVariantList parseFlatpakSearch(const QString &output);
     static QVariantList parseFlatpakInstalled(const QString &output);
     static QVariantList parseFlatpakUpdates(const QString &output);
     static QVariantList parseSnapSearch(const QString &output);
     static QVariantList parseSnapInstalled(const QString &output);
     static QVariantList parseSnapUpdates(const QString &output);
-    static QVariantList parseMiseSearch(const QString &output);
+    static QVariantList parseMiseSearch(const QString &output, int maxResults = 0);
     static QVariantList parseMiseInstalled(const QByteArray &json);
     static QVariantList parseMiseUpdates(const QByteArray &json);
     static QVariantMap parseMiseToolInfo(const QByteArray &json, const QString &fallbackName = QString());
@@ -175,10 +195,13 @@ public:
                                    const QString &explicitUrl = QString());
 
     Q_INVOKABLE void refreshAll();
+    Q_INVOKABLE void refreshCatalog();
+    Q_INVOKABLE void loadMoreCatalog();
     Q_INVOKABLE void refreshSources();
     Q_INVOKABLE void refreshInstalled();
     Q_INVOKABLE void checkUpdates();
     Q_INVOKABLE void search(const QString &query, const QString &sourceFilter = QString());
+    Q_INVOKABLE void loadMoreSearch();
     Q_INVOKABLE void clearSearch();
     Q_INVOKABLE void loadPackageDetails(const QVariantMap &pkgMap);
     Q_INVOKABLE void switchSelectedSource(const QString &source, const QString &name);
@@ -202,6 +225,7 @@ public:
 signals:
     void sourcesChanged();
     void curatedChanged();
+    void catalogChanged();
     void searchChanged();
     void sourceFilterChanged();
     void installedChanged();
@@ -223,6 +247,12 @@ private:
     Dependencies defaultDependencies();
     void init();
     void refreshCuratedState();
+    void ensureCatalogLoaded(const QString &source);
+    void fetchNextFlatpakApiPage();
+    void fetchNextAurCatalogBatch();
+    void fetchNextSnapCatalogSection();
+    void rebuildCatalogView();
+    void rebuildSearchView();
     void annotateListWithInstalled(QVariantList &list) const;
     void applySelectedInstalledState();
     void pumpIconFetchQueue();
@@ -271,7 +301,38 @@ private:
     QTimer m_iconEmitDebounce;
 
     QVariantList m_curatedApps;
+    QVariantList m_archCatalog;
+    QVariantList m_aurCatalog;
+    QVariantList m_flatpakCatalog;
+    QVariantList m_snapCatalog;
+    QVariantList m_miseCatalog;
+    QVariantList m_catalogItems;
+    QString m_catalogFilter;
+    int m_catalogVisibleCount = 48;
+    int m_catalogTotalCount = 0;
+    bool m_catalogHasMore = false;
+    int m_catalogToken = 0;
+
+    bool m_archCatalogLoaded = false;
+    bool m_archCatalogLoading = false;
+    bool m_miseCatalogLoaded = false;
+    bool m_miseCatalogLoading = false;
+    bool m_flatpakCatalogLoaded = false;
+    bool m_flatpakCatalogLoading = false;
+    bool m_flatpakUsingLocal = false;
+    int m_flatpakApiPage = 0;
+    bool m_flatpakApiHasMore = false;
+    int m_flatpakApiTotal = 0;
+    int m_aurCatalogBatch = 0;
+    bool m_aurCatalogLoading = false;
+    bool m_aurCatalogHasMore = false;
+    int m_snapCatalogSection = 0;
+    bool m_snapCatalogLoading = false;
+    bool m_snapCatalogHasMore = false;
+
+    QVariantList m_allSearchResults;
     QVariantList m_searchResults;
+    int m_searchVisibleCount = 60;
     QVariantList m_installedPackages;
     QVariantList m_updates;
     QStringList m_orphanPackages;

@@ -286,9 +286,12 @@ StoreBackend::Dependencies StoreBackend::defaultDependencies() {
     };
 
     d.httpGet = [this](const QString &urlString, std::function<void(const HttpResponse &)> done) {
-        QNetworkRequest req{QUrl(urlString)};
+        const QUrl url(urlString);
+        QNetworkRequest req{url};
         req.setTransferTimeout(10000);
         req.setHeader(QNetworkRequest::UserAgentHeader, "opro-store/" OPRO_SUITE_VERSION);
+        if (url.host().toLower().endsWith(QLatin1String("snapcraft.io")))
+            req.setRawHeader("Snap-Device-Series", "16");
         QNetworkReply *reply = m_nam.get(req);
         connect(reply, &QNetworkReply::finished, this, [reply, done] {
             HttpResponse res;
@@ -324,6 +327,7 @@ void StoreBackend::init() {
     if (m_deps.autoLoadOnStart) {
         refreshInstalled();
         checkUpdates();
+        QTimer::singleShot(0, this, [this]() { refreshCatalog(); });
     }
 }
 
@@ -347,6 +351,8 @@ void StoreBackend::setOfflineMode(bool offline) {
         return;
     m_offlineMode = offline;
     emit offlineModeChanged();
+    if (!m_offlineMode)
+        ensureCatalogLoaded(m_sourceFilter);
 }
 
 void StoreBackend::setSourceFilter(const QString &filter) {
@@ -354,7 +360,18 @@ void StoreBackend::setSourceFilter(const QString &filter) {
     if (m_sourceFilter == clean)
         return;
     m_sourceFilter = clean;
+    m_catalogVisibleCount = 48;
     emit sourceFilterChanged();
+    rebuildCatalogView();
+    ensureCatalogLoaded(m_sourceFilter);
+}
+
+void StoreBackend::setCatalogFilter(const QString &filter) {
+    if (m_catalogFilter == filter)
+        return;
+    m_catalogFilter = filter;
+    m_catalogVisibleCount = 48;
+    rebuildCatalogView();
 }
 
 void StoreBackend::setLogDrawerOpen(bool open) {
@@ -483,7 +500,7 @@ QVariantMap StoreBackend::parsePacmanInfo(const QString &output, const QString &
     return info;
 }
 
-QVariantList StoreBackend::parseAurRpcSearch(const QByteArray &json) {
+QVariantList StoreBackend::parseAurRpcSearch(const QByteArray &json, int maxResults) {
     QVariantList results;
     const QJsonObject root = QJsonDocument::fromJson(json).object();
     const QJsonArray arr = root.value("results").toArray();
@@ -517,8 +534,127 @@ QVariantList StoreBackend::parseAurRpcSearch(const QByteArray &json) {
             return av > bv;
         return am.value("popularity").toDouble() > bm.value("popularity").toDouble();
     });
-    if (results.size() > 50)
-        results.erase(results.begin() + 50, results.end());
+    if (maxResults > 0 && results.size() > maxResults)
+        results.erase(results.begin() + maxResults, results.end());
+    return results;
+}
+
+QVariantList StoreBackend::parseFlathubCollection(const QByteArray &json, bool *hasMoreOut, int *totalOut) {
+    QVariantList results;
+    const QJsonDocument doc = QJsonDocument::fromJson(json);
+    QJsonArray arr;
+    bool hasMore = false;
+    int total = 0;
+
+    if (doc.isObject()) {
+        const QJsonObject root = doc.object();
+        arr = root.value("hits").toArray();
+        if (arr.isEmpty())
+            arr = root.value("results").toArray();
+        total = root.value("totalHits").toInt(0);
+        const int page = root.value("page").toInt(1);
+        const int totalPages = root.value("totalPages").toInt(0);
+        if (totalPages > 0)
+            hasMore = (page < totalPages);
+        else
+            hasMore = (arr.size() >= 48);
+    } else if (doc.isArray()) {
+        arr = doc.array();
+        hasMore = (arr.size() >= 48);
+    }
+
+    for (const QJsonValue &val : arr) {
+        const QJsonObject obj = val.toObject();
+        QString appId = obj.value("app_id").toString().trimmed();
+        if (appId.isEmpty())
+            appId = obj.value("id").toString().trimmed();
+        if (appId.isEmpty())
+            continue;
+        const QString title = obj.value("name").toString().trimmed();
+        QVariantMap item;
+        item.insert("source", "flatpak");
+        item.insert("repo", "flathub");
+        item.insert("name", appId);
+        item.insert("title", title.isEmpty() ? appId : title);
+        item.insert("summary", obj.value("summary").toString().trimmed());
+        item.insert("iconName", appId);
+        const QString iconUrl = obj.value("icon").toString().trimmed();
+        if (!iconUrl.isEmpty())
+            item.insert("iconUrl", iconUrl);
+        const QString dev = obj.value("developer_name").toString().trimmed();
+        if (!dev.isEmpty())
+            item.insert("maintainer", dev);
+        item.insert("installed", false);
+        results.append(item);
+    }
+    if (total <= 0)
+        total = results.size();
+    if (hasMoreOut)
+        *hasMoreOut = hasMore && !results.isEmpty();
+    if (totalOut)
+        *totalOut = total;
+    return results;
+}
+
+QVariantList StoreBackend::parseSnapcraftFind(const QByteArray &json) {
+    QVariantList results;
+    const QJsonObject root = QJsonDocument::fromJson(json).object();
+    const QJsonArray arr = root.value("results").toArray();
+    for (const QJsonValue &val : arr) {
+        const QJsonObject entry = val.toObject();
+        const QJsonObject snap = (entry.contains("snap") && entry.value("snap").isObject())
+                                     ? entry.value("snap").toObject()
+                                     : entry;
+        QString name = snap.value("name").toString().trimmed();
+        if (name.isEmpty())
+            name = entry.value("name").toString().trimmed();
+        if (name.isEmpty())
+            continue;
+        const QString title = snap.value("title").toString().trimmed();
+        QString summary = snap.value("summary").toString().trimmed();
+        if (summary.isEmpty())
+            summary = snap.value("description").toString().trimmed().section('\n', 0, 0);
+
+        QString version = entry.value("revision").toObject().value("version").toString().trimmed();
+        if (version.isEmpty())
+            version = snap.value("version").toString().trimmed();
+        if (version.isEmpty()) {
+            const QJsonArray channels = snap.value("channels").toArray();
+            if (!channels.isEmpty())
+                version = channels.first().toObject().value("version").toString().trimmed();
+        }
+
+        const QJsonObject pub = snap.value("publisher").toObject();
+        QString repo = pub.value("display-name").toString().trimmed();
+        if (repo.isEmpty())
+            repo = pub.value("username").toString().trimmed();
+        if (repo.isEmpty())
+            repo = QStringLiteral("snapcraft");
+
+        QString iconUrl;
+        const QJsonArray media = snap.value("media").toArray();
+        for (const QJsonValue &mv : media) {
+            const QJsonObject mo = mv.toObject();
+            if (mo.value("type").toString() == QLatin1String("icon")) {
+                iconUrl = mo.value("url").toString().trimmed();
+                if (!iconUrl.isEmpty())
+                    break;
+            }
+        }
+
+        QVariantMap item;
+        item.insert("source", "snap");
+        item.insert("repo", repo);
+        item.insert("name", name);
+        item.insert("title", title.isEmpty() ? name : title);
+        item.insert("version", version);
+        item.insert("summary", summary);
+        item.insert("iconName", name);
+        if (!iconUrl.isEmpty())
+            item.insert("iconUrl", iconUrl);
+        item.insert("installed", false);
+        results.append(item);
+    }
     return results;
 }
 
@@ -707,7 +843,7 @@ QVariantList StoreBackend::parseSnapUpdates(const QString &output) {
     return updates;
 }
 
-QVariantList StoreBackend::parseMiseSearch(const QString &output) {
+QVariantList StoreBackend::parseMiseSearch(const QString &output, int maxResults) {
     QVariantList results;
     QString clean = output;
     clean.replace("\r\n", "\n");
@@ -744,7 +880,7 @@ QVariantList StoreBackend::parseMiseSearch(const QString &output) {
         item.insert("url", url);
         item.insert("installed", false);
         results.append(item);
-        if (results.size() >= 50)
+        if (maxResults > 0 && results.size() >= maxResults)
             break;
     }
     return results;
@@ -1006,6 +1142,7 @@ void StoreBackend::refreshAll() {
     refreshSources();
     refreshInstalled();
     checkUpdates();
+    refreshCatalog();
 }
 
 void StoreBackend::refreshSources() {
@@ -1059,6 +1196,16 @@ void StoreBackend::refreshSources() {
             if (hasHub != m_flathubConfigured) {
                 m_flathubConfigured = hasHub;
                 emit sourcesChanged();
+                if (hasHub && !m_flatpakUsingLocal) {
+                    m_flatpakCatalog.clear();
+                    m_flatpakCatalogLoaded = false;
+                    m_flatpakCatalogLoading = false;
+                    m_flatpakApiPage = 0;
+                    m_flatpakApiHasMore = false;
+                    m_flatpakApiTotal = 0;
+                    if (m_sourceFilter == QLatin1String("all") || m_sourceFilter == QLatin1String("flatpak"))
+                        ensureCatalogLoaded(QStringLiteral("flatpak"));
+                }
             }
         });
     }
@@ -1069,9 +1216,481 @@ void StoreBackend::refreshSources() {
             if (active != m_snapServiceActive) {
                 m_snapServiceActive = active;
                 emit sourcesChanged();
+                if (active) {
+                    m_snapCatalog.clear();
+                    m_snapCatalogSection = 0;
+                    m_snapCatalogHasMore = false;
+                    if (m_sourceFilter == QLatin1String("all") || m_sourceFilter == QLatin1String("snap"))
+                        ensureCatalogLoaded(QStringLiteral("snap"));
+                }
             }
         });
     }
+}
+
+void StoreBackend::refreshCatalog() {
+    ++m_catalogToken;
+    m_archCatalog.clear();
+    m_aurCatalog.clear();
+    m_flatpakCatalog.clear();
+    m_snapCatalog.clear();
+    m_miseCatalog.clear();
+    m_catalogVisibleCount = 48;
+
+    m_archCatalogLoaded = false;
+    m_archCatalogLoading = false;
+    m_miseCatalogLoaded = false;
+    m_miseCatalogLoading = false;
+    m_flatpakCatalogLoaded = false;
+    m_flatpakCatalogLoading = false;
+    m_flatpakUsingLocal = false;
+    m_flatpakApiPage = 0;
+    m_flatpakApiHasMore = false;
+    m_flatpakApiTotal = 0;
+    m_aurCatalogBatch = 0;
+    m_aurCatalogLoading = false;
+    m_aurCatalogHasMore = false;
+    m_snapCatalogSection = 0;
+    m_snapCatalogLoading = false;
+    m_snapCatalogHasMore = false;
+
+    rebuildCatalogView();
+    ensureCatalogLoaded(m_sourceFilter);
+}
+
+void StoreBackend::loadMoreCatalog() {
+    m_catalogVisibleCount += 48;
+    const QString src = m_sourceFilter.isEmpty() ? QStringLiteral("all") : m_sourceFilter;
+    if (!m_offlineMode) {
+        if ((src == QLatin1String("flatpak") || src == QLatin1String("all"))
+            && !m_flatpakUsingLocal && m_flatpakApiHasMore && !m_flatpakCatalogLoading
+            && (src == QLatin1String("all") || m_catalogVisibleCount > m_flatpakCatalog.size())) {
+            fetchNextFlatpakApiPage();
+        }
+        if ((src == QLatin1String("aur") || src == QLatin1String("all"))
+            && m_aurCatalogHasMore && !m_aurCatalogLoading
+            && (src == QLatin1String("all") || m_catalogVisibleCount > m_aurCatalog.size())) {
+            fetchNextAurCatalogBatch();
+        }
+        if ((src == QLatin1String("snap") || src == QLatin1String("all"))
+            && m_snapCatalogHasMore && !m_snapCatalogLoading
+            && (src == QLatin1String("all") || m_catalogVisibleCount > m_snapCatalog.size())) {
+            fetchNextSnapCatalogSection();
+        }
+    } else if (src == QLatin1String("snap") || src == QLatin1String("all")) {
+        if (m_snapAvailable && m_snapServiceActive && m_snapCatalogHasMore && !m_snapCatalogLoading
+            && (src == QLatin1String("all") || m_catalogVisibleCount > m_snapCatalog.size())) {
+            fetchNextSnapCatalogSection();
+        }
+    }
+    rebuildCatalogView();
+}
+
+void StoreBackend::ensureCatalogLoaded(const QString &source) {
+    const QString src = source.isEmpty() ? QStringLiteral("all") : source;
+    const int token = m_catalogToken;
+
+    if ((src == QLatin1String("all") || src == QLatin1String("arch"))
+        && m_archAvailable && !m_archCatalogLoaded && !m_archCatalogLoading) {
+        m_archCatalogLoading = true;
+        emit catalogChanged();
+        m_deps.runAsync(m_pacmanBin, {"-Ss", ""}, [this, token](const CommandResult &res) {
+            if (token != m_catalogToken)
+                return;
+            m_archCatalogLoading = false;
+            m_archCatalogLoaded = true;
+            if (res.exitCode == 0) {
+                QVariantList parsed = parsePacmanSearch(res.stdoutText);
+                if (parsed.size() > 1) {
+                    struct EntryKey {
+                        qsizetype idx;
+                        int tier;
+                        QString nameLower;
+                    };
+                    QVector<EntryKey> keys;
+                    keys.reserve(parsed.size());
+                    for (qsizetype i = 0; i < parsed.size(); ++i) {
+                        const QVariantMap m = parsed.at(i).toMap();
+                        const QString repo = m.value("repo").toString();
+                        const QString nl = m.value("name").toString().toLower();
+                        int tier = 1;
+                        if (repo == QLatin1String("omarchy")) {
+                            tier = 0;
+                        } else if (nl.startsWith(QLatin1String("lib"))
+                                   || nl.startsWith(QLatin1String("python-"))
+                                   || nl.startsWith(QLatin1String("perl-"))
+                                   || nl.startsWith(QLatin1String("haskell-"))
+                                   || nl.startsWith(QLatin1String("ruby-"))
+                                   || nl.startsWith(QLatin1String("mingw-"))
+                                   || nl.startsWith(QLatin1String("r-"))
+                                   || nl.startsWith(QLatin1String("texlive-"))
+                                   || nl.startsWith(QLatin1String("ttf-"))
+                                   || nl.startsWith(QLatin1String("noto-fonts-"))
+                                   || nl.endsWith(QLatin1String("-debug"))
+                                   || nl.endsWith(QLatin1String("-docs"))) {
+                            tier = 2;
+                        }
+                        keys.append({i, tier, nl});
+                    }
+                    std::sort(keys.begin(), keys.end(), [](const EntryKey &a, const EntryKey &b) {
+                        if (a.tier != b.tier)
+                            return a.tier < b.tier;
+                        return a.nameLower < b.nameLower;
+                    });
+                    QVariantList sorted;
+                    sorted.reserve(parsed.size());
+                    for (const EntryKey &k : std::as_const(keys))
+                        sorted.append(parsed.at(k.idx));
+                    m_archCatalog = std::move(sorted);
+                } else {
+                    m_archCatalog = std::move(parsed);
+                }
+            }
+            rebuildCatalogView();
+        });
+    }
+
+    if ((src == QLatin1String("all") || src == QLatin1String("mise"))
+        && m_miseAvailable && !m_miseCatalogLoaded && !m_miseCatalogLoading) {
+        m_miseCatalogLoading = true;
+        emit catalogChanged();
+        m_deps.runAsync(m_miseBin, {"search", "--no-header", ""}, [this, token](const CommandResult &res) {
+            if (token != m_catalogToken)
+                return;
+            m_miseCatalogLoading = false;
+            m_miseCatalogLoaded = true;
+            if (res.exitCode == 0)
+                m_miseCatalog = parseMiseSearch(res.stdoutText, 0);
+            rebuildCatalogView();
+        });
+    }
+
+    if ((src == QLatin1String("all") || src == QLatin1String("flatpak"))
+        && !m_flatpakCatalogLoaded && !m_flatpakCatalogLoading) {
+        if (m_flatpakAvailable && m_flathubConfigured) {
+            m_flatpakUsingLocal = true;
+            m_flatpakCatalogLoading = true;
+            emit catalogChanged();
+            QStringList flatArgs = {QStringLiteral("remote-ls"), QStringLiteral("--app")};
+            if (m_offlineMode)
+                flatArgs << QStringLiteral("--cached");
+            flatArgs << QStringLiteral("--columns=name,description,application,version,origin");
+            m_deps.runAsync(m_flatpakBin, flatArgs, [this, token](const CommandResult &res) {
+                if (token != m_catalogToken || !m_flatpakUsingLocal)
+                    return;
+                m_flatpakCatalogLoading = false;
+                QVariantList parsed;
+                if (res.exitCode == 0)
+                    parsed = parseFlatpakSearch(res.stdoutText);
+                if (!parsed.isEmpty()) {
+                    m_flatpakCatalogLoaded = true;
+                    std::sort(parsed.begin(), parsed.end(), [](const QVariant &a, const QVariant &b) {
+                        return a.toMap().value("title").toString().compare(
+                                   b.toMap().value("title").toString(), Qt::CaseInsensitive) < 0;
+                    });
+                    m_flatpakCatalog = std::move(parsed);
+                    rebuildCatalogView();
+                    return;
+                }
+                if (!m_offlineMode && m_flatpakApiPage == 0) {
+                    m_flatpakUsingLocal = false;
+                    fetchNextFlatpakApiPage();
+                    return;
+                }
+                m_flatpakCatalogLoaded = true;
+                rebuildCatalogView();
+            });
+        } else if (!m_offlineMode && m_flatpakApiPage == 0) {
+            fetchNextFlatpakApiPage();
+        }
+    }
+
+    if ((src == QLatin1String("all") || src == QLatin1String("aur"))
+        && !m_offlineMode && m_aurCatalogBatch == 0 && !m_aurCatalogLoading) {
+        fetchNextAurCatalogBatch();
+    }
+
+    if ((src == QLatin1String("all") || src == QLatin1String("snap"))
+        && m_snapCatalogSection == 0 && !m_snapCatalogLoading
+        && ((m_snapAvailable && m_snapServiceActive) || !m_offlineMode)) {
+        fetchNextSnapCatalogSection();
+    }
+}
+
+void StoreBackend::fetchNextFlatpakApiPage() {
+    if (m_offlineMode || m_flatpakUsingLocal || m_flatpakCatalogLoading)
+        return;
+    const int token = m_catalogToken;
+    const int page = ++m_flatpakApiPage;
+    m_flatpakCatalogLoading = true;
+    emit catalogChanged();
+
+    const QString url = QStringLiteral("https://flathub.org/api/v2/collection/popular?page=%1&per_page=48").arg(page);
+    m_deps.httpGet(url, [this, token](const HttpResponse &res) {
+        if (token != m_catalogToken || m_flatpakUsingLocal)
+            return;
+        m_flatpakCatalogLoading = false;
+        if (res.errorText.isEmpty() && res.statusCode == 200) {
+            bool hasMore = false;
+            int total = 0;
+            const QVariantList items = parseFlathubCollection(res.body, &hasMore, &total);
+            QSet<QString> seen;
+            for (const QVariant &existing : std::as_const(m_flatpakCatalog))
+                seen.insert(existing.toMap().value("name").toString());
+            for (const QVariant &v : items) {
+                const QString name = v.toMap().value("name").toString();
+                if (!name.isEmpty() && !seen.contains(name)) {
+                    seen.insert(name);
+                    m_flatpakCatalog.append(v);
+                }
+            }
+            if (total > m_flatpakApiTotal)
+                m_flatpakApiTotal = total;
+            m_flatpakApiHasMore = hasMore;
+            if (!hasMore)
+                m_flatpakCatalogLoaded = true;
+        } else {
+            m_flatpakApiHasMore = false;
+        }
+        rebuildCatalogView();
+    });
+}
+
+void StoreBackend::fetchNextAurCatalogBatch() {
+    if (m_offlineMode || m_aurCatalogLoading)
+        return;
+    static const QList<QStringList> batches = {
+        {QStringLiteral("browser"), QStringLiteral("editor"), QStringLiteral("terminal"), QStringLiteral("desktop")},
+        {QStringLiteral("wayland"), QStringLiteral("hyprland"), QStringLiteral("media"), QStringLiteral("game")},
+        {QStringLiteral("gui"), QStringLiteral("cli"), QStringLiteral("utility"), QStringLiteral("network")},
+        {QStringLiteral("graphics"), QStringLiteral("audio"), QStringLiteral("video"), QStringLiteral("security")},
+        {QStringLiteral("development"), QStringLiteral("theme"), QStringLiteral("font"), QStringLiteral("office")},
+    };
+    if (m_aurCatalogBatch >= batches.size()) {
+        m_aurCatalogHasMore = false;
+        rebuildCatalogView();
+        return;
+    }
+
+    const int token = m_catalogToken;
+    const QStringList keywords = batches.at(m_aurCatalogBatch++);
+    m_aurCatalogLoading = true;
+    m_aurCatalogHasMore = (m_aurCatalogBatch < batches.size());
+    emit catalogChanged();
+
+    auto pending = std::make_shared<int>(keywords.size());
+    auto seenNames = std::make_shared<QSet<QString>>();
+    for (const QVariant &existing : std::as_const(m_aurCatalog))
+        seenNames->insert(existing.toMap().value("name").toString());
+
+    for (const QString &kw : keywords) {
+        const QString url = QStringLiteral("https://aur.archlinux.org/rpc/v5/search/")
+                            + QString::fromUtf8(QUrl::toPercentEncoding(kw))
+                            + QStringLiteral("?by=keywords");
+        m_deps.httpGet(url, [this, token, pending, seenNames](const HttpResponse &res) {
+            if (token != m_catalogToken)
+                return;
+            if (res.errorText.isEmpty() && res.statusCode == 200) {
+                const QVariantList items = parseAurRpcSearch(res.body, 80);
+                for (const QVariant &v : items) {
+                    const QString name = v.toMap().value("name").toString();
+                    if (!name.isEmpty() && !seenNames->contains(name)) {
+                        seenNames->insert(name);
+                        m_aurCatalog.append(v);
+                    }
+                }
+            }
+            if (--(*pending) > 0)
+                return;
+
+            m_aurCatalogLoading = false;
+            std::sort(m_aurCatalog.begin(), m_aurCatalog.end(), [](const QVariant &a, const QVariant &b) {
+                const QVariantMap am = a.toMap();
+                const QVariantMap bm = b.toMap();
+                const int av = am.value("votes").toInt();
+                const int bv = bm.value("votes").toInt();
+                if (av != bv)
+                    return av > bv;
+                return am.value("popularity").toDouble() > bm.value("popularity").toDouble();
+            });
+            rebuildCatalogView();
+        });
+    }
+}
+
+void StoreBackend::fetchNextSnapCatalogSection() {
+    if (m_snapCatalogLoading)
+        return;
+    static const QStringList sections = {
+        QStringLiteral("featured"),
+        QStringLiteral("development"),
+        QStringLiteral("productivity"),
+        QStringLiteral("utilities"),
+        QStringLiteral("games"),
+        QStringLiteral("photo-and-video"),
+    };
+    if (m_snapCatalogSection >= sections.size()) {
+        m_snapCatalogHasMore = false;
+        rebuildCatalogView();
+        return;
+    }
+
+    const bool useLocal = m_snapAvailable && m_snapServiceActive;
+    if (!useLocal && m_offlineMode)
+        return;
+
+    const int token = m_catalogToken;
+    const QString sec = sections.at(m_snapCatalogSection++);
+    m_snapCatalogLoading = true;
+    m_snapCatalogHasMore = (m_snapCatalogSection < sections.size());
+    emit catalogChanged();
+
+    auto mergeSnapBatch = [this, token](const QVariantList &batch) {
+        if (token != m_catalogToken)
+            return;
+        m_snapCatalogLoading = false;
+        QSet<QString> seen;
+        for (const QVariant &existing : std::as_const(m_snapCatalog))
+            seen.insert(existing.toMap().value("name").toString());
+        for (const QVariant &v : batch) {
+            const QString name = v.toMap().value("name").toString();
+            if (!name.isEmpty() && !seen.contains(name)) {
+                seen.insert(name);
+                m_snapCatalog.append(v);
+            }
+        }
+        rebuildCatalogView();
+    };
+
+    if (useLocal) {
+        m_deps.runAsync(m_snapBin, {"find", "--section=" + sec}, [mergeSnapBatch](const CommandResult &res) {
+            mergeSnapBatch(res.exitCode == 0 ? parseSnapSearch(res.stdoutText) : QVariantList());
+        });
+    } else {
+        const QString url = QStringLiteral("https://api.snapcraft.io/v2/snaps/find?section=")
+                            + QString::fromUtf8(QUrl::toPercentEncoding(sec))
+                            + QStringLiteral("&fields=title,summary,version,publisher,media");
+        m_deps.httpGet(url, [mergeSnapBatch](const HttpResponse &res) {
+            mergeSnapBatch(res.errorText.isEmpty() && res.statusCode == 200
+                               ? parseSnapcraftFind(res.body)
+                               : QVariantList());
+        });
+    }
+}
+
+void StoreBackend::rebuildCatalogView() {
+    const QString src = m_sourceFilter.isEmpty() ? QStringLiteral("all") : m_sourceFilter;
+    const QString needle = m_catalogFilter.trimmed().toLower();
+    auto matchesFilter = [&needle](const QVariantMap &m) {
+        if (needle.isEmpty())
+            return true;
+        return m.value("name").toString().toLower().contains(needle)
+               || m.value("title").toString().toLower().contains(needle)
+               || m.value("summary").toString().toLower().contains(needle)
+               || m.value("repo").toString().toLower().contains(needle);
+    };
+
+    auto filterPool = [&matchesFilter](const QVariantList &pool) {
+        QVariantList out;
+        if (pool.isEmpty())
+            return out;
+        out.reserve(pool.size());
+        for (const QVariant &v : pool) {
+            if (matchesFilter(v.toMap()))
+                out.append(v);
+        }
+        return out;
+    };
+
+    QVariantList visible;
+    int loadedTotal = 0;
+    bool moreRemote = false;
+
+    if (src == QLatin1String("all")) {
+        const QVariantList pools[5] = {
+            filterPool(m_archCatalog),
+            filterPool(m_flatpakCatalog),
+            filterPool(m_aurCatalog),
+            filterPool(m_miseCatalog),
+            filterPool(m_snapCatalog),
+        };
+        for (int p = 0; p < 5; ++p)
+            loadedTotal += pools[p].size();
+
+        qsizetype cursors[5] = {0, 0, 0, 0, 0};
+        while (visible.size() < m_catalogVisibleCount) {
+            bool pushed = false;
+            for (int p = 0; p < 5 && visible.size() < m_catalogVisibleCount; ++p) {
+                int chunk = 0;
+                while (cursors[p] < pools[p].size() && chunk < 12 && visible.size() < m_catalogVisibleCount) {
+                    visible.append(pools[p].at(cursors[p]++));
+                    ++chunk;
+                    pushed = true;
+                }
+            }
+            if (!pushed)
+                break;
+        }
+        if (needle.isEmpty()) {
+            int remoteExtra = 0;
+            if (!m_flatpakUsingLocal && m_flatpakApiTotal > m_flatpakCatalog.size())
+                remoteExtra += (m_flatpakApiTotal - m_flatpakCatalog.size());
+            m_catalogTotalCount = loadedTotal + remoteExtra;
+            if (!m_offlineMode)
+                moreRemote = m_flatpakApiHasMore || m_aurCatalogHasMore || m_snapCatalogHasMore;
+            else if (m_snapAvailable && m_snapServiceActive)
+                moreRemote = m_snapCatalogHasMore;
+        } else {
+            m_catalogTotalCount = loadedTotal;
+        }
+    } else {
+        const QVariantList *sourcePool = nullptr;
+        if (src == QLatin1String("arch"))
+            sourcePool = &m_archCatalog;
+        else if (src == QLatin1String("flatpak"))
+            sourcePool = &m_flatpakCatalog;
+        else if (src == QLatin1String("aur"))
+            sourcePool = &m_aurCatalog;
+        else if (src == QLatin1String("mise"))
+            sourcePool = &m_miseCatalog;
+        else if (src == QLatin1String("snap"))
+            sourcePool = &m_snapCatalog;
+
+        const QVariantList matched = sourcePool ? filterPool(*sourcePool) : QVariantList();
+        loadedTotal = matched.size();
+        const qsizetype take = qMin<qsizetype>(m_catalogVisibleCount, matched.size());
+        visible = matched.mid(0, take);
+
+        if (needle.isEmpty()) {
+            if (src == QLatin1String("flatpak") && !m_flatpakUsingLocal) {
+                m_catalogTotalCount = qMax(loadedTotal, m_flatpakApiTotal);
+                if (!m_offlineMode)
+                    moreRemote = m_flatpakApiHasMore;
+            } else {
+                m_catalogTotalCount = loadedTotal;
+                if (src == QLatin1String("aur") && !m_offlineMode)
+                    moreRemote = m_aurCatalogHasMore;
+                else if (src == QLatin1String("snap")
+                         && (!m_offlineMode || (m_snapAvailable && m_snapServiceActive)))
+                    moreRemote = m_snapCatalogHasMore;
+            }
+        } else {
+            m_catalogTotalCount = loadedTotal;
+        }
+    }
+
+    m_catalogHasMore = (visible.size() < loadedTotal) || moreRemote;
+    annotateListWithInstalled(visible);
+    m_catalogItems = visible;
+    emit catalogChanged();
+}
+
+void StoreBackend::rebuildSearchView() {
+    const qsizetype take = qMin<qsizetype>(m_searchVisibleCount, m_allSearchResults.size());
+    QVariantList slice = m_allSearchResults.mid(0, take);
+    annotateListWithInstalled(slice);
+    m_searchResults = slice;
+    emit searchChanged();
 }
 
 void StoreBackend::refreshInstalled() {
@@ -1120,10 +1739,9 @@ void StoreBackend::refreshInstalled() {
         m_loadingInstalled = false;
         emit installedChanged();
         refreshCuratedState();
-        if (!m_searchResults.isEmpty()) {
-            annotateListWithInstalled(m_searchResults);
-            emit searchChanged();
-        }
+        rebuildCatalogView();
+        if (!m_allSearchResults.isEmpty())
+            rebuildSearchView();
         applySelectedInstalledState();
     };
 
@@ -1289,15 +1907,27 @@ void StoreBackend::clearSearch() {
     m_searching = false;
     m_searchQuery.clear();
     m_lastSearchFilter.clear();
+    m_allSearchResults.clear();
     m_searchResults.clear();
+    m_searchVisibleCount = 60;
     emit searchChanged();
+}
+
+void StoreBackend::loadMoreSearch() {
+    if (m_searchResults.size() >= m_allSearchResults.size())
+        return;
+    m_searchVisibleCount += 60;
+    rebuildSearchView();
 }
 
 void StoreBackend::search(const QString &query, const QString &sourceFilter) {
     const QString cleanFilter = sourceFilter.trimmed();
     if (!cleanFilter.isEmpty() && m_sourceFilter != cleanFilter) {
         m_sourceFilter = cleanFilter;
+        m_catalogVisibleCount = 48;
         emit sourceFilterChanged();
+        rebuildCatalogView();
+        ensureCatalogLoaded(m_sourceFilter);
     }
     const QString clean = query.trimmed();
     m_searchQuery = clean;
@@ -1309,7 +1939,9 @@ void StoreBackend::search(const QString &query, const QString &sourceFilter) {
         m_searchPending = 0;
         m_searching = false;
         m_lastSearchFilter.clear();
+        m_allSearchResults.clear();
         m_searchResults.clear();
+        m_searchVisibleCount = 60;
         emit searchChanged();
         return;
     }
@@ -1324,7 +1956,9 @@ void StoreBackend::search(const QString &query, const QString &sourceFilter) {
 
     m_searchPending = (wantArch ? 1 : 0) + (wantAur ? 1 : 0) + (wantFlatpak ? 1 : 0) + (wantSnap ? 1 : 0) + (wantMise ? 1 : 0);
     m_searching = m_searchPending > 0;
+    m_allSearchResults.clear();
     m_searchResults.clear();
+    m_searchVisibleCount = 60;
     emit searchChanged();
 
     if (m_searchPending == 0)
@@ -1358,11 +1992,12 @@ void StoreBackend::search(const QString &query, const QString &sourceFilter) {
                           return av > bv;
                       return am.value("title").toString().compare(bm.value("title").toString(), Qt::CaseInsensitive) < 0;
                   });
-        if (m_searchAccumulator.size() > 120)
-            m_searchAccumulator.erase(m_searchAccumulator.begin() + 120, m_searchAccumulator.end());
-        m_searchResults = m_searchAccumulator;
+        if (m_searchAccumulator.size() > 1000)
+            m_searchAccumulator.erase(m_searchAccumulator.begin() + 1000, m_searchAccumulator.end());
+        m_allSearchResults = m_searchAccumulator;
+        m_searchVisibleCount = 60;
         m_searching = false;
-        emit searchChanged();
+        rebuildSearchView();
     };
 
     if (wantArch) {

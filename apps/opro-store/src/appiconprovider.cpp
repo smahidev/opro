@@ -430,7 +430,8 @@ QString AppIconResolver::remoteIconUrlFor(const QString &source, const QString &
         if (u.scheme() == QLatin1String("https")
             && (host == QLatin1String("cdn.jsdelivr.net")
                 || host == QLatin1String("dl.flathub.org")
-                || host == QLatin1String("dashboard.snapcraft.io"))) {
+                || host == QLatin1String("dashboard.snapcraft.io")
+                || host == QLatin1String("assets.ubuntu.com"))) {
             return u.toString();
         }
     }

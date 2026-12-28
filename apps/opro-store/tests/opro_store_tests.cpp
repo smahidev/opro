@@ -1054,6 +1054,243 @@ private slots:
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
     }
+
+    void parsesFlathubAndSnapcraftBrowseApis() {
+        const QByteArray flathubJson =
+            "{\"hits\":[{\"app_id\":\"org.gimp.GIMP\",\"id\":\"org_gimp_GIMP\","
+            "\"name\":\"GIMP\",\"summary\":\"Create images\",\"developer_name\":\"The GIMP Team\","
+            "\"icon\":\"https://dl.flathub.org/repo/appstream/x86_64/icons/128x128/org.gimp.GIMP.png\"}],"
+            "\"totalHits\":60,\"totalPages\":2,\"page\":1}";
+        bool hasMore = false;
+        int total = 0;
+        const QVariantList flatItems = StoreBackend::parseFlathubCollection(flathubJson, &hasMore, &total);
+        QCOMPARE(flatItems.size(), 1);
+        QVERIFY(hasMore);
+        QCOMPARE(total, 60);
+        QCOMPARE(flatItems[0].toMap().value("source").toString(), QString("flatpak"));
+        QCOMPARE(flatItems[0].toMap().value("name").toString(), QString("org.gimp.GIMP"));
+        QCOMPARE(flatItems[0].toMap().value("title").toString(), QString("GIMP"));
+        QCOMPARE(flatItems[0].toMap().value("maintainer").toString(), QString("The GIMP Team"));
+        QVERIFY(flatItems[0].toMap().value("iconUrl").toString().contains("dl.flathub.org"));
+
+        const QByteArray flatArrayJson =
+            "[{\"id\":\"org.mozilla.firefox\",\"name\":\"Firefox\",\"summary\":\"Browser\"}]";
+        bool arrMore = true;
+        int arrTotal = 0;
+        const QVariantList arrItems = StoreBackend::parseFlathubCollection(flatArrayJson, &arrMore, &arrTotal);
+        QCOMPARE(arrItems.size(), 1);
+        QVERIFY(!arrMore);
+        QCOMPARE(arrTotal, 1);
+
+        const QByteArray snapJson =
+            "{\"results\":[{\"snap\":{\"name\":\"firefox\",\"title\":\"Mozilla Firefox\","
+            "\"summary\":\"Web browser\",\"version\":\"135.0\","
+            "\"publisher\":{\"display-name\":\"Mozilla\",\"username\":\"mozilla\"},"
+            "\"media\":[{\"type\":\"screenshot\",\"url\":\"https://assets.ubuntu.com/shot.png\"},"
+            "{\"type\":\"icon\",\"url\":\"https://assets.ubuntu.com/v1/firefox.png\"}]}}]}";
+        const QVariantList snapItems = StoreBackend::parseSnapcraftFind(snapJson);
+        QCOMPARE(snapItems.size(), 1);
+        QCOMPARE(snapItems[0].toMap().value("source").toString(), QString("snap"));
+        QCOMPARE(snapItems[0].toMap().value("name").toString(), QString("firefox"));
+        QCOMPARE(snapItems[0].toMap().value("title").toString(), QString("Mozilla Firefox"));
+        QCOMPARE(snapItems[0].toMap().value("version").toString(), QString("135.0"));
+        QCOMPARE(snapItems[0].toMap().value("repo").toString(), QString("Mozilla"));
+        QCOMPARE(snapItems[0].toMap().value("iconUrl").toString(), QString("https://assets.ubuntu.com/v1/firefox.png"));
+
+        QCOMPARE(AppIconResolver::remoteIconUrlFor("snap", "firefox", {}, "https://assets.ubuntu.com/v1/firefox.png"),
+                 QString("https://assets.ubuntu.com/v1/firefox.png"));
+    }
+
+    void catalogAutoLoadsPaginatesAndFiltersRealPackages() {
+        QString pacmanFull;
+        for (int i = 0; i < 20; ++i) {
+            pacmanFull += QString("extra/libfoo-%1 1.0-1\n    Library %1\n").arg(i, 2, 10, QLatin1Char('0'));
+        }
+        for (int i = 0; i < 56; ++i) {
+            pacmanFull += QString("extra/tool-%1 2.0-1\n    Tool %1\n").arg(i, 2, 10, QLatin1Char('0'));
+        }
+        for (int i = 0; i < 4; ++i) {
+            pacmanFull += QString("omarchy/opro-app-%1 1.2-1\n    Omarchy App %1\n").arg(i);
+        }
+
+        QString pacmanSearchNode;
+        for (int i = 0; i < 90; ++i) {
+            pacmanSearchNode += QString("extra/nodepkg-%1 1.0-1\n    Node match %1\n").arg(i, 2, 10, QLatin1Char('0'));
+        }
+
+        QString miseFull;
+        for (int i = 0; i < 70; ++i) {
+            miseFull += QString("devtool-%1  Runtime tool %1. https://mise.jdx.dev\n").arg(i, 2, 10, QLatin1Char('0'));
+        }
+
+        QByteArray flathubPage1 = "{\"hits\":[";
+        for (int i = 0; i < 48; ++i) {
+            if (i > 0) flathubPage1 += ",";
+            flathubPage1 += QString("{\"app_id\":\"org.flatpak.App%1\",\"name\":\"FlatApp %1\",\"summary\":\"Desc %1\"}")
+                                .arg(i, 2, 10, QLatin1Char('0')).toUtf8();
+        }
+        flathubPage1 += "],\"totalHits\":60,\"totalPages\":2,\"page\":1}";
+
+        QByteArray flathubPage2 = "{\"hits\":[";
+        for (int i = 48; i < 60; ++i) {
+            if (i > 48) flathubPage2 += ",";
+            flathubPage2 += QString("{\"app_id\":\"org.flatpak.App%1\",\"name\":\"FlatApp %1\",\"summary\":\"Desc %1\"}")
+                                .arg(i, 2, 10, QLatin1Char('0')).toUtf8();
+        }
+        flathubPage2 += "],\"totalHits\":60,\"totalPages\":2,\"page\":2}";
+
+        auto deps = makeStubDeps(
+            {"pacman", "yay", "mise", "pkexec"},
+            [pacmanFull, pacmanSearchNode, miseFull](const QString &prog, const QStringList &args) {
+                StoreBackend::CommandResult r;
+                r.exitCode = 0;
+                if (prog.endsWith("/pacman") && args.size() >= 2 && args[0] == "-Ss") {
+                    r.stdoutText = args[1].isEmpty() ? pacmanFull : pacmanSearchNode;
+                } else if (prog.endsWith("/mise") && args.contains("search")) {
+                    r.stdoutText = args.last().isEmpty() ? miseFull : QString("node  Node runtime\n");
+                }
+                return r;
+            },
+            [flathubPage1, flathubPage2](const QString &url) {
+                StoreBackend::HttpResponse r;
+                r.statusCode = 200;
+                if (url.contains("flathub.org/api/v2/collection/popular")) {
+                    r.body = url.contains("page=2") ? flathubPage2 : flathubPage1;
+                } else if (url.contains("aur.archlinux.org/rpc/v5/search/")) {
+                    const QString kw = url.section("/search/", 1).section('?', 0, 0);
+                    r.body = QString("{\"results\":[{\"Name\":\"aur-%1-app\",\"PackageBase\":\"aur-%1-app\","
+                                     "\"Version\":\"1.0\",\"Description\":\"AUR pkg\",\"NumVotes\":50}]}")
+                                 .arg(kw).toUtf8();
+                } else if (url.contains("api.snapcraft.io/v2/snaps/find")) {
+                    const QString sec = url.section("section=", 1).section('&', 0, 0);
+                    r.body = QString("{\"results\":[{\"snap\":{\"name\":\"snap-%1-a\",\"title\":\"Snap %1 A\",\"summary\":\"Snap summary\"}}]}")
+                                 .arg(sec).toUtf8();
+                }
+                return r;
+            });
+
+        StoreBackend backend(deps);
+        backend.refreshAll();
+
+        // All mode interleaves loaded providers up to initial 48 items
+        QTRY_COMPARE(backend.catalogItems().size(), 48);
+        QVERIFY(backend.catalogHasMore());
+        QSet<QString> seenSources;
+        for (const QVariant &v : backend.catalogItems())
+            seenSources.insert(v.toMap().value("source").toString());
+        QVERIFY(seenSources.contains("arch"));
+        QVERIFY(seenSources.contains("flatpak"));
+        QVERIFY(seenSources.contains("mise"));
+
+        // Arch catalog: 3-tier sort + 48 -> 80 pagination + instant filter across all 80
+        backend.setSourceFilter("arch");
+        QCOMPARE(backend.catalogItems().size(), 48);
+        QCOMPARE(backend.catalogTotalCount(), 80);
+        QVERIFY(backend.catalogHasMore());
+        QCOMPARE(backend.catalogItems().at(0).toMap().value("repo").toString(), QString("omarchy"));
+        QCOMPARE(backend.catalogItems().at(3).toMap().value("repo").toString(), QString("omarchy"));
+        QCOMPARE(backend.catalogItems().at(4).toMap().value("name").toString(), QString("tool-00"));
+
+        backend.loadMoreCatalog();
+        QCOMPARE(backend.catalogItems().size(), 80);
+        QCOMPARE(backend.catalogTotalCount(), 80);
+        QVERIFY(!backend.catalogHasMore());
+        QCOMPARE(backend.catalogItems().last().toMap().value("name").toString(), QString("libfoo-19"));
+
+        backend.setCatalogFilter("libfoo");
+        QCOMPARE(backend.catalogItems().size(), 20);
+        QCOMPARE(backend.catalogTotalCount(), 20);
+        QVERIFY(!backend.catalogHasMore());
+        backend.setCatalogFilter("");
+
+        // Mise catalog: full registry (70 tools) paginated 48 -> 70
+        backend.setSourceFilter("mise");
+        QCOMPARE(backend.catalogItems().size(), 48);
+        QCOMPARE(backend.catalogTotalCount(), 70);
+        QVERIFY(backend.catalogHasMore());
+        backend.loadMoreCatalog();
+        QCOMPARE(backend.catalogItems().size(), 70);
+        QVERIFY(!backend.catalogHasMore());
+
+        // Remote Flathub API fallback when Flatpak is not installed: page 1 (48) -> page 2 (60)
+        backend.setSourceFilter("flatpak");
+        QCOMPARE(backend.catalogItems().size(), 48);
+        QCOMPARE(backend.catalogTotalCount(), 60);
+        QVERIFY(backend.catalogHasMore());
+        backend.loadMoreCatalog();
+        QCOMPARE(backend.catalogItems().size(), 60);
+        QCOMPARE(backend.catalogTotalCount(), 60);
+        QVERIFY(!backend.catalogHasMore());
+
+        // Snapcraft API fallback when Snap is not installed
+        backend.setSourceFilter("snap");
+        QVERIFY(!backend.catalogItems().isEmpty());
+        QVERIFY(backend.catalogHasMore());
+
+        // Load QML and verify UI repeaters, catalog filter input, Load More button, and search pagination
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("theme"));
+        QVERIFY(writeFile(dir.path() + "/theme/colors.toml", "mode = \"dark\"\naccent = \"#5e9eff\"\nbackground = \"#11131a\"\nforeground = \"#eef2f9\"\n"));
+        QVERIFY(writeFile(dir.path() + "/language", "en\n"));
+        Translator translator(dir.path() + "/language");
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path());
+        TestFilePicker filePicker;
+        QQmlApplicationEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImageProvider(QStringLiteral("appicon"), new AppIconProvider(backend.iconResolver()));
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("filePicker", &filePicker);
+        engine.rootContext()->setContextProperty("initialSection", 0);
+        engine.rootContext()->setContextProperty("initialQuery", "");
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        auto *catalogRepeater = findItem(window->contentItem(), "catalogRepeater");
+        auto *catalogFilterField = findItem(window->contentItem(), "catalogFilterField");
+        auto *loadMoreCatalogBtn = findItem(window->contentItem(), "loadMoreCatalogBtn");
+        auto *searchList = findItem(window->contentItem(), "searchList");
+        QVERIFY(catalogRepeater && catalogFilterField && loadMoreCatalogBtn && searchList);
+
+        backend.setSourceFilter("arch");
+        QTRY_COMPARE(catalogRepeater->property("count").toInt(), 48);
+        QVERIFY(loadMoreCatalogBtn->property("visible").toBool());
+
+        catalogFilterField->setProperty("text", "libfoo");
+        QTRY_COMPARE(catalogRepeater->property("count").toInt(), 20);
+        QVERIFY(!loadMoreCatalogBtn->property("visible").toBool());
+
+        catalogFilterField->setProperty("text", "");
+        QTRY_COMPARE(catalogRepeater->property("count").toInt(), 48);
+        backend.loadMoreCatalog();
+        QTRY_COMPARE(catalogRepeater->property("count").toInt(), 80);
+        QVERIFY(!loadMoreCatalogBtn->property("visible").toBool());
+
+        // Search pagination: 90 matches -> first 60, then loadMoreSearch() -> 90
+        window->setProperty("section", 1);
+        backend.search("node", "arch");
+        QTRY_COMPARE(backend.searchTotalCount(), 90);
+        QTRY_COMPARE(searchList->property("count").toInt(), 60);
+        QVERIFY(backend.searchHasMore());
+        backend.loadMoreSearch();
+        QTRY_COMPARE(searchList->property("count").toInt(), 90);
+        QVERIFY(!backend.searchHasMore());
+
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QCoreApplication::removeTranslator(&translator);
+    }
 };
 
 QTEST_MAIN(OproStoreTests)
