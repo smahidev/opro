@@ -268,6 +268,7 @@ void OproBackupTests::snapperActionsScheduleAndRsyncJobs() {
     deps.systemdUserDir = deps.homeDir + QStringLiteral("/.config/systemd/user");
     deps.selfBinary = QStringLiteral("/usr/bin/opro-backup");
     deps.autoLoad = true;
+    deps.findExecutable = [](const QString &name) { return QStringLiteral("/mock/bin/") + name; };
     deps.runAsync = [&](const QString &prog, const QStringList &args,
                         std::function<void(const QString &)> onOut,
                         std::function<void(const BackupBackend::CommandResult &)> onDone) {

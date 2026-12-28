@@ -72,6 +72,7 @@ public:
         QString selfBinary;
         bool autoLoad = true;
         AsyncCommandRunner runAsync;
+        std::function<QString(const QString &)> findExecutable;
     };
 
     explicit BackupBackend(QObject *parent = nullptr);

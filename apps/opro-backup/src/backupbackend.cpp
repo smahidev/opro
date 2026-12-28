@@ -121,8 +121,11 @@ BackupBackend::BackupBackend(const Dependencies &deps, QObject *parent)
     if (m_deps.selfBinary.isEmpty())
         m_deps.selfBinary = QStringLiteral("opro-backup");
 
-    m_rsyncAvailable = !QStandardPaths::findExecutable(QStringLiteral("rsync")).isEmpty();
-    m_snapperAvailable = !QStandardPaths::findExecutable(QStringLiteral("snapper")).isEmpty();
+    if (!m_deps.findExecutable)
+        m_deps.findExecutable = [](const QString &name) { return QStandardPaths::findExecutable(name); };
+
+    m_rsyncAvailable = !m_deps.findExecutable(QStringLiteral("rsync")).isEmpty();
+    m_snapperAvailable = !m_deps.findExecutable(QStringLiteral("snapper")).isEmpty();
 
     if (m_deps.autoLoad)
         refreshAll();
