@@ -2,7 +2,7 @@
 pkgname=opro
 pkgver=2.0.0
 pkgrel=1
-pkgdesc="Opro — premium frosted-glass desktop override suite (22 Quickshell plugins, themes, presets, Opro Settings, Opro Store, Opro Devices, Opro Monitor, Opro Backup, Opro Network, Opro Disks, and Opro Audio) for Omarchy"
+pkgdesc="Opro — premium frosted-glass desktop override suite (22 Quickshell plugins, themes, presets, Opro Settings, Opro Store, Opro Devices, Opro Monitor, Opro Backup, Opro Network, Opro Disks, Opro Audio, and the Opro Setup installer) for Omarchy and Arch Linux"
 arch=('x86_64')
 url="https://github.com/smahidev/opro"
 license=('MIT')
@@ -27,7 +27,7 @@ sha256sums=('8895174942c2a04d6ce33b422a4dcca667aaa3fa76f7a24f02d7c18a9f57cccc')
 
 build() {
   cd "${srcdir}/${pkgname}-${pkgver}"
-  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio; do
+  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-installer; do
     cmake -S "apps/${app_dir}" -B "apps/${app_dir}/build" \
       -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=/usr
@@ -37,7 +37,7 @@ build() {
 
 check() {
   cd "${srcdir}/${pkgname}-${pkgver}"
-  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio; do
+  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-installer; do
     QT_QPA_PLATFORM=offscreen ctest --test-dir "apps/${app_dir}/build" --output-on-failure
   done
 }
@@ -53,16 +53,20 @@ package() {
   DESTDIR="${pkgdir}" cmake --install apps/opro-network/build
   DESTDIR="${pkgdir}" cmake --install apps/opro-disks/build
   DESTDIR="${pkgdir}" cmake --install apps/opro-audio/build
+  DESTDIR="${pkgdir}" cmake --install apps/opro-installer/build
 
   install -Dm755 bin/opro "${pkgdir}/usr/bin/opro"
   install -Dm755 bin/opro-preset "${pkgdir}/usr/bin/opro-preset"
   install -Dm755 bin/opro-theme-helper "${pkgdir}/usr/bin/opro-theme-helper"
+  for tool in opro-theme opro-exec opro-shell opro-shell-ipc; do
+    install -Dm755 "bin/${tool}" "${pkgdir}/usr/bin/${tool}"
+  done
   install -Dm755 install.sh "${pkgdir}/usr/share/opro/install.sh"
   install -Dm755 uninstall.sh "${pkgdir}/usr/share/opro/uninstall.sh"
   install -Dm644 VERSION "${pkgdir}/usr/share/opro/VERSION"
 
   install -dm755 "${pkgdir}/usr/share/opro"
-  cp -a presets themes themed extensions branding "${pkgdir}/usr/share/opro/"
+  cp -a lib shell presets themes themed extensions branding "${pkgdir}/usr/share/opro/"
   cp -a plugins "${pkgdir}/usr/share/opro/"
 
   install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"

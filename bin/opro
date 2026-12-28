@@ -95,6 +95,7 @@ Commands:
                                 Launch Opro Disks (Partitions, LUKS, Analyzer, SMART & USB Flasher)
   audio [--apps|--devices|--profiles|--studio]
                                 Launch Opro Audio (PipeWire Mixer, App Routing, Mic Meter & Codecs)
+  setup [--uninstall]           Open the Opro Setup GUI (install, update, repair, uninstall)
   welcome                       Launch the 4-step First-Run Welcome Wizard
   auto-theme <status|apply|enable|disable>
                                 Adaptive Day/Night Dark/Light toggle for the current theme (--day-hour, --night-hour)
@@ -810,6 +811,11 @@ case "${1:-status}" in
     shift || true
     if [[ -x "${LOCAL_BIN}/opro-audio" ]]; then exec "${LOCAL_BIN}/opro-audio" "$@"; fi
     exec opro-audio "$@"
+    ;;
+  setup)
+    shift || true
+    if [[ -x "${LOCAL_BIN}/opro-installer" ]]; then exec "${LOCAL_BIN}/opro-installer" "$@"; fi
+    exec opro-installer "$@"
     ;;
   welcome)
     shift || true

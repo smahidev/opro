@@ -1,0 +1,42 @@
+# Maintainer: opro contributors
+pkgname=opro-git
+pkgver=2.1.0
+pkgrel=1
+pkgdesc="Opro frosted-glass desktop suite for Omarchy and Arch Linux (git build)"
+arch=('x86_64')
+url="https://github.com/smahidev/opro"
+license=('MIT')
+depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-imageformats' 'qt6-5compat' 'jq' 'python')
+makedepends=('git' 'cmake' 'ninja' 'gcc')
+provides=('opro')
+conflicts=('opro' 'opro-bin')
+source=("${pkgname}::git+https://github.com/smahidev/opro.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "${srcdir}/${pkgname}"
+  printf '%s.r%s.%s' "$(tr -d '[:space:]' < VERSION)" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+  cd "${srcdir}/${pkgname}"
+  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-installer; do
+    cmake -S "apps/${app_dir}" -B "apps/${app_dir}/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build "apps/${app_dir}/build" --parallel
+  done
+}
+
+package() {
+  cd "${srcdir}/${pkgname}"
+  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-installer; do
+    DESTDIR="${pkgdir}" cmake --install "apps/${app_dir}/build"
+  done
+  for tool in opro opro-preset opro-theme opro-theme-helper opro-exec opro-shell opro-shell-ipc; do
+    install -Dm755 "bin/${tool}" "${pkgdir}/usr/bin/${tool}"
+  done
+  install -Dm755 install.sh "${pkgdir}/usr/share/opro/install.sh"
+  install -Dm755 uninstall.sh "${pkgdir}/usr/share/opro/uninstall.sh"
+  install -Dm644 VERSION "${pkgdir}/usr/share/opro/VERSION"
+  cp -a lib shell presets themes themed plugins extensions branding "${pkgdir}/usr/share/opro/"
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

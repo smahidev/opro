@@ -26,7 +26,7 @@ assert_not_exists() {
   [[ ! -e "$1" ]] || { echo "FAIL: expected path to not exist: $1" >&2; exit 1; }
 }
 
-echo "=== [1/3] Testing omarchy mode round-trip ==="
+echo "=== [1/4] Testing omarchy mode round-trip ==="
 H1="$TMP_ROOT/omarchy-home"
 mkdir -p "$H1/.config/omarchy/branding" "$H1/.config/hypr" "$H1/.config/omarchy/extensions" "$H1/.local/state/omarchy/current"
 echo '{"bar":{"id":"omarchy.bar","position":"top"},"dock":{"pinned":["my-app"]}}' > "$H1/.config/omarchy/shell.json"
@@ -42,7 +42,7 @@ env HOME="$H1" XDG_CONFIG_HOME="$H1/.config" XDG_DATA_HOME="$H1/.local/share" XD
 assert_eq "$(jq -r '.bar.id' "$H1/.config/omarchy/shell.json")" "omarchy.bar" "omarchy uninstall restores shell.json"
 assert_eq "$(cat "$H1/.config/omarchy/branding/about.txt")" "STOCK_ABOUT" "omarchy uninstall restores about.txt"
 
-echo "=== [2/3] Testing standalone Arch mode round-trip ==="
+echo "=== [2/4] Testing standalone Arch mode round-trip ==="
 H2="$TMP_ROOT/standalone-home"
 mkdir -p "$H2/.config/hypr"
 printf '# user hyprland.conf\nmonitor=,preferred,auto,1\n' > "$H2/.config/hypr/hyprland.conf"
@@ -98,7 +98,7 @@ if grep -q 'opro.conf' "$H2/.config/hypr/hyprland.conf"; then
 fi
 grep -q 'monitor=,preferred,auto,1' "$H2/.config/hypr/hyprland.conf" || { echo "FAIL: original hyprland.conf content lost" >&2; exit 1; }
 
-echo "=== [3/3] Testing apps-only mode round-trip ==="
+echo "=== [3/4] Testing apps-only mode round-trip ==="
 H3="$TMP_ROOT/apps-only-home"
 mkdir -p "$H3/.config"
 env HOME="$H3" XDG_CONFIG_HOME="$H3/.config" XDG_DATA_HOME="$H3/.local/share" XDG_STATE_HOME="$H3/.local/state" \
@@ -116,4 +116,24 @@ env HOME="$H3" XDG_CONFIG_HOME="$H3/.config" XDG_DATA_HOME="$H3/.local/share" XD
   bash "$H3/.local/share/opro/uninstall.sh" --yes >/dev/null
 assert_not_exists "$H3/.local/bin/opro"
 
-echo "PASS: all 3 Opro install modes (omarchy, standalone, apps-only) passed round-trip checks."
+echo "=== [4/4] Testing prebuilt (zero-compile) bundle install ==="
+H4="$TMP_ROOT/prebuilt-home"
+BUNDLE="$TMP_ROOT/bundle"
+mkdir -p "$H4" "$BUNDLE/usr/bin" "$BUNDLE/usr/share/applications"
+for app in opro-settings opro-installer; do
+  printf '#!/bin/sh\necho stub-%s\n' "$app" > "$BUNDLE/usr/bin/$app"
+  chmod +x "$BUNDLE/usr/bin/$app"
+  printf '[Desktop Entry]\nName=%s\n' "$app" > "$BUNDLE/usr/share/applications/$app.desktop"
+done
+env HOME="$H4" XDG_CONFIG_HOME="$H4/.config" XDG_DATA_HOME="$H4/.local/share" XDG_STATE_HOME="$H4/.local/state" \
+  OPRO_MODE=apps-only OPRO_FORCE_NO_OMARCHY=1 OPRO_THEME_NO_APPLY=1 \
+  bash "$REPO_DIR/install.sh" --mode apps-only --prebuilt "$BUNDLE" --yes >/dev/null
+assert_eq "$("$H4/.local/bin/opro-settings")" "stub-opro-settings" "prebuilt installs opro-settings binary"
+assert_file "$H4/.local/bin/opro-installer"
+assert_file "$H4/.local/share/applications/opro-installer.desktop"
+env HOME="$H4" XDG_CONFIG_HOME="$H4/.config" XDG_DATA_HOME="$H4/.local/share" XDG_STATE_HOME="$H4/.local/state" \
+  bash "$H4/.local/share/opro/uninstall.sh" --yes >/dev/null
+assert_not_exists "$H4/.local/bin/opro-installer"
+assert_not_exists "$H4/.local/bin/opro-settings"
+
+echo "PASS: all Opro install modes (omarchy, standalone, apps-only, prebuilt) passed round-trip checks."

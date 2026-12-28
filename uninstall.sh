@@ -143,7 +143,8 @@ for manifest in "$REPO_DIR/apps/opro-settings/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-backup/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-network/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-disks/build/install_manifest.txt" \
-                "$REPO_DIR/apps/opro-audio/build/install_manifest.txt"; do
+                "$REPO_DIR/apps/opro-audio/build/install_manifest.txt" \
+                "$REPO_DIR/apps/opro-installer/build/install_manifest.txt"; do
   if [[ -f "$manifest" ]]; then
     while IFS= read -r installed_path; do
       [[ -n "$installed_path" ]] && rm -f "$installed_path"
@@ -174,6 +175,9 @@ rm -f "$HOME/.local/bin/opro-settings" \
       "$HOME/.local/bin/opro-audio" \
       "$HOME/.local/share/applications/opro-audio.desktop" \
       "$HOME/.local/share/icons/hicolor/scalable/apps/opro-audio.svg" \
+      "$HOME/.local/bin/opro-installer" \
+      "$HOME/.local/share/applications/opro-installer.desktop" \
+      "$HOME/.local/share/icons/hicolor/scalable/apps/opro-installer.svg" \
       "$HOME/.local/bin/prosettings" \
       "$HOME/.local/share/applications/prosettings.desktop" \
       "$HOME/.local/share/icons/hicolor/scalable/apps/prosettings.svg"
@@ -184,7 +188,8 @@ rm -rf "$HOME/.local/share/licenses/opro-settings" \
        "$HOME/.local/share/licenses/opro-backup" \
        "$HOME/.local/share/licenses/opro-network" \
        "$HOME/.local/share/licenses/opro-disks" \
-       "$HOME/.local/share/licenses/opro-audio"
+       "$HOME/.local/share/licenses/opro-audio" \
+       "$HOME/.local/share/licenses/opro-installer"
 
 if command -v systemctl >/dev/null 2>&1; then
   systemctl --user disable --now opro-backup-auto.timer >/dev/null 2>&1 || true

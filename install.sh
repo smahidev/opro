@@ -16,6 +16,8 @@ THEME=""
 THEME_EXPLICIT=false
 PRESET_EXPLICIT=false
 BUILD_APP=true
+PREBUILT_DIR=""
+OPRO_APP_DIRS="opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-installer"
 ASSUME_YES=false
 LAUNCH_WELCOME=false
 FASTFETCH_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/config.jsonc"
@@ -201,6 +203,7 @@ Options:
   --install-deps                    Install missing Arch Linux packages via pacman
   --preset <hybrid|macos|windows>   Desktop layout preset (default: hybrid)
   --theme <slug>                    Initial theme slug (default: opro-glass-dark)
+  --prebuilt <dir>                  Install precompiled apps from an extracted opro-bin tarball (no compiler needed)
   --no-build                        Skip building/installing standalone apps (opro-settings, opro-store, opro-devices, opro-monitor, opro-backup, opro-network, opro-disks, opro-audio)
   --welcome                         Launch the 4-step Welcome Wizard after install
   --yes                             Do not prompt for confirmation
@@ -214,6 +217,7 @@ while [[ $# -gt 0 ]]; do
     --install-deps) INSTALL_DEPS=true; shift ;;
     --preset) PRESET="${2:?--preset needs a value}"; PRESET_EXPLICIT=true; shift 2 ;;
     --theme) THEME="${2:?--theme needs a value}"; THEME_EXPLICIT=true; shift 2 ;;
+    --prebuilt) PREBUILT_DIR="${2:?--prebuilt needs a directory}"; shift 2 ;;
     --no-build) BUILD_APP=false; shift ;;
     --welcome) LAUNCH_WELCOME=true; shift ;;
     --yes|-y) ASSUME_YES=true; shift ;;
@@ -221,6 +225,39 @@ while [[ $# -gt 0 ]]; do
     *) echo "install.sh: unknown option '$1'" >&2; usage >&2; exit 1 ;;
   esac
 done
+
+install_apps() {
+  # Running from an extracted opro-bin bundle (no apps/ sources): use its prebuilt binaries.
+  if [[ -z "$PREBUILT_DIR" && ! -d "$REPO_DIR/apps" && -x "$REPO_DIR/../../bin/opro-settings" ]]; then
+    PREBUILT_DIR="$(cd "$REPO_DIR/../.." && pwd)"
+  fi
+  if [[ -n "$PREBUILT_DIR" ]]; then
+    local root="$PREBUILT_DIR"
+    [[ -d "$root/usr" ]] && root="$root/usr"
+    if [[ ! -d "$root/bin" ]]; then
+      echo "install.sh: --prebuilt directory has no bin/: $PREBUILT_DIR" >&2
+      exit 1
+    fi
+    mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications" "$HOME/.local/share/icons/hicolor/scalable/apps" "$HOME/.local/share/licenses"
+    local app
+    for app in $OPRO_APP_DIRS; do
+      [[ -x "$root/bin/$app" ]] && install -m755 "$root/bin/$app" "$HOME/.local/bin/$app"
+      [[ -f "$root/share/applications/$app.desktop" ]] && install -m644 "$root/share/applications/$app.desktop" "$HOME/.local/share/applications/$app.desktop"
+      [[ -f "$root/share/icons/hicolor/scalable/apps/$app.svg" ]] && install -m644 "$root/share/icons/hicolor/scalable/apps/$app.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/$app.svg"
+      if [[ -f "$root/share/licenses/$app/LICENSE" ]]; then
+        mkdir -p "$HOME/.local/share/licenses/$app"
+        install -m644 "$root/share/licenses/$app/LICENSE" "$HOME/.local/share/licenses/$app/LICENSE"
+      fi
+    done
+    return 0
+  fi
+  local app_dir
+  for app_dir in $OPRO_APP_DIRS; do
+    if [[ -d "$REPO_DIR/apps/$app_dir" ]]; then
+      (cd "$REPO_DIR/apps/$app_dir" && ./bin/build && cmake --install build --prefix "$HOME/.local")
+    fi
+  done
+}
 
 case "$REQUESTED_MODE" in
   auto|omarchy|standalone|apps-only) ;;
@@ -374,12 +411,8 @@ if [[ "$INSTALL_MODE" == "apps-only" ]]; then
   done
 
   if [[ "$BUILD_APP" == true ]]; then
-    echo "[2/3] Building and installing standalone Opro apps..."
-    for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio; do
-      if [[ -d "$REPO_DIR/apps/$app_dir" ]]; then
-        (cd "$REPO_DIR/apps/$app_dir" && ./bin/build && cmake --install build --prefix "$HOME/.local")
-      fi
-    done
+    echo "[2/3] Installing standalone Opro apps..."
+    install_apps
   else
     echo "[2/3] Skipping standalone app builds (--no-build)."
   fi
@@ -581,12 +614,8 @@ CONF
 fi
 
 if [[ "$BUILD_APP" == true ]]; then
-  echo "[5/6] Building and installing standalone Opro apps..."
-  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio; do
-    if [[ -d "$REPO_DIR/apps/$app_dir" ]]; then
-      (cd "$REPO_DIR/apps/$app_dir" && ./bin/build && cmake --install build --prefix "$HOME/.local")
-    fi
-  done
+  echo "[5/6] Installing standalone Opro apps..."
+  install_apps
 else
   echo "[5/6] Skipping standalone app builds (--no-build)."
 fi

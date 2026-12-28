@@ -12,7 +12,27 @@ on:
         default: "v1.16.0"
 
 jobs:
+  build-binaries:
+    name: Build prebuilt x86_64 bundle (Arch Linux / Qt 6)
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed base-devel cmake ninja qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-5compat jq python tar git
+      - uses: actions/checkout@v4
+      - name: Build and package opro-bin
+        run: |
+          TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.16.0' }}"
+          bash scripts/package-binaries.sh "$TAG_NAME" dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opro-bin
+          path: dist/opro-bin-*.tar.gz
+
   build-and-publish:
+    needs: build-binaries
     name: Build, Verify & Package Release
     runs-on: ubuntu-latest
     permissions:
@@ -22,7 +42,7 @@ jobs:
 
       - name: Validate scripts, JSON, manifests & i18n parity
         run: |
-          bash -n install.sh uninstall.sh bin/opro bin/opro-preset scripts/package-release.sh packaging/PKGBUILD
+          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc scripts/package-release.sh scripts/package-binaries.sh scripts/get-opro.sh packaging/PKGBUILD
           jq empty presets/*/shell.json plugins/*/manifest.json plugins/*/i18n/*.json apps/*/src/i18n/*.json
           python3 - <<'PY'
           import json, pathlib, re
@@ -47,10 +67,16 @@ jobs:
           print("All release localization parity checks passed.")
           PY
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: opro-bin
+          path: dist
+
       - name: Package release tarball and SHA256SUMS
         run: |
           TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.16.0' }}"
           bash scripts/package-release.sh "$TAG_NAME" dist
+          (cd dist && sha256sum opro-*.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS)
 
       - name: Publish GitHub Release assets
         if: startsWith(github.ref, 'refs/tags/v')
@@ -59,3 +85,4 @@ jobs:
           files: |
             dist/opro-*.tar.gz
             dist/SHA256SUMS
+            scripts/get-opro.sh
