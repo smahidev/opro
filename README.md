@@ -6,10 +6,15 @@
 Refined bars, living dock, themes, studio overlays, and 8 native Qt 6 / C++ system applications designed for a cohesive experience from <strong>Windows</strong> and <strong>macOS</strong>.</p>
 
 <p>
+  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.0.0-5e9eff?style=for-the-badge&logo=github" alt="Release v2.0.0" /></a>
+  <a href="https://github.com/smahidev/opro/actions/workflows/ci.yml"><img src="https://github.com/smahidev/opro/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
+</p>
+
+<p>
   <img src="https://img.shields.io/badge/Omarchy-Desktop%20Suite-5e9eff?style=for-the-badge" alt="Omarchy Desktop Suite" />
   <img src="https://img.shields.io/badge/Hyprland%20%2B%20Quickshell-22%20Plugins-2ee6a6?style=for-the-badge" alt="22 Quickshell Plugins" />
   <img src="https://img.shields.io/badge/Qt%206%20%2F%20C%2B%2B-8%20Native%20Apps-ff8c61?style=for-the-badge" alt="8 Native Apps" />
-  <img src="https://img.shields.io/badge/Themes-6%20Flagship%20%2B%2023%20Stock-8b85ff?style=for-the-badge" alt="6 Flagship and 23 Stock Themes" />
+  <img src="https://img.shields.io/badge/Themes-8%20Flagship%20%2B%2023%20Stock-8b85ff?style=for-the-badge" alt="8 Flagship and 23 Stock Themes" />
   <img src="https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge" alt="MIT License" />
 </p>
 
@@ -51,7 +56,7 @@ Refined bars, living dock, themes, studio overlays, and 8 native Qt 6 / C++ syst
 - **3 Instant Desktop Layouts:** Switch between **Hybrid** *(default)*, **macOS**, and **Windows 11** ergonomics without losing your pinned dock applications or idle timers.
 - **22 Validated Quickshell Plugins:** Unified frosted-glass bar, Dynamic Island clock, living magnification dock with live window previews, Spotlight-style launcher, Mission Control overview, Snap Layouts HUD, Capture Studio, Visual Clipboard, Frosted Lock Screen, and more.
 - **8 Native Qt Quick / C++ Apps:** Visual Settings & Display Studio, Multi-Source Software Store (**Arch**, **AUR**, **Flatpak/Flathub**, **Snap**, **Mise**), Device Manager & COM/Serial Console, System Monitor, Backup & Snapshots, Network/VPN/Firewall, Disks & Storage Analyzer, and PipeWire Audio Studio.
-- **6 Flagship Themes + 23 Stock Omarchy Themes:** Bespoke frosted glass and minimal matte palettes with paired wallpapers, custom accent generation, wallpaper accent matching, and universal frosted glass templating (`themed/shell.toml.tpl`) for every built-in Omarchy theme.
+- **8 Flagship Themes + 23 Stock Omarchy Themes:** Bespoke frosted glass and minimal matte palettes with paired wallpapers, custom accent generation, wallpaper accent matching, and universal frosted glass templating (`themed/shell.toml.tpl`) for every built-in Omarchy theme.
 - **Shortcut-Aware Multilingual UI:** Built-in hover tooltips display Hyprland keybindings (`Super`, `Ctrl`, `Shift`, `Alt`), with localized `en`, `da`, `fr`, `es`, and RTL `ar` support across apps and plugins.
 
 ---
@@ -79,7 +84,7 @@ Switch presets anytime from **Opro Settings**, the top/start **System Menu**, or
   <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/opro-settings-themes.png" alt="Opro Settings — Appearance & Flagship Themes" width="100%" /><br/>
-      <sub><strong>Appearance &amp; Themes</strong> — Custom Accent Studio, all 6 Flagship Opro Themes, and 23 frosted stock Omarchy themes</sub>
+      <sub><strong>Appearance &amp; Themes</strong> — Custom Accent Studio, all 8 Flagship Opro Themes, and 23 frosted stock Omarchy themes</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/opro-settings-displays.png" alt="Opro Settings — Visual Display Arrangement Studio" width="100%" /><br/>
