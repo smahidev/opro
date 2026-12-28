@@ -1,0 +1,127 @@
+// opro-installer — Guided native Qt 6 setup & maintenance wizard for Opro.
+
+#include <QCoreApplication>
+#include <QGuiApplication>
+#include <QIcon>
+#include <QKeySequence>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QTimer>
+#include <QUrl>
+
+#include <cstdio>
+#include <cstring>
+
+#include "installerbackend.h"
+#include "theme.h"
+#include "translator.h"
+
+namespace {
+bool shortcutMatches(const QObject *shortcut, const QKeySequence &target) {
+    if (qstrcmp(shortcut->metaObject()->className(), "QQuickShortcut") != 0)
+        return false;
+    if (!shortcut->property("enabled").toBool())
+        return false;
+    const QString seqStr = shortcut->property("sequence").toString();
+    if (!seqStr.isEmpty() && QKeySequence(seqStr) == target)
+        return true;
+    const QVariantList seqs = shortcut->property("sequences").toList();
+    for (const QVariant &v : seqs) {
+        if (QKeySequence(v.toString()) == target)
+            return true;
+    }
+    return false;
+}
+} // namespace
+
+int main(int argc, char *argv[]) {
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
+            std::puts(
+                "Usage: opro-installer [options]\n\n"
+                "Options:\n"
+                "  --mode <omarchy|standalone|apps-only>  Pre-select installation mode\n"
+                "  --repo <dir>                           Override Opro source repository directory\n"
+                "  --uninstall                            Open directly on Uninstall / Maintenance\n"
+                "  --demo                                 Load sample system state for preview\n"
+                "  -v, --version                          Print version and exit\n"
+                "  -h, --help                             Show this help and exit");
+            return 0;
+        }
+        if (std::strcmp(argv[i], "-v") == 0 || std::strcmp(argv[i], "--version") == 0) {
+            std::puts("opro-installer " OPRO_SUITE_VERSION);
+            return 0;
+        }
+    }
+
+    QGuiApplication app(argc, argv);
+    app.setApplicationName(QStringLiteral("opro-installer"));
+    app.setApplicationVersion(QStringLiteral(OPRO_SUITE_VERSION));
+    app.setDesktopFileName(QStringLiteral("opro-installer"));
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("opro-installer"), QIcon(QStringLiteral(":/opro-installer.svg"))));
+
+    QQuickStyle::setStyle(QStringLiteral("Material"));
+
+    Translator translator;
+    app.installTranslator(&translator);
+
+    Theme theme;
+    const QStringList args = app.arguments();
+    const bool demoMode = args.contains(QStringLiteral("--demo"));
+
+    InstallerBackend::Dependencies deps = InstallerBackend::defaultDependencies();
+    deps.autoProbe = !demoMode;
+    for (int i = 1; i < args.size(); ++i) {
+        if (args[i] == QLatin1String("--repo") && i + 1 < args.size())
+            deps.repoDir = args[++i];
+    }
+
+    InstallerBackend backend(deps, nullptr);
+    if (demoMode)
+        backend.loadDemoData();
+    for (int i = 1; i < args.size(); ++i) {
+        if (args[i] == QLatin1String("--mode") && i + 1 < args.size())
+            backend.setSelectedMode(args[++i]);
+    }
+    if (args.contains(QStringLiteral("--uninstall")))
+        backend.enterUninstallFlow();
+
+    QQmlApplicationEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
+    QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
+    engine.rootContext()->setContextProperty(QStringLiteral("translator"), &translator);
+    engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);
+    engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
+    engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
+    if (engine.rootObjects().isEmpty())
+        return 1;
+
+    if (const QString shot = qEnvironmentVariable("OMARCHY_LOOK_SCREENSHOT"); !shot.isEmpty()) {
+        const QStringList size = qEnvironmentVariable("OMARCHY_LOOK_SIZE").split('x');
+        if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()); window && size.size() == 2)
+            window->resize(size[0].toInt(), size[1].toInt());
+        const QStringList keys = qEnvironmentVariable("OMARCHY_LOOK_KEYS").split(' ', Qt::SkipEmptyParts);
+        for (int i = 0; i < keys.size(); ++i) {
+            QTimer::singleShot(600 + i * 250, &app, [&engine, key = QKeySequence(keys[i])] {
+                for (QObject *shortcut : engine.rootObjects().constFirst()->findChildren<QObject *>()) {
+                    if (shortcutMatches(shortcut, key)) {
+                        QMetaObject::invokeMethod(shortcut, "activated");
+                        break;
+                    }
+                }
+            });
+        }
+        const int delay = qEnvironmentVariableIsSet("OMARCHY_LOOK_DELAY_MS")
+            ? qEnvironmentVariableIntValue("OMARCHY_LOOK_DELAY_MS")
+            : 1200;
+        QTimer::singleShot(600 + keys.size() * 250 + delay, &app, [&engine, shot] {
+            if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()))
+                window->grabWindow().save(shot);
+            QCoreApplication::quit();
+        });
+    }
+
+    return app.exec();
+}

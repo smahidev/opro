@@ -35,6 +35,8 @@ tar -C "$ROOT_DIR" \
   --exclude='apps/opro-disks/CMakeFiles' \
   --exclude='apps/opro-audio/build' \
   --exclude='apps/opro-audio/CMakeFiles' \
+  --exclude='apps/opro-installer/build' \
+  --exclude='apps/opro-installer/CMakeFiles' \
   --exclude='__pycache__' \
   --exclude='*.pyc' \
   --exclude='.DS_Store' \

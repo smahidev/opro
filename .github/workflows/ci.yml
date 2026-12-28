@@ -601,3 +601,9 @@ jobs:
           cd apps/opro-audio
           ./bin/build
           ./bin/test -V
+
+      - name: Build and run Opro Installer QtTest suite
+        run: |
+          cd apps/opro-installer
+          ./bin/build
+          ./bin/test -V

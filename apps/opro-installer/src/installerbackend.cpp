@@ -1,0 +1,707 @@
+#include "installerbackend.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QRegularExpression>
+#include <QStandardPaths>
+#include <QStorageInfo>
+#include <algorithm>
+
+namespace {
+QString readFirstLine(const QString &path) {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+        return {};
+    return QString::fromUtf8(f.readLine()).trimmed();
+}
+
+QString parseOsReleaseField(const QString &path, const QString &field) {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+        return {};
+    const QString prefix = field + QLatin1Char('=');
+    while (!f.atEnd()) {
+        const QString line = QString::fromUtf8(f.readLine()).trimmed();
+        if (line.startsWith(prefix)) {
+            QString val = line.mid(prefix.size()).trimmed();
+            if (val.size() >= 2 && ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith('\'') && val.endsWith('\''))))
+                val = val.mid(1, val.size() - 2);
+            return val;
+        }
+    }
+    return {};
+}
+
+QString quoteArg(const QString &arg) {
+    if (arg.isEmpty())
+        return QStringLiteral("\"\"");
+    if (!arg.contains(' ') && !arg.contains('\'') && !arg.contains('"'))
+        return arg;
+    return QStringLiteral("'") + QString(arg).replace('\'', QStringLiteral("'\\''")) + QStringLiteral("'");
+}
+} // namespace
+
+InstallerBackend::Dependencies InstallerBackend::defaultDependencies() {
+    Dependencies d;
+    d.osReleasePath = QStringLiteral("/etc/os-release");
+    d.omarchyRootPath = QStringLiteral("/usr/share/omarchy");
+    d.homeDir = QDir::homePath();
+    d.xdgConfigHome = qEnvironmentVariable("XDG_CONFIG_HOME", d.homeDir + QStringLiteral("/.config"));
+    d.xdgDataHome = qEnvironmentVariable("XDG_DATA_HOME", d.homeDir + QStringLiteral("/.local/share"));
+    d.xdgDesktopEnv = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
+    d.hyprlandSig = qEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE");
+    d.waylandDisplay = qEnvironmentVariable("WAYLAND_DISPLAY");
+    d.findExecutable = [](const QString &name) { return QStandardPaths::findExecutable(name); };
+    d.freeSpaceQuery = [](const QString &path) -> qint64 {
+        const QStorageInfo info(QFileInfo::exists(path) ? path : QDir::homePath());
+        return info.isValid() ? info.bytesAvailable() : 0;
+    };
+    d.runSync = [](const QString &program, const QStringList &args) -> CommandResult {
+        QProcess proc;
+        proc.start(program, args);
+        if (!proc.waitForFinished(8000)) {
+            proc.kill();
+            proc.waitForFinished(1000);
+            return {-1, {}, QStringLiteral("Timed out")};
+        }
+        return {proc.exitCode(),
+                QString::fromUtf8(proc.readAllStandardOutput()),
+                QString::fromUtf8(proc.readAllStandardError())};
+    };
+    d.startDetached = [](const QString &program, const QStringList &args) {
+        return QProcess::startDetached(program, args);
+    };
+    return d;
+}
+
+QString InstallerBackend::detectDistroId(const QString &osReleasePath, const QString &omarchyRootPath) {
+    if (!omarchyRootPath.isEmpty() && QFileInfo::exists(omarchyRootPath)
+        && qEnvironmentVariable("OPRO_FORCE_NO_OMARCHY") != QLatin1String("1")) {
+        return QStringLiteral("omarchy");
+    }
+    const QString id = parseOsReleaseField(osReleasePath, QStringLiteral("ID")).toLower();
+    const QString idLike = parseOsReleaseField(osReleasePath, QStringLiteral("ID_LIKE")).toLower();
+
+    static const QStringList archIds{
+        QStringLiteral("arch"), QStringLiteral("cachyos"), QStringLiteral("endeavouros"),
+        QStringLiteral("garuda"), QStringLiteral("manjaro"), QStringLiteral("arcolinux"),
+        QStringLiteral("artix"), QStringLiteral("rebornos"), QStringLiteral("xerolinux"),
+        QStringLiteral("archcraft")
+    };
+    if (archIds.contains(id))
+        return QStringLiteral("arch");
+    static const QStringList fedoraIds{QStringLiteral("fedora"), QStringLiteral("nobara"), QStringLiteral("bazzite"), QStringLiteral("silverblue"), QStringLiteral("kinoite")};
+    if (fedoraIds.contains(id))
+        return QStringLiteral("fedora");
+    static const QStringList debianIds{QStringLiteral("ubuntu"), QStringLiteral("debian"), QStringLiteral("pop"), QStringLiteral("linuxmint"), QStringLiteral("elementary"), QStringLiteral("zorin"), QStringLiteral("kali"), QStringLiteral("neon")};
+    if (debianIds.contains(id))
+        return QStringLiteral("debian");
+    if (id.startsWith(QLatin1String("opensuse")) || id.startsWith(QLatin1String("suse")))
+        return QStringLiteral("opensuse");
+
+    const QString padded = QLatin1Char(' ') + idLike + QLatin1Char(' ');
+    if (padded.contains(QLatin1String(" arch ")))
+        return QStringLiteral("arch");
+    if (padded.contains(QLatin1String(" fedora ")) || padded.contains(QLatin1String(" rhel ")))
+        return QStringLiteral("fedora");
+    if (padded.contains(QLatin1String(" debian ")) || padded.contains(QLatin1String(" ubuntu ")))
+        return QStringLiteral("debian");
+    if (padded.contains(QLatin1String(" suse ")) || padded.contains(QLatin1String(" opensuse ")))
+        return QStringLiteral("opensuse");
+    return QStringLiteral("unknown");
+}
+
+QString InstallerBackend::detectDistroPretty(const QString &osReleasePath, const QString &fallbackId) {
+    const QString pretty = parseOsReleaseField(osReleasePath, QStringLiteral("PRETTY_NAME"));
+    if (!pretty.isEmpty())
+        return pretty;
+    if (fallbackId == QLatin1String("omarchy"))
+        return QStringLiteral("Omarchy Linux");
+    if (fallbackId == QLatin1String("arch"))
+        return QStringLiteral("Arch Linux");
+    if (fallbackId == QLatin1String("fedora"))
+        return QStringLiteral("Fedora Linux");
+    if (fallbackId == QLatin1String("debian"))
+        return QStringLiteral("Debian / Ubuntu");
+    if (fallbackId == QLatin1String("opensuse"))
+        return QStringLiteral("openSUSE");
+    return QStringLiteral("Linux");
+}
+
+QString InstallerBackend::packageManagerForDistro(const QString &distroId) {
+    if (distroId == QLatin1String("omarchy") || distroId == QLatin1String("arch"))
+        return QStringLiteral("pacman");
+    if (distroId == QLatin1String("fedora"))
+        return QStringLiteral("dnf");
+    if (distroId == QLatin1String("debian"))
+        return QStringLiteral("apt");
+    if (distroId == QLatin1String("opensuse"))
+        return QStringLiteral("zypper");
+    return {};
+}
+
+QString InstallerBackend::detectSessionName(const QString &xdgDesktop, const QString &hyprSig, const QString &waylandDisplay) {
+    const QString lower = xdgDesktop.toLower();
+    if (!hyprSig.isEmpty() || lower.contains(QLatin1String("hyprland")))
+        return QStringLiteral("hyprland");
+    if (lower.contains(QLatin1String("kde")) || lower.contains(QLatin1String("plasma")))
+        return QStringLiteral("kde");
+    if (lower.contains(QLatin1String("gnome")))
+        return QStringLiteral("gnome");
+    if (lower.contains(QLatin1String("sway")))
+        return QStringLiteral("sway");
+    if (lower.contains(QLatin1String("niri")))
+        return QStringLiteral("niri");
+    if (lower.contains(QLatin1String("xfce")))
+        return QStringLiteral("xfce");
+    if (!waylandDisplay.isEmpty())
+        return QStringLiteral("wayland");
+    return QStringLiteral("x11");
+}
+
+QString InstallerBackend::recommendedModeFor(const QString &distroId, const QString &session, bool hasHyprland) {
+    if (distroId == QLatin1String("omarchy"))
+        return QStringLiteral("omarchy");
+    if (session == QLatin1String("hyprland") || hasHyprland)
+        return QStringLiteral("standalone");
+    return QStringLiteral("apps-only");
+}
+
+QStringList InstallerBackend::requiredPackagesFor(const QString &distroId, const QString &mode) {
+    if (distroId == QLatin1String("arch") || distroId == QLatin1String("omarchy")) {
+        QStringList pkgs{
+            QStringLiteral("qt6-base"), QStringLiteral("qt6-declarative"),
+            QStringLiteral("qt6-svg"), QStringLiteral("qt6-imageformats"),
+            QStringLiteral("qt6-5compat"), QStringLiteral("jq"),
+            QStringLiteral("python"), QStringLiteral("cmake"),
+            QStringLiteral("ninja"), QStringLiteral("gcc")
+        };
+        if (mode == QLatin1String("standalone")) {
+            pkgs << QStringLiteral("hyprland") << QStringLiteral("quickshell")
+                 << QStringLiteral("swww") << QStringLiteral("grim")
+                 << QStringLiteral("slurp") << QStringLiteral("wl-clipboard")
+                 << QStringLiteral("hyprlock") << QStringLiteral("libnotify")
+                 << QStringLiteral("ttf-jetbrains-mono-nerd");
+        }
+        return pkgs;
+    }
+    return {};
+}
+
+double InstallerBackend::parseInstallProgressLine(const QString &line, QString *labelOut) {
+    static const QRegularExpression re(R"(^\s*\[(\d+)\s*/\s*(\d+)\]\s*(.+)$)");
+    const auto m = re.match(line);
+    if (!m.hasMatch())
+        return -1.0;
+    const int cur = m.captured(1).toInt();
+    const int total = m.captured(2).toInt();
+    if (total <= 0)
+        return -1.0;
+    if (labelOut)
+        *labelOut = m.captured(3).trimmed();
+    return qBound(0.0, static_cast<double>(cur) / static_cast<double>(total), 1.0);
+}
+
+InstallerBackend::InstallerBackend(QObject *parent)
+    : InstallerBackend(defaultDependencies(), parent) {}
+
+InstallerBackend::InstallerBackend(const Dependencies &deps, QObject *parent)
+    : QObject(parent), m_deps(deps) {
+    if (m_deps.homeDir.isEmpty())
+        m_deps.homeDir = QDir::homePath();
+    if (m_deps.xdgConfigHome.isEmpty())
+        m_deps.xdgConfigHome = m_deps.homeDir + QStringLiteral("/.config");
+    if (m_deps.xdgDataHome.isEmpty())
+        m_deps.xdgDataHome = m_deps.homeDir + QStringLiteral("/.local/share");
+    if (!m_deps.findExecutable)
+        m_deps.findExecutable = [](const QString &name) { return QStandardPaths::findExecutable(name); };
+    if (!m_deps.freeSpaceQuery)
+        m_deps.freeSpaceQuery = [](const QString &) { return qint64(0); };
+
+    initCatalogs();
+    m_repoDir = !m_deps.repoDir.isEmpty() ? m_deps.repoDir : detectRepoDir();
+    if (m_deps.autoProbe)
+        probeSystem();
+}
+
+InstallerBackend::~InstallerBackend() {
+    cancelOperation();
+}
+
+void InstallerBackend::initCatalogs() {
+    m_availablePresets = {
+        QVariantMap{
+            {QStringLiteral("id"), QStringLiteral("hybrid")},
+            {QStringLiteral("title"), tr("Hybrid")},
+            {QStringLiteral("subtitle"), tr("Top frosted bar + auto-hide dock")},
+            {QStringLiteral("badge"), tr("Default")},
+            {QStringLiteral("layout"), QStringLiteral("hybrid")}
+        },
+        QVariantMap{
+            {QStringLiteral("id"), QStringLiteral("macos")},
+            {QStringLiteral("title"), tr("macOS")},
+            {QStringLiteral("subtitle"), tr("Top menu bar + always-visible dock")},
+            {QStringLiteral("badge"), tr("Familiar")},
+            {QStringLiteral("layout"), QStringLiteral("macos")}
+        },
+        QVariantMap{
+            {QStringLiteral("id"), QStringLiteral("windows")},
+            {QStringLiteral("title"), tr("Windows 11")},
+            {QStringLiteral("subtitle"), tr("Unified bottom taskbar & Start menu")},
+            {QStringLiteral("badge"), tr("Classic")},
+            {QStringLiteral("layout"), QStringLiteral("windows")}
+        }
+    };
+
+    m_availableThemes = {
+        QVariantMap{{QStringLiteral("id"), QStringLiteral("opro-glass-dark")}, {QStringLiteral("name"), QStringLiteral("Opro Glass Dark")}, {QStringLiteral("family"), QStringLiteral("Glass")}, {QStringLiteral("mode"), QStringLiteral("dark")}, {QStringLiteral("accent"), QStringLiteral("#5e9eff")}, {QStringLiteral("bg"), QStringLiteral("#0f121a")}, {QStringLiteral("surface"), QStringLiteral("#181e2b")}},
+        QVariantMap{{QStringLiteral("id"), QStringLiteral("opro-glass-light")}, {QStringLiteral("name"), QStringLiteral("Opro Glass Light")}, {QStringLiteral("family"), QStringLiteral("Glass")}, {QStringLiteral("mode"), QStringLiteral("light")}, {QStringLiteral("accent"), QStringLiteral("#2563eb")}, {QStringLiteral("bg"), QStringLiteral("#f3f6fc")}, {QStringLiteral("surface"), QStringLiteral("#ffffff")}},
+        QVariantMap{{QStringLiteral("id"), QStringLiteral("opro-aurora")}, {QStringLiteral("name"), QStringLiteral("Opro Aurora Dark")}, {QStringLiteral("family"), QStringLiteral("Aurora")}, {QStringLiteral("mode"), QStringLiteral("dark")}, {QStringLiteral("accent"), QStringLiteral("#2ee6a6")}, {QStringLiteral("bg"), QStringLiteral("#0b1214")}, {QStringLiteral("surface"), QStringLiteral("#132024")}},
+        QVariantMap{{QStringLiteral("id"), QStringLiteral("opro-aurora-light")}, {QStringLiteral("name"), QStringLiteral("Opro Aurora Light")}, {QStringLiteral("family"), QStringLiteral("Aurora")}, {QStringLiteral("mode"), QStringLiteral("light")}, {QStringLiteral("accent"), QStringLiteral("#0d9468")}, {QStringLiteral("bg"), QStringLiteral("#f2faf7")}, {QStringLiteral("surface"), QStringLiteral("#ffffff")}},
+        QVariantMap{{QStringLiteral("id"), QStringLiteral("opro-sunset")}, {QStringLiteral("name"), QStringLiteral("Opro Sunset Dark")}, {QStringLiteral("family"), QStringLiteral("Sunset")}, {QStringLiteral("mode"), QStringLiteral("dark")}, {QStringLiteral("accent"), QStringLiteral("#ff8c61")}, {QStringLiteral("bg"), QStringLiteral("#161113")}, {QStringLiteral("surface"), QStringLiteral("#231a1d")}},
+        QVariantMap{{QStringLiteral("id"), QStringLiteral("opro-sunset-light")}, {QStringLiteral("name"), QStringLiteral("Opro Sunset Light")}, {QStringLiteral("family"), QStringLiteral("Sunset")}, {QStringLiteral("mode"), QStringLiteral("light")}, {QStringLiteral("accent"), QStringLiteral("#d9532b")}, {QStringLiteral("bg"), QStringLiteral("#fcf6f2")}, {QStringLiteral("surface"), QStringLiteral("#ffffff")}},
+        QVariantMap{{QStringLiteral("id"), QStringLiteral("opro-minimal-dark")}, {QStringLiteral("name"), QStringLiteral("Opro Minimal Dark")}, {QStringLiteral("family"), QStringLiteral("Minimal")}, {QStringLiteral("mode"), QStringLiteral("dark")}, {QStringLiteral("accent"), QStringLiteral("#8b85ff")}, {QStringLiteral("bg"), QStringLiteral("#111216")}, {QStringLiteral("surface"), QStringLiteral("#1a1c22")}},
+        QVariantMap{{QStringLiteral("id"), QStringLiteral("opro-minimal-light")}, {QStringLiteral("name"), QStringLiteral("Opro Minimal Light")}, {QStringLiteral("family"), QStringLiteral("Minimal")}, {QStringLiteral("mode"), QStringLiteral("light")}, {QStringLiteral("accent"), QStringLiteral("#635bff")}, {QStringLiteral("bg"), QStringLiteral("#f6f7f9")}, {QStringLiteral("surface"), QStringLiteral("#ffffff")}}
+    };
+}
+
+QString InstallerBackend::detectRepoDir() const {
+    const QString shareDir = m_deps.xdgDataHome + QStringLiteral("/opro");
+    const QString savedRepo = readFirstLine(shareDir + QStringLiteral("/repo-dir"));
+    const QString appDir = QCoreApplication::instance() ? QCoreApplication::applicationDirPath() : QString();
+    QStringList candidates;
+    if (!appDir.isEmpty()) {
+        candidates << QDir::cleanPath(appDir + QStringLiteral("/../../.."))
+                   << QDir::cleanPath(appDir + QStringLiteral("/.."));
+    }
+    if (!savedRepo.isEmpty())
+        candidates << savedRepo;
+    candidates << QStringLiteral("/usr/share/opro") << QDir::currentPath();
+
+    for (const QString &cand : std::as_const(candidates)) {
+        if (QFileInfo::exists(cand + QStringLiteral("/install.sh")))
+            return QDir::cleanPath(cand);
+    }
+    return savedRepo;
+}
+
+QString InstallerBackend::suiteVersion() const {
+    return QStringLiteral(OPRO_SUITE_VERSION);
+}
+
+QString InstallerBackend::configTargetPath() const {
+    if (m_selectedMode == QLatin1String("omarchy"))
+        return m_deps.xdgConfigHome + QStringLiteral("/omarchy");
+    return m_deps.xdgConfigHome + QStringLiteral("/opro");
+}
+
+void InstallerBackend::probeSystem() {
+    m_distroId = detectDistroId(m_deps.osReleasePath, m_deps.omarchyRootPath);
+    m_distroPretty = detectDistroPretty(m_deps.osReleasePath, m_distroId);
+    m_packageManager = packageManagerForDistro(m_distroId);
+    m_session = detectSessionName(m_deps.xdgDesktopEnv, m_deps.hyprlandSig, m_deps.waylandDisplay);
+    m_hasOmarchy = (m_distroId == QLatin1String("omarchy"));
+    m_hasHyprland = !m_deps.findExecutable(QStringLiteral("hyprctl")).isEmpty()
+                 || !m_deps.findExecutable(QStringLiteral("Hyprland")).isEmpty();
+    m_hasQuickshell = !m_deps.findExecutable(QStringLiteral("qs")).isEmpty()
+                   || !m_deps.findExecutable(QStringLiteral("quickshell")).isEmpty();
+    m_freeSpaceBytes = m_deps.freeSpaceQuery(m_deps.homeDir);
+
+    const QString shareDir = m_deps.xdgDataHome + QStringLiteral("/opro");
+    m_installedMode = readFirstLine(shareDir + QStringLiteral("/mode"));
+    m_installedVersion = readFirstLine(shareDir + QStringLiteral("/VERSION"));
+    m_installed = !m_installedVersion.isEmpty() || QFileInfo::exists(shareDir + QStringLiteral("/uninstall.sh"));
+    m_recommendedMode = recommendedModeFor(m_distroId, m_session, m_hasHyprland);
+    if (m_selectedMode.isEmpty() || !m_installed)
+        m_selectedMode = m_recommendedMode;
+    else if (m_installedMode == QLatin1String("omarchy") || m_installedMode == QLatin1String("standalone") || m_installedMode == QLatin1String("apps-only"))
+        m_selectedMode = m_installedMode;
+
+    refreshMissingPackages();
+    emit stateChanged();
+}
+
+void InstallerBackend::refreshMissingPackages() {
+    m_missingPackages.clear();
+    const QStringList required = requiredPackagesFor(m_distroId, m_selectedMode);
+    if (required.isEmpty() || m_packageManager != QLatin1String("pacman") || !m_deps.runSync)
+        return;
+    if (m_deps.findExecutable(QStringLiteral("pacman")).isEmpty())
+        return;
+    for (const QString &pkg : required) {
+        const CommandResult res = m_deps.runSync(QStringLiteral("pacman"), {QStringLiteral("-Qi"), pkg});
+        if (res.exitCode != 0)
+            m_missingPackages << pkg;
+    }
+    m_installDeps = !m_missingPackages.isEmpty();
+}
+
+void InstallerBackend::setStep(int s) {
+    const int clamped = qBound(0, s, 4);
+    if (m_step == clamped)
+        return;
+    m_step = clamped;
+    emit stateChanged();
+}
+
+void InstallerBackend::setMaintenanceMode(bool on) {
+    if (m_maintenanceMode == on)
+        return;
+    m_maintenanceMode = on;
+    emit stateChanged();
+}
+
+void InstallerBackend::setRepoDir(const QString &dir) {
+    const QString clean = dir.trimmed();
+    if (m_repoDir == clean)
+        return;
+    m_repoDir = clean;
+    emit stateChanged();
+}
+
+void InstallerBackend::setSelectedMode(const QString &mode) {
+    if (mode != QLatin1String("omarchy") && mode != QLatin1String("standalone") && mode != QLatin1String("apps-only"))
+        return;
+    if (m_selectedMode == mode)
+        return;
+    m_selectedMode = mode;
+    refreshMissingPackages();
+    emit stateChanged();
+}
+
+void InstallerBackend::setSelectedPreset(const QString &preset) {
+    if (preset != QLatin1String("hybrid") && preset != QLatin1String("macos") && preset != QLatin1String("windows"))
+        return;
+    if (m_selectedPreset == preset)
+        return;
+    m_selectedPreset = preset;
+    emit stateChanged();
+}
+
+void InstallerBackend::setSelectedTheme(const QString &theme) {
+    const QString clean = theme.trimmed();
+    if (clean.isEmpty() || m_selectedTheme == clean)
+        return;
+    m_selectedTheme = clean;
+    emit stateChanged();
+}
+
+void InstallerBackend::setInstallDeps(bool on) {
+    if (m_installDeps == on)
+        return;
+    m_installDeps = on;
+    emit stateChanged();
+}
+
+void InstallerBackend::setBuildApps(bool on) {
+    if (m_buildApps == on)
+        return;
+    m_buildApps = on;
+    emit stateChanged();
+}
+
+void InstallerBackend::setLaunchWelcomeAfter(bool on) {
+    if (m_launchWelcomeAfter == on)
+        return;
+    m_launchWelcomeAfter = on;
+    emit stateChanged();
+}
+
+void InstallerBackend::setRestoreBackupOnUninstall(bool on) {
+    if (m_restoreBackupOnUninstall == on)
+        return;
+    m_restoreBackupOnUninstall = on;
+    emit stateChanged();
+}
+
+void InstallerBackend::nextStep() {
+    if (m_step == 1 && m_maintenanceMode) {
+        setStep(3);
+        return;
+    }
+    setStep(m_step + 1);
+}
+
+void InstallerBackend::prevStep() {
+    if (m_step == 3 && m_maintenanceMode) {
+        setStep(0);
+        return;
+    }
+    setStep(m_step - 1);
+}
+
+void InstallerBackend::enterUninstallFlow() {
+    m_maintenanceMode = true;
+    m_step = 3;
+    emit stateChanged();
+}
+
+void InstallerBackend::enterUpdateFlow() {
+    m_maintenanceMode = false;
+    m_step = 2;
+    emit stateChanged();
+}
+
+QString InstallerBackend::findUninstallScript() const {
+    const QString installedScript = m_deps.xdgDataHome + QStringLiteral("/opro/uninstall.sh");
+    if (QFileInfo::exists(installedScript))
+        return installedScript;
+    if (!m_repoDir.isEmpty() && QFileInfo::exists(m_repoDir + QStringLiteral("/uninstall.sh")))
+        return m_repoDir + QStringLiteral("/uninstall.sh");
+    return installedScript;
+}
+
+QStringList InstallerBackend::buildInstallCommand() const {
+    const QString script = m_repoDir.isEmpty()
+        ? QStringLiteral("./install.sh")
+        : (m_repoDir + QStringLiteral("/install.sh"));
+    QStringList cmd{QStringLiteral("bash"), script, QStringLiteral("--mode"), m_selectedMode};
+    if (m_selectedMode != QLatin1String("apps-only"))
+        cmd << QStringLiteral("--preset") << m_selectedPreset;
+    cmd << QStringLiteral("--theme") << m_selectedTheme;
+    if (m_installDeps && !m_missingPackages.isEmpty())
+        cmd << QStringLiteral("--install-deps");
+    if (!m_buildApps)
+        cmd << QStringLiteral("--no-build");
+    if (m_launchWelcomeAfter && m_buildApps && m_selectedMode != QLatin1String("apps-only"))
+        cmd << QStringLiteral("--welcome");
+    cmd << QStringLiteral("--yes");
+    return cmd;
+}
+
+QStringList InstallerBackend::buildUninstallCommand() const {
+    QStringList cmd{QStringLiteral("bash"), findUninstallScript(), QStringLiteral("--yes")};
+    if (m_restoreBackupOnUninstall)
+        cmd << QStringLiteral("--restore-backup");
+    return cmd;
+}
+
+QString InstallerBackend::installCommandPreview() const {
+    QStringList parts;
+    for (const QString &arg : buildInstallCommand())
+        parts << quoteArg(arg);
+    return parts.join(QLatin1Char(' '));
+}
+
+QString InstallerBackend::uninstallCommandPreview() const {
+    QStringList parts;
+    for (const QString &arg : buildUninstallCommand())
+        parts << quoteArg(arg);
+    return parts.join(QLatin1Char(' '));
+}
+
+void InstallerBackend::appendLogLine(const QString &line) {
+    const QString clean = line.trimmed();
+    if (clean.isEmpty())
+        return;
+    if (!m_liveLogText.isEmpty())
+        m_liveLogText.append(QLatin1Char('\n'));
+    m_liveLogText.append(clean);
+    QString stepLabel;
+    const double p = parseInstallProgressLine(clean, &stepLabel);
+    if (p >= 0.0) {
+        m_progress = p;
+        m_currentStepLabel = stepLabel;
+    }
+    emit operationChanged();
+}
+
+void InstallerBackend::setBanner(const QString &msg, bool error) {
+    m_statusBanner = msg;
+    m_statusBannerError = error;
+    emit operationChanged();
+}
+
+void InstallerBackend::startInstall() {
+    if (m_busy)
+        return;
+    const QStringList cmd = buildInstallCommand();
+    if (cmd.size() < 2)
+        return;
+
+    m_cancelled = false;
+    m_busy = true;
+    m_operationFinished = false;
+    m_operationSuccess = false;
+    m_lastAction = QStringLiteral("install");
+    m_progress = 0.05;
+    m_currentStepLabel = tr("Starting Opro installation…");
+    m_liveLogText.clear();
+    m_statusBanner.clear();
+    m_statusBannerError = false;
+    emit operationChanged();
+
+    const QString program = cmd.first();
+    const QStringList args = cmd.mid(1);
+    appendLogLine(QStringLiteral("$ ") + installCommandPreview());
+
+    auto finish = [this](int exitCode) {
+        m_busy = false;
+        m_operationFinished = true;
+        if (m_cancelled) {
+            m_operationSuccess = false;
+            m_currentStepLabel = tr("Installation cancelled");
+            setBanner(tr("Installation was cancelled."), true);
+            return;
+        }
+        if (exitCode == 0) {
+            m_progress = 1.0;
+            m_operationSuccess = true;
+            m_currentStepLabel = tr("Installation complete");
+            setBanner(tr("Opro installed successfully."), false);
+            probeSystem();
+            setStep(4);
+        } else {
+            m_operationSuccess = false;
+            m_currentStepLabel = tr("Installation failed");
+            setBanner(tr("Installation exited with code %1. Check the log for details.").arg(exitCode), true);
+        }
+    };
+
+    if (m_deps.runStreaming) {
+        m_deps.runStreaming(program, args, [this](const QString &line) { appendLogLine(line); }, finish);
+        return;
+    }
+
+    auto *proc = new QProcess(this);
+    m_activeProcess = proc;
+    proc->setProcessChannelMode(QProcess::MergedChannels);
+    connect(proc, &QProcess::readyReadStandardOutput, this, [this, proc] {
+        while (proc->canReadLine())
+            appendLogLine(QString::fromUtf8(proc->readLine()));
+    });
+    connect(proc, &QProcess::finished, this, [this, proc, finish](int exitCode, QProcess::ExitStatus) {
+        const QString tail = QString::fromUtf8(proc->readAllStandardOutput());
+        if (!tail.isEmpty()) {
+            for (const QString &line : tail.split('\n', Qt::SkipEmptyParts))
+                appendLogLine(line);
+        }
+        proc->deleteLater();
+        m_activeProcess = nullptr;
+        finish(exitCode);
+    });
+    connect(proc, &QProcess::errorOccurred, this, [this, proc, finish](QProcess::ProcessError) {
+        if (m_activeProcess != proc)
+            return;
+        appendLogLine(proc->errorString());
+        proc->deleteLater();
+        m_activeProcess = nullptr;
+        finish(-1);
+    });
+    proc->start(program, args);
+}
+
+void InstallerBackend::startUninstall() {
+    if (m_busy)
+        return;
+    const QStringList cmd = buildUninstallCommand();
+    m_cancelled = false;
+    m_busy = true;
+    m_operationFinished = false;
+    m_operationSuccess = false;
+    m_lastAction = QStringLiteral("uninstall");
+    m_progress = 0.1;
+    m_currentStepLabel = tr("Removing Opro…");
+    m_liveLogText.clear();
+    m_statusBanner.clear();
+    m_statusBannerError = false;
+    emit operationChanged();
+
+    const QString program = cmd.first();
+    const QStringList args = cmd.mid(1);
+    appendLogLine(QStringLiteral("$ ") + uninstallCommandPreview());
+
+    auto finish = [this](int exitCode) {
+        m_busy = false;
+        m_operationFinished = true;
+        if (m_cancelled) {
+            m_operationSuccess = false;
+            m_currentStepLabel = tr("Uninstall cancelled");
+            setBanner(tr("Uninstall was cancelled."), true);
+            return;
+        }
+        if (exitCode == 0) {
+            m_progress = 1.0;
+            m_operationSuccess = true;
+            m_currentStepLabel = tr("Uninstall complete");
+            setBanner(tr("Opro has been removed cleanly."), false);
+            probeSystem();
+            setStep(4);
+        } else {
+            m_operationSuccess = false;
+            m_currentStepLabel = tr("Uninstall failed");
+            setBanner(tr("Uninstall exited with code %1. Check the log for details.").arg(exitCode), true);
+        }
+    };
+
+    if (m_deps.runStreaming) {
+        m_deps.runStreaming(program, args, [this](const QString &line) { appendLogLine(line); }, finish);
+        return;
+    }
+
+    auto *proc = new QProcess(this);
+    m_activeProcess = proc;
+    proc->setProcessChannelMode(QProcess::MergedChannels);
+    connect(proc, &QProcess::readyReadStandardOutput, this, [this, proc] {
+        while (proc->canReadLine())
+            appendLogLine(QString::fromUtf8(proc->readLine()));
+    });
+    connect(proc, &QProcess::finished, this, [this, proc, finish](int exitCode, QProcess::ExitStatus) {
+        const QString tail = QString::fromUtf8(proc->readAllStandardOutput());
+        if (!tail.isEmpty()) {
+            for (const QString &line : tail.split('\n', Qt::SkipEmptyParts))
+                appendLogLine(line);
+        }
+        proc->deleteLater();
+        m_activeProcess = nullptr;
+        finish(exitCode);
+    });
+    proc->start(program, args);
+}
+
+void InstallerBackend::cancelOperation() {
+    if (!m_busy || !m_activeProcess)
+        return;
+    m_cancelled = true;
+    m_activeProcess->terminate();
+    if (!m_activeProcess->waitForFinished(1200))
+        m_activeProcess->kill();
+}
+
+void InstallerBackend::launchSettings() {
+    const QString localBin = m_deps.homeDir + QStringLiteral("/.local/bin/opro-settings");
+    const QString prog = QFileInfo::exists(localBin) ? localBin : QStringLiteral("opro-settings");
+    if (m_deps.startDetached)
+        m_deps.startDetached(prog, {});
+}
+
+void InstallerBackend::clearLog() {
+    m_liveLogText.clear();
+    emit operationChanged();
+}
+
+void InstallerBackend::loadDemoData() {
+    m_distroId = QStringLiteral("arch");
+    m_distroPretty = QStringLiteral("Arch Linux (CachyOS)");
+    m_packageManager = QStringLiteral("pacman");
+    m_session = QStringLiteral("hyprland");
+    m_hasOmarchy = false;
+    m_hasHyprland = true;
+    m_hasQuickshell = false;
+    m_freeSpaceBytes = 128LL * 1024 * 1024 * 1024;
+    m_installed = true;
+    m_installedVersion = QStringLiteral("2.0.0");
+    m_installedMode = QStringLiteral("standalone");
+    m_recommendedMode = QStringLiteral("standalone");
+    m_selectedMode = QStringLiteral("standalone");
+    m_selectedPreset = QStringLiteral("hybrid");
+    m_selectedTheme = QStringLiteral("opro-glass-dark");
+    m_missingPackages = {QStringLiteral("quickshell"), QStringLiteral("swww"), QStringLiteral("hyprlock")};
+    m_installDeps = true;
+    m_buildApps = true;
+    m_launchWelcomeAfter = true;
+    m_repoDir = QStringLiteral("/home/user/opro");
+    emit stateChanged();
+}

@@ -1,0 +1,273 @@
+#include <QDir>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QKeySequence>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQmlError>
+#include <QQuickStyle>
+#include <QRegularExpression>
+#include <QSet>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include "installerbackend.h"
+#include "theme.h"
+#include "translator.h"
+
+namespace {
+bool writeFile(const QString &path, const QString &content) {
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return false;
+    return f.write(content.toUtf8()) >= 0;
+}
+
+QJsonObject loadCatalog(const QString &resPath) {
+    QFile f(resPath);
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(f.readAll()).object();
+}
+
+QStringList placeholdersIn(const QString &s) {
+    QStringList out;
+    static const QRegularExpression re(QStringLiteral("%(?:Ln|\\d+)"));
+    auto it = re.globalMatch(s);
+    while (it.hasNext())
+        out << it.next().captured(0);
+    out.sort();
+    return out;
+}
+
+bool triggerShortcut(QObject *root, const QString &seqText) {
+    const QKeySequence target(seqText);
+    for (QObject *obj : root->findChildren<QObject *>()) {
+        if (qstrcmp(obj->metaObject()->className(), "QQuickShortcut") != 0)
+            continue;
+        if (!obj->property("enabled").toBool())
+            continue;
+        if (QKeySequence(obj->property("sequence").toString()) == target)
+            return QMetaObject::invokeMethod(obj, "activated");
+    }
+    return false;
+}
+} // namespace
+
+class OproInstallerTests : public QObject {
+    Q_OBJECT
+
+private slots:
+    void distroDetectionAndRecommendations();
+    void commandBuildersReflectOptions();
+    void streamingInstallParsesProgressAndCompletes();
+    void englishCatalogListsEveryString();
+    void catalogsMatchTheEnglishOne();
+    void windowLoadsAndNavigatesAllStepsWithoutWarnings();
+};
+
+void OproInstallerTests::distroDetectionAndRecommendations() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+
+    const QString omarchyRoot = tmp.filePath(QStringLiteral("omarchy-root"));
+    QDir().mkpath(omarchyRoot);
+    const QString archOs = tmp.filePath(QStringLiteral("arch-os"));
+    QVERIFY(writeFile(archOs, QStringLiteral("ID=cachyos\nID_LIKE=arch\nPRETTY_NAME=\"CachyOS Linux\"\n")));
+    const QString fedoraOs = tmp.filePath(QStringLiteral("fedora-os"));
+    QVERIFY(writeFile(fedoraOs, QStringLiteral("ID=fedora\nPRETTY_NAME=\"Fedora Linux 42\"\n")));
+    const QString ubuntuOs = tmp.filePath(QStringLiteral("ubuntu-os"));
+    QVERIFY(writeFile(ubuntuOs, QStringLiteral("ID=ubuntu\nID_LIKE=debian\nPRETTY_NAME=\"Ubuntu 24.04\"\n")));
+
+    QCOMPARE(InstallerBackend::detectDistroId(archOs, omarchyRoot), QStringLiteral("omarchy"));
+    QCOMPARE(InstallerBackend::detectDistroId(archOs, tmp.filePath(QStringLiteral("none"))), QStringLiteral("arch"));
+    QCOMPARE(InstallerBackend::detectDistroPretty(archOs, QStringLiteral("arch")), QStringLiteral("CachyOS Linux"));
+    QCOMPARE(InstallerBackend::packageManagerForDistro(QStringLiteral("arch")), QStringLiteral("pacman"));
+    QCOMPARE(InstallerBackend::detectDistroId(fedoraOs, tmp.filePath(QStringLiteral("none"))), QStringLiteral("fedora"));
+    QCOMPARE(InstallerBackend::packageManagerForDistro(QStringLiteral("fedora")), QStringLiteral("dnf"));
+    QCOMPARE(InstallerBackend::detectDistroId(ubuntuOs, tmp.filePath(QStringLiteral("none"))), QStringLiteral("debian"));
+    QCOMPARE(InstallerBackend::packageManagerForDistro(QStringLiteral("debian")), QStringLiteral("apt"));
+
+    QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("omarchy"), QStringLiteral("hyprland"), true), QStringLiteral("omarchy"));
+    QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("arch"), QStringLiteral("hyprland"), true), QStringLiteral("standalone"));
+    QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("arch"), QStringLiteral("kde"), false), QStringLiteral("apps-only"));
+    QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("fedora"), QStringLiteral("gnome"), false), QStringLiteral("apps-only"));
+
+    QStringList archStandalone = InstallerBackend::requiredPackagesFor(QStringLiteral("arch"), QStringLiteral("standalone"));
+    QVERIFY(archStandalone.contains(QStringLiteral("quickshell")));
+    QVERIFY(archStandalone.contains(QStringLiteral("qt6-imageformats")));
+    QStringList archAppsOnly = InstallerBackend::requiredPackagesFor(QStringLiteral("arch"), QStringLiteral("apps-only"));
+    QVERIFY(!archAppsOnly.contains(QStringLiteral("hyprland")));
+}
+
+void OproInstallerTests::commandBuildersReflectOptions() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const QString archOs = tmp.filePath(QStringLiteral("os-release"));
+    QVERIFY(writeFile(archOs, QStringLiteral("ID=arch\nPRETTY_NAME=\"Arch Linux\"\n")));
+
+    InstallerBackend::Dependencies deps;
+    deps.osReleasePath = archOs;
+    deps.omarchyRootPath = tmp.filePath(QStringLiteral("no-omarchy"));
+    deps.homeDir = tmp.filePath(QStringLiteral("home"));
+    deps.xdgConfigHome = deps.homeDir + QStringLiteral("/.config");
+    deps.xdgDataHome = deps.homeDir + QStringLiteral("/.local/share");
+    deps.repoDir = QStringLiteral("/tmp/opro-repo");
+    deps.xdgDesktopEnv = QStringLiteral("Hyprland");
+    deps.findExecutable = [](const QString &name) {
+        if (name == QLatin1String("pacman") || name == QLatin1String("hyprctl"))
+            return QStringLiteral("/usr/bin/") + name;
+        return QString();
+    };
+    deps.runSync = [](const QString &, const QStringList &args) {
+        InstallerBackend::CommandResult r;
+        r.exitCode = args.contains(QStringLiteral("quickshell")) ? 1 : 0;
+        return r;
+    };
+
+    InstallerBackend backend(deps, nullptr);
+    QCOMPARE(backend.selectedMode(), QStringLiteral("standalone"));
+    QVERIFY(backend.missingPackages().contains(QStringLiteral("quickshell")));
+
+    backend.setSelectedPreset(QStringLiteral("macos"));
+    backend.setSelectedTheme(QStringLiteral("opro-aurora"));
+    backend.setBuildApps(false);
+    backend.setInstallDeps(true);
+    const QStringList cmd = backend.buildInstallCommand();
+    QVERIFY(cmd.contains(QStringLiteral("--mode")) && cmd.contains(QStringLiteral("standalone")));
+    QVERIFY(cmd.contains(QStringLiteral("--preset")) && cmd.contains(QStringLiteral("macos")));
+    QVERIFY(cmd.contains(QStringLiteral("--theme")) && cmd.contains(QStringLiteral("opro-aurora")));
+    QVERIFY(cmd.contains(QStringLiteral("--install-deps")));
+    QVERIFY(cmd.contains(QStringLiteral("--no-build")));
+    QVERIFY(cmd.contains(QStringLiteral("--yes")));
+
+    backend.setSelectedMode(QStringLiteral("apps-only"));
+    QVERIFY(!backend.buildInstallCommand().contains(QStringLiteral("--preset")));
+
+    backend.setRestoreBackupOnUninstall(true);
+    QVERIFY(backend.buildUninstallCommand().contains(QStringLiteral("--restore-backup")));
+    backend.setRestoreBackupOnUninstall(false);
+    QVERIFY(!backend.buildUninstallCommand().contains(QStringLiteral("--restore-backup")));
+}
+
+void OproInstallerTests::streamingInstallParsesProgressAndCompletes() {
+    QString label;
+    QVERIFY(qAbs(InstallerBackend::parseInstallProgressLine(QStringLiteral("[3/6] Installing shell plugins..."), &label) - 0.5) < 0.01);
+    QCOMPARE(label, QStringLiteral("Installing shell plugins..."));
+
+    InstallerBackend::Dependencies deps;
+    deps.autoProbe = false;
+    deps.repoDir = QStringLiteral("/tmp/opro");
+    deps.runStreaming = [](const QString &, const QStringList &,
+                           std::function<void(const QString &)> onLine,
+                           std::function<void(int)> onDone) {
+        onLine(QStringLiteral("[1/6] Backing up existing user configs..."));
+        onLine(QStringLiteral("[3/6] Installing shell plugins..."));
+        onLine(QStringLiteral("[6/6] Applying preset 'hybrid'..."));
+        onDone(0);
+    };
+
+    InstallerBackend backend(deps, nullptr);
+    backend.startInstall();
+    QVERIFY(!backend.busy());
+    QVERIFY(backend.operationFinished());
+    QVERIFY(backend.operationSuccess());
+    QCOMPARE(backend.step(), 4);
+    QCOMPARE(backend.progress(), 1.0);
+    QVERIFY(backend.liveLogText().contains(QStringLiteral("Installing shell plugins...")));
+}
+
+void OproInstallerTests::englishCatalogListsEveryString() {
+    const QJsonObject en = loadCatalog(QStringLiteral(":/i18n/en.json"));
+    QVERIFY(!en.isEmpty());
+
+    QSet<QString> used;
+    static const QRegularExpression re(QStringLiteral("\\b(?:qsTr|tr)\\(\\s*\"((?:\\\\.|[^\"\\\\])*)\""));
+    const QStringList files{
+        QStringLiteral(SOURCE_DIR "/src/Main.qml"),
+        QStringLiteral(SOURCE_DIR "/src/installerbackend.cpp")
+    };
+    for (const QString &path : files) {
+        QFile f(path);
+        QVERIFY2(f.open(QIODevice::ReadOnly | QIODevice::Text), qPrintable(path));
+        const QString src = QString::fromUtf8(f.readAll());
+        auto it = re.globalMatch(src);
+        while (it.hasNext())
+            used.insert(it.next().captured(1));
+    }
+
+    QStringList missing;
+    for (const QString &k : std::as_const(used)) {
+        if (!en.contains(k))
+            missing << k;
+    }
+    QStringList unused;
+    for (auto it = en.begin(); it != en.end(); ++it) {
+        if (!used.contains(it.key()))
+            unused << it.key();
+    }
+    QVERIFY2(missing.isEmpty(), qPrintable(QStringLiteral("Missing en.json keys: ") + missing.join(QStringLiteral(" | "))));
+    QVERIFY2(unused.isEmpty(), qPrintable(QStringLiteral("Unused en.json keys: ") + unused.join(QStringLiteral(" | "))));
+}
+
+void OproInstallerTests::catalogsMatchTheEnglishOne() {
+    const QJsonObject en = loadCatalog(QStringLiteral(":/i18n/en.json"));
+    const QStringList enKeyList = en.keys();
+    const QSet<QString> enKeys(enKeyList.begin(), enKeyList.end());
+
+    for (const QString &code : {QStringLiteral("da"), QStringLiteral("fr"), QStringLiteral("es"), QStringLiteral("ar")}) {
+        const QJsonObject cat = loadCatalog(QStringLiteral(":/i18n/%1.json").arg(code));
+        QVERIFY2(!cat.isEmpty(), qPrintable(code + QStringLiteral(" catalog empty")));
+        const QStringList catKeyList = cat.keys();
+        const QSet<QString> catKeys(catKeyList.begin(), catKeyList.end());
+        QCOMPARE(catKeys, enKeys);
+        for (const QString &k : enKeys) {
+            const QString ev = en.value(k).toString();
+            const QString cv = cat.value(k).toString();
+            QVERIFY2(!cv.isEmpty(), qPrintable(code + QStringLiteral(" empty translation for: ") + k));
+            QCOMPARE(placeholdersIn(cv), placeholdersIn(ev));
+        }
+    }
+}
+
+void OproInstallerTests::windowLoadsAndNavigatesAllStepsWithoutWarnings() {
+    QQuickStyle::setStyle(QStringLiteral("Material"));
+    Translator translator;
+    Theme theme;
+    InstallerBackend::Dependencies deps;
+    deps.autoProbe = false;
+    InstallerBackend backend(deps, nullptr);
+    backend.loadDemoData();
+
+    QStringList warnings;
+    QQmlApplicationEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
+    connect(&engine, &QQmlEngine::warnings, &engine, [&](const QList<QQmlError> &errs) {
+        for (const QQmlError &e : errs)
+            warnings << e.toString();
+    });
+    engine.rootContext()->setContextProperty(QStringLiteral("translator"), &translator);
+    engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);
+    engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
+    engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
+    QVERIFY(!engine.rootObjects().isEmpty());
+    QObject *root = engine.rootObjects().constFirst();
+    QTest::qWait(50);
+
+    QVERIFY(triggerShortcut(root, QStringLiteral("Ctrl+2")));
+    QCOMPARE(backend.step(), 1);
+    QVERIFY(triggerShortcut(root, QStringLiteral("Ctrl+3")));
+    QCOMPARE(backend.step(), 2);
+    QVERIFY(triggerShortcut(root, QStringLiteral("Ctrl+4")));
+    QCOMPARE(backend.step(), 3);
+    QVERIFY(triggerShortcut(root, QStringLiteral("Ctrl+5")));
+    QCOMPARE(backend.step(), 4);
+    QVERIFY(triggerShortcut(root, QStringLiteral("Ctrl+1")));
+    QCOMPARE(backend.step(), 0);
+    QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QLatin1Char('\n'))));
+}
+
+QTEST_MAIN(OproInstallerTests)
+#include "opro_installer_tests.moc"

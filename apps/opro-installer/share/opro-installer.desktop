@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Opro Setup
+GenericName=Opro Installer & Manager
+Comment=Install, configure, update, or remove the Opro frosted-glass desktop suite
+Exec=opro-installer
+Icon=opro-installer
+Terminal=false
+Categories=System;Settings;
+Keywords=opro;installer;setup;desktop;theme;omarchy;arch;hyprland;
+StartupWMClass=opro-installer
