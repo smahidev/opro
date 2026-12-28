@@ -41,9 +41,11 @@ ApplicationWindow {
     property int scheduleDayHour: backend.autoDayHour
     property int scheduleNightHour: backend.autoNightHour
     readonly property bool typing: displayRevertDialog.opened || helpDialog.opened || resetDialog.opened || welcomeDialog.opened
+                                   || addStartupDialog.opened
                                    || shortcutFilter.activeFocus || customAccentField.activeFocus
                                    || dockAppFilter.activeFocus || importPathField.activeFocus
-                                   || profileNameField.activeFocus
+                                   || profileNameField.activeFocus || startupCustomNameField.activeFocus
+                                   || startupCustomCmdField.activeFocus || startupCustomCommentField.activeFocus
 
     function splitThemes(list, proOnly) {
         const arr = list || []
@@ -122,6 +124,33 @@ ApplicationWindow {
             if (list[i].code === code) return i
         }
         return 0
+    }
+
+    function assocCategoryLabel(id) {
+        if (id === "files") return qsTr("File Manager")
+        if (id === "images") return qsTr("Images")
+        if (id === "video") return qsTr("Videos")
+        if (id === "audio") return qsTr("Audio & Music")
+        if (id === "pdf") return qsTr("PDF Documents")
+        if (id === "markdown") return qsTr("Markdown")
+        if (id === "text") return qsTr("Text & Code")
+        if (id === "email") return qsTr("Email Links")
+        return id
+    }
+
+    function candidateIndex(candidates, desktopId) {
+        const list = candidates || []
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].desktopId === desktopId)
+                return i
+        }
+        return 0
+    }
+
+    function startupSourceLabel(src) {
+        if (src === "override") return qsTr("Override")
+        if (src === "system") return qsTr("System")
+        return qsTr("User")
     }
 
     readonly property var navItems: [
@@ -2394,6 +2423,201 @@ ApplicationWindow {
                                     }
                                 }
 
+                                SectionCard {
+                                    Label { Layout.fillWidth: true; text: qsTr("Default File Associations"); font.pixelSize: 15; font.bold: true }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("Choose which application opens each file type (~/.config/mimeapps.list).")
+                                        wrapMode: Text.Wrap
+                                        color: win.mutedText
+                                        font.pixelSize: 12
+                                    }
+
+                                    Repeater {
+                                        model: backend.fileAssociations
+                                        delegate: RowLayout {
+                                            required property var modelData
+                                            Layout.fillWidth: true
+                                            spacing: 10
+
+                                            ColumnLayout {
+                                                Layout.preferredWidth: 200
+                                                spacing: 1
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: win.assocCategoryLabel(modelData.id)
+                                                    textFormat: Text.PlainText
+                                                    font.bold: true
+                                                    font.pixelSize: 13
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: modelData.primaryMime || ""
+                                                    textFormat: Text.PlainText
+                                                    color: win.mutedText
+                                                    font.family: "monospace"
+                                                    font.pixelSize: 11
+                                                }
+                                            }
+
+                                            ComboBox {
+                                                Layout.fillWidth: true
+                                                enabled: modelData.candidates && modelData.candidates.length > 0
+                                                model: modelData.candidates || []
+                                                textRole: "name"
+                                                currentIndex: win.candidateIndex(modelData.candidates, modelData.currentDesktopId)
+                                                onActivated: function(idx) {
+                                                    const cands = modelData.candidates || []
+                                                    if (idx >= 0 && idx < cands.length)
+                                                        backend.setFileAssociation(modelData.id, cands[idx].desktopId)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                SectionCard {
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label { text: qsTr("Login Startup Apps"); font.pixelSize: 15; font.bold: true }
+                                        Rectangle {
+                                            implicitWidth: startupCountLbl.implicitWidth + 14
+                                            implicitHeight: 22
+                                            radius: 11
+                                            color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.16)
+                                            Label {
+                                                id: startupCountLbl
+                                                anchors.centerIn: parent
+                                                text: String(backend.startupApps.length)
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 11
+                                                font.bold: true
+                                                color: theme.accent
+                                            }
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                        ChoiceButton {
+                                            text: qsTr("Add Custom…")
+                                            onClicked: addStartupDialog.open()
+                                        }
+                                    }
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("Apps and commands started automatically when your desktop session begins.")
+                                        wrapMode: Text.Wrap
+                                        color: win.mutedText
+                                        font.pixelSize: 12
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        ComboBox {
+                                            id: startupAppPicker
+                                            Layout.fillWidth: true
+                                            enabled: backend.installedApps.length > 0
+                                            model: backend.installedApps
+                                            textRole: "name"
+                                        }
+                                        PrimaryButton {
+                                            text: qsTr("Add App")
+                                            enabled: backend.installedApps.length > 0 && startupAppPicker.currentIndex >= 0
+                                            onClicked: {
+                                                const idx = startupAppPicker.currentIndex
+                                                if (idx >= 0 && idx < backend.installedApps.length)
+                                                    backend.addStartupAppFromInstalled(backend.installedApps[idx].id)
+                                            }
+                                        }
+                                    }
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        visible: backend.startupApps.length === 0
+                                        text: qsTr("No login startup entries configured yet.")
+                                        color: win.mutedText
+                                        font.pixelSize: 12
+                                    }
+
+                                    Repeater {
+                                        model: backend.startupApps
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            Layout.fillWidth: true
+                                            implicitHeight: startupRow.implicitHeight + 16
+                                            radius: 8
+                                            color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.04)
+                                            border.width: 1
+                                            border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.30)
+
+                                            RowLayout {
+                                                id: startupRow
+                                                anchors.fill: parent
+                                                anchors.leftMargin: 12
+                                                anchors.rightMargin: 12
+                                                anchors.topMargin: 8
+                                                anchors.bottomMargin: 8
+                                                spacing: 10
+
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+                                                    RowLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 8
+                                                        Label {
+                                                            text: modelData.name || ""
+                                                            textFormat: Text.PlainText
+                                                            font.bold: true
+                                                            font.pixelSize: 13
+                                                            elide: Text.ElideRight
+                                                        }
+                                                        Rectangle {
+                                                            implicitWidth: srcLbl.implicitWidth + 12
+                                                            implicitHeight: 20
+                                                            radius: 6
+                                                            color: modelData.source === "user"
+                                                                ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.16)
+                                                                : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
+                                                            Label {
+                                                                id: srcLbl
+                                                                anchors.centerIn: parent
+                                                                text: win.startupSourceLabel(modelData.source)
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 10
+                                                                font.bold: true
+                                                                color: modelData.source === "user" ? theme.accent : win.mutedText
+                                                            }
+                                                        }
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: modelData.exec || modelData.comment || ""
+                                                        textFormat: Text.PlainText
+                                                        font.family: modelData.exec ? "monospace" : ""
+                                                        font.pixelSize: 11
+                                                        color: win.mutedText
+                                                        elide: Text.ElideRight
+                                                    }
+                                                }
+
+                                                Switch {
+                                                    checked: !!modelData.enabled
+                                                    Material.roundedScale: theme.radius
+                                                    onToggled: backend.setStartupAppEnabled(modelData.id, checked)
+                                                }
+
+                                                ChoiceButton {
+                                                    visible: !!modelData.removable
+                                                    text: qsTr("Remove")
+                                                    onClicked: backend.removeStartupApp(modelData.id)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
                                 TextField {
                                     id: shortcutFilter
                                     Layout.fillWidth: true
@@ -3276,6 +3500,65 @@ ApplicationWindow {
                 DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
                 text: qsTr("Keep Changes")
                 onClicked: backend.keepDisplayChanges()
+            }
+        }
+    }
+
+    Dialog {
+        id: addStartupDialog
+        objectName: "addStartupDialog"
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        implicitWidth: 440
+        title: qsTr("Add Custom Startup Command")
+        Material.roundedScale: theme.radius
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.colors.selection || theme.foreground
+            radius: win.cardRadius
+        }
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        onAccepted: {
+            backend.addCustomStartupApp(startupCustomNameField.text, startupCustomCmdField.text, startupCustomCommentField.text)
+            startupCustomNameField.text = ""
+            startupCustomCmdField.text = ""
+            startupCustomCommentField.text = ""
+        }
+
+        Item {
+            implicitWidth: 400
+            implicitHeight: addStartupCol.implicitHeight
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+
+            ColumnLayout {
+                id: addStartupCol
+                anchors.fill: parent
+                spacing: 10
+
+                Label { Layout.fillWidth: true; text: qsTr("Application or label name"); color: win.mutedText; font.pixelSize: 12 }
+                TextField {
+                    id: startupCustomNameField
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("e.g. Syncthing Tray")
+                    Material.roundedScale: theme.radius
+                }
+
+                Label { Layout.fillWidth: true; text: qsTr("Command to run at login"); color: win.mutedText; font.pixelSize: 12 }
+                TextField {
+                    id: startupCustomCmdField
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("e.g. syncthingtray --minimized")
+                    Material.roundedScale: theme.radius
+                }
+
+                Label { Layout.fillWidth: true; text: qsTr("Description (optional)"); color: win.mutedText; font.pixelSize: 12 }
+                TextField {
+                    id: startupCustomCommentField
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Runs in background on desktop login")
+                    Material.roundedScale: theme.radius
+                }
             }
         }
     }

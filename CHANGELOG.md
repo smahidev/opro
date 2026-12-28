@@ -2,6 +2,15 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [1.21.0] - 2026-12-28
+
+### Added
+- **Login Startup Apps & Default File Associations (`apps/opro-settings`)**:
+  - Added **Default File Associations** (`files`, `images`, `video`, `audio`, `pdf`, `markdown`, `text`, `email`) in **Input & Shortcuts** (`--defaults` / `--startup`), reading system & user `mimeapps.list`, discovering installed `.desktop` handlers by `MimeType`, and atomically updating `~/.config/mimeapps.list` plus `xdg-mime default` without touching `hyprland-mimeapps.list`.
+  - Added **Login Startup Apps** scanning `/etc/xdg/autostart` and `~/.config/autostart`, supporting non-destructive system overrides (`Hidden`/`X-GNOME-Autostart-enabled`), quick-adding installed apps, creating custom startup commands, and deleting user entries cleanly with full `en/da/fr/es/ar` localization.
+- **Interactive Bluetooth Scan, Pair, Trust & Forget (`apps/opro-devices`)**:
+  - Upgraded **Network & BT** (`--bluetooth`) with controller detection (`bluetoothctl show`), adapter power switch, timed **Scan for Devices** / **Stop Scan** live countdown & discovery polling, one-click **Pair & Connect** (`pair` -> `trust` -> `connect`), **Trust / Untrust**, and **Forget** (`remove`) actions with clean ANSI stripping and stdout/stderr error surfacing (`en/da/fr/es/ar`).
+
 ## [1.20.0] - 2026-12-28
 
 ### Added

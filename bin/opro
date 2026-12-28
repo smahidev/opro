@@ -21,10 +21,12 @@ Commands:
   capture                       Open Opro Capture & Screen-Recording Studio
   shortcuts                     Open Opro Keyboard Shortcuts Cheatsheet
   emojis                        Open Opro Emoji & Symbol Studio
-  settings                      Launch the standalone Opro Settings app
+  settings [--displays|--startup|--defaults]
+                                Launch the standalone Opro Settings app
   displays                      Open Visual Multi-Monitor & Display Arrangement Studio
   store [--updates]             Launch Opro Store (Arch, AUR, Flatpak, Snap software center)
-  devices [--serial]            Launch Opro Devices (Hardware, Drivers & COM/Serial Monitor)
+  devices [--serial|--bluetooth]
+                                Launch Opro Devices (Hardware, Drivers & COM/Serial Monitor)
   monitor [--processes|--services|--ports|--startup]
                                 Launch Opro Monitor (Task Manager, Services, Ports & Telemetry)
   backup [--snapshots|--desktop|--sync]

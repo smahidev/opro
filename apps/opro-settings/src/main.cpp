@@ -33,7 +33,9 @@ int sectionIndexFromName(const QString &name) {
         return 4;
     if (clean == QLatin1String("power") || clean == QLatin1String("network"))
         return 5;
-    if (clean == QLatin1String("input") || clean == QLatin1String("shortcuts"))
+    if (clean == QLatin1String("input") || clean == QLatin1String("shortcuts")
+        || clean == QLatin1String("startup") || clean == QLatin1String("autostart")
+        || clean == QLatin1String("defaults") || clean == QLatin1String("apps"))
         return 6;
     if (clean == QLatin1String("system") || clean == QLatin1String("reset"))
         return 7;
@@ -66,6 +68,8 @@ int main(int argc, char *argv[]) {
                 "Usage: opro-settings [options]\n\n"
                 "Options:\n"
                 "  --displays                 Open Visual Multi-Monitor & Display Arrangement Studio\n"
+                "  --startup                  Open Login Startup Apps & Default File Associations\n"
+                "  --defaults                 Open Default Applications & File Associations\n"
                 "  --section <name>           Open specific section (desktop|appearance|effects|bar|displays|power|input|system)\n"
                 "  --welcome                  Open the 4-step First-Run Welcome Wizard\n"
                 "  --demo-monitors            Populate sample multi-monitor layout for inspection\n"
@@ -104,6 +108,8 @@ int main(int argc, char *argv[]) {
     int initialSection = 0;
     if (args.contains(QStringLiteral("--displays"))) {
         initialSection = 4;
+    } else if (args.contains(QStringLiteral("--startup")) || args.contains(QStringLiteral("--defaults"))) {
+        initialSection = 6;
     } else {
         const int idx = args.indexOf(QStringLiteral("--section"));
         if (idx >= 0 && idx + 1 < args.size()) {

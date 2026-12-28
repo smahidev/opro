@@ -13,6 +13,7 @@
 #include <QTextStream>
 
 #include <algorithm>
+#include <memory>
 #include <unistd.h>
 #include <utility>
 
@@ -110,6 +111,7 @@ DevicesBackend::DevicesBackend(Dependencies deps, QObject *parent) : QObject(par
 }
 
 DevicesBackend::~DevicesBackend() {
+    cleanupBluetoothScan(false);
     m_hotplugDebounce.stop();
     if (m_monitorProc) {
         m_monitorProc->disconnect();
@@ -891,29 +893,116 @@ QVariantList DevicesBackend::parseRfkillJson(const QByteArray &json) {
     return list;
 }
 
+QVariantMap DevicesBackend::parseBluetoothController(const QString &showOut) {
+    QVariantMap ctrl;
+    ctrl.insert("available", false);
+    ctrl.insert("address", QString());
+    ctrl.insert("name", QString());
+    ctrl.insert("powered", false);
+    ctrl.insert("discovering", false);
+    ctrl.insert("pairable", false);
+
+    QString clean = showOut;
+    static const QRegularExpression ansiRe("\x1B\\[[0-9;?]*[ -/]*[@-~]");
+    clean.remove(ansiRe);
+
+    static const QRegularExpression ctrlRe("^Controller\\s+(([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2})\\b");
+    QString alias;
+    QString name;
+    for (const QString &rawLine : clean.split('\n', Qt::SkipEmptyParts)) {
+        const QString line = rawLine.trimmed();
+        const QRegularExpressionMatch cm = ctrlRe.match(line);
+        if (cm.hasMatch() && ctrl.value("address").toString().isEmpty()) {
+            ctrl.insert("available", true);
+            ctrl.insert("address", cm.captured(1).toUpper());
+            continue;
+        }
+        if (!ctrl.value("available").toBool())
+            continue;
+        if (line.startsWith("Name:"))
+            name = line.mid(5).trimmed();
+        else if (line.startsWith("Alias:"))
+            alias = line.mid(6).trimmed();
+        else if (line.startsWith("Powered:"))
+            ctrl.insert("powered", line.mid(8).trimmed().compare("yes", Qt::CaseInsensitive) == 0);
+        else if (line.startsWith("Discovering:"))
+            ctrl.insert("discovering", line.mid(12).trimmed().compare("yes", Qt::CaseInsensitive) == 0);
+        else if (line.startsWith("Pairable:"))
+            ctrl.insert("pairable", line.mid(9).trimmed().compare("yes", Qt::CaseInsensitive) == 0);
+    }
+
+    if (ctrl.value("available").toBool()) {
+        const QString display = !alias.isEmpty() ? alias : (!name.isEmpty() ? name : ctrl.value("address").toString());
+        ctrl.insert("name", display);
+    }
+    return ctrl;
+}
+
 QVariantList DevicesBackend::parseBluetoothDevices(const QString &allOut, const QString &connectedOut) {
-    QSet<QString> connectedMacs;
-    static const QRegularExpression devRe("^Device\\s+(([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2})\\s+(.*)$");
-    for (const QString &rawLine : connectedOut.split('\n', Qt::SkipEmptyParts)) {
-        const QRegularExpressionMatch m = devRe.match(rawLine.trimmed());
-        if (m.hasMatch())
-            connectedMacs.insert(m.captured(1).toUpper());
+    return parseBluetoothDevices(allOut, allOut, connectedOut, QString());
+}
+
+QVariantList DevicesBackend::parseBluetoothDevices(const QString &allOut, const QString &pairedOut,
+                                                   const QString &connectedOut, const QString &trustedOut) {
+    auto cleanAnsi = [](QString text) {
+        static const QRegularExpression ansiRe("\x1B\\[[0-9;?]*[ -/]*[@-~]");
+        text.remove(ansiRe);
+        return text;
+    };
+    static const QRegularExpression devRe("^Device\\s+(([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2})\\s*(.*)$");
+    auto collectMacs = [&](const QString &input) {
+        QMap<QString, QString> map;
+        for (const QString &rawLine : cleanAnsi(input).split('\n', Qt::SkipEmptyParts)) {
+            const QRegularExpressionMatch m = devRe.match(rawLine.trimmed());
+            if (m.hasMatch())
+                map.insert(m.captured(1).toUpper(), m.captured(3).trimmed());
+        }
+        return map;
+    };
+
+    const QMap<QString, QString> pairedMap = collectMacs(pairedOut);
+    const QMap<QString, QString> connectedMap = collectMacs(connectedOut);
+    const QMap<QString, QString> trustedMap = collectMacs(trustedOut);
+
+    QMap<QString, QString> orderedNames = collectMacs(allOut);
+    for (auto it = pairedMap.begin(); it != pairedMap.end(); ++it) {
+        if (!orderedNames.contains(it.key()) || orderedNames.value(it.key()).isEmpty())
+            orderedNames.insert(it.key(), it.value());
+    }
+    for (auto it = connectedMap.begin(); it != connectedMap.end(); ++it) {
+        if (!orderedNames.contains(it.key()) || orderedNames.value(it.key()).isEmpty())
+            orderedNames.insert(it.key(), it.value());
     }
 
     QVariantList list;
-    for (const QString &rawLine : allOut.split('\n', Qt::SkipEmptyParts)) {
-        const QRegularExpressionMatch m = devRe.match(rawLine.trimmed());
-        if (!m.hasMatch())
-            continue;
-        const QString mac = m.captured(1).toUpper();
-        const QString name = m.captured(3).trimmed();
+    list.reserve(orderedNames.size());
+    for (auto it = orderedNames.begin(); it != orderedNames.end(); ++it) {
+        const QString mac = it.key();
+        const QString name = it.value().trimmed();
+        const bool connected = connectedMap.contains(mac);
+        const bool paired = connected || pairedMap.contains(mac);
+        const bool trusted = trustedMap.contains(mac);
         QVariantMap item;
         item.insert("category", "bluetooth");
         item.insert("mac", mac);
         item.insert("name", name.isEmpty() ? mac : name);
-        item.insert("connected", connectedMacs.contains(mac));
+        item.insert("connected", connected);
+        item.insert("paired", paired);
+        item.insert("trusted", trusted);
+        item.insert("discovered", !paired);
         list.append(item);
     }
+
+    std::sort(list.begin(), list.end(), [](const QVariant &a, const QVariant &b) {
+        const QVariantMap ma = a.toMap();
+        const QVariantMap mb = b.toMap();
+        const int rankA = ma.value("connected").toBool() ? 0 : (ma.value("paired").toBool() ? 1 : 2);
+        const int rankB = mb.value("connected").toBool() ? 0 : (mb.value("paired").toBool() ? 1 : 2);
+        if (rankA != rankB)
+            return rankA < rankB;
+        return ma.value("name").toString().compare(mb.value("name").toString(), Qt::CaseInsensitive) < 0;
+    });
+
     return list;
 }
 
@@ -1130,20 +1219,79 @@ void DevicesBackend::refreshNetworkBluetooth() {
         });
     }
 
-    if (!m_bluetoothctlBin.isEmpty()) {
-        beginBusy();
-        m_deps.runAsync(m_bluetoothctlBin, {"devices"}, [this](const CommandResult &allRes) {
-            if (allRes.exitCode != 0) {
-                endBusy();
-                return;
-            }
-            m_deps.runAsync(m_bluetoothctlBin, {"devices", "Connected"}, [this, allRes](const CommandResult &conRes) {
-                m_bluetoothDevices = parseBluetoothDevices(allRes.stdoutText, conRes.exitCode == 0 ? conRes.stdoutText : QString());
-                emit networkChanged();
-                endBusy();
-            });
-        });
+    if (!m_bluetoothctlBin.isEmpty())
+        refreshBluetoothDevices();
+}
+
+void DevicesBackend::refreshBluetoothDevices() {
+    if (m_bluetoothctlBin.isEmpty()) {
+        m_btAvailable = false;
+        m_btPowered = false;
+        m_btAdapterName.clear();
+        m_bluetoothDevices.clear();
+        emit networkChanged();
+        return;
     }
+
+    struct BtSnapshot {
+        int remaining = 5;
+        QString showOut;
+        QString allOut;
+        QString pairedOut;
+        QString connectedOut;
+        QString trustedOut;
+        bool allOk = false;
+    };
+
+    const int seq = ++m_btRefreshSeq;
+    auto st = std::make_shared<BtSnapshot>();
+    beginBusy();
+
+    auto finalizeOne = [this, st, seq]() {
+        if (--st->remaining > 0)
+            return;
+        endBusy();
+        if (seq != m_btRefreshSeq)
+            return;
+        const QVariantMap ctrl = parseBluetoothController(st->showOut);
+        m_btAvailable = ctrl.value("available").toBool();
+        m_btPowered = ctrl.value("powered").toBool();
+        m_btAdapterName = ctrl.value("name").toString();
+        if (st->allOk) {
+            m_bluetoothDevices = parseBluetoothDevices(st->allOut, st->pairedOut, st->connectedOut, st->trustedOut);
+        } else if (!m_btAvailable) {
+            m_bluetoothDevices.clear();
+        }
+        emit networkChanged();
+    };
+
+    m_deps.runAsync(m_bluetoothctlBin, {"show"}, [st, finalizeOne](const CommandResult &res) {
+        if (res.exitCode == 0)
+            st->showOut = res.stdoutText;
+        finalizeOne();
+    });
+    m_deps.runAsync(m_bluetoothctlBin, {"devices"}, [st, finalizeOne](const CommandResult &res) {
+        if (res.exitCode == 0) {
+            st->allOut = res.stdoutText;
+            st->allOk = true;
+        }
+        finalizeOne();
+    });
+    m_deps.runAsync(m_bluetoothctlBin, {"devices", "Paired"}, [st, finalizeOne](const CommandResult &res) {
+        if (res.exitCode == 0)
+            st->pairedOut = res.stdoutText;
+        finalizeOne();
+    });
+    m_deps.runAsync(m_bluetoothctlBin, {"devices", "Connected"}, [st, finalizeOne](const CommandResult &res) {
+        if (res.exitCode == 0)
+            st->connectedOut = res.stdoutText;
+        finalizeOne();
+    });
+    m_deps.runAsync(m_bluetoothctlBin, {"devices", "Trusted"}, [st, finalizeOne](const CommandResult &res) {
+        if (res.exitCode == 0)
+            st->trustedOut = res.stdoutText;
+        finalizeOne();
+    });
 }
 
 void DevicesBackend::refreshFirmwareSensors() {
@@ -1400,31 +1548,287 @@ void DevicesBackend::setDefaultAudioNode(int nodeId) {
     });
 }
 
-void DevicesBackend::connectBluetooth(const QString &mac) {
-    if (!isValidMacAddress(mac) || m_bluetoothctlBin.isEmpty())
+static QString btResultError(const DevicesBackend::CommandResult &res) {
+    QString err = res.stderrText.trimmed();
+    if (err.isEmpty())
+        err = res.stdoutText.trimmed();
+    if (err.isEmpty())
+        err = res.errorText.trimmed();
+    return err;
+}
+
+void DevicesBackend::cleanupBluetoothScan(bool emitChange) {
+    m_btScanStopping = true;
+    if (m_btScanCountdown) {
+        m_btScanCountdown->stop();
+        m_btScanCountdown->deleteLater();
+        m_btScanCountdown = nullptr;
+    }
+    if (m_btScanPoll) {
+        m_btScanPoll->stop();
+        m_btScanPoll->deleteLater();
+        m_btScanPoll = nullptr;
+    }
+    if (m_btEventDebounce) {
+        m_btEventDebounce->stop();
+        m_btEventDebounce->deleteLater();
+        m_btEventDebounce = nullptr;
+    }
+    if (m_btScanProc) {
+        QProcess *proc = m_btScanProc;
+        m_btScanProc = nullptr;
+        proc->disconnect();
+        if (proc->state() != QProcess::NotRunning) {
+            proc->terminate();
+            if (!proc->waitForFinished(400)) {
+                proc->kill();
+                proc->waitForFinished(400);
+            }
+        }
+        proc->deleteLater();
+    }
+    const bool changed = m_btScanning || m_btScanSecondsLeft != 0;
+    m_btScanning = false;
+    m_btScanSecondsLeft = 0;
+    m_btScanStopping = false;
+    if (emitChange && changed)
+        emit networkChanged();
+}
+
+void DevicesBackend::toggleBluetoothPower(bool on) {
+    if (m_bluetoothctlBin.isEmpty()) {
+        setStatus("error", "toolMissing", "bluetoothctl");
         return;
+    }
+    if (!on && m_btScanning)
+        stopBluetoothScan();
+
     beginBusy();
-    m_deps.runAsync(m_bluetoothctlBin, {"connect", mac}, [this, mac](const CommandResult &res) {
+    m_deps.runAsync(m_bluetoothctlBin, {"power", on ? "on" : "off"}, [this, on](const CommandResult &res) {
         endBusy();
-        refreshNetworkBluetooth();
+        refreshBluetoothDevices();
         if (res.exitCode == 0)
-            setStatus("ok", "btConnected", mac);
+            setStatus("ok", on ? "btPowerOn" : "btPowerOff");
         else
-            setStatus("error", "actionFailed", res.stderrText.trimmed());
+            setStatus("error", "actionFailed", btResultError(res));
+    });
+}
+
+void DevicesBackend::startBluetoothScan(int durationSec) {
+    if (m_bluetoothctlBin.isEmpty()) {
+        setStatus("error", "toolMissing", "bluetoothctl");
+        return;
+    }
+    if (m_btScanning)
+        cleanupBluetoothScan(false);
+
+    const int secs = qBound(5, durationSec > 0 ? durationSec : m_deps.bluetoothScanDurationSec, 30);
+    m_btScanning = true;
+    m_btScanSecondsLeft = secs;
+    m_btScanStopping = false;
+    emit networkChanged();
+    setStatus("ok", "btScanStarted");
+
+    const QStringList scanArgs{"--timeout", QString::number(secs), "scan", "on"};
+    if (!m_deps.useExternalScanProcess) {
+        m_deps.runAsync(m_bluetoothctlBin, scanArgs, [this](const CommandResult &res) {
+            if (!m_btScanning)
+                return;
+            m_btScanning = false;
+            m_btScanSecondsLeft = 0;
+            refreshBluetoothDevices();
+            if (res.exitCode != 0 && !btResultError(res).isEmpty())
+                setStatus("error", "actionFailed", btResultError(res));
+            else
+                emit networkChanged();
+        });
+        return;
+    }
+
+    auto *proc = new QProcess(this);
+    m_btScanProc = proc;
+
+    m_btScanCountdown = new QTimer(this);
+    m_btScanCountdown->setInterval(1000);
+    connect(m_btScanCountdown, &QTimer::timeout, this, [this]() {
+        if (!m_btScanning)
+            return;
+        if (m_btScanSecondsLeft > 0)
+            --m_btScanSecondsLeft;
+        emit networkChanged();
+    });
+    m_btScanCountdown->start();
+
+    m_btScanPoll = new QTimer(this);
+    m_btScanPoll->setInterval(2500);
+    connect(m_btScanPoll, &QTimer::timeout, this, &DevicesBackend::refreshBluetoothDevices);
+    m_btScanPoll->start();
+
+    m_btEventDebounce = new QTimer(this);
+    m_btEventDebounce->setSingleShot(true);
+    m_btEventDebounce->setInterval(350);
+    connect(m_btEventDebounce, &QTimer::timeout, this, &DevicesBackend::refreshBluetoothDevices);
+
+    connect(proc, &QProcess::readyReadStandardOutput, this, [this, proc]() {
+        const QString out = QString::fromUtf8(proc->readAllStandardOutput());
+        if (out.contains("Device ") && m_btEventDebounce)
+            m_btEventDebounce->start();
+    });
+
+    connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError err) {
+        if (err == QProcess::FailedToStart) {
+            const QString msg = proc->errorString();
+            cleanupBluetoothScan(true);
+            refreshBluetoothDevices();
+            setStatus("error", "actionFailed", msg);
+        }
+    });
+
+    connect(proc, &QProcess::finished, this, [this, proc](int exitCode, QProcess::ExitStatus) {
+        if (m_btScanProc != proc)
+            return;
+        const bool userStopped = m_btScanStopping;
+        const QString err = QString::fromUtf8(proc->readAllStandardError()).trimmed();
+        cleanupBluetoothScan(true);
+        refreshBluetoothDevices();
+        if (!userStopped && exitCode != 0 && !err.isEmpty())
+            setStatus("error", "actionFailed", err);
+    });
+
+    proc->start(m_bluetoothctlBin, scanArgs);
+}
+
+void DevicesBackend::stopBluetoothScan() {
+    cleanupBluetoothScan(true);
+    if (!m_bluetoothctlBin.isEmpty()) {
+        m_deps.runAsync(m_bluetoothctlBin, {"scan", "off"}, [this](const CommandResult &) {
+            refreshBluetoothDevices();
+        });
+    }
+    setStatus("ok", "btScanStopped");
+}
+
+void DevicesBackend::pairBluetooth(const QString &mac) {
+    if (!isValidMacAddress(mac)) {
+        setStatus("error", "invalidDevice", mac);
+        return;
+    }
+    if (m_bluetoothctlBin.isEmpty()) {
+        setStatus("error", "toolMissing", "bluetoothctl");
+        return;
+    }
+    const QString upperMac = mac.toUpper();
+    m_btBusyMac = upperMac;
+    emit networkChanged();
+    beginBusy();
+
+    m_deps.runAsync(m_bluetoothctlBin, {"--timeout", "12", "pair", upperMac}, [this, upperMac](const CommandResult &pairRes) {
+        if (pairRes.exitCode != 0) {
+            m_btBusyMac.clear();
+            endBusy();
+            refreshBluetoothDevices();
+            setStatus("error", "actionFailed", btResultError(pairRes));
+            return;
+        }
+        m_deps.runAsync(m_bluetoothctlBin, {"trust", upperMac}, [this, upperMac](const CommandResult &) {
+            m_deps.runAsync(m_bluetoothctlBin, {"connect", upperMac}, [this, upperMac](const CommandResult &connRes) {
+                m_btBusyMac.clear();
+                endBusy();
+                refreshBluetoothDevices();
+                if (connRes.exitCode == 0)
+                    setStatus("ok", "btPaired", upperMac);
+                else
+                    setStatus("error", "actionFailed", btResultError(connRes));
+            });
+        });
+    });
+}
+
+void DevicesBackend::connectBluetooth(const QString &mac) {
+    if (!isValidMacAddress(mac)) {
+        setStatus("error", "invalidDevice", mac);
+        return;
+    }
+    if (m_bluetoothctlBin.isEmpty())
+        return;
+    const QString upperMac = mac.toUpper();
+    m_btBusyMac = upperMac;
+    emit networkChanged();
+    beginBusy();
+    m_deps.runAsync(m_bluetoothctlBin, {"connect", upperMac}, [this, upperMac](const CommandResult &res) {
+        m_btBusyMac.clear();
+        endBusy();
+        refreshBluetoothDevices();
+        if (res.exitCode == 0)
+            setStatus("ok", "btConnected", upperMac);
+        else
+            setStatus("error", "actionFailed", btResultError(res));
     });
 }
 
 void DevicesBackend::disconnectBluetooth(const QString &mac) {
-    if (!isValidMacAddress(mac) || m_bluetoothctlBin.isEmpty())
+    if (!isValidMacAddress(mac)) {
+        setStatus("error", "invalidDevice", mac);
         return;
+    }
+    if (m_bluetoothctlBin.isEmpty())
+        return;
+    const QString upperMac = mac.toUpper();
+    m_btBusyMac = upperMac;
+    emit networkChanged();
     beginBusy();
-    m_deps.runAsync(m_bluetoothctlBin, {"disconnect", mac}, [this, mac](const CommandResult &res) {
+    m_deps.runAsync(m_bluetoothctlBin, {"disconnect", upperMac}, [this, upperMac](const CommandResult &res) {
+        m_btBusyMac.clear();
         endBusy();
-        refreshNetworkBluetooth();
+        refreshBluetoothDevices();
         if (res.exitCode == 0)
-            setStatus("ok", "btDisconnected", mac);
+            setStatus("ok", "btDisconnected", upperMac);
         else
-            setStatus("error", "actionFailed", res.stderrText.trimmed());
+            setStatus("error", "actionFailed", btResultError(res));
+    });
+}
+
+void DevicesBackend::trustBluetooth(const QString &mac, bool trusted) {
+    if (!isValidMacAddress(mac)) {
+        setStatus("error", "invalidDevice", mac);
+        return;
+    }
+    if (m_bluetoothctlBin.isEmpty())
+        return;
+    const QString upperMac = mac.toUpper();
+    m_btBusyMac = upperMac;
+    emit networkChanged();
+    beginBusy();
+    m_deps.runAsync(m_bluetoothctlBin, {trusted ? "trust" : "untrust", upperMac}, [this, upperMac, trusted](const CommandResult &res) {
+        m_btBusyMac.clear();
+        endBusy();
+        refreshBluetoothDevices();
+        if (res.exitCode == 0)
+            setStatus("ok", trusted ? "btTrusted" : "btUntrusted", upperMac);
+        else
+            setStatus("error", "actionFailed", btResultError(res));
+    });
+}
+
+void DevicesBackend::removeBluetooth(const QString &mac) {
+    if (!isValidMacAddress(mac)) {
+        setStatus("error", "invalidDevice", mac);
+        return;
+    }
+    if (m_bluetoothctlBin.isEmpty())
+        return;
+    const QString upperMac = mac.toUpper();
+    m_btBusyMac = upperMac;
+    emit networkChanged();
+    beginBusy();
+    m_deps.runAsync(m_bluetoothctlBin, {"remove", upperMac}, [this, upperMac](const CommandResult &res) {
+        m_btBusyMac.clear();
+        endBusy();
+        refreshBluetoothDevices();
+        if (res.exitCode == 0)
+            setStatus("ok", "btRemoved", upperMac);
+        else
+            setStatus("error", "actionFailed", btResultError(res));
     });
 }
 

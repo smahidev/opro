@@ -31,6 +31,7 @@ int main(int argc, char *argv[]) {
                 "  --pci                      Open directly on PCI & GPU\n"
                 "  --audio                    Open directly on Audio Devices\n"
                 "  --network                  Open directly on Network Interfaces\n"
+                "  --bluetooth                Open directly on Bluetooth Pairing & Network\n"
                 "  --firmware                 Open directly on BIOS & Firmware\n"
                 "  --no-monitor               Disable udev hotplug watcher\n"
                 "  -v, --version              Print application version and exit\n"
@@ -74,7 +75,7 @@ int main(int argc, char *argv[]) {
             initialSection = 4;
         else if (arg == "--audio")
             initialSection = 5;
-        else if (arg == "--network")
+        else if (arg == "--network" || arg == "--bluetooth")
             initialSection = 6;
         else if (arg == "--firmware")
             initialSection = 7;

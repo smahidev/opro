@@ -178,6 +178,10 @@ Backend::Paths Backend::defaultPaths() {
         QStringLiteral("/etc/ufw/ufw.conf"),
         QStandardPaths::findExecutable(QStringLiteral("ufw")),
         QFileInfo::exists(localBackup) ? localBackup : QStringLiteral("opro-backup"),
+        xdgConfig + "/autostart",
+        QStringLiteral("/etc/xdg/autostart"),
+        xdgConfig + "/mimeapps.list",
+        QStringLiteral("/usr/share/applications/mimeapps.list"),
     };
 }
 
@@ -835,40 +839,23 @@ void Backend::scanApplications() {
             if (id.isEmpty())
                 continue;
 
-            bool inDesktopEntry = false;
-            bool isApp = false;
-            bool hidden = false;
-            QString name;
-            QString comment;
-            while (!f.atEnd()) {
-                const QString line = QString::fromUtf8(f.readLine()).trimmed();
-                if (line.isEmpty() || line.startsWith('#'))
-                    continue;
-                if (line.startsWith('[')) {
-                    inDesktopEntry = (line == "[Desktop Entry]");
-                    continue;
-                }
-                if (!inDesktopEntry)
-                    continue;
-                if (line == "Type=Application")
-                    isApp = true;
-                else if (line.compare("NoDisplay=true", Qt::CaseInsensitive) == 0
-                         || line.compare("Hidden=true", Qt::CaseInsensitive) == 0)
-                    hidden = true;
-                else if (line.startsWith("Name=") && name.isEmpty())
-                    name = line.mid(5).trimmed();
-                else if (line.startsWith("Comment=") && comment.isEmpty())
-                    comment = line.mid(8).trimmed();
-            }
-
-            if (hidden || !isApp || name.isEmpty()) {
+            const QVariantMap parsed = parseDesktopEntry(QString::fromUtf8(f.readAll()), id);
+            const QString type = parsed.value("type").toString();
+            const bool hidden = parsed.value("hidden").toBool();
+            const bool noDisplay = parsed.value("noDisplay").toBool();
+            const QString name = parsed.value("name").toString();
+            if (hidden || noDisplay || type != QLatin1String("Application") || name.isEmpty()) {
                 byId.remove(id);
                 continue;
             }
             QVariantMap entry;
             entry["id"] = id;
+            entry["desktopFile"] = id + QStringLiteral(".desktop");
             entry["name"] = name;
-            entry["comment"] = comment;
+            entry["comment"] = parsed.value("comment").toString();
+            entry["exec"] = parsed.value("exec").toString();
+            entry["icon"] = parsed.value("icon").toString();
+            entry["mimeTypes"] = parsed.value("mimeTypes").toStringList();
             entry["pinned"] = m_dockPinned.contains(id);
             byId[id] = entry;
         }
@@ -882,6 +869,190 @@ void Backend::scanApplications() {
         return a.toMap().value("name").toString().compare(b.toMap().value("name").toString(), Qt::CaseInsensitive) < 0;
     });
     m_installedApps = list;
+}
+
+void Backend::scanStartupApps() {
+    QMap<QString, QVariantMap> entries;
+    auto readDirEntries = [&](const QString &dirPath, bool isUserDir) {
+        if (dirPath.isEmpty())
+            return;
+        QDir dir(dirPath);
+        if (!dir.exists())
+            return;
+        for (const QFileInfo &info : dir.entryInfoList({"*.desktop"}, QDir::Files, QDir::Name)) {
+            const QString id = info.completeBaseName();
+            if (!isValidDesktopId(id))
+                continue;
+            QFile f(info.absoluteFilePath());
+            if (!f.open(QIODevice::ReadOnly))
+                continue;
+            const QVariantMap parsed = parseDesktopEntry(QString::fromUtf8(f.readAll()), id);
+            const bool hadSystem = isUserDir && entries.contains(id);
+            QVariantMap item = hadSystem ? entries.value(id) : QVariantMap{};
+
+            const QString parsedName = parsed.value("name").toString().trimmed();
+            const QString parsedComment = parsed.value("comment").toString().trimmed();
+            const QString parsedExec = parsed.value("exec").toString().trimmed();
+            if (!parsedName.isEmpty() || !hadSystem)
+                item["name"] = parsedName.isEmpty() ? id : parsedName;
+            if (!parsedComment.isEmpty() || !hadSystem)
+                item["comment"] = parsedComment;
+            if (!parsedExec.isEmpty() || !hadSystem)
+                item["exec"] = parsedExec;
+
+            const bool hidden = parsed.value("hidden").toBool();
+            const bool autostartDisabled = parsed.contains("autostartEnabled") && !parsed.value("autostartEnabled").toBool();
+            item["id"] = id;
+            item["enabled"] = !(hidden || autostartDisabled);
+            item["source"] = isUserDir ? (hadSystem ? QStringLiteral("override") : QStringLiteral("user"))
+                                       : QStringLiteral("system");
+            item["removable"] = isUserDir && !hadSystem;
+            item["filePath"] = info.absoluteFilePath();
+            entries[id] = item;
+        }
+    };
+
+    readDirEntries(m_paths.systemAutostartDir, false);
+    readDirEntries(m_paths.userAutostartDir, true);
+
+    QVariantList list;
+    list.reserve(entries.size());
+    for (const auto &item : std::as_const(entries))
+        list << item;
+    std::sort(list.begin(), list.end(), [](const QVariant &a, const QVariant &b) {
+        return a.toMap().value("name").toString().compare(b.toMap().value("name").toString(), Qt::CaseInsensitive) < 0;
+    });
+    m_startupApps = list;
+}
+
+namespace {
+struct AssocCategoryDef {
+    const char *id;
+    const char *primaryMime;
+    QStringList mimeTypes;
+};
+
+QList<AssocCategoryDef> fileAssocCategories() {
+    return {
+        {"files", "inode/directory", {"inode/directory"}},
+        {"images", "image/png", {"image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml", "image/bmp", "image/tiff", "image/avif"}},
+        {"video", "video/mp4", {"video/mp4", "video/x-matroska", "video/webm", "video/quicktime", "video/x-msvideo", "video/mpeg"}},
+        {"audio", "audio/mpeg", {"audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav", "audio/mp4"}},
+        {"pdf", "application/pdf", {"application/pdf"}},
+        {"markdown", "text/markdown", {"text/markdown", "text/x-markdown"}},
+        {"text", "text/plain", {"text/plain", "application/json", "application/xml", "text/x-shellscript", "application/toml"}},
+        {"email", "x-scheme-handler/mailto", {"x-scheme-handler/mailto"}}
+    };
+}
+
+bool desktopMatchesCategory(const QStringList &appMimes, const QStringList &catMimes) {
+    for (const QString &appMime : appMimes) {
+        const QString clean = appMime.trimmed().toLower();
+        if (clean.isEmpty())
+            continue;
+        if (catMimes.contains(clean))
+            return true;
+        if (clean.endsWith(QLatin1String("/*"))) {
+            const QString prefix = clean.left(clean.size() - 1);
+            for (const QString &cm : catMimes) {
+                if (cm.startsWith(prefix))
+                    return true;
+            }
+        }
+    }
+    return false;
+}
+} // namespace
+
+void Backend::loadFileAssociations() {
+    QMap<QString, QString> merged;
+    if (!m_paths.systemMimeAppsPath.isEmpty()) {
+        QFile sysFile(m_paths.systemMimeAppsPath);
+        if (sysFile.open(QIODevice::ReadOnly)) {
+            const auto sysDefaults = parseMimeAppsDefaults(QString::fromUtf8(sysFile.readAll()));
+            for (auto it = sysDefaults.begin(); it != sysDefaults.end(); ++it)
+                merged.insert(it.key(), it.value());
+        }
+    }
+    if (!m_paths.userMimeAppsPath.isEmpty()) {
+        QFile usrFile(m_paths.userMimeAppsPath);
+        if (usrFile.open(QIODevice::ReadOnly)) {
+            const auto usrDefaults = parseMimeAppsDefaults(QString::fromUtf8(usrFile.readAll()));
+            for (auto it = usrDefaults.begin(); it != usrDefaults.end(); ++it)
+                merged.insert(it.key(), it.value());
+        }
+    }
+
+    QMap<QString, QString> desktopToName;
+    for (const QVariant &v : std::as_const(m_installedApps)) {
+        const QVariantMap m = v.toMap();
+        desktopToName.insert(m.value("desktopFile").toString(), m.value("name").toString());
+    }
+
+    QVariantList result;
+    const auto categories = fileAssocCategories();
+    for (const AssocCategoryDef &cat : categories) {
+        QString currentDesktopId;
+        for (const QString &mime : cat.mimeTypes) {
+            if (merged.contains(mime)) {
+                currentDesktopId = merged.value(mime);
+                break;
+            }
+        }
+
+        QVariantList candidates;
+        QSet<QString> seenDesktops;
+        for (const QVariant &v : std::as_const(m_installedApps)) {
+            const QVariantMap app = v.toMap();
+            const QString desktopFile = app.value("desktopFile").toString();
+            const QStringList appMimes = app.value("mimeTypes").toStringList();
+            if (!desktopMatchesCategory(appMimes, cat.mimeTypes))
+                continue;
+            if (desktopFile.isEmpty() || seenDesktops.contains(desktopFile))
+                continue;
+            seenDesktops.insert(desktopFile);
+            QVariantMap cand;
+            cand["desktopId"] = desktopFile;
+            cand["name"] = app.value("name").toString();
+            candidates.append(cand);
+        }
+
+        if (!currentDesktopId.isEmpty() && !seenDesktops.contains(currentDesktopId)) {
+            seenDesktops.insert(currentDesktopId);
+            QVariantMap curCand;
+            curCand["desktopId"] = currentDesktopId;
+            QString curName = desktopToName.value(currentDesktopId);
+            if (curName.isEmpty()) {
+                curName = currentDesktopId;
+                if (curName.endsWith(QLatin1String(".desktop")))
+                    curName.chop(8);
+            }
+            curCand["name"] = curName;
+            candidates.append(curCand);
+        }
+
+        std::sort(candidates.begin(), candidates.end(), [](const QVariant &a, const QVariant &b) {
+            return a.toMap().value("name").toString().compare(b.toMap().value("name").toString(), Qt::CaseInsensitive) < 0;
+        });
+
+        QString currentName = desktopToName.value(currentDesktopId);
+        if (currentName.isEmpty() && !currentDesktopId.isEmpty()) {
+            currentName = currentDesktopId;
+            if (currentName.endsWith(QLatin1String(".desktop")))
+                currentName.chop(8);
+        }
+
+        QVariantMap item;
+        item["id"] = QString::fromLatin1(cat.id);
+        item["primaryMime"] = QString::fromLatin1(cat.primaryMime);
+        item["mimeTypes"] = cat.mimeTypes;
+        item["currentDesktopId"] = currentDesktopId;
+        item["currentName"] = currentName;
+        item["candidates"] = candidates;
+        result.append(item);
+    }
+
+    m_fileAssociations = result;
 }
 
 void Backend::refreshPinnedFlags() {
@@ -979,6 +1150,8 @@ void Backend::refresh() {
     scanThemes();
     scanWallpapers();
     scanApplications();
+    scanStartupApps();
+    loadFileAssociations();
     scanLanguages();
     emit stateChanged();
 
@@ -1651,6 +1824,510 @@ void Backend::setDefaultEditor(const QString &name) {
     runCommand("omarchy", {"default", "editor", clean}, tr("default editor"));
 }
 
+namespace {
+QString sanitizeDesktopValue(const QString &raw) {
+    QString clean = raw;
+    clean.replace('\r', ' ');
+    clean.replace('\n', ' ');
+    for (int i = 0; i < clean.size(); ++i) {
+        if (clean.at(i).unicode() < 0x20 && clean.at(i) != '\t')
+            clean[i] = ' ';
+    }
+    return clean.trimmed();
+}
+
+QString upsertDesktopAutostartFlags(const QString &existingContent, const QString &fallbackName,
+                                      const QString &fallbackExec, bool enabled) {
+    QString normalized = existingContent;
+    normalized.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    QStringList lines = normalized.split('\n');
+    if (lines.isEmpty() || existingContent.trimmed().isEmpty()) {
+        lines = {
+            QStringLiteral("[Desktop Entry]"),
+            QStringLiteral("Type=Application"),
+            QStringLiteral("Name=%1").arg(sanitizeDesktopValue(fallbackName)),
+            QStringLiteral("Exec=%1").arg(sanitizeDesktopValue(fallbackExec)),
+            QStringLiteral("Hidden=%1").arg(enabled ? QStringLiteral("false") : QStringLiteral("true")),
+            QStringLiteral("X-GNOME-Autostart-enabled=%1").arg(enabled ? QStringLiteral("true") : QStringLiteral("false"))
+        };
+        return lines.join('\n') + QStringLiteral("\n");
+    }
+
+    QStringList out;
+    bool inDesktopEntry = false;
+    bool sawDesktopEntry = false;
+    bool wroteHidden = false;
+    bool wroteAutostart = false;
+
+    for (const QString &rawLine : lines) {
+        const QString trimmed = rawLine.trimmed();
+        if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+            if (inDesktopEntry) {
+                if (!wroteHidden)
+                    out << QStringLiteral("Hidden=%1").arg(enabled ? QStringLiteral("false") : QStringLiteral("true"));
+                if (!wroteAutostart)
+                    out << QStringLiteral("X-GNOME-Autostart-enabled=%1").arg(enabled ? QStringLiteral("true") : QStringLiteral("false"));
+                wroteHidden = true;
+                wroteAutostart = true;
+            }
+            inDesktopEntry = (trimmed == QLatin1String("[Desktop Entry]"));
+            if (inDesktopEntry)
+                sawDesktopEntry = true;
+            out << rawLine;
+            continue;
+        }
+        if (inDesktopEntry) {
+            if (trimmed.startsWith(QLatin1String("Hidden="), Qt::CaseInsensitive)) {
+                if (!wroteHidden) {
+                    out << QStringLiteral("Hidden=%1").arg(enabled ? QStringLiteral("false") : QStringLiteral("true"));
+                    wroteHidden = true;
+                }
+                continue;
+            }
+            if (trimmed.startsWith(QLatin1String("X-GNOME-Autostart-enabled="), Qt::CaseInsensitive)) {
+                if (!wroteAutostart) {
+                    out << QStringLiteral("X-GNOME-Autostart-enabled=%1").arg(enabled ? QStringLiteral("true") : QStringLiteral("false"));
+                    wroteAutostart = true;
+                }
+                continue;
+            }
+        }
+        out << rawLine;
+    }
+
+    if (sawDesktopEntry && inDesktopEntry) {
+        if (!wroteHidden)
+            out << QStringLiteral("Hidden=%1").arg(enabled ? QStringLiteral("false") : QStringLiteral("true"));
+        if (!wroteAutostart)
+            out << QStringLiteral("X-GNOME-Autostart-enabled=%1").arg(enabled ? QStringLiteral("true") : QStringLiteral("false"));
+    } else if (!sawDesktopEntry) {
+        QStringList prefixed = {
+            QStringLiteral("[Desktop Entry]"),
+            QStringLiteral("Type=Application"),
+            QStringLiteral("Name=%1").arg(sanitizeDesktopValue(fallbackName)),
+            QStringLiteral("Exec=%1").arg(sanitizeDesktopValue(fallbackExec)),
+            QStringLiteral("Hidden=%1").arg(enabled ? QStringLiteral("false") : QStringLiteral("true")),
+            QStringLiteral("X-GNOME-Autostart-enabled=%1").arg(enabled ? QStringLiteral("true") : QStringLiteral("false"))
+        };
+        return prefixed.join('\n') + QStringLiteral("\n");
+    }
+
+    while (!out.isEmpty() && out.last().isEmpty())
+        out.removeLast();
+    return out.join('\n') + QStringLiteral("\n");
+}
+} // namespace
+
+bool Backend::isValidDesktopId(const QString &id) {
+    if (id.isEmpty() || id.contains(QStringLiteral("..")) || id.contains('/'))
+        return false;
+    static const QRegularExpression re(QStringLiteral("^[A-Za-z0-9._-]+$"));
+    return re.match(id).hasMatch();
+}
+
+QVariantMap Backend::parseDesktopEntry(const QString &content, const QString &fallbackId) {
+    QVariantMap out;
+    bool inDesktopEntry = false;
+    bool hidden = false;
+    bool noDisplay = false;
+    bool hasAutostartEnabled = false;
+    bool autostartEnabled = true;
+    QString type;
+    QString name;
+    QString comment;
+    QString exec;
+    QString icon;
+    QStringList mimeTypes;
+
+    QString normalized = content;
+    normalized.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    for (const QString &rawLine : normalized.split('\n')) {
+        const QString line = rawLine.trimmed();
+        if (line.isEmpty() || line.startsWith('#'))
+            continue;
+        if (line.startsWith('[') && line.endsWith(']')) {
+            inDesktopEntry = (line == QLatin1String("[Desktop Entry]"));
+            continue;
+        }
+        if (!inDesktopEntry)
+            continue;
+
+        const int eq = line.indexOf('=');
+        if (eq <= 0)
+            continue;
+        const QString key = line.left(eq).trimmed();
+        const QString val = line.mid(eq + 1).trimmed();
+
+        if (key == QLatin1String("Type"))
+            type = val;
+        else if (key == QLatin1String("Name") && name.isEmpty())
+            name = val;
+        else if (key == QLatin1String("Comment") && comment.isEmpty())
+            comment = val;
+        else if (key == QLatin1String("Exec") && exec.isEmpty())
+            exec = val;
+        else if (key == QLatin1String("Icon") && icon.isEmpty())
+            icon = val;
+        else if (key == QLatin1String("Hidden"))
+            hidden = (val.compare(QLatin1String("true"), Qt::CaseInsensitive) == 0);
+        else if (key == QLatin1String("NoDisplay"))
+            noDisplay = (val.compare(QLatin1String("true"), Qt::CaseInsensitive) == 0);
+        else if (key.compare(QLatin1String("X-GNOME-Autostart-enabled"), Qt::CaseInsensitive) == 0) {
+            hasAutostartEnabled = true;
+            autostartEnabled = (val.compare(QLatin1String("false"), Qt::CaseInsensitive) != 0);
+        } else if (key == QLatin1String("MimeType")) {
+            for (const QString &part : val.split(';', Qt::SkipEmptyParts)) {
+                const QString m = part.trimmed().toLower();
+                if (!m.isEmpty())
+                    mimeTypes.append(m);
+            }
+        }
+    }
+
+    out["id"] = fallbackId;
+    out["type"] = type;
+    out["name"] = name;
+    out["comment"] = comment;
+    out["exec"] = exec;
+    out["icon"] = icon;
+    out["hidden"] = hidden;
+    out["noDisplay"] = noDisplay;
+    if (hasAutostartEnabled)
+        out["autostartEnabled"] = autostartEnabled;
+    out["mimeTypes"] = mimeTypes;
+    return out;
+}
+
+QMap<QString, QString> Backend::parseMimeAppsDefaults(const QString &content) {
+    QMap<QString, QString> defaults;
+    bool inDefaults = false;
+    QString normalized = content;
+    normalized.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    for (const QString &rawLine : normalized.split('\n')) {
+        const QString line = rawLine.trimmed();
+        if (line.isEmpty() || line.startsWith('#'))
+            continue;
+        if (line.startsWith('[') && line.endsWith(']')) {
+            inDefaults = (line == QLatin1String("[Default Applications]"));
+            continue;
+        }
+        if (!inDefaults)
+            continue;
+        const int eq = line.indexOf('=');
+        if (eq <= 0)
+            continue;
+        const QString mime = line.left(eq).trimmed().toLower();
+        const QString rhs = line.mid(eq + 1).trimmed();
+        for (const QString &candidate : rhs.split(';', Qt::SkipEmptyParts)) {
+            const QString clean = candidate.trimmed();
+            if (!clean.isEmpty()) {
+                defaults.insert(mime, clean);
+                break;
+            }
+        }
+    }
+    return defaults;
+}
+
+QString Backend::updateMimeAppsContent(const QString &existing, const QStringList &mimeTypes, const QString &desktopFile) {
+    QString normalized = existing;
+    normalized.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    QStringList lines = normalized.isEmpty() ? QStringList{} : normalized.split('\n');
+    while (!lines.isEmpty() && lines.last().isEmpty())
+        lines.removeLast();
+
+    QSet<QString> targetMimes;
+    QStringList orderedMimes;
+    for (const QString &m : mimeTypes) {
+        const QString clean = m.trimmed().toLower();
+        if (!clean.isEmpty() && !targetMimes.contains(clean)) {
+            targetMimes.insert(clean);
+            orderedMimes.append(clean);
+        }
+    }
+
+    QStringList out;
+    QSet<QString> written;
+    bool inDefaults = false;
+    bool sawDefaults = false;
+
+    auto appendRemaining = [&]() {
+        for (const QString &mime : orderedMimes) {
+            if (!written.contains(mime)) {
+                out << QStringLiteral("%1=%2").arg(mime, desktopFile);
+                written.insert(mime);
+            }
+        }
+    };
+
+    for (const QString &rawLine : lines) {
+        const QString trimmed = rawLine.trimmed();
+        if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+            if (inDefaults)
+                appendRemaining();
+            inDefaults = (trimmed == QLatin1String("[Default Applications]"));
+            if (inDefaults)
+                sawDefaults = true;
+            out << rawLine;
+            continue;
+        }
+        if (inDefaults && !trimmed.isEmpty() && !trimmed.startsWith('#')) {
+            const int eq = trimmed.indexOf('=');
+            if (eq > 0) {
+                const QString key = trimmed.left(eq).trimmed().toLower();
+                if (targetMimes.contains(key)) {
+                    if (!written.contains(key)) {
+                        out << QStringLiteral("%1=%2").arg(key, desktopFile);
+                        written.insert(key);
+                    }
+                    continue;
+                }
+            }
+        }
+        out << rawLine;
+    }
+
+    if (inDefaults) {
+        appendRemaining();
+    } else if (!sawDefaults) {
+        if (!out.isEmpty() && !out.last().isEmpty())
+            out << QString();
+        out << QStringLiteral("[Default Applications]");
+        appendRemaining();
+    }
+
+    return out.join('\n') + QStringLiteral("\n");
+}
+
+void Backend::setStartupAppEnabled(const QString &id, bool enabled) {
+    if (!isValidDesktopId(id) || m_paths.userAutostartDir.isEmpty()) {
+        setError(tr("Invalid startup entry ID: %1").arg(id));
+        return;
+    }
+
+    QVariantMap target;
+    for (const QVariant &v : std::as_const(m_startupApps)) {
+        const QVariantMap item = v.toMap();
+        if (item.value("id").toString() == id) {
+            target = item;
+            break;
+        }
+    }
+    if (target.isEmpty()) {
+        setError(tr("Startup entry not found: %1").arg(id));
+        return;
+    }
+
+    QString existingContent;
+    QFile existingFile(target.value("filePath").toString());
+    if (existingFile.open(QIODevice::ReadOnly))
+        existingContent = QString::fromUtf8(existingFile.readAll());
+
+    const QString name = target.value("name").toString().isEmpty() ? id : target.value("name").toString();
+    const QString updated = upsertDesktopAutostartFlags(existingContent, name, target.value("exec").toString(), enabled);
+    QString err;
+    const QString destPath = m_paths.userAutostartDir + "/" + id + QStringLiteral(".desktop");
+    if (!writeTextAtomic(destPath, updated.toUtf8(), &err)) {
+        setError(tr("Failed to save startup entry: %1").arg(err));
+        return;
+    }
+
+    scanStartupApps();
+    setStatus(enabled ? tr("Enabled %1 at login").arg(name) : tr("Disabled %1 at login").arg(name));
+    emit stateChanged();
+}
+
+void Backend::addStartupAppFromInstalled(const QString &desktopId) {
+    if (!isValidDesktopId(desktopId) || m_paths.userAutostartDir.isEmpty()) {
+        setError(tr("Invalid application ID: %1").arg(desktopId));
+        return;
+    }
+
+    QString srcPath;
+    for (const QString &dirPath : std::as_const(m_paths.applicationsDirs)) {
+        const QString cand = dirPath + "/" + desktopId + QStringLiteral(".desktop");
+        if (QFileInfo::exists(cand)) {
+            srcPath = cand;
+            break;
+        }
+    }
+    if (srcPath.isEmpty()) {
+        setError(tr("Application entry not found: %1").arg(desktopId));
+        return;
+    }
+
+    QFile srcFile(srcPath);
+    if (!srcFile.open(QIODevice::ReadOnly)) {
+        setError(tr("Could not read application entry: %1").arg(srcFile.errorString()));
+        return;
+    }
+    const QVariantMap parsed = parseDesktopEntry(QString::fromUtf8(srcFile.readAll()), desktopId);
+    const QString name = sanitizeDesktopValue(parsed.value("name").toString().isEmpty() ? desktopId : parsed.value("name").toString());
+    const QString comment = sanitizeDesktopValue(parsed.value("comment").toString());
+    const QString exec = sanitizeDesktopValue(parsed.value("exec").toString());
+    const QString icon = sanitizeDesktopValue(parsed.value("icon").toString());
+    if (exec.isEmpty()) {
+        setError(tr("Selected application has no executable command."));
+        return;
+    }
+
+    QStringList lines = {
+        QStringLiteral("[Desktop Entry]"),
+        QStringLiteral("Type=Application"),
+        QStringLiteral("Name=%1").arg(name)
+    };
+    if (!comment.isEmpty())
+        lines << QStringLiteral("Comment=%1").arg(comment);
+    lines << QStringLiteral("Exec=%1").arg(exec);
+    if (!icon.isEmpty())
+        lines << QStringLiteral("Icon=%1").arg(icon);
+    lines << QStringLiteral("Terminal=false");
+    lines << QStringLiteral("Hidden=false");
+    lines << QStringLiteral("X-GNOME-Autostart-enabled=true");
+
+    QString err;
+    const QString destPath = m_paths.userAutostartDir + "/" + desktopId + QStringLiteral(".desktop");
+    if (!writeTextAtomic(destPath, (lines.join('\n') + QStringLiteral("\n")).toUtf8(), &err)) {
+        setError(tr("Failed to add startup entry: %1").arg(err));
+        return;
+    }
+
+    scanStartupApps();
+    setStatus(tr("Added %1 to login startup").arg(name));
+    emit stateChanged();
+}
+
+void Backend::addCustomStartupApp(const QString &name, const QString &command, const QString &comment) {
+    if (m_paths.userAutostartDir.isEmpty())
+        return;
+    const QString cleanName = sanitizeDesktopValue(name);
+    const QString cleanCmd = sanitizeDesktopValue(command);
+    const QString cleanComment = sanitizeDesktopValue(comment);
+    if (cleanName.isEmpty() || cleanCmd.isEmpty()) {
+        setError(tr("Startup name and command are required."));
+        return;
+    }
+
+    QString slug = cleanName.toLower();
+    slug.replace(QRegularExpression(QStringLiteral("[^a-z0-9-]+")), QStringLiteral("-"));
+    slug.replace(QRegularExpression(QStringLiteral("^-+|-+$")), QString());
+    if (slug.isEmpty())
+        slug = QStringLiteral("app");
+    const QString baseId = QStringLiteral("opro-startup-%1").arg(slug);
+    QString finalId = baseId;
+    int suffix = 2;
+    while (QFileInfo::exists(m_paths.userAutostartDir + "/" + finalId + QStringLiteral(".desktop"))) {
+        finalId = QStringLiteral("%1-%2").arg(baseId).arg(suffix++);
+    }
+
+    QStringList lines = {
+        QStringLiteral("[Desktop Entry]"),
+        QStringLiteral("Type=Application"),
+        QStringLiteral("Name=%1").arg(cleanName)
+    };
+    if (!cleanComment.isEmpty())
+        lines << QStringLiteral("Comment=%1").arg(cleanComment);
+    lines << QStringLiteral("Exec=%1").arg(cleanCmd);
+    lines << QStringLiteral("Terminal=false");
+    lines << QStringLiteral("Hidden=false");
+    lines << QStringLiteral("X-GNOME-Autostart-enabled=true");
+
+    QString err;
+    const QString destPath = m_paths.userAutostartDir + "/" + finalId + QStringLiteral(".desktop");
+    if (!writeTextAtomic(destPath, (lines.join('\n') + QStringLiteral("\n")).toUtf8(), &err)) {
+        setError(tr("Failed to add startup entry: %1").arg(err));
+        return;
+    }
+
+    scanStartupApps();
+    setStatus(tr("Added %1 to login startup").arg(cleanName));
+    emit stateChanged();
+}
+
+void Backend::removeStartupApp(const QString &id) {
+    if (!isValidDesktopId(id) || m_paths.userAutostartDir.isEmpty()) {
+        setError(tr("Invalid startup entry ID: %1").arg(id));
+        return;
+    }
+
+    QVariantMap target;
+    for (const QVariant &v : std::as_const(m_startupApps)) {
+        const QVariantMap item = v.toMap();
+        if (item.value("id").toString() == id) {
+            target = item;
+            break;
+        }
+    }
+    if (target.isEmpty()) {
+        setError(tr("Startup entry not found: %1").arg(id));
+        return;
+    }
+    if (target.value("source").toString() != QLatin1String("user")) {
+        setError(tr("System startup entries cannot be deleted; toggle them off instead."));
+        return;
+    }
+
+    const QString filePath = m_paths.userAutostartDir + "/" + id + QStringLiteral(".desktop");
+    if (!QFile::remove(filePath)) {
+        setError(tr("Failed to remove startup entry: %1").arg(id));
+        return;
+    }
+
+    const QString displayName = target.value("name").toString().isEmpty() ? id : target.value("name").toString();
+    scanStartupApps();
+    setStatus(tr("Removed %1 from login startup").arg(displayName));
+    emit stateChanged();
+}
+
+void Backend::setFileAssociation(const QString &categoryId, const QString &desktopFile) {
+    const QString cleanDesktop = desktopFile.trimmed();
+    static const QRegularExpression desktopRe(QStringLiteral("^[A-Za-z0-9._-]+\\.desktop$"));
+    if (cleanDesktop.isEmpty() || cleanDesktop.contains(QStringLiteral("..")) || !desktopRe.match(cleanDesktop).hasMatch()) {
+        setError(tr("Invalid desktop application file: %1").arg(desktopFile));
+        return;
+    }
+
+    AssocCategoryDef chosen{};
+    bool found = false;
+    for (const AssocCategoryDef &cat : fileAssocCategories()) {
+        if (QLatin1String(cat.id) == categoryId.trimmed()) {
+            chosen = cat;
+            found = true;
+            break;
+        }
+    }
+    if (!found) {
+        setError(tr("Unknown file category: %1").arg(categoryId));
+        return;
+    }
+
+    if (!m_paths.userMimeAppsPath.isEmpty()) {
+        QString existing;
+        QFile f(m_paths.userMimeAppsPath);
+        if (f.open(QIODevice::ReadOnly))
+            existing = QString::fromUtf8(f.readAll());
+        const QString updated = updateMimeAppsContent(existing, chosen.mimeTypes, cleanDesktop);
+        QString err;
+        if (!writeTextAtomic(m_paths.userMimeAppsPath, updated.toUtf8(), &err)) {
+            setError(tr("Failed to save default applications: %1").arg(err));
+            return;
+        }
+    }
+
+    QStringList args{QStringLiteral("default"), cleanDesktop};
+    args.append(chosen.mimeTypes);
+    runCommand(QStringLiteral("xdg-mime"), args, tr("file association"), [this](bool ok, const QString &) {
+        if (!ok)
+            return;
+        loadFileAssociations();
+        emit stateChanged();
+    });
+
+    loadFileAssociations();
+    setStatus(tr("Updated default app for %1").arg(categoryId));
+    emit stateChanged();
+}
+
 void Backend::setLanguage(const QString &code) {
     const QString clean = code.trimmed();
     static const QRegularExpression codeRe(R"(^[a-z]{2,3}(-[A-Za-z]{2,4})?$)");
@@ -1848,6 +2525,8 @@ void Backend::importProfile(const QString &archivePath) {
                             scanThemes();
                             scanWallpapers();
                             scanApplications();
+                            scanStartupApps();
+                            loadFileAssociations();
                             emit stateChanged();
                             runCommand("hyprctl", {"reload"}, tr("imported profile"));
                         });

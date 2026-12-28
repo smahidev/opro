@@ -96,6 +96,8 @@ class Backend : public QObject {
     Q_PROPERTY(QString defaultBrowser READ defaultBrowser NOTIFY stateChanged)
     Q_PROPERTY(QString defaultTerminal READ defaultTerminal NOTIFY stateChanged)
     Q_PROPERTY(QString defaultEditor READ defaultEditor NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList startupApps READ startupApps NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList fileAssociations READ fileAssociations NOTIFY stateChanged)
     Q_PROPERTY(QString omarchyVersion READ omarchyVersion NOTIFY stateChanged)
     Q_PROPERTY(QString doctorOutput READ doctorOutput NOTIFY stateChanged)
     Q_PROPERTY(QString backupScheduleFrequency READ backupScheduleFrequency NOTIFY stateChanged)
@@ -121,6 +123,10 @@ public:
         QString ufwConfPath = QStringLiteral("/etc/ufw/ufw.conf");
         QString ufwBinary = {};
         QString backupBinary = {};
+        QString userAutostartDir = {};
+        QString systemAutostartDir = {};
+        QString userMimeAppsPath = {};
+        QString systemMimeAppsPath = {};
     };
 
     // Callback used by tests to capture commands instead of mutating the host.
@@ -208,6 +214,8 @@ public:
     QString defaultBrowser() const { return m_defaultBrowser; }
     QString defaultTerminal() const { return m_defaultTerminal; }
     QString defaultEditor() const { return m_defaultEditor; }
+    QVariantList startupApps() const { return m_startupApps; }
+    QVariantList fileAssociations() const { return m_fileAssociations; }
     QString omarchyVersion() const { return m_omarchyVersion; }
     QString doctorOutput() const { return m_doctorOutput; }
     QString backupScheduleFrequency() const { return m_backupScheduleFrequency; }
@@ -272,6 +280,11 @@ public:
     Q_INVOKABLE void setDefaultBrowser(const QString &name);
     Q_INVOKABLE void setDefaultTerminal(const QString &name);
     Q_INVOKABLE void setDefaultEditor(const QString &name);
+    Q_INVOKABLE void setStartupAppEnabled(const QString &id, bool enabled);
+    Q_INVOKABLE void addStartupAppFromInstalled(const QString &desktopId);
+    Q_INVOKABLE void addCustomStartupApp(const QString &name, const QString &command, const QString &comment = QString());
+    Q_INVOKABLE void removeStartupApp(const QString &id);
+    Q_INVOKABLE void setFileAssociation(const QString &categoryId, const QString &desktopFile);
 
     Q_INVOKABLE void setLanguage(const QString &code);
     Q_INVOKABLE void toggleKeyboardLayout(const QString &layout);
@@ -317,6 +330,10 @@ public:
     static QVariantList parseMonitorsJson(const QByteArray &json);
     static QVariantList normalizeMonitorLayout(const QVariantList &items);
     static QVariantList arrangeSideBySide(const QVariantList &monitors, bool vertical = false);
+    static bool isValidDesktopId(const QString &id);
+    static QVariantMap parseDesktopEntry(const QString &content, const QString &fallbackId);
+    static QMap<QString, QString> parseMimeAppsDefaults(const QString &content);
+    static QString updateMimeAppsContent(const QString &existing, const QStringList &mimeTypes, const QString &desktopFile);
 
 signals:
     void stateChanged();
@@ -341,6 +358,8 @@ private:
     void scanThemes();
     void scanWallpapers();
     void scanApplications();
+    void scanStartupApps();
+    void loadFileAssociations();
     void scanLanguages();
     void refreshPinnedFlags();
     void saveDockPins(const QString &label);
@@ -435,6 +454,8 @@ private:
     QString m_defaultBrowser = "chromium";
     QString m_defaultTerminal = "foot";
     QString m_defaultEditor = "plain";
+    QVariantList m_startupApps;
+    QVariantList m_fileAssociations;
     QString m_omarchyVersion = "4.6";
     QString m_doctorOutput;
     QString m_backupScheduleFrequency = QStringLiteral("off");

@@ -1150,6 +1150,148 @@ private slots:
         QVERIFY(calls.contains(QStringLiteral("omarchy-shell shell summon omarchy.image-picker {\"source\":\"themes\"}")));
         QVERIFY(calls.contains(QStringLiteral("omarchy-shell shell summon omarchy.image-picker {\"source\":\"backgrounds\"}")));
     }
+
+    void startupAppsScanToggleAddAndRemove() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("config"));
+        QVERIFY(QDir(dir.path()).mkpath("sys-autostart"));
+        QVERIFY(QDir(dir.path()).mkpath("usr-autostart"));
+        QVERIFY(QDir(dir.path()).mkpath("apps"));
+        QVERIFY(QDir(dir.path()).mkpath("hypr"));
+        QVERIFY(QDir(dir.path()).mkpath("state"));
+
+        QVERIFY(write(dir.path() + "/sys-autostart/sys-tray.desktop",
+                      "[Desktop Entry]\nType=Application\nName=System Tray\nExec=sys-tray --bg\n"));
+        QVERIFY(write(dir.path() + "/usr-autostart/user-note.desktop",
+                      "[Desktop Entry]\nType=Application\nName=User Notes\nExec=notes --tray\nHidden=false\nX-GNOME-Autostart-enabled=true\n"));
+        QVERIFY(write(dir.path() + "/apps/syncthing.desktop",
+                      "[Desktop Entry]\nType=Application\nName=Syncthing\nComment=File sync\nExec=syncthing serve\nIcon=syncthing\n"));
+
+        Backend::Paths paths{
+            dir.path() + "/config",
+            dir.path() + "/hypr",
+            dir.path() + "/state",
+            dir.path() + "/themes",
+            dir.path() + "/stock-themes",
+            "opro-preset",
+            {dir.path() + "/apps"},
+            dir.path() + "/locales.json",
+            dir.path() + "/exports",
+            dir.path() + "/systemd-user",
+            dir.path() + "/ufw.conf",
+            {},
+            {},
+            dir.path() + "/usr-autostart",
+            dir.path() + "/sys-autostart",
+        };
+        Backend backend(paths, [](const QString &, const QStringList &, const QString &, std::function<void(bool, const QString &)> done) {
+            done(true, {});
+        });
+
+        QCOMPARE(backend.startupApps().size(), 2);
+        QCOMPARE(backend.startupApps().first().toMap().value("id").toString(), QStringLiteral("sys-tray"));
+        QCOMPARE(backend.startupApps().first().toMap().value("source").toString(), QStringLiteral("system"));
+        QCOMPARE(backend.startupApps().first().toMap().value("enabled").toBool(), true);
+
+        // Disabling system entry writes a user override without editing sys-autostart.
+        backend.setStartupAppEnabled("sys-tray", false);
+        QVERIFY(QFileInfo::exists(dir.path() + "/usr-autostart/sys-tray.desktop"));
+        QVERIFY(QFile::exists(dir.path() + "/sys-autostart/sys-tray.desktop"));
+        const QVariantMap sysDisabled = backend.startupApps().first().toMap();
+        QCOMPARE(sysDisabled.value("source").toString(), QStringLiteral("override"));
+        QCOMPARE(sysDisabled.value("enabled").toBool(), false);
+        QCOMPARE(sysDisabled.value("removable").toBool(), false);
+
+        backend.setStartupAppEnabled("sys-tray", true);
+        QCOMPARE(backend.startupApps().first().toMap().value("enabled").toBool(), true);
+
+        // Cannot delete system/override entries.
+        backend.removeStartupApp("sys-tray");
+        QVERIFY(!backend.errorMessage().isEmpty());
+
+        // Add installed app and custom command (with newline sanitization).
+        backend.addStartupAppFromInstalled("syncthing");
+        QVERIFY(QFileInfo::exists(dir.path() + "/usr-autostart/syncthing.desktop"));
+
+        backend.addCustomStartupApp("Cloud\nSync", "rclone mount remote:\n", "Background\nsync");
+        const QString customPath = dir.path() + "/usr-autostart/opro-startup-cloud-sync.desktop";
+        QVERIFY(QFileInfo::exists(customPath));
+        QFile cf(customPath);
+        QVERIFY(cf.open(QIODevice::ReadOnly));
+        const QString customText = QString::fromUtf8(cf.readAll());
+        QVERIFY(customText.contains(QStringLiteral("Name=Cloud Sync\n")));
+        QVERIFY(customText.contains(QStringLiteral("Exec=rclone mount remote:\n")));
+
+        // User-added entry can be removed cleanly.
+        backend.removeStartupApp("user-note");
+        QVERIFY(!QFileInfo::exists(dir.path() + "/usr-autostart/user-note.desktop"));
+    }
+
+    void fileAssociationsLoadAndUpdateMimeApps() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("config"));
+        QVERIFY(QDir(dir.path()).mkpath("apps"));
+        QVERIFY(QDir(dir.path()).mkpath("hypr"));
+        QVERIFY(QDir(dir.path()).mkpath("state"));
+
+        QVERIFY(write(dir.path() + "/apps/folio.desktop",
+                      "[Desktop Entry]\nType=Application\nName=Folio Files\nExec=folio %U\nMimeType=inode/directory;\n"));
+        QVERIFY(write(dir.path() + "/apps/papers.desktop",
+                      "[Desktop Entry]\nType=Application\nName=Papers\nExec=papers %U\nMimeType=application/pdf;\n"));
+        QVERIFY(write(dir.path() + "/apps/okular.desktop",
+                      "[Desktop Entry]\nType=Application\nName=Okular\nExec=okular %U\nMimeType=application/pdf;image/png;\n"));
+        QVERIFY(write(dir.path() + "/sys-mimeapps.list",
+                      "[Default Applications]\ninode/directory=folio.desktop\napplication/pdf=papers.desktop\n"));
+        QVERIFY(write(dir.path() + "/usr-mimeapps.list",
+                      "[Added Associations]\ntext/plain=plain.desktop\n\n[Default Applications]\napplication/pdf=papers.desktop\n"));
+
+        Backend::Paths paths{
+            dir.path() + "/config",
+            dir.path() + "/hypr",
+            dir.path() + "/state",
+            dir.path() + "/themes",
+            dir.path() + "/stock-themes",
+            "opro-preset",
+            {dir.path() + "/apps"},
+            dir.path() + "/locales.json",
+            dir.path() + "/exports",
+            dir.path() + "/systemd-user",
+            dir.path() + "/ufw.conf",
+            {},
+            {},
+            {},
+            {},
+            dir.path() + "/usr-mimeapps.list",
+            dir.path() + "/sys-mimeapps.list",
+        };
+        QStringList calls;
+        Backend backend(paths, [&](const QString &prog, const QStringList &args, const QString &, std::function<void(bool, const QString &)> done) {
+            calls << prog + " " + args.join(' ');
+            done(true, {});
+        });
+
+        QCOMPARE(backend.fileAssociations().size(), 8);
+        QVariantMap pdfAssoc;
+        for (const QVariant &v : backend.fileAssociations()) {
+            const QVariantMap m = v.toMap();
+            if (m.value("id").toString() == QLatin1String("pdf"))
+                pdfAssoc = m;
+        }
+        QCOMPARE(pdfAssoc.value("currentDesktopId").toString(), QStringLiteral("papers.desktop"));
+        QCOMPARE(pdfAssoc.value("candidates").toList().size(), 2);
+
+        backend.setFileAssociation("pdf", "okular.desktop");
+        QVERIFY(calls.contains(QStringLiteral("xdg-mime default okular.desktop application/pdf")));
+
+        QFile mf(dir.path() + "/usr-mimeapps.list");
+        QVERIFY(mf.open(QIODevice::ReadOnly));
+        const QString updatedMime = QString::fromUtf8(mf.readAll());
+        QVERIFY(updatedMime.contains(QStringLiteral("[Added Associations]\ntext/plain=plain.desktop")));
+        QVERIFY(updatedMime.contains(QStringLiteral("application/pdf=okular.desktop")));
+
+        backend.setFileAssociation("pdf", "../bad.desktop");
+        QVERIFY(!backend.errorMessage().isEmpty());
+    }
 };
 
 QTEST_MAIN(OproSettingsTests)

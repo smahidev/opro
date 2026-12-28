@@ -139,6 +139,14 @@ ApplicationWindow {
         if (code === "audioDefaultSet") return qsTr("Default audio device updated")
         if (code === "btConnected") return qsTr("Connected Bluetooth device %1").arg(arg)
         if (code === "btDisconnected") return qsTr("Disconnected Bluetooth device %1").arg(arg)
+        if (code === "btPowerOn") return qsTr("Bluetooth radio powered on")
+        if (code === "btPowerOff") return qsTr("Bluetooth radio powered off")
+        if (code === "btScanStarted") return qsTr("Scanning for nearby Bluetooth devices…")
+        if (code === "btScanStopped") return qsTr("Bluetooth scan stopped")
+        if (code === "btPaired") return qsTr("Paired & connected Bluetooth device %1").arg(arg)
+        if (code === "btTrusted") return qsTr("Trusted Bluetooth device %1").arg(arg)
+        if (code === "btUntrusted") return qsTr("Untrusted Bluetooth device %1").arg(arg)
+        if (code === "btRemoved") return qsTr("Forgot Bluetooth device %1").arg(arg)
         if (code === "rfkillToggled") return qsTr("Updated radio state")
         if (code === "fwRefreshed") return qsTr("Firmware metadata refreshed")
         if (code === "reportSaved") return qsTr("Hardware report saved to %1").arg(arg)
@@ -1778,27 +1786,89 @@ ApplicationWindow {
                                 }
 
                                 DeviceCard {
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Bluetooth Devices")
+                                                font.pixelSize: 16
+                                                font.bold: true
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                visible: backend.bluetoothAdapterName !== ""
+                                                text: backend.bluetoothAdapterName
+                                                textFormat: Text.PlainText
+                                                color: win.mutedText
+                                                font.pixelSize: 11
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                        }
+
+                                        TagPill {
+                                            text: !backend.bluetoothPowered
+                                                ? qsTr("Powered Off")
+                                                : (backend.bluetoothScanning
+                                                    ? qsTr("Scanning (%1 s)").arg(Number(backend.bluetoothScanSecondsLeft).toLocaleString(Qt.locale(), "f", 0))
+                                                    : qsTr("Ready"))
+                                            tone: backend.bluetoothScanning
+                                                ? theme.accent
+                                                : (backend.bluetoothPowered ? (theme.colors.green || "#9ece6a") : win.mutedText)
+                                        }
+
+                                        Switch {
+                                            enabled: backend.bluetoothAvailable
+                                            checked: backend.bluetoothPowered
+                                            text: qsTr("Bluetooth")
+                                            Material.roundedScale: theme.radius
+                                            onToggled: backend.toggleBluetoothPower(checked)
+                                        }
+
+                                        OutlineButton {
+                                            visible: backend.bluetoothScanning
+                                            enabled: backend.bluetoothAvailable
+                                            text: qsTr("Stop Scan")
+                                            onClicked: backend.stopBluetoothScan()
+                                        }
+
+                                        AccentButton {
+                                            visible: !backend.bluetoothScanning
+                                            enabled: backend.bluetoothAvailable && backend.bluetoothPowered
+                                            text: qsTr("Scan for Devices")
+                                            onClicked: backend.startBluetoothScan()
+                                        }
+                                    }
+
                                     Label {
                                         Layout.fillWidth: true
-                                        text: qsTr("Bluetooth Devices")
-                                        font.pixelSize: 16
-                                        font.bold: true
+                                        visible: backend.bluetoothDevices.length === 0 && !backend.bluetoothScanning
+                                        text: qsTr("No paired Bluetooth devices found")
+                                        color: win.mutedText
+                                        font.pixelSize: 12
                                         horizontalAlignment: Text.AlignLeft
                                     }
                                     Label {
                                         Layout.fillWidth: true
-                                        visible: backend.bluetoothDevices.length === 0
-                                        text: qsTr("No paired Bluetooth devices found")
+                                        visible: backend.bluetoothDevices.length === 0 && backend.bluetoothScanning
+                                        text: qsTr("Searching for nearby Bluetooth devices… Put your device in pairing mode.")
                                         color: win.mutedText
                                         font.pixelSize: 12
+                                        wrapMode: Text.Wrap
                                         horizontalAlignment: Text.AlignLeft
                                     }
                                     Repeater {
                                         model: backend.bluetoothDevices
                                         delegate: RowLayout {
                                             required property var modelData
+                                            readonly property bool rowBusy: backend.bluetoothBusyMac === modelData.mac
                                             Layout.fillWidth: true
-                                            spacing: 10
+                                            spacing: 8
                                             ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 2
@@ -1813,21 +1883,55 @@ ApplicationWindow {
                                                 Label {
                                                     Layout.fillWidth: true
                                                     text: "\u2066" + (modelData.mac || "") + "\u2069"
+                                                    textFormat: Text.PlainText
                                                     font.family: "monospace"
                                                     font.pixelSize: 11
                                                     color: win.mutedText
                                                     horizontalAlignment: Text.AlignLeft
                                                 }
                                             }
+                                            TagPill {
+                                                text: modelData.connected
+                                                    ? qsTr("Connected")
+                                                    : (modelData.paired ? qsTr("Paired") : qsTr("Nearby"))
+                                                tone: modelData.connected
+                                                    ? (theme.colors.green || "#9ece6a")
+                                                    : (modelData.paired ? theme.accent : win.mutedText)
+                                            }
+                                            TagPill {
+                                                visible: !!modelData.trusted
+                                                text: qsTr("Trusted")
+                                                tone: theme.colors.cyan || theme.accent
+                                            }
+                                            AccentButton {
+                                                visible: !modelData.paired && !modelData.connected
+                                                enabled: !rowBusy
+                                                text: qsTr("Pair & Connect")
+                                                onClicked: backend.pairBluetooth(modelData.mac)
+                                            }
                                             OutlineButton {
                                                 visible: !!modelData.connected
+                                                enabled: !rowBusy
                                                 text: qsTr("Disconnect")
                                                 onClicked: backend.disconnectBluetooth(modelData.mac)
                                             }
                                             AccentButton {
-                                                visible: !modelData.connected
+                                                visible: !!modelData.paired && !modelData.connected
+                                                enabled: !rowBusy
                                                 text: qsTr("Connect")
                                                 onClicked: backend.connectBluetooth(modelData.mac)
+                                            }
+                                            OutlineButton {
+                                                visible: !!modelData.paired || !!modelData.connected
+                                                enabled: !rowBusy
+                                                text: modelData.trusted ? qsTr("Untrust") : qsTr("Trust")
+                                                onClicked: backend.trustBluetooth(modelData.mac, !modelData.trusted)
+                                            }
+                                            OutlineButton {
+                                                visible: !!modelData.paired || !!modelData.connected
+                                                enabled: !rowBusy
+                                                text: qsTr("Forget")
+                                                onClicked: backend.removeBluetooth(modelData.mac)
                                             }
                                         }
                                     }

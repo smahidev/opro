@@ -653,6 +653,146 @@ private slots:
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
     }
+
+    void parsesBluetoothControllerAndPairingStates() {
+        const QVariantMap ctrlOn = DevicesBackend::parseBluetoothController(
+            "\x1B[0;94mController AA:BB:CC:DD:EE:FF (public)\x1B[0m\n"
+            "\tName: omarchy-box\n"
+            "\tAlias: Work Laptop\n"
+            "\tPowered: yes\n"
+            "\tDiscovering: yes\n"
+            "\tPairable: yes\n");
+        QCOMPARE(ctrlOn.value("available").toBool(), true);
+        QCOMPARE(ctrlOn.value("address").toString(), QString("AA:BB:CC:DD:EE:FF"));
+        QCOMPARE(ctrlOn.value("name").toString(), QString("Work Laptop"));
+        QCOMPARE(ctrlOn.value("powered").toBool(), true);
+        QCOMPARE(ctrlOn.value("discovering").toBool(), true);
+        QCOMPARE(ctrlOn.value("pairable").toBool(), true);
+
+        const QVariantMap ctrlNone = DevicesBackend::parseBluetoothController("No default controller available\n");
+        QCOMPARE(ctrlNone.value("available").toBool(), false);
+        QCOMPARE(ctrlNone.value("powered").toBool(), false);
+
+        const QVariantList list = DevicesBackend::parseBluetoothDevices(
+            "Device 33:33:33:33:33:33 Nearby Speaker\n"
+            "Device 11:22:33:44:55:66 Mouse\n"
+            "Device AA:BB:CC:DD:EE:FF Headphones\n",
+            "Device 11:22:33:44:55:66 Mouse\nDevice AA:BB:CC:DD:EE:FF Headphones\n",
+            "Device AA:BB:CC:DD:EE:FF Headphones\n",
+            "Device AA:BB:CC:DD:EE:FF Headphones\n");
+        QCOMPARE(list.size(), 3);
+        // Sorted: Connected -> Paired -> Nearby
+        QCOMPARE(list[0].toMap().value("name").toString(), QString("Headphones"));
+        QCOMPARE(list[0].toMap().value("connected").toBool(), true);
+        QCOMPARE(list[0].toMap().value("paired").toBool(), true);
+        QCOMPARE(list[0].toMap().value("trusted").toBool(), true);
+        QCOMPARE(list[0].toMap().value("discovered").toBool(), false);
+
+        QCOMPARE(list[1].toMap().value("name").toString(), QString("Mouse"));
+        QCOMPARE(list[1].toMap().value("connected").toBool(), false);
+        QCOMPARE(list[1].toMap().value("paired").toBool(), true);
+        QCOMPARE(list[1].toMap().value("trusted").toBool(), false);
+
+        QCOMPARE(list[2].toMap().value("name").toString(), QString("Nearby Speaker"));
+        QCOMPARE(list[2].toMap().value("paired").toBool(), false);
+        QCOMPARE(list[2].toMap().value("discovered").toBool(), true);
+    }
+
+    void bluetoothScanPairTrustAndRemoveActions() {
+        QTemporaryDir dir;
+        QList<RecordedCmd> calls;
+        bool holdScanOpen = false;
+        std::function<void(const DevicesBackend::CommandResult &)> pendingScanDone;
+        bool failPairOnStdoutOnly = false;
+
+        DevicesBackend::Dependencies deps;
+        deps.sysRoot = dir.path() + "/sys";
+        deps.devRoot = dir.path() + "/dev";
+        deps.etcGroupPath = dir.path() + "/group";
+        deps.currentUser = "alice";
+        deps.autoLoadOnStart = false;
+        deps.enableHotplugMonitor = false;
+        deps.useExternalScanProcess = false;
+        deps.bluetoothScanDurationSec = 10;
+        deps.findExecutable = [](const QString &bin) { return "/mock/bin/" + bin; };
+        deps.checkReadWriteAccess = [](const QString &) { return true; };
+        deps.runAsync = [&](const QString &prog, const QStringList &args,
+                            std::function<void(const DevicesBackend::CommandResult &)> done) {
+            calls.append({prog, args});
+            if (args.contains("scan") && args.contains("on") && holdScanOpen) {
+                pendingScanDone = done;
+                return;
+            }
+            if (args.contains("pair") && failPairOnStdoutOnly) {
+                done({1, "Failed to pair: org.bluez.Error.AuthenticationCanceled", {}, {}});
+                return;
+            }
+            if (args == QStringList{"show"}) {
+                done({0, "Controller AA:BB:CC:DD:EE:FF (public)\n\tAlias: ThinkPad BT\n\tPowered: yes\n\tPairable: yes\n", {}, {}});
+                return;
+            }
+            done({0, {}, {}, {}});
+        };
+
+        DevicesBackend backend(deps);
+        backend.refreshBluetoothDevices();
+        QCOMPARE(backend.bluetoothAvailable(), true);
+        QCOMPARE(backend.bluetoothPowered(), true);
+        QCOMPARE(backend.bluetoothAdapterName(), QString("ThinkPad BT"));
+
+        // Bad MAC rejected safely before calling bluetoothctl.
+        calls.clear();
+        backend.pairBluetooth("not-a-mac");
+        QCOMPARE(calls.size(), 0);
+        QCOMPARE(backend.statusCode(), QString("invalidDevice"));
+
+        // Power toggle off -> calls power off.
+        calls.clear();
+        backend.toggleBluetoothPower(false);
+        QCOMPARE(calls.first().args, (QStringList{"power", "off"}));
+        QCOMPARE(backend.statusCode(), QString("btPowerOff"));
+
+        // Start scan (held open), verify scanning state, then stop scan.
+        calls.clear();
+        holdScanOpen = true;
+        backend.startBluetoothScan(12);
+        QCOMPARE(backend.bluetoothScanning(), true);
+        QCOMPARE(backend.bluetoothScanSecondsLeft(), 12);
+        QCOMPARE(calls.first().args, (QStringList{"--timeout", "12", "scan", "on"}));
+        backend.stopBluetoothScan();
+        QCOMPARE(backend.bluetoothScanning(), false);
+        QCOMPARE(backend.statusCode(), QString("btScanStopped"));
+        holdScanOpen = false;
+
+        // Pair -> Trust -> Connect chaining.
+        calls.clear();
+        backend.pairBluetooth("aa:bb:cc:11:22:33");
+        QCOMPARE(backend.statusCode(), QString("btPaired"));
+        QVERIFY(calls.size() >= 3);
+        QCOMPARE(calls[0].args, (QStringList{"--timeout", "12", "pair", "AA:BB:CC:11:22:33"}));
+        QCOMPARE(calls[1].args, (QStringList{"trust", "AA:BB:CC:11:22:33"}));
+        QCOMPARE(calls[2].args, (QStringList{"connect", "AA:BB:CC:11:22:33"}));
+
+        // Stdout-only failure surfaces human-readable message.
+        calls.clear();
+        failPairOnStdoutOnly = true;
+        backend.pairBluetooth("AA:BB:CC:11:22:33");
+        QCOMPARE(backend.statusKind(), QString("error"));
+        QCOMPARE(backend.statusCode(), QString("actionFailed"));
+        QVERIFY(backend.statusArg().contains("AuthenticationCanceled"));
+        failPairOnStdoutOnly = false;
+
+        // Trust / untrust / remove.
+        calls.clear();
+        backend.trustBluetooth("AA:BB:CC:11:22:33", true);
+        QCOMPARE(calls.first().args, (QStringList{"trust", "AA:BB:CC:11:22:33"}));
+        QCOMPARE(backend.statusCode(), QString("btTrusted"));
+
+        calls.clear();
+        backend.removeBluetooth("AA:BB:CC:11:22:33");
+        QCOMPARE(calls.first().args, (QStringList{"remove", "AA:BB:CC:11:22:33"}));
+        QCOMPARE(backend.statusCode(), QString("btRemoved"));
+    }
 };
 
 QTEST_MAIN(OproDevicesTests)

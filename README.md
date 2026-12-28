@@ -38,7 +38,7 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
   4. **Bar & Dock** (Engine, Position, Background, Visibility, Shelf, **Dock Magnification**, **Visual Pinned Dock App Editor**, **Dynamic Island & Snap HUD** toggles)
   5. **Displays & Audio** (**Interactive Visual Multi-Monitor Arrangement Studio** with drag-to-snap layout canvas, per-display resolution/refresh/scale/rotation, mirror & laptop panel toggles, **15s safe auto-revert guard**, named **Display Profiles**, live Volume/Mute & Brightness sliders, Night Light)
   6. **Network & Power** (Power Mode, Stay Awake, Screensaver & Lock timeouts, **Lock Screen Media & Power Confirmation** controls, Quick Panels)
-  7. **Input & Shortcuts** (**Display Language `en/fr/es/ar` + RTL Support & Multi-Keyboard Layout Manager**, Touchpad Natural Scroll & Speed, Default Browser/Terminal/Editor pickers, searchable shortcut table)
+  7. **Input & Shortcuts** (**Display Language `en/fr/es/ar` + RTL Support & Multi-Keyboard Layout Manager**, Touchpad Natural Scroll & Speed, Browser/Terminal/Editor defaults, **Default File Associations** for Files/Media/PDF/Markdown/Text/Email, **Login Startup Apps** XDG autostart manager, searchable shortcut table)
   8. **System & Reset** (Version, Update, live **Health Check / Doctor**, **Backup / Export / Restore Profile**, Reset to Defaults)
 - **Standalone Qt Quick / C++ Software Center** (`opro-store`) — Unified native App Store spanning **Arch Repos (`pacman`)**, **AUR (`yay`/`paru` + AUR RPC v5 + PKGBUILD Inspector)**, **Flatpak & Flathub** (with 1-click enablement), and **Snap (`snapd`)** (with 1-click enablement):
   1. **Discover** (Curated catalog across Browsers, Dev Tools, AI Tools, Creative, Gaming, Media, Productivity with multi-source switching)
@@ -53,7 +53,7 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
   4. **Storage & Drives** (NVMe/SATA/USB drives & partitions with Mount, Unmount, Open, and Safe Eject)
   5. **PCI & Graphics** (Filterable GPU, Network, Audio, USB/Serial, and Storage controllers with kernel drivers)
   6. **Audio & Input** (PipeWire Sinks/Sources default switcher, Video4Linux cameras, HID devices)
-  7. **Network & BT** (Interfaces, MAC/speed, `rfkill` switches, Bluetooth connect/disconnect)
+  7. **Network & BT** (Interfaces, MAC/speed, `rfkill` switches, **Bluetooth Scan, Pair & Connect, Trust/Untrust & Forget** manager)
   8. **Firmware & Sensors** (`hwmon` temperatures/fans, `fwupd` firmware devices, CUPS printers)
 - **Standalone Qt Quick / C++ System Monitor, Services & Ports** (`opro-monitor`, `Ctrl + Shift + Esc`) — Unified task manager and system inspector across 5 views:
   1. **Performance** (Live scrolling 60-sample charts for CPU, Memory & Swap, Disk R/W, Network RX/TX, per-core CPU bars, Intel/AMD GPU clocks & `hwmon` thermal badges, plus atomic snapshot export)

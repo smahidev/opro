@@ -21,6 +21,12 @@ class DevicesBackend : public QObject {
     Q_PROPERTY(QVariantList networkDevices READ networkDevices NOTIFY networkChanged)
     Q_PROPERTY(QVariantList bluetoothDevices READ bluetoothDevices NOTIFY networkChanged)
     Q_PROPERTY(QVariantList rfkillDevices READ rfkillDevices NOTIFY networkChanged)
+    Q_PROPERTY(bool bluetoothAvailable READ bluetoothAvailable NOTIFY networkChanged)
+    Q_PROPERTY(bool bluetoothPowered READ bluetoothPowered NOTIFY networkChanged)
+    Q_PROPERTY(bool bluetoothScanning READ bluetoothScanning NOTIFY networkChanged)
+    Q_PROPERTY(int bluetoothScanSecondsLeft READ bluetoothScanSecondsLeft NOTIFY networkChanged)
+    Q_PROPERTY(QString bluetoothAdapterName READ bluetoothAdapterName NOTIFY networkChanged)
+    Q_PROPERTY(QString bluetoothBusyMac READ bluetoothBusyMac NOTIFY networkChanged)
     Q_PROPERTY(QVariantList firmwareDevices READ firmwareDevices NOTIFY firmwareChanged)
     Q_PROPERTY(QVariantList sensors READ sensors NOTIFY firmwareChanged)
     Q_PROPERTY(QVariantList printers READ printers NOTIFY firmwareChanged)
@@ -70,6 +76,8 @@ public:
         std::function<bool(const QString &)> checkReadWriteAccess;
         bool autoLoadOnStart = true;
         bool enableHotplugMonitor = true;
+        bool useExternalScanProcess = true;
+        int bluetoothScanDurationSec = 15;
     };
 
     explicit DevicesBackend(QObject *parent = nullptr);
@@ -87,6 +95,12 @@ public:
     QVariantList networkDevices() const { return m_networkDevices; }
     QVariantList bluetoothDevices() const { return m_bluetoothDevices; }
     QVariantList rfkillDevices() const { return m_rfkillDevices; }
+    bool bluetoothAvailable() const { return m_btAvailable; }
+    bool bluetoothPowered() const { return m_btPowered; }
+    bool bluetoothScanning() const { return m_btScanning; }
+    int bluetoothScanSecondsLeft() const { return m_btScanSecondsLeft; }
+    QString bluetoothAdapterName() const { return m_btAdapterName; }
+    QString bluetoothBusyMac() const { return m_btBusyMac; }
     QVariantList firmwareDevices() const { return m_firmwareDevices; }
     QVariantList sensors() const { return m_sensors; }
     QVariantList printers() const { return m_printers; }
@@ -141,7 +155,10 @@ public:
     static QVariantList parseWpctlStatus(const QString &output);
     static QVariantMap parseNmcliDevices(const QString &output);
     static QVariantList parseRfkillJson(const QByteArray &json);
+    static QVariantMap parseBluetoothController(const QString &showOut);
     static QVariantList parseBluetoothDevices(const QString &allOut, const QString &connectedOut);
+    static QVariantList parseBluetoothDevices(const QString &allOut, const QString &pairedOut,
+                                              const QString &connectedOut, const QString &trustedOut);
     static QVariantList parseFwupdmgrJson(const QByteArray &json);
     static QVariantList parseLpstat(const QString &output);
     static QVariantMap parseUdevEventBlock(const QString &block);
@@ -164,8 +181,15 @@ public:
     Q_INVOKABLE void ejectDrive(const QString &devPath);
     Q_INVOKABLE void openMountPoint(const QString &mountPath);
     Q_INVOKABLE void setDefaultAudioNode(int nodeId);
+    Q_INVOKABLE void refreshBluetoothDevices();
+    Q_INVOKABLE void toggleBluetoothPower(bool on);
+    Q_INVOKABLE void startBluetoothScan(int durationSec = 0);
+    Q_INVOKABLE void stopBluetoothScan();
+    Q_INVOKABLE void pairBluetooth(const QString &mac);
     Q_INVOKABLE void connectBluetooth(const QString &mac);
     Q_INVOKABLE void disconnectBluetooth(const QString &mac);
+    Q_INVOKABLE void trustBluetooth(const QString &mac, bool trusted);
+    Q_INVOKABLE void removeBluetooth(const QString &mac);
     Q_INVOKABLE void toggleRfkill(int rfkillId, bool currentlyBlocked);
     Q_INVOKABLE void refreshFirmwareMetadata();
     Q_INVOKABLE void exportHardwareReport(const QString &path = QString());
@@ -196,6 +220,7 @@ private:
     void setStatus(const QString &kind, const QString &code, const QString &arg = {});
     void beginBusy();
     void endBusy();
+    void cleanupBluetoothScan(bool emitChange = true);
 
     Dependencies m_deps;
 
@@ -228,6 +253,14 @@ private:
     QVariantList m_networkDevices;
     QVariantList m_bluetoothDevices;
     QVariantList m_rfkillDevices;
+    bool m_btAvailable = false;
+    bool m_btPowered = false;
+    bool m_btScanning = false;
+    bool m_btScanStopping = false;
+    int m_btScanSecondsLeft = 0;
+    QString m_btAdapterName;
+    QString m_btBusyMac;
+    int m_btRefreshSeq = 0;
     QVariantList m_firmwareDevices;
     QVariantList m_sensors;
     QVariantList m_printers;
@@ -248,4 +281,8 @@ private:
     QProcess *m_monitorProc = nullptr;
     QString m_monitorBuffer;
     QTimer m_hotplugDebounce;
+    QProcess *m_btScanProc = nullptr;
+    QTimer *m_btScanCountdown = nullptr;
+    QTimer *m_btScanPoll = nullptr;
+    QTimer *m_btEventDebounce = nullptr;
 };
