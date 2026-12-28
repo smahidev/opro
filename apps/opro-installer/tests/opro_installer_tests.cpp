@@ -100,6 +100,56 @@ void OproInstallerTests::distroDetectionAndRecommendations() {
     QVERIFY(archStandalone.contains(QStringLiteral("qt6-imageformats")));
     QStringList archAppsOnly = InstallerBackend::requiredPackagesFor(QStringLiteral("arch"), QStringLiteral("apps-only"));
     QVERIFY(!archAppsOnly.contains(QStringLiteral("hyprland")));
+
+    QStringList fedoraPkgs = InstallerBackend::requiredPackagesFor(QStringLiteral("fedora"), QStringLiteral("apps-only"));
+    QVERIFY(fedoraPkgs.contains(QStringLiteral("qt6-qtbase-devel")));
+    QVERIFY(fedoraPkgs.contains(QStringLiteral("ninja-build")));
+    QStringList debianPkgs = InstallerBackend::requiredPackagesFor(QStringLiteral("debian"), QStringLiteral("apps-only"));
+    QVERIFY(debianPkgs.contains(QStringLiteral("qt6-base-dev")));
+    QVERIFY(debianPkgs.contains(QStringLiteral("qml6-module-qtquick-controls")));
+    QStringList susePkgs = InstallerBackend::requiredPackagesFor(QStringLiteral("opensuse"), QStringLiteral("apps-only"));
+    QVERIFY(susePkgs.contains(QStringLiteral("qt6-base-devel")));
+
+    // Non-Arch distros coerce standalone/omarchy to apps-only and query rpm/dpkg
+    InstallerBackend::Dependencies fedDeps;
+    fedDeps.osReleasePath = fedoraOs;
+    fedDeps.omarchyRootPath = tmp.filePath(QStringLiteral("none"));
+    fedDeps.homeDir = tmp.filePath(QStringLiteral("fed-home"));
+    fedDeps.xdgConfigHome = fedDeps.homeDir + QStringLiteral("/.config");
+    fedDeps.xdgDataHome = fedDeps.homeDir + QStringLiteral("/.local/share");
+    fedDeps.findExecutable = [](const QString &name) {
+        return (name == QLatin1String("rpm") || name == QLatin1String("hyprctl"))
+            ? QStringLiteral("/usr/bin/") + name
+            : QString();
+    };
+    fedDeps.runSync = [](const QString &prog, const QStringList &args) {
+        InstallerBackend::CommandResult r;
+        r.exitCode = (prog == QLatin1String("rpm") && args.contains(QStringLiteral("qt6-qtbase-devel"))) ? 1 : 0;
+        return r;
+    };
+    InstallerBackend fedBackend(fedDeps, nullptr);
+    QCOMPARE(fedBackend.selectedMode(), QStringLiteral("apps-only"));
+    QVERIFY(fedBackend.missingPackages().contains(QStringLiteral("qt6-qtbase-devel")));
+    fedBackend.setSelectedMode(QStringLiteral("standalone"));
+    QCOMPARE(fedBackend.selectedMode(), QStringLiteral("apps-only"));
+
+    InstallerBackend::Dependencies debDeps;
+    debDeps.osReleasePath = ubuntuOs;
+    debDeps.omarchyRootPath = tmp.filePath(QStringLiteral("none"));
+    debDeps.homeDir = tmp.filePath(QStringLiteral("deb-home"));
+    debDeps.xdgConfigHome = debDeps.homeDir + QStringLiteral("/.config");
+    debDeps.xdgDataHome = debDeps.homeDir + QStringLiteral("/.local/share");
+    debDeps.findExecutable = [](const QString &name) {
+        return name == QLatin1String("dpkg") ? QStringLiteral("/usr/bin/dpkg") : QString();
+    };
+    debDeps.runSync = [](const QString &prog, const QStringList &args) {
+        InstallerBackend::CommandResult r;
+        r.exitCode = (prog == QLatin1String("dpkg") && args.contains(QStringLiteral("qt6-base-dev"))) ? 1 : 0;
+        return r;
+    };
+    InstallerBackend debBackend(debDeps, nullptr);
+    QCOMPARE(debBackend.packageManager(), QStringLiteral("apt"));
+    QVERIFY(debBackend.missingPackages().contains(QStringLiteral("qt6-base-dev")));
 }
 
 void OproInstallerTests::commandBuildersReflectOptions() {

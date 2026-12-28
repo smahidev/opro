@@ -26,7 +26,7 @@ assert_not_exists() {
   [[ ! -e "$1" ]] || { echo "FAIL: expected path to not exist: $1" >&2; exit 1; }
 }
 
-echo "=== [1/4] Testing omarchy mode round-trip ==="
+echo "=== [1/5] Testing omarchy mode round-trip ==="
 H1="$TMP_ROOT/omarchy-home"
 mkdir -p "$H1/.config/omarchy/branding" "$H1/.config/hypr" "$H1/.config/omarchy/extensions" "$H1/.local/state/omarchy/current"
 echo '{"bar":{"id":"omarchy.bar","position":"top"},"dock":{"pinned":["my-app"]}}' > "$H1/.config/omarchy/shell.json"
@@ -42,7 +42,7 @@ env HOME="$H1" XDG_CONFIG_HOME="$H1/.config" XDG_DATA_HOME="$H1/.local/share" XD
 assert_eq "$(jq -r '.bar.id' "$H1/.config/omarchy/shell.json")" "omarchy.bar" "omarchy uninstall restores shell.json"
 assert_eq "$(cat "$H1/.config/omarchy/branding/about.txt")" "STOCK_ABOUT" "omarchy uninstall restores about.txt"
 
-echo "=== [2/4] Testing standalone Arch mode round-trip ==="
+echo "=== [2/5] Testing standalone Arch mode round-trip ==="
 H2="$TMP_ROOT/standalone-home"
 mkdir -p "$H2/.config/hypr"
 printf '# user hyprland.conf\nmonitor=,preferred,auto,1\n' > "$H2/.config/hypr/hyprland.conf"
@@ -98,7 +98,7 @@ if grep -q 'opro.conf' "$H2/.config/hypr/hyprland.conf"; then
 fi
 grep -q 'monitor=,preferred,auto,1' "$H2/.config/hypr/hyprland.conf" || { echo "FAIL: original hyprland.conf content lost" >&2; exit 1; }
 
-echo "=== [3/4] Testing apps-only mode round-trip ==="
+echo "=== [3/5] Testing apps-only mode round-trip ==="
 H3="$TMP_ROOT/apps-only-home"
 mkdir -p "$H3/.config"
 env HOME="$H3" XDG_CONFIG_HOME="$H3/.config" XDG_DATA_HOME="$H3/.local/share" XDG_STATE_HOME="$H3/.local/state" \
@@ -116,7 +116,7 @@ env HOME="$H3" XDG_CONFIG_HOME="$H3/.config" XDG_DATA_HOME="$H3/.local/share" XD
   bash "$H3/.local/share/opro/uninstall.sh" --yes >/dev/null
 assert_not_exists "$H3/.local/bin/opro"
 
-echo "=== [4/4] Testing prebuilt (zero-compile) bundle install ==="
+echo "=== [4/5] Testing prebuilt (zero-compile) bundle install ==="
 H4="$TMP_ROOT/prebuilt-home"
 BUNDLE="$TMP_ROOT/bundle"
 mkdir -p "$H4" "$BUNDLE/usr/bin" "$BUNDLE/usr/share/applications"
@@ -136,4 +136,36 @@ env HOME="$H4" XDG_CONFIG_HOME="$H4/.config" XDG_DATA_HOME="$H4/.local/share" XD
 assert_not_exists "$H4/.local/bin/opro-installer"
 assert_not_exists "$H4/.local/bin/opro-settings"
 
-echo "PASS: all Opro install modes (omarchy, standalone, apps-only, prebuilt) passed round-trip checks."
+echo "=== [5/5] Testing multi-distro detection & apps-only coercion (Fedora & Ubuntu) ==="
+FED_OS="$TMP_ROOT/fedora-os-release"
+UBU_OS="$TMP_ROOT/ubuntu-os-release"
+printf 'ID=fedora\nPRETTY_NAME="Fedora Linux 42"\n' > "$FED_OS"
+printf 'ID=ubuntu\nID_LIKE=debian\nPRETTY_NAME="Ubuntu 24.04 LTS"\n' > "$UBU_OS"
+
+(
+  # shellcheck source=../lib/opro-platform.sh
+  source "$REPO_DIR/lib/opro-platform.sh"
+  export OPRO_FORCE_NO_OMARCHY=1 OPRO_MODE=auto
+  export OPRO_OS_RELEASE="$FED_OS"
+  assert_eq "$(opro_detect_distro)" "fedora" "detects fedora"
+  assert_eq "$(opro_detect_mode auto)" "apps-only" "fedora defaults to apps-only"
+  opro_packages fedora apps-only | grep -q "qt6-qtbase-devel" || { echo "FAIL: missing qt6-qtbase-devel for fedora" >&2; exit 1; }
+
+  export OPRO_OS_RELEASE="$UBU_OS"
+  assert_eq "$(opro_detect_distro)" "debian" "detects ubuntu as debian family"
+  assert_eq "$(opro_detect_mode auto)" "apps-only" "ubuntu defaults to apps-only"
+  opro_packages debian apps-only | grep -q "qt6-base-dev" || { echo "FAIL: missing qt6-base-dev for debian" >&2; exit 1; }
+)
+
+H5="$TMP_ROOT/fedora-home"
+mkdir -p "$H5/.config"
+env HOME="$H5" XDG_CONFIG_HOME="$H5/.config" XDG_DATA_HOME="$H5/.local/share" XDG_STATE_HOME="$H5/.local/state" \
+  OPRO_OS_RELEASE="$FED_OS" OPRO_FORCE_NO_OMARCHY=1 OPRO_THEME_NO_APPLY=1 \
+  bash "$REPO_DIR/install.sh" --mode standalone --no-build --yes >/dev/null
+assert_eq "$(cat "$H5/.local/share/opro/mode")" "apps-only" "fedora coerces standalone to apps-only"
+assert_not_exists "$H5/.config/opro/plugins"
+env HOME="$H5" XDG_CONFIG_HOME="$H5/.config" XDG_DATA_HOME="$H5/.local/share" XDG_STATE_HOME="$H5/.local/state" \
+  bash "$H5/.local/share/opro/uninstall.sh" --yes >/dev/null
+assert_not_exists "$H5/.local/bin/opro"
+
+echo "PASS: all Opro install modes (omarchy, standalone, apps-only, prebuilt, multi-distro) passed round-trip checks."

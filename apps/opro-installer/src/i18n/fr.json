@@ -1,7 +1,7 @@
 {
   "%1 GiB": "%1 Gio",
   "%1 missing package(s) can be installed automatically": "%1 paquet(s) manquant(s) peuvent être installés automatiquement",
-  "All required Arch packages are already installed": "Tous les paquets Arch requis sont déjà installés",
+  "All required system packages are already installed": "Tous les paquets système requis sont déjà installés",
   "Apps-only mode skips desktop layout presets. Choose your starting theme and install options.": "Le mode applications seules ignore les dispositions du bureau. Choisissez votre thème initial et vos options.",
   "Available Disk Space": "Espace disque disponible",
   "Back": "Retour",
@@ -25,7 +25,7 @@
   "Hide log": "Masquer le journal",
   "Hybrid": "Hybride",
   "Hyprland ready": "Hyprland prêt",
-  "Install %1 missing Arch package(s) via pacman": "Installer %1 paquet(s) Arch manquant(s) via pacman",
+  "Install %1 missing package(s) via %2": "Installer %1 paquet(s) manquant(s) via %2",
   "Install Mode": "Mode d'installation",
   "Install Opro": "Installer Opro",
   "Install the frosted-glass desktop shell, 8 flagship themes, and 8 native Qt 6 apps without touching system files. Existing configs are backed up automatically.": "Installe le bureau en verre dépoli, 8 thèmes phares et 8 applications natives Qt 6 sans modifier les fichiers système. Vos configurations sont sauvegardées automatiquement.",

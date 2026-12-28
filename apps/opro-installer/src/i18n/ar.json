@@ -1,7 +1,7 @@
 {
   "%1 GiB": "%1 جيجابايت",
   "%1 missing package(s) can be installed automatically": "يمكن تثبيت %1 حزمة مفقودة تلقائياً",
-  "All required Arch packages are already installed": "جميع حزم Arch المطلوبة مثبتة بالفعل",
+  "All required system packages are already installed": "جميع حزم النظام المطلوبة مثبتة بالفعل",
   "Apps-only mode skips desktop layout presets. Choose your starting theme and install options.": "وضع التطبيقات فقط يتخطى تخطيطات سطح المكتب. اختر السمة المبدئية وخيارات التثبيت.",
   "Available Disk Space": "مساحة القرص المتاحة",
   "Back": "رجوع",
@@ -25,7 +25,7 @@
   "Hide log": "إخفاء السجل",
   "Hybrid": "هجين",
   "Hyprland ready": "Hyprland جاهز",
-  "Install %1 missing Arch package(s) via pacman": "تثبيت %1 حزمة Arch مفقودة عبر pacman",
+  "Install %1 missing package(s) via %2": "تثبيت %1 حزمة مفقودة عبر %2",
   "Install Mode": "وضع التثبيت",
   "Install Opro": "تثبيت Opro",
   "Install the frosted-glass desktop shell, 8 flagship themes, and 8 native Qt 6 apps without touching system files. Existing configs are backed up automatically.": "تثبيت واجهة الزجاج المصنفر و8 سمات رئيسية و8 تطبيقات Qt 6 أصلية دون المساس بملفات النظام مع نسخ احتياطي تلقائي.",

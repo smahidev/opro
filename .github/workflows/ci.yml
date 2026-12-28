@@ -14,7 +14,7 @@ jobs:
 
       - name: Check shell script syntax
         run: |
-          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc scripts/package-release.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh scripts/test-arch-standalone.sh packaging/PKGBUILD
+          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc scripts/package-release.sh scripts/package-binaries.sh scripts/get-opro.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh scripts/test-arch-standalone.sh packaging/PKGBUILD packaging/opro-bin/PKGBUILD packaging/opro-git/PKGBUILD
           python3 -m py_compile bin/opro-theme-helper plugins/opro.image-picker/scan-themes.py
 
       - name: Validate JSON files & plugin i18n parity
@@ -601,6 +601,41 @@ jobs:
           cd apps/opro-audio
           ./bin/build
           ./bin/test -V
+
+      - name: Build and run Opro Installer QtTest suite
+        run: |
+          cd apps/opro-installer
+          ./bin/build
+          ./bin/test -V
+
+  apps-multi-distro:
+    name: Multi-distro Apps-Only (${{ matrix.label }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Fedora
+            image: fedora:latest
+            install: dnf install -y gcc-c++ cmake ninja-build jq python3 qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel qt6-qtimageformats qt6-qt5compat-devel git
+            expected_distro: fedora
+          - label: Ubuntu 24.04
+            image: ubuntu:24.04
+            install: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y g++ cmake ninja-build jq python3 qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-image-formats-plugins qt6-5compat-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window git
+            expected_distro: debian
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - name: Install build dependencies
+        run: ${{ matrix.install }}
+
+      - uses: actions/checkout@v4
+
+      - name: Verify distro detection
+        run: |
+          source lib/opro-platform.sh
+          test "$(opro_detect_distro)" = "${{ matrix.expected_distro }}"
+          test "$(opro_detect_mode auto)" = "apps-only"
 
       - name: Build and run Opro Installer QtTest suite
         run: |

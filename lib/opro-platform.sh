@@ -118,7 +118,7 @@ opro_detect_mode() {
   session="$(opro_detect_session)"
   if [[ "$distro" == "omarchy" ]]; then
     printf '%s\n' "omarchy"
-  elif [[ "$session" == "hyprland" ]] || command -v hyprctl >/dev/null 2>&1 || command -v Hyprland >/dev/null 2>&1; then
+  elif [[ "$distro" == "arch" ]] && { [[ "$session" == "hyprland" ]] || command -v hyprctl >/dev/null 2>&1 || command -v Hyprland >/dev/null 2>&1; }; then
     printf '%s\n' "standalone"
   else
     printf '%s\n' "apps-only"
@@ -160,28 +160,72 @@ opro_resolve_paths() {
   fi
 }
 
-opro_arch_packages() {
-  local mode="${1:-standalone}"
-  local base=(qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-5compat jq python cmake ninja gcc)
-  if [[ "$mode" == "standalone" ]]; then
-    printf '%s\n' "${base[@]}" hyprland quickshell swww grim slurp wl-clipboard hyprlock libnotify ttf-jetbrains-mono-nerd
-  else
-    printf '%s\n' "${base[@]}"
-  fi
+# Distro-specific package names. Non-Arch distros support apps-only mode.
+opro_packages() {
+  local distro="${1:-arch}" mode="${2:-standalone}"
+  case "$distro" in
+    arch|omarchy)
+      printf '%s\n' qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-5compat jq python cmake ninja gcc
+      if [[ "$mode" == "standalone" ]]; then
+        printf '%s\n' hyprland quickshell swww grim slurp wl-clipboard hyprlock libnotify ttf-jetbrains-mono-nerd
+      fi
+      ;;
+    fedora)
+      printf '%s\n' qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel qt6-qtimageformats qt6-qt5compat-devel jq python3 cmake ninja-build gcc-c++
+      ;;
+    debian)
+      printf '%s\n' qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-image-formats-plugins qt6-5compat-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window jq python3 cmake ninja-build g++
+      ;;
+    opensuse)
+      printf '%s\n' qt6-base-devel qt6-declarative-devel qt6-svg-devel qt6-imageformats qt6-qt5compat-devel jq python3 cmake ninja gcc-c++
+      ;;
+  esac
 }
 
-opro_missing_arch_packages() {
-  local mode="${1:-standalone}"
-  local pkg
+opro_pkg_manager() {
+  case "${1:-arch}" in
+    arch|omarchy) printf '%s\n' pacman ;;
+    fedora) printf '%s\n' dnf ;;
+    debian) printf '%s\n' apt ;;
+    opensuse) printf '%s\n' zypper ;;
+    *) printf '\n' ;;
+  esac
+}
+
+# Prints the install command (as separate lines of argv) for the given distro.
+opro_pkg_install_argv() {
+  case "${1:-arch}" in
+    arch|omarchy) printf '%s\n' pacman -S --needed --noconfirm ;;
+    fedora) printf '%s\n' dnf install -y ;;
+    debian) printf '%s\n' apt-get install -y ;;
+    opensuse) printf '%s\n' zypper --non-interactive install ;;
+  esac
+}
+
+opro_pkg_is_installed() {
+  local distro="$1" pkg="$2"
+  case "$distro" in
+    arch|omarchy) command -v pacman >/dev/null 2>&1 && pacman -Qi "$pkg" >/dev/null 2>&1 ;;
+    fedora|opensuse) command -v rpm >/dev/null 2>&1 && rpm -q "$pkg" >/dev/null 2>&1 ;;
+    debian) command -v dpkg >/dev/null 2>&1 && dpkg -s "$pkg" >/dev/null 2>&1 ;;
+    *) return 1 ;;
+  esac
+}
+
+opro_missing_packages() {
+  local distro="${1:-arch}" mode="${2:-standalone}" pkg
+  local pm
+  pm="$(opro_pkg_manager "$distro")"
+  [[ -n "$pm" ]] && command -v "$pm" >/dev/null 2>&1 || [[ "$distro" == "debian" && -n "$(command -v dpkg)" ]] || return 0
   while IFS= read -r pkg; do
     [[ -z "$pkg" ]] && continue
-    if command -v pacman >/dev/null 2>&1; then
-      if ! pacman -Qi "$pkg" >/dev/null 2>&1; then
-        printf '%s\n' "$pkg"
-      fi
-    fi
-  done < <(opro_arch_packages "$mode")
+    opro_pkg_is_installed "$distro" "$pkg" || printf '%s\n' "$pkg"
+  done < <(opro_packages "$distro" "$mode")
 }
+
+# Backward-compatible wrappers.
+opro_arch_packages() { opro_packages arch "${1:-standalone}"; }
+opro_missing_arch_packages() { opro_missing_packages arch "${1:-standalone}"; }
 
 opro_platform_json() {
   local distro pretty session detected installed has_omarchy has_hyprland has_quickshell
@@ -205,11 +249,11 @@ opro_platform_json() {
   fi
 
   local missing_json="[]"
-  if [[ "$distro" == "arch" || "$distro" == "omarchy" ]]; then
+  if [[ "$distro" != "unknown" ]]; then
     local -a missing=()
     while IFS= read -r p; do
       [[ -n "$p" ]] && missing+=("$p")
-    done < <(opro_missing_arch_packages "$detected")
+    done < <(opro_missing_packages "$distro" "$detected")
     if (( ${#missing[@]} > 0 )) && command -v jq >/dev/null 2>&1; then
       missing_json="$(printf '%s\n' "${missing[@]}" | jq -R . | jq -s .)"
     fi

@@ -164,7 +164,7 @@ QString InstallerBackend::detectSessionName(const QString &xdgDesktop, const QSt
 QString InstallerBackend::recommendedModeFor(const QString &distroId, const QString &session, bool hasHyprland) {
     if (distroId == QLatin1String("omarchy"))
         return QStringLiteral("omarchy");
-    if (session == QLatin1String("hyprland") || hasHyprland)
+    if (distroId == QLatin1String("arch") && (session == QLatin1String("hyprland") || hasHyprland))
         return QStringLiteral("standalone");
     return QStringLiteral("apps-only");
 }
@@ -186,6 +186,35 @@ QStringList InstallerBackend::requiredPackagesFor(const QString &distroId, const
                  << QStringLiteral("ttf-jetbrains-mono-nerd");
         }
         return pkgs;
+    }
+    if (distroId == QLatin1String("fedora")) {
+        return {
+            QStringLiteral("qt6-qtbase-devel"), QStringLiteral("qt6-qtdeclarative-devel"),
+            QStringLiteral("qt6-qtsvg-devel"), QStringLiteral("qt6-qtimageformats"),
+            QStringLiteral("qt6-qt5compat-devel"), QStringLiteral("jq"),
+            QStringLiteral("python3"), QStringLiteral("cmake"),
+            QStringLiteral("ninja-build"), QStringLiteral("gcc-c++")
+        };
+    }
+    if (distroId == QLatin1String("debian")) {
+        return {
+            QStringLiteral("qt6-base-dev"), QStringLiteral("qt6-declarative-dev"),
+            QStringLiteral("qt6-svg-dev"), QStringLiteral("qt6-image-formats-plugins"),
+            QStringLiteral("qt6-5compat-dev"), QStringLiteral("qml6-module-qtquick-controls"),
+            QStringLiteral("qml6-module-qtquick-layouts"), QStringLiteral("qml6-module-qtquick-templates"),
+            QStringLiteral("qml6-module-qtquick-window"), QStringLiteral("jq"),
+            QStringLiteral("python3"), QStringLiteral("cmake"),
+            QStringLiteral("ninja-build"), QStringLiteral("g++")
+        };
+    }
+    if (distroId == QLatin1String("opensuse")) {
+        return {
+            QStringLiteral("qt6-base-devel"), QStringLiteral("qt6-declarative-devel"),
+            QStringLiteral("qt6-svg-devel"), QStringLiteral("qt6-imageformats"),
+            QStringLiteral("qt6-qt5compat-devel"), QStringLiteral("jq"),
+            QStringLiteral("python3"), QStringLiteral("cmake"),
+            QStringLiteral("ninja"), QStringLiteral("gcc-c++")
+        };
     }
     return {};
 }
@@ -326,12 +355,30 @@ void InstallerBackend::probeSystem() {
 void InstallerBackend::refreshMissingPackages() {
     m_missingPackages.clear();
     const QStringList required = requiredPackagesFor(m_distroId, m_selectedMode);
-    if (required.isEmpty() || m_packageManager != QLatin1String("pacman") || !m_deps.runSync)
+    if (required.isEmpty() || m_packageManager.isEmpty() || !m_deps.runSync)
         return;
-    if (m_deps.findExecutable(QStringLiteral("pacman")).isEmpty())
+
+    QString queryTool;
+    QStringList queryPrefix;
+    if (m_packageManager == QLatin1String("pacman")) {
+        queryTool = QStringLiteral("pacman");
+        queryPrefix = {QStringLiteral("-Qi")};
+    } else if (m_packageManager == QLatin1String("dnf") || m_packageManager == QLatin1String("zypper")) {
+        queryTool = QStringLiteral("rpm");
+        queryPrefix = {QStringLiteral("-q")};
+    } else if (m_packageManager == QLatin1String("apt")) {
+        queryTool = QStringLiteral("dpkg");
+        queryPrefix = {QStringLiteral("-s")};
+    } else {
+        return;
+    }
+
+    if (m_deps.findExecutable(queryTool).isEmpty())
         return;
     for (const QString &pkg : required) {
-        const CommandResult res = m_deps.runSync(QStringLiteral("pacman"), {QStringLiteral("-Qi"), pkg});
+        QStringList args = queryPrefix;
+        args << pkg;
+        const CommandResult res = m_deps.runSync(queryTool, args);
         if (res.exitCode != 0)
             m_missingPackages << pkg;
     }
@@ -364,9 +411,13 @@ void InstallerBackend::setRepoDir(const QString &dir) {
 void InstallerBackend::setSelectedMode(const QString &mode) {
     if (mode != QLatin1String("omarchy") && mode != QLatin1String("standalone") && mode != QLatin1String("apps-only"))
         return;
-    if (m_selectedMode == mode)
+    const bool isArchFamily = (m_distroId == QLatin1String("arch") || m_distroId == QLatin1String("omarchy"));
+    const QString effective = (!isArchFamily && mode != QLatin1String("apps-only"))
+        ? QStringLiteral("apps-only")
+        : mode;
+    if (m_selectedMode == effective)
         return;
-    m_selectedMode = mode;
+    m_selectedMode = effective;
     refreshMissingPackages();
     emit stateChanged();
 }

@@ -456,11 +456,14 @@ ApplicationWindow {
 
                                 delegate: Rectangle {
                                     required property var modelData
+                                    readonly property bool isArchFamily: backend.distroId === "arch" || backend.distroId === "omarchy"
+                                    readonly property bool canUse: isArchFamily || modelData.id === "apps-only"
                                     readonly property bool selected: backend.selectedMode === modelData.id
                                     readonly property bool recommended: backend.recommendedMode === modelData.id
                                     Layout.fillWidth: true
                                     implicitHeight: modeInner.implicitHeight + 28
                                     radius: Math.min(10, theme.radius > 0 ? theme.radius : 10)
+                                    opacity: canUse ? 1.0 : 0.48
                                     color: selected ? Qt.alpha(theme.accent, 0.13) : win.cardColor
                                     border.color: selected ? theme.accent : win.borderColor
                                     border.width: selected ? 1.5 : 1
@@ -532,7 +535,8 @@ ApplicationWindow {
 
                                     MouseArea {
                                         anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
+                                        enabled: parent.canUse
+                                        cursorShape: parent.canUse ? Qt.PointingHandCursor : Qt.ForbiddenCursor
                                         onClicked: backend.selectedMode = modelData.id
                                     }
                                 }
@@ -722,12 +726,12 @@ ApplicationWindow {
                                 borderColor: win.borderColor
 
                                 CheckBox {
-                                    visible: backend.packageManager === "pacman"
+                                    visible: backend.packageManager.length > 0
                                     implicitHeight: 34
                                     checked: backend.installDeps
                                     text: backend.missingPackages.length > 0
-                                        ? qsTr("Install %1 missing Arch package(s) via pacman").arg(backend.missingPackages.length)
-                                        : qsTr("All required Arch packages are already installed")
+                                        ? qsTr("Install %1 missing package(s) via %2").arg(backend.missingPackages.length).arg(backend.packageManager)
+                                        : qsTr("All required system packages are already installed")
                                     enabled: backend.missingPackages.length > 0
                                     onToggled: backend.installDeps = checked
                                 }

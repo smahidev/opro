@@ -223,7 +223,33 @@ Built with **Qt 6**, **Qt Quick**, and **C++** atop the shared [apps/common](app
 
 ## Quick Install
 
-### Interactive Guided Setup
+### One-Line Web Installer *(Zero-Compile, Opens GUI Setup)*
+
+Downloads the latest prebuilt `x86_64` bundle, verifies its SHA-256 checksum, and opens the **Opro Setup** wizard (or runs headless over SSH):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/smahidev/opro/master/scripts/get-opro.sh | bash
+```
+
+### Supported Distributions
+
+| Distribution | Mode | Package Manager | Notes |
+|---|---|---|---|
+| **Omarchy** | Omarchy Overlay + Apps | `pacman` | Native overlay; zero edits to `/usr/share/omarchy/` |
+| **Arch, CachyOS, EndeavourOS, Garuda, Manjaro** | Full Standalone Desktop *(Hyprland + `opro-shell`)* or Apps-Only | `pacman` | Uses standard `hyprland.conf` + `opro-theme` |
+| **Fedora / Nobara / Bazzite** | Apps-Only Suite *(8 Qt 6 apps + themes)* | `dnf` | Leaves your desktop shell untouched |
+| **Ubuntu / Debian / Pop!_OS / Mint** | Apps-Only Suite *(8 Qt 6 apps + themes)* | `apt` | Leaves your desktop shell untouched |
+| **openSUSE** | Apps-Only Suite *(8 Qt 6 apps + themes)* | `zypper` | Leaves your desktop shell untouched |
+
+> **Opro Store Note:** Supports **Arch (`pacman`)**, **AUR**, **Flatpak/Flathub**, **Snap**, and **Mise** today; native `apt` and `dnf` store providers are planned for a follow-up release.
+
+### AUR (Arch Linux)
+
+- **`opro`** ([`packaging/PKGBUILD`](packaging/PKGBUILD)) — builds from release tarball
+- **`opro-bin`** ([`packaging/opro-bin/PKGBUILD`](packaging/opro-bin/PKGBUILD)) — zero-compile prebuilt bundle
+- **`opro-git`** ([`packaging/opro-git/PKGBUILD`](packaging/opro-git/PKGBUILD)) — latest `master` build
+
+### Build from Source / Interactive Guided Setup
 
 Automatically migrates any legacy `omarchy-pro` setup while backing up prior configs:
 
@@ -233,17 +259,22 @@ cd opro
 ./install.sh
 ```
 
+Re-open the GUI manager anytime with `opro setup` (or `opro setup --uninstall`).
+
 ### Non-Interactive Install
 
 ```bash
-./install.sh --preset hybrid --theme opro-glass-dark --yes
+./install.sh --mode auto --preset hybrid --theme opro-glass-dark --install-deps --yes
 ```
 
 | Flag | Description | Default |
 |---|---|---|
+| `--mode <auto\|omarchy\|standalone\|apps-only>` | Install mode (`apps-only` enforced on non-Arch distros) | `auto` |
+| `--install-deps` | Install missing packages via `pacman`, `dnf`, `apt`, or `zypper` | Off |
+| `--prebuilt <dir>` | Install precompiled apps from an extracted `opro-bin` bundle | Build from source |
 | `--preset <hybrid\|macos\|windows>` | Initial desktop layout preset | `hybrid` |
 | `--theme <slug>` | Starting theme (`opro-*` or any stock Omarchy theme) | `opro-glass-dark` |
-| `--no-build` | Skip building & installing the 8 Qt 6 / C++ desktop apps | Build all 8 apps |
+| `--no-build` | Skip building & installing the Qt 6 / C++ desktop apps | Build all apps |
 | `--welcome` | Launch the 4-step Opro Welcome Wizard right after installation | Off *(prompted interactively)* |
 | `--yes`, `-y` | Skip confirmation prompts | Off |
 

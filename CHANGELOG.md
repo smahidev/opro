@@ -2,6 +2,25 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.1.0] - 2026-12-28
+
+### Added
+- **Standalone Arch Linux Compatibility Layer (`lib/opro-platform.sh`, `shell/`, `bin/opro-{theme,exec,shell,shell-ipc}`, `presets/*/hypr-preset.conf`)**:
+  - Full standalone mode for Vanilla Arch, CachyOS, EndeavourOS, Garuda, Manjaro, ArcoLinux, and Artix without requiring Omarchy.
+  - Standalone `opro-shell` Quickshell host implementing the `qs.Commons` & `qs.Ui` plugin contract for all 22 plugins.
+  - Standalone `opro-theme` engine (`colors.toml`, wallpaper application via `swww`/`hyprpaper`/`swaybg`, Hyprland accent borders), `opro-exec` Wayland/XDG helper shim, `opro-shell-ipc` dual-mode IPC dispatcher, and standard `hyprland.conf` presets.
+  - Dual-mode `install.sh` / `uninstall.sh` / `opro` / `opro-preset` supporting `--mode <auto|omarchy|standalone|apps-only>` and `--install-deps`, plus `opro platform [--json]` and `opro shell [start|stop|restart|status]`.
+- **Native Qt 6 GUI Installer (`apps/opro-installer`, `opro setup`)**:
+  - 5-step frosted-glass setup & maintenance wizard with automatic OS/session/package detection, mode recommendation, visual preset diagrams, 8 theme swatch cards, transparent command preview, live streaming progress/logs, and one-click update/uninstall with backup restore.
+  - Full 5-language i18n (`en`, `da`, `fr`, `es`, `ar`) and QtTest suite.
+- **Zero-Compile Distribution (`scripts/package-binaries.sh`, `scripts/get-opro.sh`, `install.sh --prebuilt`, `packaging/opro-{bin,git}/PKGBUILD`)**:
+  - Prebuilt `opro-bin-<ver>-x86_64.tar.gz` bundling all 9 Qt 6 apps + shell/presets/themes/plugins/scripts for zero-compile installation.
+  - SHA-256 verified web launcher (`scripts/get-opro.sh`) supporting GUI launch or headless `--cli` mode, plus upgraded `release.yml` workflow and AUR `opro-bin` / `opro-git` PKGBUILDs.
+- **Multi-Distro Apps-Only Support (`lib/opro-platform.sh`, `apps/opro-installer`, `.github/workflows/ci.yml`)**:
+  - Native package maps & installed-package detection for **Fedora** (`dnf`/`rpm`), **Debian/Ubuntu** (`apt`/`dpkg`), and **openSUSE** (`zypper`/`rpm`), cleanly coercing non-Arch installs to `apps-only` mode.
+  - Added multi-distro CI matrix (`fedora:latest`, `ubuntu:24.04`) and expanded `scripts/test-arch-standalone.sh` to cover all 5 scenarios (`omarchy`, `standalone`, `apps-only`, `prebuilt`, multi-distro coercion).
+  - *Store note:* `opro-store` supports **Arch**, **AUR**, **Flatpak/Flathub**, **Snap**, and **Mise**; native `apt` and `dnf` store providers are planned.
+
 ## [2.0.0] - 2026-12-28
 
 ### Fixed

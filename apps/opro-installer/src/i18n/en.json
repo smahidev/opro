@@ -1,7 +1,7 @@
 {
   "%1 GiB": "%1 GiB",
   "%1 missing package(s) can be installed automatically": "%1 missing package(s) can be installed automatically",
-  "All required Arch packages are already installed": "All required Arch packages are already installed",
+  "All required system packages are already installed": "All required system packages are already installed",
   "Apps-only mode skips desktop layout presets. Choose your starting theme and install options.": "Apps-only mode skips desktop layout presets. Choose your starting theme and install options.",
   "Available Disk Space": "Available Disk Space",
   "Back": "Back",
@@ -25,7 +25,7 @@
   "Hide log": "Hide log",
   "Hybrid": "Hybrid",
   "Hyprland ready": "Hyprland ready",
-  "Install %1 missing Arch package(s) via pacman": "Install %1 missing Arch package(s) via pacman",
+  "Install %1 missing package(s) via %2": "Install %1 missing package(s) via %2",
   "Install Mode": "Install Mode",
   "Install Opro": "Install Opro",
   "Install the frosted-glass desktop shell, 8 flagship themes, and 8 native Qt 6 apps without touching system files. Existing configs are backed up automatically.": "Install the frosted-glass desktop shell, 8 flagship themes, and 8 native Qt 6 apps without touching system files. Existing configs are backed up automatically.",

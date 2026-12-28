@@ -1,7 +1,7 @@
 {
   "%1 GiB": "%1 GiB",
   "%1 missing package(s) can be installed automatically": "%1 manglende pakke(r) kan installeres automatisk",
-  "All required Arch packages are already installed": "Alle nødvendige Arch-pakker er allerede installeret",
+  "All required system packages are already installed": "Alle nødvendige systempakker er allerede installeret",
   "Apps-only mode skips desktop layout presets. Choose your starting theme and install options.": "Kun-apps-tilstand springer skrivebordslayouts over. Vælg dit starttema og installationsvalg.",
   "Available Disk Space": "Tilgængelig diskplads",
   "Back": "Tilbage",
@@ -25,7 +25,7 @@
   "Hide log": "Skjul log",
   "Hybrid": "Hybrid",
   "Hyprland ready": "Hyprland klar",
-  "Install %1 missing Arch package(s) via pacman": "Installer %1 manglende Arch-pakke(r) via pacman",
+  "Install %1 missing package(s) via %2": "Installer %1 manglende pakke(r) via %2",
   "Install Mode": "Installationstilstand",
   "Install Opro": "Installer Opro",
   "Install the frosted-glass desktop shell, 8 flagship themes, and 8 native Qt 6 apps without touching system files. Existing configs are backed up automatically.": "Installer den frostede skrivebordsskal, 8 flagskibstemaer og 8 native Qt 6-apps uden at ændre systemfiler. Eksisterende konfigurationer sikkerhedskopieres automatisk.",

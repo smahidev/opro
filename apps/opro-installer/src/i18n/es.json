@@ -1,7 +1,7 @@
 {
   "%1 GiB": "%1 GiB",
   "%1 missing package(s) can be installed automatically": "%1 paquete(s) faltante(s) se pueden instalar automáticamente",
-  "All required Arch packages are already installed": "Todos los paquetes de Arch necesarios ya están instalados",
+  "All required system packages are already installed": "Todos los paquetes del sistema necesarios ya están instalados",
   "Apps-only mode skips desktop layout presets. Choose your starting theme and install options.": "El modo solo aplicaciones omite los diseños de escritorio. Elige tu tema inicial y opciones.",
   "Available Disk Space": "Espacio en disco disponible",
   "Back": "Atrás",
@@ -25,7 +25,7 @@
   "Hide log": "Ocultar registro",
   "Hybrid": "Híbrido",
   "Hyprland ready": "Hyprland listo",
-  "Install %1 missing Arch package(s) via pacman": "Instalar %1 paquete(s) de Arch faltante(s) con pacman",
+  "Install %1 missing package(s) via %2": "Instalar %1 paquete(s) faltante(s) con %2",
   "Install Mode": "Modo de instalación",
   "Install Opro": "Instalar Opro",
   "Install the frosted-glass desktop shell, 8 flagship themes, and 8 native Qt 6 apps without touching system files. Existing configs are backed up automatically.": "Instala el escritorio de cristal esmerilado, 8 temas insignia y 8 apps nativas Qt 6 sin tocar archivos del sistema. Tus configuraciones se respaldan automáticamente.",

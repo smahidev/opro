@@ -200,7 +200,7 @@ Usage: ./install.sh [options]
 Options:
   --mode <auto|omarchy|standalone|apps-only>
                                     Install mode (default: auto-detect)
-  --install-deps                    Install missing Arch Linux packages via pacman
+  --install-deps                    Install missing system packages (pacman, dnf, apt, or zypper)
   --preset <hybrid|macos|windows>   Desktop layout preset (default: hybrid)
   --theme <slug>                    Initial theme slug (default: opro-glass-dark)
   --prebuilt <dir>                  Install precompiled apps from an extracted opro-bin tarball (no compiler needed)
@@ -348,25 +348,39 @@ if [[ "$ASSUME_YES" != true ]]; then
   [[ "${reply:-Y}" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
 fi
 
+distro="$(opro_detect_distro)"
+if [[ "$INSTALL_MODE" != "apps-only" && "$distro" != "arch" && "$distro" != "omarchy" ]]; then
+  echo "Note: '$INSTALL_MODE' mode needs the Arch/Omarchy Hyprland stack; falling back to apps-only on $distro."
+  INSTALL_MODE="apps-only"
+  opro_resolve_paths apps-only
+  CONFIG_DIR="$OPRO_CONFIG_DIR"
+  HYPR_DIR="$OPRO_HYPR_DIR"
+  STATE_DIR="$OPRO_STATE_DIR"
+fi
+
 if [[ "$INSTALL_DEPS" == true ]]; then
-  distro="$(opro_detect_distro)"
-  if [[ "$distro" == "arch" || "$distro" == "omarchy" ]]; then
-    mapfile -t missing_pkgs < <(opro_missing_arch_packages "$INSTALL_MODE")
+  pm="$(opro_pkg_manager "$distro")"
+  if [[ -z "$pm" ]]; then
+    echo "Note: --install-deps is not supported on this distro (detected: $distro)."
+  else
+    mapfile -t missing_pkgs < <(opro_missing_packages "$distro" "$INSTALL_MODE")
     if (( ${#missing_pkgs[@]} > 0 )); then
-      echo "Installing missing Arch packages: ${missing_pkgs[*]}"
+      mapfile -t pkg_argv < <(opro_pkg_install_argv "$distro")
+      echo "Installing missing packages with $pm: ${missing_pkgs[*]}"
+      if [[ "$pm" == "pacman" ]]; then
+        pkg_argv=(pacman -Syu --needed --noconfirm)
+      fi
       if [[ $EUID -eq 0 ]]; then
-        pacman -Syu --needed --noconfirm "${missing_pkgs[@]}"
+        "${pkg_argv[@]}" "${missing_pkgs[@]}"
       elif command -v sudo >/dev/null 2>&1; then
-        sudo pacman -Syu --needed --noconfirm "${missing_pkgs[@]}"
+        sudo "${pkg_argv[@]}" "${missing_pkgs[@]}"
       elif command -v pkexec >/dev/null 2>&1; then
-        pkexec pacman -Syu --needed --noconfirm "${missing_pkgs[@]}"
+        pkexec "${pkg_argv[@]}" "${missing_pkgs[@]}"
       else
         echo "install.sh: need root, sudo, or pkexec to install packages" >&2
         exit 1
       fi
     fi
-  else
-    echo "Note: --install-deps currently supports Arch-based distros (detected: $distro)."
   fi
 fi
 
