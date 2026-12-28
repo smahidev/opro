@@ -210,6 +210,8 @@ public:
     Q_INVOKABLE void installPackage(const QString &source, const QString &name);
     Q_INVOKABLE void removePackage(const QString &source, const QString &name);
     Q_INVOKABLE void updatePackage(const QString &source, const QString &name);
+    Q_INVOKABLE bool canLaunchPackage(const QString &source, const QString &name, const QString &iconHint = QString()) const;
+    Q_INVOKABLE bool launchPackage(const QString &source, const QString &name, const QString &iconHint = QString());
     Q_INVOKABLE void updateAll();
     Q_INVOKABLE void enableFlatpak();
     Q_INVOKABLE void enableSnap();

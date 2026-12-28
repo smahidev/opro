@@ -167,6 +167,8 @@ BarWidget {
     if (!statusProc.running) statusProc.running = true
   }
 
+  Component.onCompleted: refreshStatus()
+
   onPopupOpenChanged: {
     if (popupOpen) refreshStatus()
     else {
@@ -736,11 +738,16 @@ BarWidget {
     open: root.popupOpen
     contentWidth: popup.fittedContentWidth(Style.space(324))
     contentHeight: popup.fittedContentHeight(popupStage.implicitHeight)
+    onContentHeightChanged: if (open && anchor) Qt.callLater(function() { if (open && anchor) anchor.updateAnchor() })
+    onOpenChanged: if (open && anchor) Qt.callLater(function() { if (open && anchor) anchor.updateAnchor() })
 
     Item {
       id: popupStage
+      readonly property real maxStageHeight: popup.availableCardHeight > 0
+        ? Math.max(Style.space(220), popup.availableCardHeight - popup.verticalContentInset)
+        : contentCol.implicitHeight
       width: parent.width
-      implicitHeight: contentCol.implicitHeight
+      implicitHeight: Math.min(contentCol.implicitHeight, maxStageHeight)
       height: implicitHeight
 
       TextMetrics {
@@ -831,9 +838,18 @@ BarWidget {
         }
       }
 
+    Flickable {
+      id: popupFlick
+      anchors.fill: parent
+      clip: true
+      contentWidth: width
+      contentHeight: contentCol.implicitHeight
+      boundsBehavior: Flickable.StopAtBounds
+      onContentYChanged: root.clearInlineTip(null)
+
     Column {
       id: contentCol
-      width: parent.width
+      width: popupFlick.width
       spacing: Style.space(10)
 
       // Header with live battery pill badge
@@ -1444,6 +1460,7 @@ BarWidget {
           }
         }
       }
+    }
     }
     }
   }

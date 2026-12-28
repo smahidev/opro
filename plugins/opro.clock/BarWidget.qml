@@ -596,6 +596,8 @@ BarWidget {
     open: root.popupOpen
     contentWidth: popup.fittedContentWidth(Style.space(332))
     contentHeight: popup.fittedContentHeight(popupStage.implicitHeight)
+    onContentHeightChanged: if (open && anchor) Qt.callLater(function() { if (open && anchor) anchor.updateAnchor() })
+    onOpenChanged: if (open && anchor) Qt.callLater(function() { if (open && anchor) anchor.updateAnchor() })
 
     Item {
       id: popupStage

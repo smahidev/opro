@@ -10,9 +10,9 @@ Item {
     id: scView
     anchors.fill: parent
     captureSource: thumbRoot.captureObj
-    live: true
+    live: !thumbRoot.hasFrame
     paintCursor: false
-    constraintSize: Qt.size(Math.max(160, Math.round(thumbRoot.width * 2)), Math.max(90, Math.round(thumbRoot.height * 2)))
+    constraintSize: Qt.size(Math.max(160, Math.round(thumbRoot.width)), Math.max(90, Math.round(thumbRoot.height)))
     visible: hasContent
   }
 }

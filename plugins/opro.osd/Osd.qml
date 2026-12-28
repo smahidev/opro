@@ -20,8 +20,12 @@ Item {
   property bool isMuted: false
   property int duration: 1300
   property string barPosition: "top"
+  property bool dockAtBottom: false
 
   readonly property bool barAtBottom: barPosition === "bottom"
+  readonly property int bottomClearance: root.barAtBottom
+    ? Style.space(68)
+    : (root.dockAtBottom ? Style.space(92) : Style.space(56))
   readonly property bool mediaOsd: iconKey.indexOf("media") === 0 || iconKey.indexOf("player") === 0
 
   readonly property string shellConfigPath: {
@@ -34,6 +38,7 @@ Item {
     id: shellCfgFile
     path: root.shellConfigPath
     watchChanges: true
+    printErrors: false
     onFileChanged: reload()
     onLoaded: {
       try {
@@ -41,6 +46,10 @@ Item {
         if (parsed && parsed.bar && typeof parsed.bar.position === "string") {
           root.barPosition = parsed.bar.position
         }
+        var dockCfg = parsed && parsed.dock ? parsed.dock : null
+        var dockVis = dockCfg && typeof dockCfg.visibility === "string" ? dockCfg.visibility.toLowerCase() : "first-app"
+        var dockPos = dockCfg && typeof dockCfg.position === "string" ? dockCfg.position.toLowerCase() : "bottom"
+        root.dockAtBottom = (dockVis !== "off" && dockPos === "bottom")
       } catch (e) {
       }
     }
@@ -130,10 +139,8 @@ Item {
 
     GlassPill {
       anchors.horizontalCenter: parent.horizontalCenter
-      anchors.top: root.barAtBottom ? parent.top : undefined
-      anchors.topMargin: root.barAtBottom ? Style.space(52) : 0
-      anchors.bottom: root.barAtBottom ? undefined : parent.bottom
-      anchors.bottomMargin: root.barAtBottom ? 0 : Style.space(64)
+      anchors.bottom: parent.bottom
+      anchors.bottomMargin: root.bottomClearance
 
       icon: root.icon
       message: root.message

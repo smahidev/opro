@@ -1291,6 +1291,44 @@ private slots:
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
     }
+
+    void launchesGuiAppsAndFallsBackToSnapcraftSearch() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("apps"));
+        QVERIFY(writeFile(dir.path() + "/apps/code.desktop",
+                          "[Desktop Entry]\nType=Application\nName=VS Code\nExec=/usr/bin/code\nIcon=vscode\n"));
+        QVERIFY(writeFile(dir.path() + "/apps/helper.desktop",
+                          "[Desktop Entry]\nType=Application\nNoDisplay=true\nName=Helper\nExec=/usr/bin/helper\nIcon=helper\n"));
+
+        auto deps = makeStubDeps(
+            {"pacman", "yay", "flatpak", "pkexec"},
+            [](const QString &, const QStringList &) { return StoreBackend::CommandResult{0, {}, {}, {}}; },
+            [](const QString &url) {
+                StoreBackend::HttpResponse r;
+                r.statusCode = 200;
+                if (url.contains("api.snapcraft.io/v2/snaps/find?q=")) {
+                    r.body = "{\"results\":[{\"snap\":{\"name\":\"vlc\",\"title\":\"VLC\",\"summary\":\"Media player\",\"version\":\"3.0\"}}]}";
+                }
+                return r;
+            });
+        deps.iconConfig.applicationDirs = {dir.path() + "/apps"};
+
+        StoreBackend backend(deps);
+        QCOMPARE(backend.iconResolver()->resolveDesktopId("aur", "visual-studio-code-bin"), QString("code"));
+        QCOMPARE(backend.iconResolver()->resolveDesktopId("arch", "helper"), QString());
+
+        QVERIFY(backend.canLaunchPackage("aur", "visual-studio-code-bin"));
+        QVERIFY(backend.canLaunchPackage("flatpak", "com.visualstudio.code"));
+        QVERIFY(!backend.canLaunchPackage("arch", "nonexistent-cli-tool"));
+        QVERIFY(!backend.canLaunchPackage("snap", "vlc")); // snap binary missing
+        QVERIFY(!backend.canLaunchPackage("arch", "../bad"));
+
+        // Snap search falls back to Snapcraft HTTP API when snap binary is unavailable
+        backend.search("vlc", "snap");
+        QCOMPARE(backend.searchResults().size(), 1);
+        QCOMPARE(backend.searchResults().first().toMap().value("source").toString(), QString("snap"));
+        QCOMPARE(backend.searchResults().first().toMap().value("name").toString(), QString("vlc"));
+    }
 };
 
 QTEST_MAIN(OproStoreTests)

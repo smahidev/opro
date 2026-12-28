@@ -35,6 +35,8 @@ ApplicationWindow {
     property string customAccentHex: "#5e9eff"
     property string customThemeMode: theme.light ? "light" : "dark"
     property string customThemeSurface: "glass"
+    property string dockAppQuery: ""
+    property string shortcutQuery: ""
     property bool scheduleEnabled: backend.autoThemeEnabled
     property string scheduleDayTheme: backend.autoDayTheme
     property string scheduleNightTheme: backend.autoNightTheme
@@ -116,6 +118,47 @@ ApplicationWindow {
             if (list[i].id === desktopId) return list[i].name
         }
         return desktopId
+    }
+
+    function filteredDockApps() {
+        const list = backend.installedApps || []
+        const q = win.dockAppQuery.trim().toLowerCase()
+        if (q === "") {
+            const unpinned = []
+            for (let i = 0; i < list.length; ++i) {
+                if (!list[i].pinned) {
+                    unpinned.push(list[i])
+                    if (unpinned.length >= 12) break
+                }
+            }
+            return unpinned
+        }
+        const tokens = q.split(/\s+/)
+        const primaryMatches = []
+        const secondaryMatches = []
+        for (let i = 0; i < list.length; ++i) {
+            const app = list[i]
+            const nameL = (app.name || "").toLowerCase()
+            const idL = (app.id || "").toLowerCase()
+            const hay = nameL + " " + idL + " "
+                + (app.genericName || "").toLowerCase() + " "
+                + (app.comment || "").toLowerCase() + " "
+                + (app.keywords || "").toLowerCase() + " "
+                + (app.exec || "").toLowerCase()
+            let allMatched = true
+            for (let t = 0; t < tokens.length; ++t) {
+                if (hay.indexOf(tokens[t]) === -1) {
+                    allMatched = false
+                    break
+                }
+            }
+            if (!allMatched) continue
+            if (nameL.indexOf(q) !== -1 || idL.indexOf(q) !== -1)
+                primaryMatches.push(app)
+            else
+                secondaryMatches.push(app)
+        }
+        return primaryMatches.concat(secondaryMatches).slice(0, 24)
     }
 
     function languageIndexForCode(code) {
@@ -1443,6 +1486,14 @@ ApplicationWindow {
                                 }
 
                                 SectionCard {
+                                    id: dockPinnedCard
+                                    readonly property var filteredDockAppList: {
+                                        const _a = backend.installedApps
+                                        const _p = backend.dockPinned
+                                        const _q = win.dockAppQuery
+                                        return win.filteredDockApps()
+                                    }
+
                                     Label { Layout.fillWidth: true; text: qsTr("Pinned Dock Apps"); font.pixelSize: 15; font.bold: true }
                                     Label {
                                         Layout.fillWidth: true
@@ -1510,25 +1561,34 @@ ApplicationWindow {
                                         mutedColor: win.mutedText
                                     }
 
-                                    TextField {
-                                        id: dockAppFilter
-                                        objectName: "dockAppFilter"
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        placeholderText: qsTr("Search installed apps to pin…")
-                                        Material.roundedScale: theme.radius
+                                        spacing: 8
+
+                                        TextField {
+                                            id: dockAppFilter
+                                            objectName: "dockAppFilter"
+                                            Layout.fillWidth: true
+                                            placeholderText: qsTr("Search installed apps to pin…")
+                                            Material.roundedScale: theme.radius
+                                            onTextChanged: win.dockAppQuery = text
+                                        }
+
+                                        ChoiceButton {
+                                            visible: win.dockAppQuery.length > 0
+                                            text: qsTr("Clear")
+                                            onClicked: dockAppFilter.text = ""
+                                        }
                                     }
 
                                     Repeater {
-                                        model: backend.installedApps.filter(function(app) {
-                                            if (app.pinned) return false
-                                            var q = dockAppFilter.text.trim().toLowerCase()
-                                            return q === "" || app.name.toLowerCase().indexOf(q) !== -1 || app.id.toLowerCase().indexOf(q) !== -1
-                                        }).slice(0, 6)
+                                        objectName: "dockAppSearchRepeater"
+                                        model: dockPinnedCard.filteredDockAppList
 
                                         delegate: Rectangle {
                                             required property var modelData
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 38
+                                            Layout.preferredHeight: 40
                                             radius: 8
                                             color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.03)
 
@@ -1540,13 +1600,38 @@ ApplicationWindow {
 
                                                 Label { Layout.fillWidth: true; text: modelData.name; elide: Text.ElideRight }
                                                 Label { text: modelData.id; font.pixelSize: 11; color: win.mutedText }
+                                                Label {
+                                                    visible: !!modelData.pinned
+                                                    text: qsTr("Pinned")
+                                                    font.pixelSize: 11
+                                                    font.bold: true
+                                                    color: theme.colors.green || theme.accent
+                                                }
                                                 ChoiceButton {
+                                                    visible: !!modelData.pinned
+                                                    text: qsTr("Remove")
+                                                    onClicked: backend.unpinDockApp(modelData.id)
+                                                }
+                                                ChoiceButton {
+                                                    visible: !modelData.pinned
                                                     text: qsTr("+ Pin")
                                                     activeChoice: true
                                                     onClicked: backend.pinDockApp(modelData.id)
                                                 }
                                             }
                                         }
+                                    }
+
+                                    Label {
+                                        objectName: "dockAppSearchEmpty"
+                                        Layout.fillWidth: true
+                                        visible: win.dockAppQuery.trim().length > 0 && dockPinnedCard.filteredDockAppList.length === 0
+                                        text: qsTr("No installed apps match \"%1\"").arg(win.dockAppQuery.trim())
+                                        color: win.mutedText
+                                        font.pixelSize: 12
+                                        horizontalAlignment: Text.AlignHCenter
+                                        topPadding: 6
+                                        bottomPadding: 6
                                     }
                                 }
 
@@ -2623,6 +2708,7 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     placeholderText: qsTr("Filter shortcuts…")
                                     Material.roundedScale: theme.radius
+                                    onTextChanged: win.shortcutQuery = text
                                 }
 
                                 ListView {
@@ -2649,7 +2735,7 @@ ApplicationWindow {
                                         { keys: "Super + Alt + L", action: qsTr("Cycle Workspace Layout (Tile / Float / Scroll)") },
                                         { keys: "Ctrl + Shift + Esc", action: qsTr("Open System Monitor") }
                                     ].filter(function(item) {
-                                        var q = shortcutFilter.text.trim().toLowerCase()
+                                        var q = win.shortcutQuery.trim().toLowerCase()
                                         return q === "" || item.keys.toLowerCase().indexOf(q) !== -1 || item.action.toLowerCase().indexOf(q) !== -1
                                     })
 

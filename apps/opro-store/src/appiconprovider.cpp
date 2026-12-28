@@ -253,6 +253,9 @@ void AppIconResolver::rebuildLocalIndex() {
                 continue;
 
             bool inEntry = false;
+            bool hidden = false;
+            bool noDisplay = false;
+            QString type;
             DesktopInfo d;
             while (!f.atEnd()) {
                 const QString line = QString::fromUtf8(f.readLine()).trimmed();
@@ -264,14 +267,22 @@ void AppIconResolver::rebuildLocalIndex() {
                 }
                 if (!inEntry)
                     continue;
-                if (line.startsWith(QLatin1String("Icon=")) && d.icon.isEmpty())
+                if (line.startsWith(QLatin1String("Type=")) && type.isEmpty())
+                    type = line.mid(5).trimmed();
+                else if (line.startsWith(QLatin1String("Hidden=")))
+                    hidden = (line.mid(7).trimmed().compare(QLatin1String("true"), Qt::CaseInsensitive) == 0);
+                else if (line.startsWith(QLatin1String("NoDisplay=")))
+                    noDisplay = (line.mid(10).trimmed().compare(QLatin1String("true"), Qt::CaseInsensitive) == 0);
+                else if (line.startsWith(QLatin1String("Icon=")) && d.icon.isEmpty())
                     d.icon = line.mid(5).trimmed();
                 else if (line.startsWith(QLatin1String("Exec=")) && d.exec.isEmpty())
                     d.exec = line.mid(5).trimmed();
                 else if (line.startsWith(QLatin1String("StartupWMClass=")) && d.wmClass.isEmpty())
                     d.wmClass = line.mid(15).trimmed();
             }
-            if (d.icon.isEmpty())
+            if (!hidden && !noDisplay && (type.isEmpty() || type == QLatin1String("Application")))
+                d.desktopId = info.completeBaseName();
+            if (d.icon.isEmpty() && d.desktopId.isEmpty())
                 continue;
 
             const QString id = info.completeBaseName().toLower();
@@ -420,6 +431,19 @@ QString AppIconResolver::lookupIconUnlocked(const QString &source, const QString
 QString AppIconResolver::resolveLocalIcon(const QString &source, const QString &name, const QString &iconHint) const {
     QMutexLocker locker(&m_mutex);
     return lookupIconUnlocked(source, name, iconHint);
+}
+
+QString AppIconResolver::resolveDesktopId(const QString &source, const QString &name, const QString &iconHint) const {
+    QMutexLocker locker(&m_mutex);
+    const QStringList candidates = candidateKeysFor(source, name, iconHint);
+    for (const QString &cand : candidates) {
+        if (!m_desktopIndex.contains(cand))
+            continue;
+        const QString dId = m_desktopIndex.value(cand).desktopId;
+        if (!dId.isEmpty())
+            return dId;
+    }
+    return {};
 }
 
 QString AppIconResolver::remoteIconUrlFor(const QString &source, const QString &name, const QString &iconHint,

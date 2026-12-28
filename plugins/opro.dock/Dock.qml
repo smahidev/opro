@@ -392,7 +392,19 @@ Item {
       readonly property bool isVertical: root.dockPosition === "left" || root.dockPosition === "right"
       readonly property var monitor: Hyprland.monitorFor(screen)
       readonly property int workspaceId: (monitor && monitor.activeWorkspace) ? monitor.activeWorkspace.id : 1
-      readonly property bool hasFullscreen: !!(monitor && monitor.lastIpcObject && monitor.lastIpcObject.hasFullscreen)
+      readonly property int fullscreenMode: {
+        var mode = 0
+        var list = Hyprland.toplevels && Hyprland.toplevels.values ? Hyprland.toplevels.values : []
+        for (var i = 0; i < list.length; i++) {
+          var tl = list[i]
+          if (!tl || !tl.workspace || tl.workspace.id !== workspaceId) continue
+          var ipc = tl.lastIpcObject
+          var fs = ipc && ipc.fullscreen ? ipc.fullscreen : 0
+          if (fs > mode) mode = fs
+        }
+        return mode
+      }
+      readonly property bool hasFullscreen: !!(monitor && monitor.lastIpcObject && monitor.lastIpcObject.hasFullscreen) || fullscreenMode >= 2
       readonly property bool workspaceEmpty: {
         for (var i = 0; i < root.liveWindows.length; i++) {
           var w = root.liveWindows[i]
@@ -401,20 +413,23 @@ Item {
         return true
       }
       readonly property bool workspaceFloating: root.workspaceModes[workspaceId] === "floating"
+      readonly property bool autohideActive: root.dockVisibility === "autohide"
+        || fullscreenMode === 1
+        || (root.dockVisibility === "first-app" && !workspaceEmpty && !workspaceFloating)
 
       property bool hovered: false
       property bool popoverOpen: false
 
       readonly property bool dockVisible: {
         if (hasFullscreen) return false
+        if (fullscreenMode === 1 || root.dockVisibility === "autohide") return hovered || popoverOpen
         if (root.dockVisibility === "always") return true
-        if (root.dockVisibility === "autohide") return hovered || popoverOpen
         // "first-app": show when workspace is empty, floating, or revealed at edge
         return workspaceEmpty || workspaceFloating || hovered || popoverOpen
       }
 
+      readonly property int fixedDockDepth: Style.space(76)
       readonly property int popupRoom: Style.space(340)
-      readonly property int magPad: Style.space(24)
 
       color: "transparent"
       WlrLayershell.namespace: "omarchy-dock"
@@ -430,47 +445,77 @@ Item {
         right: root.dockPosition !== "left"
       }
 
-      implicitWidth: isVertical ? Math.round(shelf.pillRect.width + shelf.popoverGap + Style.space(380)) : 0
-      implicitHeight: isVertical ? 0 : Math.round(shelf.pillRect.height + shelf.popoverGap + popupRoom)
-
-      readonly property bool sensorActive: !win.dockVisible && !win.hasFullscreen
+      implicitWidth: isVertical ? Math.round(fixedDockDepth + shelf.popoverGap + Style.space(380)) : 0
+      implicitHeight: isVertical ? 0 : Math.round(fixedDockDepth + shelf.popoverGap + popupRoom)
 
       mask: Region {
-        item: win.dockVisible ? shelf.pillMaskBox : null
+        item: win.dockVisible ? dockHitMask : null
 
-        Region { item: win.sensorActive ? edgeSensor : null }
+        Region { item: (win.autohideActive && !win.hasFullscreen) ? edgeTrigger : null }
         Region { item: win.dockVisible && shelf.activePopover !== "" ? shelf.popoverMaskBox : null }
+      }
+
+      HyprlandFocusGrab {
+        active: win.popoverOpen && shelf.activePopover !== "preview"
+        windows: [win]
+        onCleared: shelf.closePopovers()
       }
 
       Timer {
         id: hideDelayTimer
-        interval: 420
+        interval: 260
         repeat: false
         onTriggered: {
-          if (!win.popoverOpen && !edgeSensorMa.containsMouse && !shelf.pointerActive) {
+          if (!win.popoverOpen && !edgeTriggerHover.hovered && !shelf.pointerActive) {
             win.hovered = false
           }
         }
       }
 
-      // 5px edge reveal sensor anchored directly to PanelWindow along the active screen edge
+      // Stationary interactive hitbox tracking the resting dock region (independent of shelf slide animation)
       Item {
-        id: edgeSensor
-        x: root.dockPosition === "right" ? Math.max(0, win.width - Style.space(5)) : 0
-        y: root.dockPosition === "bottom" ? Math.max(0, win.height - Style.space(5)) : 0
-        width: win.isVertical ? Style.space(5) : win.width
-        height: win.isVertical ? win.height : Style.space(5)
+        id: dockHitMask
+        readonly property int pillW: shelf.pillRect.width + Style.space(24)
+        readonly property int pillH: shelf.pillRect.height + Style.space(24)
+        x: win.isVertical
+          ? (root.dockPosition === "left" ? 0 : Math.max(0, win.width - pillW))
+          : Math.max(0, Math.round((win.width - pillW) / 2))
+        y: win.isVertical
+          ? Math.max(0, Math.round((win.height - pillH) / 2))
+          : (root.dockPosition === "top" ? 0 : Math.max(0, win.height - pillH))
+        width: Math.min(win.width - x, pillW)
+        height: Math.min(win.height - y, pillH)
+      }
 
-        MouseArea {
-          id: edgeSensorMa
-          anchors.fill: parent
-          hoverEnabled: true
-          acceptedButtons: Qt.NoButton
-          onEntered: {
-            hideDelayTimer.stop()
-            win.hovered = true
+      // Stationary edge reveal sensor using HoverHandler (never steals clicks from dock icons)
+      Item {
+        id: edgeTrigger
+        readonly property int edgeDepth: win.dockVisible
+          ? Math.round((win.isVertical ? shelf.pillRect.width : shelf.pillRect.height) + Style.space(28))
+          : Style.space(8)
+        readonly property int edgeSpan: win.isVertical
+          ? Math.min(win.height, Math.round(shelf.pillRect.height + Style.space(96)))
+          : Math.min(win.width, Math.round(shelf.pillRect.width + Style.space(96)))
+
+        x: win.isVertical
+          ? (root.dockPosition === "left" ? 0 : Math.max(0, win.width - edgeDepth))
+          : Math.max(0, Math.round((win.width - edgeSpan) / 2))
+        y: win.isVertical
+          ? Math.max(0, Math.round((win.height - edgeSpan) / 2))
+          : (root.dockPosition === "top" ? 0 : Math.max(0, win.height - edgeDepth))
+        width: win.isVertical ? edgeDepth : edgeSpan
+        height: win.isVertical ? edgeSpan : edgeDepth
+
+        HoverHandler {
+          id: edgeTriggerHover
+          onHoveredChanged: {
+            if (hovered) {
+              hideDelayTimer.stop()
+              win.hovered = true
+            } else {
+              hideDelayTimer.restart()
+            }
           }
-          onExited: hideDelayTimer.restart()
         }
       }
 

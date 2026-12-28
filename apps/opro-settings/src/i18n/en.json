@@ -470,5 +470,8 @@
   "Command to run at login": "Command to run at login",
   "e.g. syncthingtray --minimized": "e.g. syncthingtray --minimized",
   "Description (optional)": "Description (optional)",
-  "Runs in background on desktop login": "Runs in background on desktop login"
+  "Runs in background on desktop login": "Runs in background on desktop login",
+  "Clear": "Clear",
+  "Pinned": "Pinned",
+  "No installed apps match \"%1\"": "No installed apps match \"%1\""
 }

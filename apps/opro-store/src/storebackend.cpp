@@ -1882,7 +1882,11 @@ void StoreBackend::checkUpdates() {
     }
 
     if (m_flatpakAvailable) {
-        m_deps.runAsync(m_flatpakBin, {"remote-ls", "--updates", "--app", "--columns=name,application,version,origin"},
+        QStringList flatArgs{QStringLiteral("remote-ls"), QStringLiteral("--updates"), QStringLiteral("--app")};
+        if (m_offlineMode)
+            flatArgs << QStringLiteral("--cached");
+        flatArgs << QStringLiteral("--columns=name,application,version,origin");
+        m_deps.runAsync(m_flatpakBin, flatArgs,
                         [finishOne](const CommandResult &res) {
                             finishOne(res.exitCode == 0 ? parseFlatpakUpdates(res.stdoutText) : QVariantList());
                         });
@@ -1951,10 +1955,12 @@ void StoreBackend::search(const QString &query, const QString &sourceFilter) {
     const bool wantArch = m_archAvailable && (filter == "all" || filter == "arch");
     const bool wantAur = m_aurAvailable && !m_offlineMode && (filter == "all" || filter == "aur");
     const bool wantFlatpak = m_flatpakAvailable && (filter == "all" || filter == "flatpak");
-    const bool wantSnap = m_snapAvailable && (filter == "all" || filter == "snap");
+    const bool wantSnapCli = m_snapAvailable && (filter == "all" || filter == "snap");
+    const bool wantSnapApi = !m_snapAvailable && !m_offlineMode && (filter == "all" || filter == "snap");
     const bool wantMise = m_miseAvailable && (filter == "all" || filter == "mise");
 
-    m_searchPending = (wantArch ? 1 : 0) + (wantAur ? 1 : 0) + (wantFlatpak ? 1 : 0) + (wantSnap ? 1 : 0) + (wantMise ? 1 : 0);
+    m_searchPending = (wantArch ? 1 : 0) + (wantAur ? 1 : 0) + (wantFlatpak ? 1 : 0)
+                      + ((wantSnapCli || wantSnapApi) ? 1 : 0) + (wantMise ? 1 : 0);
     m_searching = m_searchPending > 0;
     m_allSearchResults.clear();
     m_searchResults.clear();
@@ -2020,9 +2026,16 @@ void StoreBackend::search(const QString &query, const QString &sourceFilter) {
                         });
     }
 
-    if (wantSnap) {
+    if (wantSnapCli) {
         m_deps.runAsync(m_snapBin, {"find", clean}, [finishOne](const CommandResult &res) {
             finishOne(res.exitCode == 0 ? parseSnapSearch(res.stdoutText) : QVariantList());
+        });
+    } else if (wantSnapApi) {
+        const QString url = QStringLiteral("https://api.snapcraft.io/v2/snaps/find?q=")
+                            + QString::fromUtf8(QUrl::toPercentEncoding(clean))
+                            + QStringLiteral("&fields=title,summary,version,publisher,media");
+        m_deps.httpGet(url, [finishOne](const HttpResponse &res) {
+            finishOne(res.errorText.isEmpty() && res.statusCode == 200 ? parseSnapcraftFind(res.body) : QVariantList());
         });
     }
 
@@ -2481,6 +2494,40 @@ void StoreBackend::enableMise() {
                               {m_pacmanBin, "-S", "--noconfirm", "--needed", "mise"},
                               "Opro Store: Install Mise runtime manager"}};
     startStepQueue("enableMise", "Mise", steps, "enableMiseOk", {});
+}
+
+bool StoreBackend::canLaunchPackage(const QString &source, const QString &name, const QString &iconHint) const {
+    if (!isValidPackageName(name))
+        return false;
+    if (source == QLatin1String("flatpak"))
+        return m_flatpakAvailable;
+    if (source == QLatin1String("snap"))
+        return m_snapAvailable;
+    if (source == QLatin1String("arch") || source == QLatin1String("aur"))
+        return m_iconResolver && !m_iconResolver->resolveDesktopId(source, name, iconHint).isEmpty();
+    return false;
+}
+
+bool StoreBackend::launchPackage(const QString &source, const QString &name, const QString &iconHint) {
+    if (!canLaunchPackage(source, name, iconHint))
+        return false;
+    if (source == QLatin1String("flatpak"))
+        return QProcess::startDetached(m_flatpakBin, {QStringLiteral("run"), name});
+    if (source == QLatin1String("snap"))
+        return QProcess::startDetached(m_snapBin, {QStringLiteral("run"), name});
+    const QString desktopId = m_iconResolver->resolveDesktopId(source, name, iconHint);
+    if (desktopId.isEmpty() || desktopId.contains(QLatin1String("..")) || desktopId.contains('/'))
+        return false;
+    const QString desktopFile = desktopId.endsWith(QLatin1String(".desktop"), Qt::CaseInsensitive)
+                                    ? desktopId
+                                    : (desktopId + QStringLiteral(".desktop"));
+    const QString uwsm = m_deps.findExecutable(QStringLiteral("uwsm-app"));
+    const QString gtkLaunch = m_deps.findExecutable(QStringLiteral("gtk-launch"));
+    if (!uwsm.isEmpty() && !gtkLaunch.isEmpty())
+        return QProcess::startDetached(uwsm, {QStringLiteral("--"), gtkLaunch, QStringLiteral("--"), desktopFile});
+    if (!gtkLaunch.isEmpty())
+        return QProcess::startDetached(gtkLaunch, {desktopFile});
+    return false;
 }
 
 QString StoreBackend::iconUrlFor(const QString &source, const QString &name, const QString &iconHint,

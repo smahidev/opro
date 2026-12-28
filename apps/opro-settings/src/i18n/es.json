@@ -472,5 +472,8 @@
   "Command to run at login": "Comando a ejecutar al iniciar sesión",
   "e.g. syncthingtray --minimized": "p. ej. syncthingtray --minimized",
   "Description (optional)": "Descripción (opcional)",
-  "Runs in background on desktop login": "Se ejecuta en segundo plano al iniciar sesión"
+  "Runs in background on desktop login": "Se ejecuta en segundo plano al iniciar sesión",
+  "Clear": "Limpiar",
+  "Pinned": "Fijada",
+  "No installed apps match \"%1\"": "Ninguna aplicación instalada coincide con \"%1\""
 }

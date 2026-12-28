@@ -25,6 +25,7 @@ public:
     void rebuildLocalIndex();
 
     QString resolveLocalIcon(const QString &source, const QString &name, const QString &iconHint = {}) const;
+    QString resolveDesktopId(const QString &source, const QString &name, const QString &iconHint = {}) const;
     QImage renderIcon(const QString &source, const QString &name, const QString &iconHint,
                       const QSize &requestedSize) const;
     bool saveCachedIcon(const QString &cacheKey, const QByteArray &bytes, const QString &urlHint = {});
@@ -35,6 +36,7 @@ public:
 
 private:
     struct DesktopInfo {
+        QString desktopId;
         QString icon;
         QString exec;
         QString wmClass;

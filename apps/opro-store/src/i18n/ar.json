@@ -191,6 +191,7 @@
   "Mise runtime manager is enabled": "تم تفعيل مدير بيئات التشغيل Mise",
   "Mise runtime manager is not installed yet. Install Mise in one click to search and manage dev runtimes.": "لم يتم تثبيت Mise بعد. ثبّت Mise بنقرة واحدة لإدارة بيئات وأدوات التطوير.",
   "One-click provider setup:": "تثبيت المزودين بنقرة واحدة:",
+  "Open": "فتح",
   "Polyglot runtime and CLI tool version manager (Node.js, Python, Go, Rust, Flutter, Java, CLI tools).": "مدير متعدد اللغات لإصدارات بيئات التشغيل وأدوات الطرفية (Node.js و Python و Go و Rust و Flutter و Java).",
   "Runtimes (mise)": "بيئات التشغيل (mise)",
   "Setup": "تثبيت المزود",

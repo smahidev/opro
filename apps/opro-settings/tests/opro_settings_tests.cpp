@@ -1292,6 +1292,110 @@ private slots:
         backend.setFileAssociation("pdf", "../bad.desktop");
         QVERIFY(!backend.errorMessage().isEmpty());
     }
+
+    void dockAppSearchFindsByNameIdKeywordsAndShowsPinned() {
+        const QVariantMap parsed = Backend::parseDesktopEntry(
+            "[Desktop Entry]\nType=Application\nName=Folio\nGenericName=File Manager\n"
+            "Comment=Browse and organize files\nKeywords=folder;explorer;files;\nExec=folio %U\n",
+            "folio");
+        QCOMPARE(parsed.value("genericName").toString(), QString("File Manager"));
+        QCOMPARE(parsed.value("keywords").toString(), QString("folder explorer files"));
+
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("config/themes/opro-glass-dark"));
+        QVERIFY(write(dir.path() + "/config/themes/opro-glass-dark/colors.toml",
+                      "mode = \"dark\"\naccent = \"#5e9eff\"\nbackground = \"#11131a\"\nforeground = \"#eef2f9\"\n"));
+        QVERIFY(QDir(dir.path()).mkpath("user-apps"));
+        QVERIFY(QDir(dir.path()).mkpath("flatpak-apps"));
+        QVERIFY(QDir(dir.path()).mkpath("hypr"));
+        QVERIFY(QDir(dir.path()).mkpath("state"));
+
+        QVERIFY(write(dir.path() + "/config/shell.json",
+                      "{\"dock\":{\"pinned\":[\"folio\"]}}"));
+        QVERIFY(write(dir.path() + "/user-apps/folio.desktop",
+                      "[Desktop Entry]\nType=Application\nName=Folio\nGenericName=File Manager\nKeywords=folder;files;\nExec=folio %U\n"));
+        QVERIFY(write(dir.path() + "/flatpak-apps/com.obsproject.Studio.desktop",
+                      "[Desktop Entry]\nType=Application\nName=OBS Studio\nGenericName=Screen Recorder\nKeywords=stream;video;capture;\nExec=flatpak run com.obsproject.Studio\n"));
+
+        Backend::Paths paths{
+            dir.path() + "/config",
+            dir.path() + "/hypr",
+            dir.path() + "/state",
+            dir.path() + "/themes",
+            dir.path() + "/stock-themes",
+            "opro-preset",
+            {dir.path() + "/user-apps", dir.path() + "/flatpak-apps"},
+            dir.path() + "/locales.json",
+            dir.path() + "/exports",
+            dir.path() + "/systemd-user",
+            dir.path() + "/ufw.conf",
+            {},
+            {},
+            {},
+            {},
+            dir.path() + "/usr-mimeapps.list",
+            dir.path() + "/sys-mimeapps.list",
+        };
+
+        Translator translator(dir.path() + "/language");
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path() + "/config");
+        TestFilePicker filePicker;
+        Backend backend(paths, [](const QString &, const QStringList &, const QString &, std::function<void(bool, const QString &)> done) {
+            done(true, {});
+        });
+
+        QCOMPARE(backend.installedApps().size(), 2);
+
+        QQmlApplicationEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("filePicker", &filePicker);
+        engine.rootContext()->setContextProperty("startInWelcome", false);
+        engine.rootContext()->setContextProperty("initialSection", QVariant(3));
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        auto *filterField = item(window->contentItem(), "dockAppFilter");
+        auto *searchRep = item(window->contentItem(), "dockAppSearchRepeater");
+        auto *emptyLbl = item(window->contentItem(), "dockAppSearchEmpty");
+        QVERIFY(filterField && searchRep && emptyLbl);
+
+        // Initial list hides already-pinned Folio and shows unpinned OBS Studio
+        QCOMPARE(searchRep->property("count").toInt(), 1);
+        QVERIFY(!emptyLbl->property("visible").toBool());
+
+        // Search by keyword across extra app dirs ("recorder")
+        filterField->setProperty("text", "recorder");
+        QTRY_COMPARE(searchRep->property("count").toInt(), 1);
+        QCOMPARE(searchRep->property("model").toList().first().toMap().value("id").toString(),
+                 QString("com.obsproject.Studio"));
+
+        // Searching an already-pinned app still shows it instead of zero results
+        filterField->setProperty("text", "folio");
+        QTRY_COMPARE(searchRep->property("count").toInt(), 1);
+        QVERIFY(searchRep->property("model").toList().first().toMap().value("pinned").toBool());
+        QVERIFY(!emptyLbl->property("visible").toBool());
+
+        // Unknown query displays empty feedback
+        filterField->setProperty("text", "no-such-app-xyz");
+        QTRY_COMPARE(searchRep->property("count").toInt(), 0);
+        QTRY_VERIFY(emptyLbl->property("visible").toBool());
+
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QCoreApplication::removeTranslator(&translator);
+    }
 };
 
 QTEST_MAIN(OproSettingsTests)

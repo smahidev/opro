@@ -228,5 +228,8 @@
   "Command to run at login": "Kommando der skal køres ved login",
   "e.g. syncthingtray --minimized": "f.eks. syncthingtray --minimized",
   "Description (optional)": "Beskrivelse (valgfri)",
-  "Runs in background on desktop login": "Kører i baggrunden ved login på skrivebordet"
+  "Runs in background on desktop login": "Kører i baggrunden ved login på skrivebordet",
+  "Clear": "Ryd",
+  "No installed apps match \"%1\"": "Ingen installerede apps matcher \"%1\"",
+  "Pinned": "Fastgjort"
 }

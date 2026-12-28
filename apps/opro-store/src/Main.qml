@@ -1530,8 +1530,15 @@ ApplicationWindow {
                                                 onClicked: backend.removePackage(modelData.source, modelData.name)
                                             }
 
+                                            OutlineButton {
+                                                visible: !modelData.installed && win.canOneClickSetup(modelData.source)
+                                                enabled: win.canRunOneClickSetup(modelData.source) && !backend.operationRunning
+                                                text: qsTr("Setup")
+                                                onClicked: win.enableSource(modelData.source)
+                                            }
+
                                             AccentButton {
-                                                visible: !modelData.installed
+                                                visible: !modelData.installed && !win.canOneClickSetup(modelData.source)
                                                 enabled: !backend.operationRunning
                                                 text: qsTr("Install")
                                                 onClicked: backend.installPackage(modelData.source, modelData.name)
@@ -2296,6 +2303,12 @@ ApplicationWindow {
                     visible: (detailContent.pkg.source || "").length > 0
                     src: detailContent.pkg.source || "arch"
                 }
+                BusyIndicator {
+                    running: backend.loadingDetails
+                    visible: running
+                    Layout.preferredWidth: 20
+                    Layout.preferredHeight: 20
+                }
             }
 
             Label {
@@ -2351,7 +2364,26 @@ ApplicationWindow {
                 Label { Layout.fillWidth: true; text: "\u2066" + (detailContent.pkg.maintainer || "-") + "\u2069"; textFormat: Text.PlainText; font.pixelSize: 12; elide: Text.ElideRight; horizontalAlignment: Text.AlignLeft }
 
                 Label { text: qsTr("Homepage"); font.bold: true; font.pixelSize: 12; color: win.mutedText }
-                Label { Layout.fillWidth: true; text: "\u2066" + (detailContent.pkg.url || "-") + "\u2069"; textFormat: Text.PlainText; font.pixelSize: 12; elide: Text.ElideRight; horizontalAlignment: Text.AlignLeft }
+                Label {
+                    Layout.fillWidth: true
+                    readonly property string hpUrl: String(detailContent.pkg.url || "").trim()
+                    readonly property bool linkable: hpUrl.indexOf("https://") === 0 || hpUrl.indexOf("http://") === 0
+                    text: "\u2066" + (hpUrl.length > 0 ? hpUrl : "-") + "\u2069"
+                    textFormat: Text.PlainText
+                    font.pixelSize: 12
+                    font.underline: linkable && hpMouse.containsMouse
+                    color: linkable ? theme.accent : theme.foreground
+                    elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignLeft
+                    MouseArea {
+                        id: hpMouse
+                        anchors.fill: parent
+                        enabled: parent.linkable
+                        hoverEnabled: true
+                        cursorShape: parent.linkable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: if (parent.linkable) Qt.openUrlExternally(parent.hpUrl)
+                    }
+                }
 
                 Label { text: qsTr("Dependencies"); font.bold: true; font.pixelSize: 12; color: win.mutedText }
                 Label { Layout.fillWidth: true; text: "\u2066" + (detailContent.pkg.depends || "-") + "\u2069"; textFormat: Text.PlainText; font.pixelSize: 12; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; horizontalAlignment: Text.AlignLeft }
@@ -2394,6 +2426,17 @@ ApplicationWindow {
                     text: qsTr("Remove")
                     onClicked: {
                         backend.removePackage(detailContent.pkg.source, detailContent.pkg.name)
+                        detailDialog.close()
+                    }
+                }
+
+                AccentButton {
+                    objectName: "launchPkgButton"
+                    visible: !!detailContent.pkg.installed
+                             && backend.canLaunchPackage(detailContent.pkg.source || "", detailContent.pkg.name || "", detailContent.pkg.iconName || "")
+                    text: qsTr("Open")
+                    onClicked: {
+                        backend.launchPackage(detailContent.pkg.source || "", detailContent.pkg.name || "", detailContent.pkg.iconName || "")
                         detailDialog.close()
                     }
                 }

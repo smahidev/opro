@@ -164,6 +164,20 @@ Backend::Paths Backend::defaultPaths() {
     const QString xdgState = qEnvironmentVariable("XDG_STATE_HOME", home + "/.local/state");
     const QString localBin = home + "/.local/bin/opro-preset";
     const QString localBackup = home + "/.local/bin/opro-backup";
+    QStringList appDirs = {
+        xdgData + "/applications",
+        xdgData + "/flatpak/exports/share/applications",
+        QStringLiteral("/usr/local/share/applications"),
+        QStringLiteral("/usr/share/applications"),
+        QStringLiteral("/var/lib/flatpak/exports/share/applications"),
+        QStringLiteral("/var/lib/snapd/desktop/applications"),
+    };
+    const QString xdgDataDirs = qEnvironmentVariable("XDG_DATA_DIRS");
+    for (const QString &base : xdgDataDirs.split(':', Qt::SkipEmptyParts)) {
+        const QString clean = QDir::cleanPath(base) + QStringLiteral("/applications");
+        if (!clean.isEmpty() && !appDirs.contains(clean))
+            appDirs << clean;
+    }
     return {
         xdgConfig + "/omarchy",
         xdgConfig + "/hypr",
@@ -171,7 +185,7 @@ Backend::Paths Backend::defaultPaths() {
         xdgConfig + "/omarchy/themes",
         "/usr/share/omarchy/themes",
         QFileInfo::exists(localBin) ? localBin : QStringLiteral("opro-preset"),
-        {xdgData + "/applications", QStringLiteral("/usr/share/applications")},
+        appDirs,
         QStringLiteral("/usr/share/omarchy/default/i18n/locales.json"),
         home,
         xdgConfig + "/systemd/user",
@@ -852,6 +866,8 @@ void Backend::scanApplications() {
             entry["id"] = id;
             entry["desktopFile"] = id + QStringLiteral(".desktop");
             entry["name"] = name;
+            entry["genericName"] = parsed.value("genericName").toString();
+            entry["keywords"] = parsed.value("keywords").toString();
             entry["comment"] = parsed.value("comment").toString();
             entry["exec"] = parsed.value("exec").toString();
             entry["icon"] = parsed.value("icon").toString();
@@ -1934,6 +1950,8 @@ QVariantMap Backend::parseDesktopEntry(const QString &content, const QString &fa
     bool autostartEnabled = true;
     QString type;
     QString name;
+    QString genericName;
+    QString keywords;
     QString comment;
     QString exec;
     QString icon;
@@ -1962,7 +1980,13 @@ QVariantMap Backend::parseDesktopEntry(const QString &content, const QString &fa
             type = val;
         else if (key == QLatin1String("Name") && name.isEmpty())
             name = val;
-        else if (key == QLatin1String("Comment") && comment.isEmpty())
+        else if (key == QLatin1String("GenericName") && genericName.isEmpty())
+            genericName = val;
+        else if (key == QLatin1String("Keywords") && keywords.isEmpty()) {
+            QString kw = val;
+            kw.replace(';', ' ');
+            keywords = kw.trimmed();
+        } else if (key == QLatin1String("Comment") && comment.isEmpty())
             comment = val;
         else if (key == QLatin1String("Exec") && exec.isEmpty())
             exec = val;
@@ -1987,6 +2011,8 @@ QVariantMap Backend::parseDesktopEntry(const QString &content, const QString &fa
     out["id"] = fallbackId;
     out["type"] = type;
     out["name"] = name;
+    out["genericName"] = genericName;
+    out["keywords"] = keywords;
     out["comment"] = comment;
     out["exec"] = exec;
     out["icon"] = icon;

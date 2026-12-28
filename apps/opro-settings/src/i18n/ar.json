@@ -478,5 +478,8 @@
   "Command to run at login": "الأمر الذي يعمل عند تسجيل الدخول",
   "e.g. syncthingtray --minimized": "مثال: syncthingtray --minimized",
   "Description (optional)": "الوصف (اختياري)",
-  "Runs in background on desktop login": "يعمل في الخلفية عند تسجيل الدخول"
+  "Runs in background on desktop login": "يعمل في الخلفية عند تسجيل الدخول",
+  "Clear": "مسح",
+  "Pinned": "مثبّت",
+  "No installed apps match \"%1\"": "لا توجد تطبيقات مثبتة تطابق \"%1\""
 }

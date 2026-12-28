@@ -472,5 +472,8 @@
   "Command to run at login": "Commande à exécuter à la connexion",
   "e.g. syncthingtray --minimized": "ex. syncthingtray --minimized",
   "Description (optional)": "Description (facultatif)",
-  "Runs in background on desktop login": "S'exécute en arrière-plan à la connexion"
+  "Runs in background on desktop login": "S'exécute en arrière-plan à la connexion",
+  "Clear": "Effacer",
+  "Pinned": "Épinglée",
+  "No installed apps match \"%1\"": "Aucune application installée ne correspond à « %1 »"
 }

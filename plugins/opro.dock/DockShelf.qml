@@ -115,6 +115,12 @@ Item {
     return null
   }
 
+  onPreviewItemChanged: {
+    if ((activePopover === "preview" || activePopover === "context") && !previewItem) {
+      closePopovers()
+    }
+  }
+
   readonly property int previewIndex: {
     if (!previewKey) return -1
     for (var i = 0; i < dockItems.length; i++) {
@@ -618,7 +624,7 @@ Item {
                         id: liveLoader
                         anchors.fill: parent
                         anchors.margins: 1
-                        active: shelfRoot.enableLiveCapture && !!(modelData.waylandToplevel || modelData.toplevel)
+                        active: shelfRoot.enableLiveCapture && shelfRoot.activePopover === "preview" && !!(modelData.waylandToplevel || modelData.toplevel)
                         source: "LiveThumbnail.qml"
                         onLoaded: {
                           item.captureObj = modelData.waylandToplevel || modelData.toplevel
@@ -1069,13 +1075,6 @@ Item {
     border.width: Style.normalBorderWidth
     border.color: Util.alpha(Commons.Color.popups.border, shelfRoot.glassy ? 0.58 : 0.32)
 
-    Behavior on width {
-      NumberAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic }
-    }
-    Behavior on height {
-      NumberAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic }
-    }
-
     // Inner top frosted specular highlight
     Rectangle {
       anchors.top: parent.top
@@ -1203,6 +1202,7 @@ Item {
             }
 
             readonly property int liftPx: Math.round((magScale - 1.0) * shelfRoot.baseIconSize * 0.56)
+            readonly property int maxLiftPx: Math.round((effMaxMag - 1.0) * shelfRoot.baseIconSize * 0.56)
 
             z: slotMa.containsMouse ? 20 : (modelData.active ? 2 : 1)
             width: shelfRoot.isVertical ? shelfRoot.baseIconSize + Style.space(6) : shelfRoot.baseIconSize
@@ -1295,21 +1295,21 @@ Item {
               }
             }
 
-            // Dedicated non-overlapping slot hitbox covering both resting slot and upward lift
+            // Dedicated stationary hitbox covering resting slot and max magnification lift
             MouseArea {
               id: slotMa
               x: shelfRoot.isVertical
-                ? (shelfRoot.position === "right" ? -slotItem.liftPx - Style.space(2) : 0)
+                ? (shelfRoot.position === "right" ? -slotItem.maxLiftPx - Style.space(2) : 0)
                 : -Math.floor((shelfRoot.slotStep - shelfRoot.baseIconSize) / 2)
               y: shelfRoot.isVertical
                 ? -Math.floor((shelfRoot.slotStep - shelfRoot.baseIconSize) / 2)
-                : (shelfRoot.position === "top" ? 0 : -slotItem.liftPx - Style.space(4))
+                : (shelfRoot.position === "top" ? 0 : -slotItem.maxLiftPx - Style.space(4))
               width: shelfRoot.isVertical
-                ? slotItem.width + slotItem.liftPx + Style.space(2)
+                ? slotItem.width + slotItem.maxLiftPx + Style.space(2)
                 : shelfRoot.slotStep
               height: shelfRoot.isVertical
                 ? shelfRoot.slotStep
-                : slotItem.height + slotItem.liftPx + Style.space(4)
+                : slotItem.height + slotItem.maxLiftPx + Style.space(4)
               hoverEnabled: true
               acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
               cursorShape: Qt.PointingHandCursor

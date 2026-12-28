@@ -167,6 +167,7 @@
   "Mise runtime manager is enabled": "Le gestionnaire Mise est activé",
   "Mise runtime manager is not installed yet. Install Mise in one click to search and manage dev runtimes.": "Mise n'est pas encore installé. Installez Mise en un clic pour gérer vos environnements et outils dev.",
   "One-click provider setup:": "Installation en un clic :",
+  "Open": "Ouvrir",
   "Polyglot runtime and CLI tool version manager (Node.js, Python, Go, Rust, Flutter, Java, CLI tools).": "Gestionnaire polyglotte de versions d'environnements et d'outils CLI (Node.js, Python, Go, Rust, Flutter, Java…).",
   "Runtimes (mise)": "Environnements (mise)",
   "Setup": "Configurer",

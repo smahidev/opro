@@ -159,6 +159,7 @@
   "Mise runtime manager is enabled": "Mise-kørselsmiljøhåndtering er aktiveret",
   "Mise runtime manager is not installed yet. Install Mise in one click to search and manage dev runtimes.": "Mise er ikke installeret endnu. Installer Mise med ét klik for at søge og håndtere udviklingsværktøjer.",
   "One-click provider setup:": "Opsætning med ét klik:",
+  "Open": "Åbn",
   "Polyglot runtime and CLI tool version manager (Node.js, Python, Go, Rust, Flutter, Java, CLI tools).": "Flersproget versionsstyring til kørselsmiljøer og CLI-værktøjer (Node.js, Python, Go, Rust, Flutter, Java m.fl.).",
   "Runtimes (mise)": "Kørselsmiljøer (mise)",
   "Setup": "Opsæt",
