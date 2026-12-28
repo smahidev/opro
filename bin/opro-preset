@@ -18,7 +18,7 @@ usage() {
   cat <<USAGE
 Usage:
   opro-preset status [--json]
-  opro-preset apply <hybrid|macos|windows>
+  opro-preset apply <hybrid|macos|windows> [--reset-pins]
   opro-preset list
 USAGE
 }
@@ -71,7 +71,34 @@ cmd_status() {
 }
 
 cmd_apply() {
-  local preset="${1:-}"
+  local preset=""
+  local reset_pins=false
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --reset-pins)
+        reset_pins=true
+        shift
+        ;;
+      -h|--help)
+        usage
+        return 0
+        ;;
+      -*)
+        echo "opro-preset: unknown option '$1'" >&2
+        exit 1
+        ;;
+      *)
+        if [[ -n "$preset" ]]; then
+          echo "opro-preset: unexpected argument '$1'" >&2
+          exit 1
+        fi
+        preset="$1"
+        shift
+        ;;
+    esac
+  done
+
   case "$preset" in
     hybrid|macos|windows) ;;
     *)
@@ -88,19 +115,56 @@ cmd_apply() {
 
   mkdir -p "$CONFIG_DIR" "$HYPR_DIR"
 
+  local prev_pinned=""
+  local prev_idle=""
+  if [[ -f "$CONFIG_DIR/shell.json" ]] && command -v jq >/dev/null 2>&1; then
+    if [[ "$reset_pins" != true ]]; then
+      prev_pinned="$(jq -c 'if (type == "object") and (.dock | type == "object") and (.dock.pinned | type == "array") and (.dock.pinned | length > 0) and (.dock.pinned | all(type == "string" and length > 0)) then .dock.pinned else empty end' "$CONFIG_DIR/shell.json" 2>/dev/null || true)"
+    fi
+    prev_idle="$(jq -c 'if (type == "object") and (.idle | type == "object") and ((.idle.screensaver | type == "number") or (.idle.lock | type == "number")) then .idle else empty end' "$CONFIG_DIR/shell.json" 2>/dev/null || true)"
+  fi
+
   if [[ -f "$CONFIG_DIR/shell.json" ]]; then
     cp "$CONFIG_DIR/shell.json" "$CONFIG_DIR/shell.json.bak.$(date +%s)"
   fi
-  cp "$src_dir/shell.json" "$CONFIG_DIR/shell.json"
+
+  local tmp_shell
+  tmp_shell="$(mktemp "$CONFIG_DIR/shell.json.tmp.XXXXXX")"
+  if command -v jq >/dev/null 2>&1 && [[ -n "$prev_pinned" || -n "$prev_idle" ]]; then
+    local jq_expr="."
+    local jq_args=()
+    if [[ -n "$prev_pinned" ]]; then
+      jq_args+=(--argjson pinned "$prev_pinned")
+      jq_expr="$jq_expr | .dock.pinned = \$pinned"
+    fi
+    if [[ -n "$prev_idle" ]]; then
+      jq_args+=(--argjson idle "$prev_idle")
+      jq_expr="$jq_expr | .idle = ((.idle // {}) + \$idle)"
+    fi
+    if jq "${jq_args[@]}" "$jq_expr" "$src_dir/shell.json" > "$tmp_shell" 2>/dev/null && [[ -s "$tmp_shell" ]]; then
+      chmod 0644 "$tmp_shell"
+      mv "$tmp_shell" "$CONFIG_DIR/shell.json"
+    else
+      rm -f "$tmp_shell"
+      cp "$src_dir/shell.json" "$CONFIG_DIR/shell.json"
+    fi
+  else
+    cp "$src_dir/shell.json" "$tmp_shell"
+    chmod 0644 "$tmp_shell"
+    mv "$tmp_shell" "$CONFIG_DIR/shell.json"
+  fi
+
   cp "$src_dir/hypr-preset.lua" "$HYPR_DIR/opro.lua"
   printf '%s\n' "$preset" > "$PRESET_STATE"
 
-  if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
-    hyprctl reload >/dev/null 2>&1 || true
-  fi
-  if command -v omarchy-shell >/dev/null 2>&1; then
-    omarchy-shell -q shell rescanPlugins || true
-    omarchy-shell -q shell reloadPlugins || true
+  if [[ "${OPRO_PRESET_NO_RELOAD:-0}" != "1" ]]; then
+    if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+      hyprctl reload >/dev/null 2>&1 || true
+    fi
+    if command -v omarchy-shell >/dev/null 2>&1; then
+      omarchy-shell -q shell rescanPlugins || true
+      omarchy-shell -q shell reloadPlugins || true
+    fi
   fi
 
   echo "Applied opro preset: $preset"

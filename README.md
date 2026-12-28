@@ -1,229 +1,383 @@
-# opro
+<div align="center">
 
-A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.org/) that transforms the bar, dock, widgets, themes, animations, frosted glass effects, settings experience, and shortcuts into a cohesive, premium environment familiar to people coming from **Windows** and **macOS**.
+<h1>opro</h1>
 
-> **Update-safe by design:** Every override lives strictly inside `~/.config/` and `~/.local/`. Nothing in `/usr/share/omarchy/` is ever modified.
+<p><strong>A living frosted-glass desktop override suite for <a href="https://omarchy.org/">Omarchy</a></strong><br/>
+Refined bars, living dock, themes, studio overlays, and 8 native Qt 6 / C++ system applications designed for a cohesive experience from <strong>Windows</strong> and <strong>macOS</strong>.</p>
 
-## What's Included
+<p>
+  <img src="https://img.shields.io/badge/Omarchy-Desktop%20Suite-5e9eff?style=for-the-badge" alt="Omarchy Desktop Suite" />
+  <img src="https://img.shields.io/badge/Hyprland%20%2B%20Quickshell-22%20Plugins-2ee6a6?style=for-the-badge" alt="22 Quickshell Plugins" />
+  <img src="https://img.shields.io/badge/Qt%206%20%2F%20C%2B%2B-8%20Native%20Apps-ff8c61?style=for-the-badge" alt="8 Native Apps" />
+  <img src="https://img.shields.io/badge/Themes-6%20Flagship%20%2B%2023%20Stock-8b85ff?style=for-the-badge" alt="6 Flagship and 23 Stock Themes" />
+  <img src="https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge" alt="MIT License" />
+</p>
 
-- **3 Switchable Desktop Presets** (`Hybrid`, `macOS`, `Windows 11`) with fluid bezier motion curves, workspace sliding, and frosted glass blur layer rules
-- **6 Flagship Themes** (`Opro Glass Dark`, `Opro Glass Light`, `Opro Aurora`, `Opro Sunset`, `Opro Minimal Dark`, `Opro Minimal Light`) plus a universal `themed/shell.toml.tpl` that brings Opro's frosted glass bar, popups, and tooltips to all **23 stock Omarchy themes**
-- **18 Validated Quickshell Plugins**:
-  - `opro.bar` — Floating glassy status bar / taskbar with width-budgeted section layout, hairline glass sheen, and smooth transitions
-  - `opro.image-picker` — Fullscreen frosted-glass Themes & Wallpapers studio replacing stock `omarchy.image-picker` (`Super + Ctrl + T`, `Super + Ctrl + Space`, desktop double-click) with live miniature desktop mockups, palette swatches, resolution badges, and theme filters (`All` / `Opro` / `Omarchy` / `Dark` / `Light`)
-  - `opro.capture` — Frosted-glass Capture & Screen-Recording Studio HUD (`Super + Shift + S` / `Super + Shift + 5`) with 7 keyboard modes (region, window, screen, recording studio with audio/mic/webcam toggles, OCR text, QR, color picker)
-  - `opro.desktop-menu` — Frosted-glass right-click Desktop Context Menu (`WlrLayer.Bottom` catcher + clamped overlay) for wallpapers, themes, capture, terminal, files, displays, settings, shortcuts, and lock while preserving left double-click wallpapers
-  - `opro.shortcuts` — Preset-aware searchable Keyboard Shortcuts Cheatsheet (`Super + /` / `Super + K`) with category pills, keycap badges, and direct click/`Enter` launch
-  - `opro.emojis` — Frosted Emoji & Symbol Studio replacing stock `omarchy.emojis` (`Super + .` / `Super + Ctrl + E`) with Unicode categories, curated arrows/math/mac glyphs, persistent recents, `Enter` insert, and `Ctrl+C` copy
-  - `opro.clipboard` — Frosted visual clipboard manager (`Super + Ctrl + V` / `Super + Shift + V`) with pinned clips, image previews, live hex color swatches, and link/text filters
-  - `opro.dock` — Living Glass Dock with parabolic hover magnification (`1.0×` -> `1.36×`), live hover window thumbnail popovers, and a Downloads & Captures recent-files stack
-  - `opro.lock` — Frosted glass lock screen replacing stock `omarchy.lock` with hero clock, user monogram card, battery/media pills, and full PAM + fingerprint unlock
-  - `opro.power` — Centered frosted Power & Session HUD (`Super + Esc`) with quick shortcuts (`L / S / O / R / P`) and 5-second destructive countdown confirmation
-  - `opro.switcher` — Live visual `Alt + Tab` frosted-glass carousel with real-time Wayland `ScreencopyView` thumbnails and MRU ordering
-  - `opro.overview` — Mission Control full-screen workspace & window overview (`Super + Tab`) with live filtering, workspace pills, and cross-desktop window movement
-  - `opro.drawer` — Slide-out right-edge frosted Notification Center & Glass Widgets drawer (`Super + N`) with System Vitals sparkline, 6-pill live Opro Suite Status strip (Store, Backup, Devices, Disk %, VPN/UFW, Audio), persistent Quick Scratchpad, Reminders, and live notifications
-  - `opro.snap` — Frosted-glass Snap Layouts HUD (`Super + Z`) with 6 visual zones (`50/50`, `70/30`, `3-Col`, `Quadrants`, `Stage`, `Max/Tile`)
-  - `opro.launcher` — Spotlight/Raycast-inspired frosted-glass overlay (`Super + Space`) with fuzzy app search, recents frecency, open window switcher (`w `), safe inline calculator (`=`), command palette (`>`), and web search fallback (`? `)
-  - `opro.osd` — Frosted-glass pill overlay replacing stock `omarchy.osd` for volume, brightness, mic, and media feedback (auto-positions top-center on Windows 11 bottom taskbar)
-  - `opro.clock` — Morphing Dynamic Island (Hybrid: live recording / reminder / media equalizer & transport controls + clock) with frosted-glass Calendar popup, quick reminders (`+15m`, `+30m`, `+1h`), `12h/24h` toggle, and Do Not Disturb pill
-  - `opro.taskbar-apps` — Windows 11 Search + Pinned/Live Open Windows with real desktop app icons and right-click context menu (Focus / Minimize / Maximize / Float / Close), or macOS Spotlight pill
-  - `opro.system-menu` — Apple/Start-style menu with About, Opro Settings, All Apps, active preset highlight, quick Dark/Light toggle, Lock, Sleep, Restart, and Shut Down
-  - `opro.window-controls` — Unified window actions (Minimize, Maximize, Float/Tile, Close or macOS traffic lights) paired with the active app icon & name badge (full window title on hover tooltip)
-  - `opro.workspace-pills` — Expanding workspace pills with `+` new workspace button, scroll-wheel switching, and 3-mode layout toggle (`Tile` / `Float` / `Scroll`)
-  - `opro.control-center` — Unified Control Center / Quick Settings card with live **MPRIS Now Playing** media card, live **UPower Battery** badge, expandable **Wi-Fi / Bluetooth / VPN** quick drawers, live **Firewall (UFW)** tile, 2×4 toggle grid, Sound slider with **Mixer** launch button & Mute toggle, Brightness slider, Power Profile strip, and footer actions
-- **Standalone Qt Quick / C++ Settings App** (`opro-settings`) — 8-section desktop app with live Omarchy theme & language support:
-  1. **Desktop & Presets** (Hybrid / macOS / Windows 11 + Workspace Behavior)
-  2. **Appearance & Themes** (Color-swatch theme grid, **Custom Accent & Live Theme Studio** with **Match Wallpaper Accent**, **Auto Day / Night Theme Schedule**, Wallpaper gallery, Text Size)
-  3. **Effects & Motion** (Animation Feel: Snappy/Fluid/Relaxed/Off, Frosted Glass Blur & Strength, Drop Shadows, Corner Radius, Window Gaps, Active/Inactive Opacity)
-  4. **Bar & Dock** (Engine, Position, Background, Visibility, Shelf, **Dock Magnification**, **Visual Pinned Dock App Editor**, **Dynamic Island & Snap HUD** toggles)
-  5. **Displays & Audio** (**Interactive Visual Multi-Monitor Arrangement Studio** with drag-to-snap layout canvas, per-display resolution/refresh/scale/rotation, mirror & laptop panel toggles, **15s safe auto-revert guard**, named **Display Profiles**, live Volume/Mute & Brightness sliders, Night Light)
-  6. **Network & Power** (Power Mode, Stay Awake, Screensaver & Lock timeouts, **Lock Screen Media & Power Confirmation** controls, Quick Panels)
-  7. **Input & Shortcuts** (**Display Language `en/fr/es/ar` + RTL Support & Multi-Keyboard Layout Manager**, Touchpad Natural Scroll & Speed, Browser/Terminal/Editor defaults, **Default File Associations** for Files/Media/PDF/Markdown/Text/Email, **Login Startup Apps** XDG autostart manager, searchable shortcut table)
-  8. **System & Reset** (Version, Update, live **Health Check / Doctor**, **Backup / Export / Restore Profile**, Reset to Defaults)
-- **Standalone Qt Quick / C++ Software Center** (`opro-store`) — Unified native App Store spanning **Arch Repos (`pacman`)**, **AUR (`yay`/`paru` + AUR RPC v5 + PKGBUILD Inspector)**, **Flatpak & Flathub** (1-click install & enablement), **Snap (`snapd`)** (1-click AUR install & socket activation), and **Mise** (`node`, `python`, `go`, `rust`, `flutter`, CLI tools) with real desktop/theme & cached app icons:
-  1. **Discover** (Curated catalog across Browsers, Dev Tools, **Runtimes (mise)**, AI Tools, Creative, Gaming, Media, Productivity with multi-source switching & inline 1-click provider setup)
-  2. **Search** (`/` or `Ctrl+F`, live multi-source search with Arch/AUR/Flatpak/Snap/Mise source filters, inline setup callouts & installed badges)
-  3. **Installed** (Filterable list of Arch, AUR, Flatpak, Snap, and Mise packages/runtimes with details & removal)
-  4. **Updates** (One-click Update All including Mise upgrades + Orphan package & cache cleanup)
-  5. **Sources** (Live availability status & 1-click **Install Flatpak & Flathub**, **Install Snap (`snapd`)**, and **Install Mise** setup)
-- **Standalone Qt Quick / C++ Device Manager & COM/Serial Console** (`opro-devices`) — Unified hardware & driver inspector across 8 categories:
-  1. **Overview** (CPU, RAM, GPU, Kernel, Battery pills + live `udevadm` Hotplug feed + Hardware Report export)
-  2. **COM & Serial** (USB-to-Serial & active UART enumeration, chip detection, `uucp`/ACL permission fixer, busy-PID check, and built-in POSIX serial monitor with baud `9600–921600`, `8N1`, Hex View/TX, DTR/RTS toggles, and `Reset Pulse`)
-  3. **USB Devices** (Bus topology, `VID:PID`, speed, driver bindings, port reset)
-  4. **Storage & Drives** (NVMe/SATA/USB drives & partitions with Mount, Unmount, Open, and Safe Eject)
-  5. **PCI & Graphics** (Filterable GPU, Network, Audio, USB/Serial, and Storage controllers with kernel drivers)
-  6. **Audio & Input** (PipeWire Sinks/Sources default switcher, Video4Linux cameras, HID devices)
-  7. **Network & BT** (Interfaces, MAC/speed, `rfkill` switches, **Bluetooth Scan, Pair & Connect, Trust/Untrust & Forget** manager)
-  8. **Firmware & Sensors** (`hwmon` temperatures/fans, `fwupd` firmware devices, CUPS printers)
-- **Standalone Qt Quick / C++ System Monitor, Services & Ports** (`opro-monitor`, `Ctrl + Shift + Esc`) — Unified task manager and system inspector across 5 views:
-  1. **Performance** (Live scrolling 60-sample charts for CPU, Memory & Swap, Disk R/W, Network RX/TX, per-core CPU bars, Intel/AMD GPU clocks & `hwmon` thermal badges, plus atomic snapshot export)
-  2. **Processes** (Filterable & sortable `/proc` task manager, `My Tasks` toggle, Process Inspector with `nice -20..19` scheduling & confirmation-guarded `SIGTERM`/`SIGKILL` with Polkit elevation when needed)
-  3. **Services** (`systemctl` user & system units with Start/Stop/Restart controls and live `journalctl` log viewer)
-  4. **Ports & Net** (`ss -tulnp` TCP/UDP listening sockets with quick jump to owning process)
-  5. **Startup** (`systemctl list-unit-files` boot & login auto-start Enable/Disable manager)
-- **Standalone Qt Quick / C++ Backup & Snapshot Manager** (`apps/opro-backup`, `opro backup`) — Unified backup & recovery suite across 4 views:
-  1. **Overview** (Overall protection status, quick actions, system snapshot summary, latest config backup & folder sync job cards)
-  2. **System Snapshots** (Btrfs / Snapper snapshot timeline, create numbered snapshots, delete selected snapshots, inspect metadata & file diffs, and one-click restore via `limine-snapper-restore` or `snapper undochange` + `omarchy-boot-sync`)
-  3. **Desktop & Config Backups** (Atomic `.tar.zst` / `.tar.gz` archives of `~/.config/omarchy`, `~/.config/hypr`, terminal configs (`foot`/`alacritty`/`kitty`/`ghostty`), and `~/.bashrc` / `~/.zshrc` under `~/.local/share/opro/backups/` with SHA-256 verification, pre-restore safety snapshots, retention pruning, and automated `systemd --user` schedules)
-  4. **Folder Sync** (Saved `rsync` mirror/archive jobs with dry-run preview, delete-extraneous guard, exclude filters, and collapsible live command output)
-- **Standalone Qt Quick / C++ Network, VPN & Firewall Manager** (`apps/opro-network`, `opro network`) — Unified connectivity & security manager across 5 views:
-  1. **Overview** (Connectivity state badge, active primary adapter/IPv4/Wi-Fi signal summary, active VPN & UFW firewall status cards, and quick actions)
-  2. **Wi-Fi & Hotspot** (Live NetworkManager Wi-Fi scanner with security badges, saved profile connect/forget controls, hidden network join, and native WPA2 Wi-Fi hotspot creation)
-  3. **Interfaces & DNS** (Adapter & IPv4 inspector paired with one-click DNS presets — Auto DHCP, Cloudflare `1.1.1.1`, Quad9 `9.9.9.9`, Google `8.8.8.8`, Custom — and Static CIDR IPv4 configuration)
-  4. **VPN & Tailscale** (Native WireGuard `.conf` & OpenVPN `.ovpn`/`.conf` import via Desktop Portal file picker, tunnel connect/disconnect/delete controls, and optional Tailscale tailnet status & peer explorer)
-  5. **Firewall (UFW)** (Polkit unlock guard that never auto-elevates on launch, quick safety profiles — Home, Office, Strict — active rule search & deletion, and custom port/protocol/CIDR rule builder)
-- **Standalone Qt Quick / C++ Disks & Storage Analyzer** (`apps/opro-disks`, `opro disks`) — Unified storage & disk utility across 5 views:
-  1. **Overview** (Root volume usage %, physical drive & mounted volume counters, NVMe/hwmon thermal card, removable USB summary, and quick actions)
-  2. **Drives & Partitions** (Interactive drive strip with proportional partition map, mount/unmount via `udisksctl`, stdin-safe LUKS unlock/lock, safe removable USB eject, and confirmation-guarded non-system partition formatting)
-  3. **Storage Analyzer** (Async folder usage explorer with breadcrumb navigation, cache insight strip, and protected move-to-Trash cleanup)
-  4. **Health & SMART** (Sysfs NVMe/block scheduler & temperature telemetry, on-demand `pkexec smartctl` reports, SSD TRIM, and Btrfs filesystem allocation viewer)
-  5. **USB Flasher** (Removable-only USB target filter blocking internal/system disks, async SHA-256 verification, and confirmation-guarded `.iso`/`.img` writing with live `dd` progress)
-- **Standalone Qt Quick / C++ Audio Mixer & Studio** (`apps/opro-audio`, `opro audio`) — Unified PipeWire mixer & audio router across 5 views:
-  1. **Overview** (Default output & mic cards, active streams & PipeWire latency summary, master & microphone faders, live `parec` peak meter, and quick output switcher)
-  2. **App Mixer** (Filterable per-app playback & recording volume/mute sliders, `150%` over-amplification option, and one-click `move-sink-input` / `move-source-output` device routing)
-  3. **Devices** (Output sinks & input sources, physical port selectors, monitor source visibility toggle, and L/R stereo test tone generator via `paplay`)
-  4. **Profiles & BT** (Hardware ALSA/HDMI profiles, Bluetooth codec badge detection — `LDAC`, `aptX HD`, `AAC`, `HFP` — and per-port A/V lip-sync latency offset calibration)
-  5. **Studio & Engine** (`pw-metadata` runtime sample rate & quantum presets, live latency estimation, EasyEffects DSP launcher, and confirmation-guarded audio service restart)
-- **Unified `opro` CLI** for status, preset switching, settings/store/devices/monitor/backup/network/disks/audio launching, health checks, and one-command uninstall from anywhere
+<p>
+  <a href="#quick-install">Quick Install</a> •
+  <a href="#desktop-presets">Desktop Presets</a> •
+  <a href="#screenshots">Screenshots</a> •
+  <a href="#themes-and-wallpapers">Themes</a> •
+  <a href="#22-quickshell-plugins">22 Plugins</a> •
+  <a href="#8-native-desktop-applications">8 Apps</a> •
+  <a href="#keyboard-shortcuts">Shortcuts</a>
+</p>
+
+<img src="docs/screenshots/opro-settings-desktop.png" alt="Opro Settings — Desktop & Presets" width="880" />
+
+</div>
+
+> [!NOTE]
+> **Update-safe by design:** Every Opro configuration, plugin, theme, preset, and compiled binary lives strictly inside `~/.config/` and `~/.local/`. Nothing in `/usr/share/omarchy/` is ever modified, your custom pinned dock apps survive preset switches, and one command restores your original setup cleanly.
+
+## Contents
+
+- [Overview](#overview)
+- [Desktop Presets](#desktop-presets)
+- [Screenshots](#screenshots)
+- [Themes and Wallpapers](#themes-and-wallpapers)
+- [22 Quickshell Plugins](#22-quickshell-plugins)
+- [8 Native Desktop Applications](#8-native-desktop-applications)
+- [Quick Install](#quick-install)
+- [Everyday CLI](#everyday-cli)
+- [Keyboard Shortcuts](#keyboard-shortcuts)
+- [Project Structure and Development](#project-structure-and-development)
+- [Uninstall and Rollback](#uninstall-and-rollback)
+
+---
+
+## Overview
+
+- **3 Instant Desktop Layouts:** Switch between **Hybrid** *(default)*, **macOS**, and **Windows 11** ergonomics without losing your pinned dock applications or idle timers.
+- **22 Validated Quickshell Plugins:** Unified frosted-glass bar, Dynamic Island clock, living magnification dock with live window previews, Spotlight-style launcher, Mission Control overview, Snap Layouts HUD, Capture Studio, Visual Clipboard, Frosted Lock Screen, and more.
+- **8 Native Qt Quick / C++ Apps:** Visual Settings & Display Studio, Multi-Source Software Store (**Arch**, **AUR**, **Flatpak/Flathub**, **Snap**, **Mise**), Device Manager & COM/Serial Console, System Monitor, Backup & Snapshots, Network/VPN/Firewall, Disks & Storage Analyzer, and PipeWire Audio Studio.
+- **6 Flagship Themes + 23 Stock Omarchy Themes:** Bespoke frosted glass and minimal matte palettes with paired wallpapers, custom accent generation, wallpaper accent matching, and universal frosted glass templating (`themed/shell.toml.tpl`) for every built-in Omarchy theme.
+- **Shortcut-Aware Multilingual UI:** Built-in hover tooltips display Hyprland keybindings (`Super`, `Ctrl`, `Shift`, `Alt`), with localized `en`, `da`, `fr`, `es`, and RTL `ar` support across apps and plugins.
+
+---
+
+## Desktop Presets
+
+Switch presets anytime from **Opro Settings**, the top/start **System Menu**, or `opro preset <mode>`:
+
+| Preset | Bar Position & Style | Dock Behavior | Rounding & Gaps | Motion Curves | Touchpad Scroll |
+|---|---|---|---|---|---|
+| **Hybrid** *(default)* | Top, floating glassy Dynamic Island | Bottom, auto-hide (`first-app`) | `12 px` radius · `6 / 10 px` gaps | Balanced fluid spring | Natural scroll |
+| **macOS** | Top, flush glassy menu bar (`12h` clock) | Bottom, always visible | `16 px` radius · `10 / 14 px` gaps | Relaxed spring | Natural scroll |
+| **Windows 11** | Bottom unified taskbar (`Start`, `Search`, `Tray`) | Off *(no double dock)* | `8 px` radius · `4 / 6 px` gaps | Crisp snappy spring | Standard scroll |
+
+> [!TIP]
+> Custom `dock.pinned` applications and `idle` timeouts in `~/.config/omarchy/shell.json` are automatically preserved whenever you switch between `hybrid`, `macos`, and `windows`. Pass `--reset-pins` to `opro-preset apply <mode>` if you intentionally want the preset's default pin list back.
+
+---
+
+## Screenshots
+
+### Appearance Studio & Multi-Monitor Arrangement
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/opro-settings-themes.png" alt="Opro Settings — Appearance & Flagship Themes" width="100%" /><br/>
+      <sub><strong>Appearance &amp; Themes</strong> — Custom Accent Studio, all 6 Flagship Opro Themes, and 23 frosted stock Omarchy themes</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/opro-settings-displays.png" alt="Opro Settings — Visual Display Arrangement Studio" width="100%" /><br/>
+      <sub><strong>Display Arrangement Studio</strong> — Drag-to-snap multi-monitor geometry, resolution/refresh/scale/rotation, and 15s revert guard</sub>
+    </td>
+  </tr>
+</table>
+
+### Unified Software Center (`opro-store`)
+
+<p align="center">
+  <img src="docs/screenshots/opro-store-discover.png" alt="Opro Store — Multi-Source Package & Runtime Catalog" width="880" /><br/>
+  <sub><strong>Opro Store</strong> — Live full catalogs across Arch (<code>pacman</code>), AUR (with PKGBUILD inspector), Flatpak/Flathub, Snap, and Mise runtimes with infinite scroll and real desktop icons</sub>
+</p>
+
+### Native System Suite
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/opro-monitor-performance.png" alt="Opro Monitor — Live System Telemetry" width="100%" /><br/>
+      <sub><strong>Opro Monitor</strong> — Live CPU/Memory/Network/Disk charts, per-core bars, Intel/AMD GPU &amp; thermal sensors, processes, systemd units &amp; ports</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/opro-devices-overview.png" alt="Opro Devices — Hardware & COM/Serial Console" width="100%" /><br/>
+      <sub><strong>Opro Devices</strong> — Hardware &amp; driver explorer, live hotplug feed, Bluetooth pairing, and POSIX COM/Serial console</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/opro-audio-overview.png" alt="Opro Audio — PipeWire Mixer & Studio" width="100%" /><br/>
+      <sub><strong>Opro Audio</strong> — PipeWire per-app routing, live mic peak meter, L/R test chime, Bluetooth codecs (LDAC/aptX HD/AAC), and quantum tuning</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/opro-network-overview.png" alt="Opro Network — Wi-Fi, DNS, VPN & Firewall" width="100%" /><br/>
+      <sub><strong>Opro Network</strong> — Wi-Fi &amp; WPA2 hotspot, one-click DNS/Static IPv4, WireGuard/OpenVPN/Tailscale, and UFW firewall rules</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/opro-disks-overview.png" alt="Opro Disks — Partitions, Storage Analyzer & USB Flasher" width="100%" /><br/>
+      <sub><strong>Opro Disks</strong> — Drive &amp; partition map, LUKS unlock, async storage analyzer, SMART health, and verified USB ISO flasher</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/opro-backup-overview.png" alt="Opro Backup — Btrfs Snapshots & Config Archives" width="100%" /><br/>
+      <sub><strong>Opro Backup</strong> — Limine/Snapper Btrfs snapshots, SHA-256 verified desktop archives, scheduled backups, and rsync folder sync</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Themes and Wallpapers
+
+Opro ships **6 curated flagship themes** (3 paired `2.5K` / `4K` wallpapers each) plus a universal [themed/shell.toml.tpl](themed/shell.toml.tpl) (`0.74` bar / `0.86` popup / `0.96` tooltip frosted glass) that seamlessly themes all **23 stock Omarchy themes** without touching system directories:
+
+| Theme Slug | Display Name | Mode | Accent | Chrome Opacity (Bar / Popup) | Wallpapers |
+|---|---|---|---|---|---|
+| `opro-glass-dark` | **Opro Glass Dark** | Dark | `#5e9eff` | `0.72` / `0.86` Frosted Glass | 3 |
+| `opro-glass-light` | **Opro Glass Light** | Light | `#1d63eb` | `0.72` / `0.86` Frosted Glass | 3 |
+| `opro-aurora` | **Opro Aurora** | Dark | `#2ee6a6` | `0.72` / `0.86` Frosted Glass | 3 |
+| `opro-sunset` | **Opro Sunset** | Dark | `#ff8c61` | `0.72` / `0.86` Frosted Glass | 3 |
+| `opro-minimal-dark` | **Opro Minimal Dark** | Dark | `#8b85ff` | `0.96` / `0.98` Matte Surface | 3 |
+| `opro-minimal-light` | **Opro Minimal Light** | Light | `#4f46e5` | `0.96` / `0.98` Matte Surface | 3 |
+
+In **Opro Settings -> Appearance & Themes**, you can also generate live `opro-custom` overlays from any hex color, extract an accent directly from your current wallpaper (**Match Wallpaper Accent**), or automate sunrise/sunset theme switching with `opro auto-theme`.
+
+---
+
+## 22 Quickshell Plugins
+
+All `opro.*` plugins pass `omarchy plugin validate` and replace overlapping stock surfaces via clean `~/.config/omarchy/shell.json` overrides:
+
+### Bar & Status Widgets (7)
+
+| Plugin | Role | Highlights |
+|---|---|---|
+| `opro.bar` | Floating Glass Status Bar | Width-budgeted section layout, top specular sheen, and 4-edge shortcut-aware tooltip engine |
+| `opro.system-menu` | System / Start Menu | Apple/Start launcher with preset switcher, 3×2 Opro Suite grid, quick appearance mood grid, and session footer |
+| `opro.workspace-pills` | Workspace Strip | Expanding pill indicators, `+` create workspace button, mouse-wheel switching, and `Tile` / `Float` / `Scroll` toggle |
+| `opro.window-controls` | Window Actions & Title | Unified active app icon + title chip paired with clickable Minimize / Maximize / Float / Close (or macOS traffic lights) |
+| `opro.taskbar-apps` | Search & Running Windows | Preset-aware Windows 11 taskbar (`Search`, pinned apps, live windows with context menu) and macOS Spotlight pill |
+| `opro.clock` | Morphing Dynamic Island | Live recording / reminder / MPRIS equalizer capsule + frosted calendar popup, quick reminders (`+15m`/`+30m`/`+1h`), and DND |
+| `opro.control-center` | Unified Control Center | Live MPRIS Now Playing card, UPower battery, Wi-Fi / Bluetooth / VPN drawers, live UFW state, audio mixer shortcut & power profiles |
+
+### Dock & Workspace Overlays (7)
+
+| Plugin | Trigger | Highlights |
+|---|---|---|
+| `opro.dock` | Bottom edge / `first-app` | Living glass shelf with `1.0×–1.36×` parabolic magnification, live window thumbnail popovers, pinned apps & Downloads stack |
+| `opro.launcher` | `Super + Space` | Spotlight/Raycast overlay for fuzzy apps, files (`f `), open windows (`w `), math & unit conversion (`=`), commands (`>`), and web search (`? `) |
+| `opro.switcher` | `Alt + Tab` | Live MRU frosted window carousel with real-time Wayland `ScreencopyView` thumbnails |
+| `opro.overview` | `Super + Tab` | Mission Control workspace & window grid with instant text filtering and cross-workspace movement |
+| `opro.drawer` | `Super + N` | Right-edge frosted Notification Center, Focus 25m timer, system sparkline, 6-pill live Opro Suite status strip, scratchpad & reminders |
+| `opro.snap` | `Super + Z` | 6-layout visual window snapping HUD (`50/50`, `70/30`, `3-Col`, `Quadrants`, `Stage`, `Max/Tile`) |
+| `opro.clipboard` | `Super + Ctrl + V` / `Shift + V` | Visual clipboard history with pinned clips, image previews, live hex color swatches, and type filters |
+
+### Capture, Gallery & Personalization (5)
+
+| Plugin | Trigger | Highlights |
+|---|---|---|
+| `opro.image-picker` | `Super + Ctrl + T` / `Ctrl + Space` | Fullscreen frosted Theme & Wallpaper Studio with miniature desktop mockups, palette strips, resolution badges (`5K`/`4K`/`QHD`), and custom theme deletion |
+| `opro.capture` | `Super + Shift + S` / `Shift + 5` | 7-mode Screenshot & Screen-Recording Studio HUD (Region, Window, Screen, Recording + Audio/Mic/Webcam, OCR, QR, Color Picker) |
+| `opro.emojis` | `Super + .` / `Ctrl + E` | Categorized Unicode emoji, arrows, math, and technical symbols studio with persistent recents and direct insert or copy |
+| `opro.shortcuts` | `Super + /` / `Super + K` | Preset-aware searchable visual shortcuts cheatsheet with keycap badges and click-to-run actions |
+| `opro.desktop-menu` | Desktop right-click | Clamped `WlrLayer.Bottom` context menu for wallpapers, themes, capture, terminal, files, displays, settings, shortcuts, and lock |
+
+### System HUDs & Lock Screen (3)
+
+| Plugin | Trigger | Highlights |
+|---|---|---|
+| `opro.osd` | Volume / Brightness / Media keys | Frosted HUD pill with dynamic clearance above the dock or cleanly positioned above the Windows 11 bottom taskbar |
+| `opro.power` | `Super + Esc` | Centered 5-action Power & Session HUD (`L` / `S` / `O` / `R` / `P`) with uptime chip and 5-second safety confirmation |
+| `opro.lock` | `Super + L` | Frosted-glass PAM + fingerprint lock screen with hero clock, user monogram, live battery, and MPRIS media controls |
+
+---
+
+## 8 Native Desktop Applications
+
+Built with **Qt 6**, **Qt Quick**, and **C++** atop the shared [apps/common](apps/common) `OproUi` kit, with live Omarchy palette hot-reload and 5-locale UI parity (`en`, `da`, `fr`, `es`, `ar`):
+
+| App | CLI Command | Key Capabilities |
+|---|---|---|
+| **Opro Settings** | `opro settings` / `opro displays` | 8 sections: Presets, Themes + Custom Accent Studio, Effects & Motion curves, Bar & Dock + visual Pinned Apps editor, Drag-to-Snap Multi-Monitor Studio (with 15s revert guard & Display Profiles), Network & Power, Language/Keyboard/File Associations/Startup Apps, and Profile Export/Restore + 4-step Welcome Tour (`--welcome`). |
+| **Opro Store** | `opro store` | Unified Software Center across **Arch (`pacman`)**, **AUR** (`yay`/`paru` + AUR RPC v5 + PKGBUILD viewer), **Flatpak / Flathub**, **Snap (`snapd`)**, and **Mise** (`node`, `python`, `go`, `rust`, `flutter`, CLI tools) with live full catalogs, infinite scroll, 1-click provider setup, real desktop/SVG icons, and direct app launch. |
+| **Opro Devices** | `opro devices` | 8 hardware views (`Overview`, `COM & Serial`, `USB`, `Storage`, `PCI & Graphics`, `Audio & Input`, `Network & BT`, `Firmware & Sensors`), live `udevadm` hotplug monitor, Bluetooth scan/pair/trust/forget, `uucp`/ACL permission fixer, and built-in POSIX serial terminal (`9600–921600`, Hex TX/RX, DTR/RTS). |
+| **Opro Monitor** | `opro monitor` | Live 60-sample CPU/Memory/Swap/Disk/Network charts, per-core bars, Intel/AMD GPU & `hwmon` thermals, filterable `/proc` task manager (`renice`, `SIGTERM`/`SIGKILL` with Polkit elevation), `systemctl` services + `journalctl` logs, `ss -tulnp` ports, and startup units. |
+| **Opro Backup** | `opro backup` | Btrfs / Snapper snapshot timeline + `limine-snapper-restore` / `snapper undochange` rollback, SHA-256 verified atomic `.tar.zst`/`.tar.gz` desktop config archives with pre-restore safety backups, `systemd --user` schedules, and `rsync` folder sync with dry-run preview. |
+| **Opro Network** | `opro network` | NetworkManager Wi-Fi scanner + WPA2 hotspot, one-click DNS presets (`Cloudflare`, `Quad9`, `Google`, Custom) & static CIDR IPv4, Desktop Portal `.conf`/`.ovpn` WireGuard/OpenVPN import, Tailscale explorer, and Polkit-guarded UFW firewall profile/rule builder. |
+| **Opro Disks** | `opro disks` | Interactive drive & proportional partition strip, unprivileged `udisksctl` mount/eject & stdin-safe LUKS unlock, async `du` Storage Analyzer with protected Trash cleanup, `hwmon`/SMART health + TRIM + Btrfs inspector, and SHA-256 verified removable USB ISO flasher. |
+| **Opro Audio** | `opro audio` | PipeWire overview & master/mic gain with live `parec` peak meter, filterable per-app volume (`150%` boost) & stream routing, physical port switching + L/R test chime, ALSA/BT codec (`LDAC`, `aptX HD`, `AAC`, `HFP`) & A/V sync offset, and runtime `pw-metadata` sample rate/quantum controls. |
+
+---
 
 ## Quick Install
 
-Interactive guided setup (automatically migrates any prior `omarchy-pro` installation):
+### Interactive Guided Setup
+
+Automatically migrates any legacy `omarchy-pro` setup while backing up prior configs:
 
 ```bash
-cd ~/Work/opro
+git clone <your-repo-url> opro
+cd opro
 ./install.sh
 ```
 
-Or one-line non-interactive install:
+### Non-Interactive Install
 
 ```bash
 ./install.sh --preset hybrid --theme opro-glass-dark --yes
 ```
 
-Options:
-- `--preset <hybrid|macos|windows>` (default: `hybrid`)
-- `--theme <opro-glass-dark|opro-glass-light|opro-aurora|opro-sunset|opro-minimal-dark|opro-minimal-light>` (or any of the 23 stock Omarchy themes; default: `opro-glass-dark`)
-- `--no-build` — skip building/installing the standalone `opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`, `opro-network`, `opro-disks`, and `opro-audio` apps
-- `--welcome` — launch the 4-step First-Run Welcome Wizard after installing
-- `--yes` — skip confirmation prompt
+| Flag | Description | Default |
+|---|---|---|
+| `--preset <hybrid\|macos\|windows>` | Initial desktop layout preset | `hybrid` |
+| `--theme <slug>` | Starting theme (`opro-*` or any stock Omarchy theme) | `opro-glass-dark` |
+| `--no-build` | Skip building & installing the 8 Qt 6 / C++ desktop apps | Build all 8 apps |
+| `--welcome` | Launch the 4-step Opro Welcome Wizard right after installation | Off *(prompted interactively)* |
+| `--yes`, `-y` | Skip confirmation prompts | Off |
 
-## Everyday CLI (`opro`)
+---
+
+## Everyday CLI
 
 ```bash
-opro status                       # Active preset, theme, effects & app status
-opro preset hybrid|macos|windows  # Switch desktop layout preset
-opro theme opro-glass-light       # Switch theme
-opro themes                       # Open frosted-glass Themes Gallery
-opro wallpapers                   # Open frosted-glass Wallpapers Gallery
+# Status, Presets & Appearance
+opro status                                       # Active preset, theme, effects & installed apps
+opro preset <hybrid|macos|windows>                # Switch preset (preserves pinned dock apps & idle)
+opro-preset apply <preset> --reset-pins           # Switch preset and restore default dock pins
+opro theme <slug>                                 # Apply any Opro or Omarchy theme
+opro themes                                       # Open fullscreen Frosted Themes Gallery
+opro wallpapers                                   # Open fullscreen Frosted Wallpapers Gallery
 opro auto-theme enable --day opro-glass-light --night opro-glass-dark --day-hour 7 --night-hour 19
-opro settings                     # Launch Opro Settings
-opro displays                     # Open Visual Multi-Monitor & Display Arrangement Studio
-opro store [--updates]            # Launch Opro Store (Arch, AUR, Flatpak, Snap)
-opro devices [--serial]           # Launch Opro Devices (Hardware & COM/Serial Monitor)
-opro monitor [--services|--ports] # Launch Opro Monitor (Tasks, Telemetry, Services & Ports)
-opro backup [--snapshots|--desktop|--sync] # Launch Opro Backup (Btrfs Snapshots, Config Archives & Rsync)
-opro network [--wifi|--ethernet|--vpn|--firewall] # Launch Opro Network (Wi-Fi, DNS, VPN & UFW Firewall)
-opro disks [--drives|--analyzer|--health|--flasher] # Launch Opro Disks (Partitions, Analyzer, SMART & USB Flasher)
-opro audio [--apps|--devices|--profiles|--studio] # Launch Opro Audio (PipeWire Mixer, App Routing & BT Codecs)
-opro welcome                      # Open the 4-step First-Run Welcome Wizard
-opro update                       # Pull & update while keeping custom effects/themes
-opro doctor                       # Validate plugins, JSON, binaries & Hyprland config
-opro uninstall --restore-backup   # Cleanly uninstall & restore previous configs
+
+# Applications & Overlays
+opro settings [--displays|--startup|--defaults]   # Open Opro Settings
+opro displays                                     # Open Visual Display Arrangement Studio
+opro store [--updates|--sources|--installed]      # Open Opro Store Software Center
+opro devices [--serial|--bluetooth]               # Open Opro Devices & COM/Serial Monitor
+opro monitor [--processes|--services|--ports|--startup]
+opro backup [--snapshots|--desktop|--sync]
+opro network [--wifi|--ethernet|--vpn|--firewall]
+opro disks [--drives|--analyzer|--health|--flasher]
+opro audio [--apps|--devices|--profiles|--studio]
+opro capture | shortcuts | emojis | welcome
+
+# Maintenance
+opro update [--no-build] [--no-pull] [--repo dir] # Update repo & configs while preserving custom tweaks
+opro doctor                                       # Validate binaries, shell.json, 22 plugins & Hyprland
+opro uninstall [--yes] [--restore-backup]         # Cleanly remove opro from anywhere
 ```
 
-## Desktop Presets
+---
 
-| Preset | Bar Position | Dock | Motion Feel |
-|---|---|---|---|
-| **Hybrid** *(default)* | Top (floating glassy) | Bottom, auto-hide (`first-app`) | Balanced fluid spring |
-| **macOS** | Top (floating glassy) | Bottom, always visible | Smooth relaxed spring |
-| **Windows 11** | Bottom (floating glassy taskbar) | Off (no double bar) | Crisp snappy spring |
+## Keyboard Shortcuts
 
-## Themes
-
-| Theme | Aesthetic | Mode | Accent |
-|---|---|---|---|
-| **Opro Glass Dark** | Frosted glass (`0.72` bar / `0.86` popup alpha) | Dark | Electric sapphire `#5e9eff` |
-| **Opro Glass Light** | Frosted alpine white glass | Light | Refined cobalt `#1d63eb` |
-| **Opro Minimal Dark** | Crisp matte charcoal (Linear/Raycast feel) | Dark | Violet-indigo `#8b85ff` |
-| **Opro Minimal Light** | Warm porcelain matte with hairline borders | Light | Indigo `#4f46e5` |
-
-## Familiar Keyboard Shortcuts
+Presets bind consistent ergonomics inside `presets/*/hypr-preset.lua`:
 
 | Shortcut | Action |
 |---|---|
-| `Super + Space` | Open Opro Launcher (Apps, Windows, Commands, Math) |
-| `Super + Alt + Space` | Open Omarchy System Menu |
-| `Super + Tab` | Mission Control / Workspace Overview |
-| `Super + N` | Open Notifications & Widgets Drawer |
-| `Super + Z` | Open Snap Layouts HUD |
-| `Super + Esc` | Open Power & Session HUD |
-| `Super + Ctrl + V` / `Super + Shift + V` | Open Visual Clipboard Manager |
-| `Alt + Tab` | Live Visual Window Switcher Carousel |
-| `Super + I` / `Super + ,` | Open Opro Settings |
+| `Super + Space` | Open **Opro Launcher** (Apps, Files, Windows, Math, Commands, Web) |
+| `Super + Alt + Space` | Open Omarchy Root Menu |
+| `Alt + Tab` / `Alt + Shift + Tab` | Live Visual Window Switcher Carousel |
+| `Super + Tab` | Mission Control Workspace & Window Overview |
+| `Super + N` | Notifications & Widgets Drawer |
+| `Super + Z` | Snap Layouts HUD |
+| `Super + Esc` | Power & Session HUD |
+| `Super + Ctrl + V` / `Super + Shift + V` | Visual Clipboard Manager |
+| `Super + Shift + S` / `Super + Shift + 5` | Capture & Screen-Recording Studio |
+| `Super + /` / `Super + K` | Visual Keyboard Shortcuts Cheatsheet |
+| `Super + .` / `Super + Ctrl + E` | Emoji & Symbol Studio |
+| `Super + Ctrl + T` / `Super + Ctrl + Space` | Frosted Themes / Wallpapers Gallery |
+| `Super + I` *(Hybrid/Win)* · `Super + ,` *(macOS)* | Open **Opro Settings** |
 | `Super + E` | Open File Manager |
 | `Super + L` | Lock Screen |
-| `Super + Alt + L` | Cycle Workspace Layout (Tile / Float / Scroll) |
-| `Super + Shift + S` / `Super + Shift + 5` | Open Capture & Screen-Recording Studio |
-| `Super + /` / `Super + K` | Open Keyboard Shortcuts Cheatsheet |
-| `Super + .` / `Super + Ctrl + E` | Open Emoji & Symbol Studio |
-| `Super + Ctrl + T` / `Super + Ctrl + Space` | Open Frosted Themes / Wallpapers Gallery |
-| Right-click desktop | Open Frosted Desktop Context Menu |
-| `Super + M` | Minimize Active Window to Dock |
-| `Super + Q` / `Super + W` | Close Active Window |
-| `Super + T` | Toggle Floating / Tiling on Active Window |
-| `Ctrl + Shift + Esc` | Open Opro Monitor (Tasks, Telemetry, Services & Ports) |
+| `Super + Alt + L` | Cycle Workspace Layout (`Tile` / `Float` / `Scroll`) |
+| `Super + T` / `Super + M` / `Super + Q` | Toggle Floating · Minimize to Dock · Close Window |
+| `Super + Up` *(Windows 11 preset)* | Maximize Active Window |
+| `Ctrl + Shift + Esc` | Open **Opro Monitor** |
+| Desktop right-click | Open Frosted Desktop Context Menu |
 
-## Build & Test Standalone Apps (`opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-backup`, `opro-network`, `opro-disks`, `opro-audio`)
+<details>
+<summary><strong>Per-Application Shortcuts (Store, Devices, Monitor, Backup, Network, Disks, Audio)</strong></summary>
 
-```bash
-cd apps/opro-settings && ./bin/build && ./bin/test -V
-cd ../opro-store && ./bin/build && ./bin/test -V
-cd ../opro-devices && ./bin/build && ./bin/test -V
-cd ../opro-monitor && ./bin/build && ./bin/test -V
-cd ../opro-backup && ./bin/build && ./bin/test -V
-cd ../opro-network && ./bin/build && ./bin/test -V
-cd ../opro-disks && ./bin/build && ./bin/test -V
-cd ../opro-audio && ./bin/build && ./bin/test -V
+| Application | Navigation & Search | Actions & Tools |
+|---|---|---|
+| **Opro Store** | `1`–`5` Tabs · `/` or `Ctrl+F` Search · `U` Updates | `R` Refresh · `L` Build Log · `?` Help · `Q` / `Ctrl+Q` Quit |
+| **Opro Devices** | `1`–`8` Categories · `/` or `Ctrl+F` Filter | `M` Toggle Serial Monitor · `R` Refresh · `?` Help · `Q` / `Ctrl+Q` Quit |
+| **Opro Monitor** | `1`–`5` Views · `/` or `Ctrl+F` Filter | `Space` Pause Telemetry · `R` Refresh · `Ctrl+E` Export JSON · `?` Help · `Q` / `Ctrl+Q` Quit |
+| **Opro Backup** | `1`–`4` Views · `/` or `Ctrl+F` Filter | `N` New Desktop Backup · `S` New Snapshot · `R` Refresh · `L` Log · `?` Help · `Q` / `Ctrl+Q` Quit |
+| **Opro Network** | `1`–`5` Views · `/` or `Ctrl+F` Filter | `R` Refresh · `L` Live Log · `?` Help · `Esc` Close Dialog/Log · `Q` / `Ctrl+Q` Quit |
+| **Opro Disks** | `1`–`5` Views · `/` or `Ctrl+F` Filter | `R` Refresh · `L` Live Log · `?` Help · `Esc` Close Dialog/Log · `Q` / `Ctrl+Q` Quit |
+| **Opro Audio** | `1`–`5` Views · `/` or `Ctrl+F` Filter | `M` Mute Default Output · `R` Refresh · `L` Live Log · `?` Help · `Esc` Back · `Q` / `Ctrl+Q` Quit |
+
+</details>
+
+---
+
+## Project Structure and Development
+
+```text
+opro/
+├── apps/
+│   ├── common/            # Shared OproUi 1.0 components, Theme watcher, I18n & PortalFilePicker
+│   └── opro-*/            # 8 standalone Qt 6 / C++ desktop utilities + QtTest suites
+├── bin/                   # Unified `opro` & `opro-preset` CLI scripts
+├── docs/screenshots/      # Curated application screenshots
+├── extensions/            # Omarchy launcher menu entries (`omarchy-menu.jsonc`)
+├── packaging/             # Arch Linux `PKGBUILD`
+├── plugins/               # 22 validated Quickshell plugins (`opro.*`) with `en/fr/es/ar` i18n
+├── presets/               # `hybrid`, `macos`, and `windows` `shell.json` + Hyprland Lua configs
+├── scripts/               # Regression checks (`test-preset-pins.sh`) & release tarball packager
+├── themed/                # Universal frosted-glass template (`shell.toml.tpl`) for stock themes
+├── themes/                # 6 flagship Opro themes with paired 2.5K/4K wallpapers
+├── install.sh             # Non-destructive guided & scriptable installer
+└── uninstall.sh           # Clean uninstaller & `.pre-opro` backup restorer
 ```
 
-**Opro Store Keyboard Shortcuts:** `1`–`5` switch tabs (`Discover`, `Search`, `Installed`, `Updates`, `Sources`), `/` or `Ctrl+F` focuses search, `R` refreshes, `U` opens Updates, `L` toggles live build/task output log, `?` shows shortcuts, `Q` / `Ctrl+Q` quits.
-
-**Opro Devices Keyboard Shortcuts:** `1`–`8` switch hardware views, `M` opens/closes the built-in COM/Serial Monitor, `/` or `Ctrl+F` focuses the filter bar, `R` refreshes all devices, `?` shows shortcuts, `Q` / `Ctrl+Q` quits.
-
-**Opro Monitor Keyboard Shortcuts:** `1`–`5` switch views (`Performance`, `Processes`, `Services`, `Ports & Net`, `Startup`), `/` or `Ctrl+F` focuses the active filter bar, `Space` pauses/resumes live sampling, `R` refreshes telemetry and the active view, `Ctrl+E` exports a diagnostic snapshot, `?` shows shortcuts, `Q` / `Ctrl+Q` quits.
-
-**Opro Backup Keyboard Shortcuts:** `1`–`4` switch views (`Overview`, `Snapshots`, `Desktop`, `Folder Sync`), `/` or `Ctrl+F` focuses the active search filter, `N` creates a desktop backup, `S` creates a system snapshot, `R` refreshes all views, `L` toggles live command output, `?` shows shortcuts, `Q` / `Ctrl+Q` quits.
-
-**Opro Network Keyboard Shortcuts:** `1`–`5` switch views (`Overview`, `Wi-Fi & Hotspot`, `Interfaces & DNS`, `VPN & Tailscale`, `Firewall (UFW)`), `/` or `Ctrl+F` focuses the active filter field, `L` toggles the live command output drawer, `R` refreshes network, VPN, and firewall state, `?` shows shortcuts, `Q` / `Ctrl+Q` quits, `Esc` closes an active dialog, the log drawer, or clears field focus.
-
-**Opro Disks Keyboard Shortcuts:** `1`–`5` switch views (`Overview`, `Drives & Partitions`, `Storage Analyzer`, `Health & SMART`, `USB Flasher`), `/` or `Ctrl+F` focuses drive or folder filters, `L` toggles the live command output drawer, `R` refreshes drives, usage, and health, `?` shows shortcuts, `Q` / `Ctrl+Q` quits, `Esc` closes an active dialog, the log drawer, or clears field focus.
-
-**Opro Audio Keyboard Shortcuts:** `1`–`5` switch views (`Overview`, `App Mixer`, `Devices`, `Profiles & BT`, `Studio & Engine`), `/` or `Ctrl+F` focuses stream filters, `M` toggles mute on the default output device, `L` toggles the live command output drawer, `R` refreshes PipeWire devices and streams, `?` shows shortcuts, `Q` / `Ctrl+Q` quits, `Esc` closes an active dialog, the log drawer, or clears field focus.
-
-## Release Packaging & Arch PKGBUILD
-
-Create a reproducible tarball + `SHA256SUMS`:
+### Build and Run All Tests
 
 ```bash
-bash scripts/package-release.sh v1.16.0 dist
+# Preset & shell script checks
+bash -n install.sh uninstall.sh bin/opro bin/opro-preset scripts/package-release.sh scripts/test-preset-pins.sh
+bash scripts/test-preset-pins.sh
+
+# Build and run QtTest suites for every native application
+for app in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio; do
+  (cd "apps/$app" && ./bin/build && ./bin/test -V)
+done
 ```
 
-Or build an Arch package using [packaging/PKGBUILD](packaging/PKGBUILD).
+### Release Packaging and Arch PKGBUILD
 
-## Easy Uninstall & Rollback
+Build a reproducible release archive with verified `SHA256SUMS`:
 
-From anywhere (even if you moved or deleted the git repo):
+```bash
+bash scripts/package-release.sh v1.22.0 dist
+```
+
+Or build an Arch Linux package using [packaging/PKGBUILD](packaging/PKGBUILD).
+
+---
+
+## Uninstall and Rollback
+
+Remove `opro` cleanly from anywhere (even if the repository directory was moved or deleted):
 
 ```bash
 opro uninstall
-# Or also restore your latest pre-install config backups:
+# Restore pre-install backups of shell.json, omarchy-menu.jsonc, and hyprland.lua:
 opro uninstall --restore-backup
 ```
 
-Or from the repo directory: `./uninstall.sh [--yes] [--restore-backup]`.
+Or run `./uninstall.sh [--yes] [--restore-backup]` from inside the repository.
+
+---
 
 ## Changelog & License
 
-See [CHANGELOG.md](CHANGELOG.md) for release notes. Licensed under MIT — see [LICENSE](LICENSE).
+- Release history: [CHANGELOG.md](CHANGELOG.md)
+- License: MIT — see [LICENSE](LICENSE)
