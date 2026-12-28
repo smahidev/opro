@@ -69,10 +69,15 @@ hl.animation({ leaf = "workspaces", enabled = true, speed = 2.8, bezier = "proSm
 
 -- Frosted glass blur behind Omarchy shell surfaces
 hl.layer_rule({
-  match = { namespace = "^(omarchy-bar|omarchy-dock|omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-launcher|omarchy-switcher|omarchy-overview|omarchy-drawer|omarchy-snap|omarchy-power|omarchy-polkit|omarchy-reminders|omarchy-clipboard|omarchy-emojis|omarchy-image-selector|omarchy-keyboard-panel|omarchy-network-qr)$" },
+  match = { namespace = "^(omarchy-bar|omarchy-dock|omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-launcher|omarchy-switcher|omarchy-overview|omarchy-drawer|omarchy-snap|omarchy-power|omarchy-polkit|omarchy-reminders|omarchy-clipboard|omarchy-emojis|omarchy-capture|omarchy-shortcuts|omarchy-desktop-menu|omarchy-image-selector|omarchy-keyboard-panel|omarchy-network-qr)$" },
   blur = true,
   ignore_alpha = 0.25,
 })
+
+local ok_kb, keyboard = pcall(require, "default.hypr.keyboard")
+local function kb_key(k)
+  return (ok_kb and keyboard and type(keyboard.key) == "function") and keyboard.key(k) or k
+end
 
 -- Windows 11-inspired shortcuts
 o.rebind("SUPER + SPACE", "Opro Launcher", "omarchy-shell shell toggle opro.launcher")
@@ -90,7 +95,11 @@ o.rebind("SUPER + E", "File Explorer", { omarchy = "files" })
 o.rebind("SUPER + L", "Lock screen", "omarchy-system-lock")
 o.rebind("SUPER + ALT + L", "Cycle workspace layout", "omarchy-hyprland-workspace-layout-toggle")
 o.rebind("SUPER + UP", "Maximize window", hl.dsp.window.fullscreen({ mode = "maximized" }))
-o.rebind("SUPER + SHIFT + S", "Snipping screenshot", "omarchy capture screenshot")
+o.rebind("SUPER + SHIFT + S", "Capture Studio", "omarchy-shell shell toggle opro.capture")
+o.bind("SUPER + SHIFT + 5", "Capture Studio", "omarchy-shell shell toggle opro.capture")
+o.rebind("SUPER + " .. kb_key("SLASH"), "Keyboard Shortcuts", "omarchy-shell shell toggle opro.shortcuts")
+o.rebind("SUPER + K", "Keyboard Shortcuts", "omarchy-shell shell toggle opro.shortcuts")
+o.bind("SUPER + " .. kb_key("PERIOD"), "Emoji & Symbol Studio", "omarchy-shell shell toggle omarchy.emojis")
 o.bind("CTRL + SHIFT + ESCAPE", "Task Manager", { launch = "opro-monitor", focus = "^opro-monitor$" })
 
 -- Optional user tweaks written by Opro Settings -> Effects & Motion

@@ -70,5 +70,9 @@
   "menu.restart": "Redémarrer",
   "menu.shutdown": "Éteindre",
   "menu.powerShort": "Alim.",
-  "menu.powerTip": "Ouvrir l'écran d'alimentation et de session"
+  "menu.powerTip": "Ouvrir l'écran d'alimentation et de session",
+  "menu.capture": "Studio de capture",
+  "menu.captureTip": "Captures d'écran, enregistrement vidéo, OCR, QR et pipette",
+  "menu.shortcuts": "Raccourcis clavier",
+  "menu.shortcutsTip": "Aide-mémoire consultable de tous les raccourcis du bureau et Opro"
 }

@@ -1,0 +1,14 @@
+{
+  "em.search": "Buscar emojis, símbolos, flechas...",
+  "em.tabRecent": "Recientes",
+  "em.tabAll": "Todo",
+  "em.tabSmileys": "Caritas",
+  "em.tabPeople": "Personas",
+  "em.tabNature": "Naturaleza",
+  "em.tabObjects": "Objetos",
+  "em.tabSymbols": "Símbolos",
+  "em.emptyTitle": "No hay emojis o símbolos coincidentes",
+  "em.emptyRecent": "Inserta un emoji para ver aquí tus recientes",
+  "em.hintBar": "Enter Insertar · Ctrl+C Copiar · Tab Categoría · Esc Cerrar",
+  "em.copied": "Copiado"
+}

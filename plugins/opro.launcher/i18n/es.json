@@ -122,5 +122,11 @@
   "pl.cmdAudioMixerTitle": "Volumen y Enrutamiento por app",
   "pl.cmdAudioMixerSub": "Ajustar niveles por aplicación y mover flujos entre dispositivos de audio",
   "pl.cmdAudioProfilesTitle": "Códecs Bluetooth y Perfiles",
-  "pl.cmdAudioProfilesSub": "Cambiar códecs LDAC/AAC/HFP Bluetooth, perfiles ALSA/HDMI y retardo A/V"
+  "pl.cmdAudioProfilesSub": "Cambiar códecs LDAC/AAC/HFP Bluetooth, perfiles ALSA/HDMI y retardo A/V",
+  "pl.cmdCaptureTitle": "Estudio de captura",
+  "pl.cmdCaptureSub": "Captura de región, ventana o pantalla, grabación, OCR, código QR y color",
+  "pl.cmdShortcutsTitle": "Atajos de teclado",
+  "pl.cmdShortcutsSub": "Guía interactiva de todos los atajos activos del escritorio y Opro",
+  "pl.cmdEmojisTitle": "Estudio de emojis y símbolos",
+  "pl.cmdEmojisSub": "Buscar emojis, flechas, símbolos matemáticos y glifos con recientes e inserción"
 }

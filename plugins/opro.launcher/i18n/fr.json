@@ -122,5 +122,11 @@
   "pl.cmdAudioMixerTitle": "Volume & Routage par application",
   "pl.cmdAudioMixerSub": "Ajuster le volume par app et déplacer les flux entre sorties audio",
   "pl.cmdAudioProfilesTitle": "Codecs audio Bluetooth & Profils",
-  "pl.cmdAudioProfilesSub": "Changer les codecs LDAC/AAC/HFP Bluetooth, profils ALSA/HDMI et latence A/V"
+  "pl.cmdAudioProfilesSub": "Changer les codecs LDAC/AAC/HFP Bluetooth, profils ALSA/HDMI et latence A/V",
+  "pl.cmdCaptureTitle": "Studio de capture",
+  "pl.cmdCaptureSub": "Capture de zone, fenêtre ou écran, enregistrement vidéo, OCR, QR et couleur",
+  "pl.cmdShortcutsTitle": "Raccourcis clavier",
+  "pl.cmdShortcutsSub": "Aide-mémoire interactif de tous les raccourcis actifs du bureau Opro",
+  "pl.cmdEmojisTitle": "Studio émojis & symboles",
+  "pl.cmdEmojisSub": "Rechercher des émojis, symboles math, flèches et glyphes macOS avec récents"
 }

@@ -834,6 +834,36 @@ function builtinCommands(tFn) {
       command: "omarchy-shell shell toggle opro.clipboard"
     },
     {
+      id: "cmd:capture",
+      title: tr("pl.cmdCaptureTitle", "Capture Studio"),
+      subtitle: tr("pl.cmdCaptureSub", "Region, window & screen capture, recording studio, OCR text, QR, color"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\uF030",
+      keywords: "capture screenshot screenrecord record ocr qr color picker snip studio",
+      command: "omarchy-shell shell toggle opro.capture"
+    },
+    {
+      id: "cmd:shortcuts",
+      title: tr("pl.cmdShortcutsTitle", "Keyboard Shortcuts"),
+      subtitle: tr("pl.cmdShortcutsSub", "Interactive frosted cheatsheet of all active desktop and Opro bindings"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F030C}",
+      keywords: "shortcuts keybindings cheatsheet hotkeys help keys super alt",
+      command: "omarchy-shell shell toggle opro.shortcuts"
+    },
+    {
+      id: "cmd:emojis",
+      title: tr("pl.cmdEmojisTitle", "Emoji & Symbol Studio"),
+      subtitle: tr("pl.cmdEmojisSub", "Search emojis, math & arrow symbols, macOS glyphs with recents and insert"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F01F5}",
+      keywords: "emoji emojis symbols unicode kaomoji math arrow currency copy insert",
+      command: "omarchy-shell shell toggle omarchy.emojis"
+    },
+    {
       id: "cmd:preset-hybrid",
       title: tr("pl.cmdPresetHybridTitle", "Preset: Hybrid"),
       subtitle: tr("pl.cmdPresetHybridSub", "Top floating glassy bar with auto-hide dock"),

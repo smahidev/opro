@@ -70,5 +70,9 @@
   "menu.restart": "Reiniciar",
   "menu.shutdown": "Apagar",
   "menu.powerShort": "Energía",
-  "menu.powerTip": "Abrir panel de energía y sesión"
+  "menu.powerTip": "Abrir panel de energía y sesión",
+  "menu.capture": "Estudio de captura",
+  "menu.captureTip": "Capturas de pantalla, grabación de vídeo, OCR, QR y cuentagotas",
+  "menu.shortcuts": "Atajos de teclado",
+  "menu.shortcutsTip": "Guía buscable de todos los atajos del escritorio y Opro"
 }

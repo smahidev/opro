@@ -32,7 +32,7 @@ if [[ "$ASSUME_YES" != true ]]; then
 fi
 
 # 1. Remove opro.* (and any leftover legacy pro.*) plugins.
-for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker \
+for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis \
           pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd pro.dock pro.lock pro.launcher pro.switcher pro.overview pro.drawer pro.snap pro.power pro.clipboard; do
   rm -rf "$CONFIG_DIR/plugins/$id"
 done
@@ -61,6 +61,7 @@ rm -f "$CONFIG_DIR/opro-preset" "$CONFIG_DIR/opro-auto-theme.json" "$CONFIG_DIR/
       "$STATE_DIR/opro-launcher-recents.json" \
       "$STATE_DIR/opro-drawer-notes.txt" \
       "$STATE_DIR/opro-clipboard-pins.json" \
+      "$STATE_DIR/opro-emoji-recents.json" \
       "$STATE_DIR/pro-launcher-recents.json" \
       "$STATE_DIR/pro-drawer-notes.txt" \
       "$STATE_DIR/pro-clipboard-pins.json"

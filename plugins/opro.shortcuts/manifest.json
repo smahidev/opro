@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "opro.shortcuts",
+  "name": "Opro Keyboard Shortcuts",
+  "version": "1.0.0",
+  "author": "opro",
+  "description": "Searchable frosted-glass visual keyboard shortcuts cheatsheet with quick launch",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Shortcuts.qml"
+  }
+}

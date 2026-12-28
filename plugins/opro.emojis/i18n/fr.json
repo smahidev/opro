@@ -1,0 +1,14 @@
+{
+  "em.search": "Rechercher émojis, symboles, flèches...",
+  "em.tabRecent": "Récents",
+  "em.tabAll": "Tout",
+  "em.tabSmileys": "Émoticônes",
+  "em.tabPeople": "Personnes",
+  "em.tabNature": "Nature",
+  "em.tabObjects": "Objets",
+  "em.tabSymbols": "Symboles",
+  "em.emptyTitle": "Aucun émoji ou symbole correspondant",
+  "em.emptyRecent": "Insérez un émoji pour remplir vos favoris récents",
+  "em.hintBar": "Entrée Insérer · Ctrl+C Copier · Tab Catégorie · Échap Fermer",
+  "em.copied": "Copié"
+}

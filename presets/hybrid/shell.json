@@ -50,7 +50,8 @@
     "omarchy.dock",
     "omarchy.lock",
     "omarchy.clipboard",
-    "omarchy.image-picker"
+    "omarchy.image-picker",
+    "omarchy.emojis"
   ],
   "plugins": [
     { "id": "opro.osd" },
@@ -63,6 +64,10 @@
     { "id": "opro.snap" },
     { "id": "opro.power" },
     { "id": "opro.clipboard" },
-    { "id": "opro.image-picker" }
+    { "id": "opro.image-picker" },
+    { "id": "opro.capture" },
+    { "id": "opro.desktop-menu" },
+    { "id": "opro.shortcuts" },
+    { "id": "opro.emojis" }
   ]
 }

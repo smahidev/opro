@@ -18,6 +18,9 @@ Commands:
   theme <slug>                  Switch theme (e.g. opro-glass-dark, opro-aurora, opro-sunset, opro-glass-light)
   themes                        Open Opro Frosted-Glass Themes Gallery
   wallpapers                    Open Opro Frosted-Glass Wallpapers Gallery
+  capture                       Open Opro Capture & Screen-Recording Studio
+  shortcuts                     Open Opro Keyboard Shortcuts Cheatsheet
+  emojis                        Open Opro Emoji & Symbol Studio
   settings                      Launch the standalone Opro Settings app
   displays                      Open Visual Multi-Monitor & Display Arrangement Studio
   store [--updates]             Launch Opro Store (Arch, AUR, Flatpak, Snap software center)
@@ -189,7 +192,7 @@ cmd_doctor() {
     err "shell.json missing or invalid JSON"
   fi
 
-  for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker; do
+  for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis; do
     if [[ -d "$CONFIG_DIR/plugins/$id" ]]; then
       if command -v omarchy >/dev/null 2>&1 && omarchy plugin validate "$CONFIG_DIR/plugins/$id" >/dev/null 2>&1; then
         pass "plugin $id"
@@ -412,6 +415,9 @@ case "${1:-status}" in
   theme) shift || true; exec omarchy theme set "$@" ;;
   themes) shift || true; exec omarchy-shell shell summon omarchy.image-picker '{"source":"themes"}' ;;
   wallpapers) shift || true; exec omarchy-shell shell summon omarchy.image-picker '{"source":"backgrounds"}' ;;
+  capture) shift || true; exec omarchy-shell shell toggle opro.capture ;;
+  shortcuts) shift || true; exec omarchy-shell shell toggle opro.shortcuts ;;
+  emojis) shift || true; exec omarchy-shell shell toggle omarchy.emojis ;;
   auto-theme) shift || true; cmd_auto_theme "$@" ;;
   settings)
     shift || true

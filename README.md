@@ -11,6 +11,10 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
 - **18 Validated Quickshell Plugins**:
   - `opro.bar` — Floating glassy status bar / taskbar with width-budgeted section layout, hairline glass sheen, and smooth transitions
   - `opro.image-picker` — Fullscreen frosted-glass Themes & Wallpapers studio replacing stock `omarchy.image-picker` (`Super + Ctrl + T`, `Super + Ctrl + Space`, desktop double-click) with live miniature desktop mockups, palette swatches, resolution badges, and theme filters (`All` / `Opro` / `Omarchy` / `Dark` / `Light`)
+  - `opro.capture` — Frosted-glass Capture & Screen-Recording Studio HUD (`Super + Shift + S` / `Super + Shift + 5`) with 7 keyboard modes (region, window, screen, recording studio with audio/mic/webcam toggles, OCR text, QR, color picker)
+  - `opro.desktop-menu` — Frosted-glass right-click Desktop Context Menu (`WlrLayer.Bottom` catcher + clamped overlay) for wallpapers, themes, capture, terminal, files, displays, settings, shortcuts, and lock while preserving left double-click wallpapers
+  - `opro.shortcuts` — Preset-aware searchable Keyboard Shortcuts Cheatsheet (`Super + /` / `Super + K`) with category pills, keycap badges, and direct click/`Enter` launch
+  - `opro.emojis` — Frosted Emoji & Symbol Studio replacing stock `omarchy.emojis` (`Super + .` / `Super + Ctrl + E`) with Unicode categories, curated arrows/math/mac glyphs, persistent recents, `Enter` insert, and `Ctrl+C` copy
   - `opro.clipboard` — Frosted visual clipboard manager (`Super + Ctrl + V` / `Super + Shift + V`) with pinned clips, image previews, live hex color swatches, and link/text filters
   - `opro.dock` — Living Glass Dock with parabolic hover magnification (`1.0×` -> `1.36×`), live hover window thumbnail popovers, and a Downloads & Captures recent-files stack
   - `opro.lock` — Frosted glass lock screen replacing stock `omarchy.lock` with hero clock, user monogram card, battery/media pills, and full PAM + fingerprint unlock
@@ -161,7 +165,11 @@ opro uninstall --restore-backup   # Cleanly uninstall & restore previous configs
 | `Super + E` | Open File Manager |
 | `Super + L` | Lock Screen |
 | `Super + Alt + L` | Cycle Workspace Layout (Tile / Float / Scroll) |
-| `Super + Shift + S` | Take Region Screenshot |
+| `Super + Shift + S` / `Super + Shift + 5` | Open Capture & Screen-Recording Studio |
+| `Super + /` / `Super + K` | Open Keyboard Shortcuts Cheatsheet |
+| `Super + .` / `Super + Ctrl + E` | Open Emoji & Symbol Studio |
+| `Super + Ctrl + T` / `Super + Ctrl + Space` | Open Frosted Themes / Wallpapers Gallery |
+| Right-click desktop | Open Frosted Desktop Context Menu |
 | `Super + M` | Minimize Active Window to Dock |
 | `Super + Q` / `Super + W` | Close Active Window |
 | `Super + T` | Toggle Floating / Tiling on Active Window |

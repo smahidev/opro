@@ -122,5 +122,11 @@
   "pl.cmdAudioMixerTitle": "مستوى الصوت والتوجيه لكل تطبيق",
   "pl.cmdAudioMixerSub": "ضبط الصوت لكل برنامج ونقل التدفقات الصوتية بين الأجهزة",
   "pl.cmdAudioProfilesTitle": "ترميز صوت البلوتوث والأوضاع",
-  "pl.cmdAudioProfilesSub": "تبديل ترميز LDAC/AAC/HFP وأوضاع ALSA/HDMI وإزاحة التزامن"
+  "pl.cmdAudioProfilesSub": "تبديل ترميز LDAC/AAC/HFP وأوضاع ALSA/HDMI وإزاحة التزامن",
+  "pl.cmdCaptureTitle": "استوديو الالتقاط",
+  "pl.cmdCaptureSub": "التقاط منطقة أو نافذة أو شاشة، تسجيل فيديو، استخراج نص OCR، QR ولون",
+  "pl.cmdShortcutsTitle": "اختصارات لوحة المفاتيح",
+  "pl.cmdShortcutsSub": "دليل تفاعلي زجاجي لجميع اختصارات سطح المكتب وOpro النشطة",
+  "pl.cmdEmojisTitle": "استوديو الرموز التعبيرية",
+  "pl.cmdEmojisSub": "البحث في الرموز التعبيرية والرياضية والأسهم ورموز macOS مع الحديثة والإدراج"
 }

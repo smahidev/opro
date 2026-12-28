@@ -422,6 +422,53 @@ jobs:
             assert.strictEqual(IP.canDeleteTheme(ipThemes[3]), true);
             assert.strictEqual(IP.canDeleteTheme(ipThemes[0]), false);
             assert.strictEqual(IP.sanitizeLabel("Hello\n<script>"), "Hello <script>");
+
+            const LauncherMod = require("./plugins/opro.launcher/LauncherModel.js");
+            const launcherCmds = LauncherMod.builtinCommands((k, fb) => fb || k);
+            assert(launcherCmds.some(c => c.id === "cmd:capture"));
+            assert(launcherCmds.some(c => c.id === "cmd:shortcuts"));
+            assert(launcherCmds.some(c => c.id === "cmd:emojis"));
+            const capSearch = LauncherMod.buildResults({ query: "capture", category: "commands", apps: [], windows: [], commands: launcherCmds, files: [], recentIds: [], labels: {} });
+            assert(capSearch.items.some(i => i.id === "cmd:capture"));
+
+            const CapMod = require("./plugins/opro.capture/CaptureModel.js");
+            assert.strictEqual(CapMod.getModes(false).length, 7);
+            assert.strictEqual(CapMod.getModes(true)[3].urgent, true);
+            assert.strictEqual(CapMod.indexForKey("4"), 3);
+            assert.strictEqual(CapMod.indexForKey("q"), 5);
+            assert.strictEqual(CapMod.stepIndex(0, 7, -1), 6);
+            assert.deepStrictEqual(CapMod.buildCommand("region", { shotOutput: "copy" }), ["omarchy-capture-screenshot", "region", "copy"]);
+            assert.deepStrictEqual(CapMod.buildCommand("record", { isRecording: true }), ["omarchy-capture-screenrecording", "--stop-recording"]);
+            const recCmd = CapMod.buildCommand("record", { recordFullscreen: true, desktopAudio: true, micAudio: false, webcam: true });
+            assert(recCmd.includes("--fullscreen") && recCmd.includes("--with-desktop-audio") && recCmd.includes("--with-webcam"));
+            assert.deepStrictEqual(CapMod.buildCommand("ocr"), ["omarchy-capture-text"]);
+            assert.deepStrictEqual(CapMod.buildCommand("qr"), ["omarchy-capture-qr"]);
+
+            const DMMod = require("./plugins/opro.desktop-menu/DesktopMenuModel.js");
+            const dmItems = DMMod.getMenuItems();
+            assert(dmItems.some(i => i.id === "wallpapers") && dmItems.some(i => i.id === "capture") && dmItems.some(i => i.id === "shortcuts") && dmItems.some(i => i.id === "lock"));
+            const clamped = DMMod.clampPosition(1900, 1060, 260, 420, 1920, 1080, 48, 54, 14);
+            assert(clamped.x <= 1920 - 260 - 14 && clamped.y <= 1080 - 420 - 54 && clamped.y >= 48);
+            assert.strictEqual(DMMod.nextActionIndex(dmItems, 2, 1), 4);
+
+            const SCMod = require("./plugins/opro.shortcuts/ShortcutsModel.js");
+            const macSc = SCMod.getShortcuts("macos");
+            const winSc = SCMod.getShortcuts("windows");
+            assert.strictEqual(macSc.find(x => x.id === "sc:settings").keys, "Super + ,");
+            assert.strictEqual(macSc.find(x => x.id === "sc:capture").keys, "Super + Shift + 5");
+            assert.strictEqual(winSc.find(x => x.id === "sc:settings").keys, "Super + I");
+            assert.strictEqual(winSc.find(x => x.id === "sc:max").keys, "Super + Up");
+            assert.strictEqual(winSc.find(x => x.id === "sc:capture").keys, "Super + Shift + S");
+            assert.strictEqual(SCMod.filterShortcuts(SCMod.getShortcuts("hybrid"), "all", "clipboard", k => k).items.length, 1);
+
+            const EMMod = require("./plugins/opro.emojis/EmojiModel.js");
+            const emParsed = EMMod.parseEmojis(JSON.stringify([{ e: "🔥", k: "fire flame hot" }, { e: "😀", k: "grinning face smile" }]));
+            assert(emParsed.some(x => x.e === "🔥") && emParsed.some(x => x.e === "⌘") && emParsed.some(x => x.e === "→"));
+            assert.strictEqual(EMMod.classifyEmoji({ e: "😀", k: "grinning face" }), "smileys");
+            assert.deepStrictEqual(EMMod.recordRecent(["😀", "🔥"], "🔥", 5), ["🔥", "😀"]);
+            assert.deepStrictEqual(EMMod.filterEmojis(emParsed, ["🔥"], "recent", "", 10).map(x => x.e), ["🔥"]);
+            assert(EMMod.filterEmojis(emParsed, [], "symbols", "arrow", 50).length >= 5);
+
             console.log("All plugin JS model tests passed.");
           '
 

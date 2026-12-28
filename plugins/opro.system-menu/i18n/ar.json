@@ -70,5 +70,9 @@
   "menu.restart": "إعادة تشغيل",
   "menu.shutdown": "إيقاف التشغيل",
   "menu.powerShort": "الطاقة",
-  "menu.powerTip": "فتح قائمة الطاقة والجلسة"
+  "menu.powerTip": "فتح قائمة الطاقة والجلسة",
+  "menu.capture": "استوديو الالتقاط",
+  "menu.captureTip": "لقطات الشاشة وتسجيل الفيديو واستخراج النص OCR وQR وملتقط الألوان",
+  "menu.shortcuts": "اختصارات لوحة المفاتيح",
+  "menu.shortcutsTip": "دليل قابل للبحث لجميع اختصارات سطح المكتب وOpro"
 }

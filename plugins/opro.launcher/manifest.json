@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "opro.launcher",
   "name": "Opro Launcher",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "author": "opro",
   "description": "Spotlight and Raycast-inspired frosted-glass app launcher, window switcher, calculator, and command palette.",
   "kinds": [

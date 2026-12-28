@@ -942,6 +942,20 @@ BarWidget {
             shortcutHint: "Ctrl + Shift + Esc"
             onTriggered: root.runAndClose("opro-monitor")
           }
+          MenuActionRow {
+            iconGlyph: "\uF030"
+            labelText: strings.t("menu.capture")
+            tipText: strings.t("menu.captureTip")
+            shortcutHint: root.isMacos ? "Super + Shift + 5" : "Super + Shift + S"
+            onTriggered: root.runAndClose("omarchy-shell shell toggle opro.capture")
+          }
+          MenuActionRow {
+            iconGlyph: "\u{F030C}"
+            labelText: strings.t("menu.shortcuts")
+            tipText: strings.t("menu.shortcutsTip")
+            shortcutHint: "Super + /"
+            onTriggered: root.runAndClose("omarchy-shell shell toggle opro.shortcuts")
+          }
         }
 
         // 3. Opro Suite 3x2 Compact Tile Grid

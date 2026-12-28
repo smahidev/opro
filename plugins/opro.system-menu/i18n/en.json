@@ -70,5 +70,9 @@
   "menu.restart": "Restart",
   "menu.shutdown": "Shut Down",
   "menu.powerShort": "Power",
-  "menu.powerTip": "Open Power & Session HUD"
+  "menu.powerTip": "Open Power & Session HUD",
+  "menu.capture": "Capture Studio",
+  "menu.captureTip": "Screenshots, screen recording studio, OCR text, QR, color picker",
+  "menu.shortcuts": "Keyboard Shortcuts",
+  "menu.shortcutsTip": "Searchable cheatsheet of all desktop and Opro shortcuts"
 }

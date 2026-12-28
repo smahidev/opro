@@ -1,0 +1,14 @@
+{
+  "em.search": "Search emojis, symbols, arrows...",
+  "em.tabRecent": "Recent",
+  "em.tabAll": "All",
+  "em.tabSmileys": "Smileys",
+  "em.tabPeople": "People",
+  "em.tabNature": "Nature",
+  "em.tabObjects": "Objects",
+  "em.tabSymbols": "Symbols",
+  "em.emptyTitle": "No matching emojis or symbols",
+  "em.emptyRecent": "Insert any emoji to build your recent strip",
+  "em.hintBar": "Enter Insert · Ctrl+C Copy · Tab Category · Esc Close",
+  "em.copied": "Copied"
+}

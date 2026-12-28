@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "opro.capture",
+  "name": "Opro Capture & Recording HUD",
+  "version": "1.0.0",
+  "author": "opro",
+  "description": "Frosted-glass screenshot, screen-recording, OCR, QR, and color-picker Studio toolbar",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Capture.qml"
+  }
+}

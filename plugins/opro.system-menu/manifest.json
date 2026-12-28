@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "opro.system-menu",
   "name": "System Menu",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "author": "opro",
   "description": "Familiar Apple/Start-style system menu with presets, settings, and power actions",
   "kinds": ["bar-widget"],

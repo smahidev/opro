@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "opro.desktop-menu",
+  "name": "Opro Desktop Context Menu",
+  "version": "1.0.0",
+  "author": "opro",
+  "description": "Frosted-glass right-click desktop menu for wallpaper, theme, capture, displays, settings, and lock",
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "DesktopMenu.qml"
+  }
+}

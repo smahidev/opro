@@ -2,6 +2,20 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [1.20.0] - 2026-12-28
+
+### Added
+- **Frosted Capture & Screen-Recording Studio (`plugins/opro.capture` `1.0.0`)**:
+  - Added a centered frosted-glass Capture Studio HUD (`Super + Shift + S` / `Super + Shift + 5` / `opro capture`) with 7 keyboard-driven modes (`1`–`7` / `R`/`W`/`F`/`V`/`T`/`Q`/`C`), quick screenshot output target toggles (`Default` / `Clipboard` / `Save`), recording options (`Fullscreen`, `Desktop Audio`, `Mic`, `Webcam`), live `omarchy-capture-screenrecording --stop-recording` detection, OCR text capture, QR scan, and `hyprpicker` color sampling.
+- **Frosted Desktop Context Menu (`plugins/opro.desktop-menu` `1.0.0`)**:
+  - Added a compositor-aware `WlrLayer.Bottom` right-click desktop catcher paired with a clamped frosted-glass context menu (`Wallpapers`, `Next Wallpaper`, `Themes`, `Capture Studio`, `Terminal`, `Files`, `Display Settings`, `Opro Settings`, `Keyboard Shortcuts`, `Lock Screen`), keyboard navigation, and IPC control (`desktop-menu open|close|toggle`) while preserving left double-click wallpaper gallery switching.
+- **Interactive Keyboard Shortcuts Cheatsheet (`plugins/opro.shortcuts` `1.0.0`)**:
+  - Added a searchable, preset-aware (`hybrid` / `macos` / `windows`) frosted-glass cheatsheet (`Super + /` / `Super + K` / `opro shortcuts`) with category filter pills (`All`, `Essentials`, `Windows & Snap`, `Workspaces`, `Capture & Appearance`, `Opro Suite`), keycap badges, and direct `Enter`/click launch for runnable bindings.
+- **Frosted Emoji & Symbol Studio (`plugins/opro.emojis` `1.0.0`)**:
+  - Replaced stock `omarchy.emojis` cleanly via `"clonedFrom": "omarchy.emojis"` (`Super + .`, `Super + Ctrl + E`, `opro emojis`) with Unicode category tabs (`Recent`, `All`, `Smileys`, `People`, `Nature`, `Objects`, `Symbols & Math`), curated technical/arrow/macOS/math/currency glyphs, persistent recents (`~/.local/state/omarchy/opro-emoji-recents.json`), `Enter` insert via `omarchy-menu-emoji-insert`, and `Ctrl+C` copy.
+- **Presets, Launcher, System Menu, CLI & CI Integration**:
+  - Wired all 4 Phase 1 plugins into `presets/{hybrid,macos,windows}/shell.json` & `hypr-preset.lua`, bumped `opro.launcher` (`1.6.0`) and `opro.system-menu` (`1.5.0`) with localized `en/fr/es/ar` entries, added `opro capture|shortcuts|emojis` + 22-plugin `opro doctor` validation, updated `uninstall.sh` & `README.md`, and added JS model tests to `.github/workflows/ci.yml`.
+
 ## [1.19.0] - 2026-12-28
 
 ### Added
