@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -254,6 +255,14 @@ void Backend::loadLocalState() {
         const QFileInfo linkInfo(m_paths.stateDir + "/current/theme");
         if (linkInfo.isSymLink())
             m_activeTheme = QFileInfo(linkInfo.symLinkTarget()).fileName();
+    }
+
+    const QFileInfo bgLink(m_paths.stateDir + "/current/background");
+    if (bgLink.exists()) {
+        const QString canon = bgLink.canonicalFilePath();
+        m_activeWallpaper = canon.isEmpty() ? bgLink.absoluteFilePath() : canon;
+    } else {
+        m_activeWallpaper.clear();
     }
 
     const QString shellJsonPath = m_paths.configDir + "/shell.json";
@@ -606,13 +615,48 @@ void Backend::scanThemes() {
             const Theme::Palette palette = Theme::readThemeColors(colorsPath);
             seen << slug;
 
+            const QColor bgColor = palette.colors.value("background", QColor("#11131a"));
+            const QColor accentColor = palette.colors.value("accent", QColor("#5e9eff"));
+            const QColor fgColor = palette.colors.value("foreground", QColor("#eef2f9"));
+            const QColor surfaceColor = palette.colors.value("lighter_background", palette.colors.value("color0", bgColor));
+            const QColor secondaryColor = palette.colors.value("color2", palette.colors.value("color6", accentColor));
+            const QColor tertiaryColor = palette.colors.value("color4", palette.colors.value("color5", accentColor));
+
+            QString previewPath;
+            int wallpaperCount = 0;
+            QDir bgDir(entry.filePath() + "/backgrounds");
+            if (bgDir.exists()) {
+                const QFileInfoList imgs = bgDir.entryInfoList({"*.jpg", "*.jpeg", "*.png", "*.webp"}, QDir::Files, QDir::Name);
+                for (const QFileInfo &img : imgs) {
+                    if (img.fileName() == QLatin1String("omarchy.webp"))
+                        continue;
+                    if (previewPath.isEmpty())
+                        previewPath = img.absoluteFilePath();
+                    wallpaperCount += 1;
+                }
+            }
+            if (previewPath.isEmpty()) {
+                for (const QString &ext : {QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("webp")}) {
+                    const QString cand = entry.filePath() + "/preview." + ext;
+                    if (QFileInfo::exists(cand)) {
+                        previewPath = cand;
+                        break;
+                    }
+                }
+            }
+
             QVariantMap map;
             map["slug"] = slug;
             map["name"] = displayNameForSlug(slug);
             map["mode"] = palette.light ? QStringLiteral("light") : QStringLiteral("dark");
-            map["accent"] = palette.colors.value("accent", QColor("#5e9eff")).name();
-            map["background"] = palette.colors.value("background", QColor("#11131a")).name();
-            map["foreground"] = palette.colors.value("foreground", QColor("#eef2f9")).name();
+            map["accent"] = accentColor.name();
+            map["background"] = bgColor.name();
+            map["foreground"] = fgColor.name();
+            map["surface"] = surfaceColor.name();
+            map["secondary"] = secondaryColor.name();
+            map["tertiary"] = tertiaryColor.name();
+            map["previewPath"] = previewPath;
+            map["wallpaperCount"] = wallpaperCount;
             map["isPro"] = slug.startsWith("opro-");
             themes << map;
         }
@@ -651,33 +695,52 @@ void Backend::scanThemes() {
 void Backend::scanWallpapers() {
     QVariantList list;
     const QString slug = m_activeTheme.trimmed().toLower().replace(' ', '-');
-    const QStringList candidates = {
+    const QStringList themeCandidates = {
         m_paths.userThemesDir + "/" + slug + "/backgrounds",
         m_paths.userThemesDir + "/" + m_activeTheme + "/backgrounds",
         m_paths.stockThemesDir + "/" + slug + "/backgrounds",
         m_paths.stateDir + "/current/theme/backgrounds",
     };
 
-    QString chosenDir;
-    for (const QString &dirPath : candidates) {
+    QStringList dirsToScan;
+    for (const QString &dirPath : themeCandidates) {
         if (QDir(dirPath).exists()) {
-            chosenDir = dirPath;
+            dirsToScan << dirPath;
             break;
         }
     }
+    if (!slug.isEmpty()) {
+        const QString customDir = m_paths.configDir + "/backgrounds/" + slug;
+        if (QDir(customDir).exists())
+            dirsToScan << customDir;
+    }
 
-    if (!chosenDir.isEmpty()) {
-        QDir dir(chosenDir);
-        const QStringList filters = {"*.jpg", "*.jpeg", "*.png", "*.webp"};
+    QSet<QString> seenCanon;
+    const QStringList filters = {"*.jpg", "*.jpeg", "*.png", "*.webp"};
+    for (const QString &dirPath : dirsToScan) {
+        QDir dir(dirPath);
         for (const QFileInfo &info : dir.entryInfoList(filters, QDir::Files, QDir::Name)) {
             if (info.fileName() == "omarchy.webp")
                 continue;
+            QString canon = info.canonicalFilePath();
+            if (canon.isEmpty())
+                canon = info.absoluteFilePath();
+            if (seenCanon.contains(canon))
+                continue;
+            seenCanon.insert(canon);
+
             QVariantMap item;
             item["path"] = info.absoluteFilePath();
             QString clean = info.completeBaseName();
             clean.remove(QRegularExpression(R"(^\d+-)"));
             clean.replace('-', ' ');
             item["name"] = displayNameForSlug(clean.replace(' ', '-'));
+            item["active"] = (!m_activeWallpaper.isEmpty() && canon == m_activeWallpaper);
+
+            const QSize imgSize = QImageReader(info.absoluteFilePath()).size();
+            item["resolution"] = imgSize.isValid()
+                ? QStringLiteral("%1×%2").arg(imgSize.width()).arg(imgSize.height())
+                : QString();
             list << item;
         }
     }
@@ -1252,13 +1315,65 @@ void Backend::createAndApplyCustomTheme(const QString &accentHex, const QString 
 }
 
 void Backend::setWallpaper(const QString &path) {
-    if (path.trimmed().isEmpty())
+    const QString trimmed = path.trimmed();
+    if (trimmed.isEmpty())
         return;
-    runCommand("omarchy", {"theme", "bg", "set", path}, tr("wallpaper"));
+    const QFileInfo info(trimmed);
+    const QString canon = info.canonicalFilePath();
+    m_activeWallpaper = canon.isEmpty() ? trimmed : canon;
+    scanWallpapers();
+    emit stateChanged();
+    runCommand("omarchy", {"theme", "bg", "set", trimmed}, tr("wallpaper"));
 }
 
 void Backend::nextWallpaper() {
     runCommand("omarchy", {"theme", "bg", "next"}, tr("wallpaper"));
+}
+
+void Backend::importCustomWallpaper(const QString &sourcePath) {
+    const QString src = sourcePath.trimmed();
+    if (src.isEmpty())
+        return;
+
+    const QFileInfo info(src);
+    const QString ext = info.suffix().toLower();
+    static const QStringList allowedExts = {"jpg", "jpeg", "png", "webp"};
+    if (!info.exists() || !info.isFile() || !allowedExts.contains(ext)) {
+        setError(tr("Please choose a PNG, JPG, or WebP image."));
+        return;
+    }
+
+    QString slug = m_activeTheme.trimmed().toLower().replace(' ', '-');
+    slug.remove(QRegularExpression(R"([^a-z0-9_-])"));
+    if (slug.isEmpty())
+        slug = QStringLiteral("opro-glass-dark");
+
+    QString baseName = info.completeBaseName();
+    baseName.replace(QRegularExpression(R"([^A-Za-z0-9._-])"), "-");
+    if (baseName.isEmpty())
+        baseName = QStringLiteral("custom-wallpaper");
+
+    const QString targetPath = m_paths.configDir + "/backgrounds/" + slug + "/" + baseName + "." + ext;
+    QString err;
+    if (!copyFileAtomic(info.absoluteFilePath(), targetPath, &err)) {
+        setError(tr("Could not save custom wallpaper: %1").arg(err));
+        return;
+    }
+
+    const QFileInfo dstInfo(targetPath);
+    const QString canon = dstInfo.canonicalFilePath();
+    m_activeWallpaper = canon.isEmpty() ? dstInfo.absoluteFilePath() : canon;
+    scanWallpapers();
+    emit stateChanged();
+    setWallpaper(targetPath);
+}
+
+void Backend::openVisualThemePicker() {
+    runCommand("omarchy-shell", {"shell", "summon", "omarchy.image-picker", R"({"source":"themes"})"}, tr("theme gallery"));
+}
+
+void Backend::openVisualWallpaperPicker() {
+    runCommand("omarchy-shell", {"shell", "summon", "omarchy.image-picker", R"({"source":"backgrounds"})"}, tr("wallpaper gallery"));
 }
 
 void Backend::setAnimationPreset(const QString &preset) {

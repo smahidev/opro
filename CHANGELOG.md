@@ -2,6 +2,18 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [1.19.0] - 2026-12-28
+
+### Added
+- **Frosted-Glass Theme & Wallpaper Studio (`plugins/opro.image-picker` `1.0.0`)**:
+  - Replaced Omarchy's slanted stock `omarchy.image-picker` cleanly via `"clonedFrom": "omarchy.image-picker"` (covering `Super + Ctrl + T`, `Super + Ctrl + Space`, `Super + Ctrl + W`, desktop left/right double-click, Omarchy Menu, and `omarchy-menu-images` without modifying `/usr/share/omarchy/`).
+  - Designed a responsive frosted-glass gallery with a segmented **Themes | Wallpapers** switcher (`Tab`), search input, category filters (`All` / `Opro` / `Omarchy` / `Dark` / `Light`, `Current Theme` / `All Opro Wallpapers`), resolution tier pills (`5K` / `4K` / `QHD`), live miniature Opro desktop mockup previewing each theme's real palette, 5-swatch color strip, shortcut tooltips, custom-theme deletion modal, and full `en/fr/es/ar` RTL localization.
+- **Upgraded `Opro Settings -> Appearance & Themes`**:
+  - Transformed theme cards into visual preview cards with live wallpaper banners, mini top-bar strips, active badges, 4-dot palette swatches, and wallpaper counts.
+  - Upgraded the Wallpapers section to a full multi-row gallery (removing the 4-item limit) with active badges, pixel resolution pills, **Fullscreen Gallery** triggers, and native **Add Wallpaper…** file-picker import (`en/da/fr/es/ar`).
+- **System Menu, Launcher, Presets & CLI Shortcuts**:
+  - Added shortcut-badged **All Themes (`Super + Ctrl + T`)** and **Wallpapers (`Super + Ctrl + Space`)** gallery pills to `opro.system-menu` (`1.4.0`), added `Browse Themes Gallery` / `Browse Wallpapers Gallery` / `Next Wallpaper` commands to `opro.launcher` (`1.5.0`), wired `opro.image-picker` into all 3 presets (`hybrid`, `macos`, `windows`), added `opro themes` / `opro wallpapers` CLI commands + 18-plugin `opro doctor` check, and added CI tests (`scan-themes.py`, `PickerModel.js`).
+
 ## [1.18.0] - 2026-12-27
 
 ### Added

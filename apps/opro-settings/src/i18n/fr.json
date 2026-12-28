@@ -413,5 +413,19 @@
   "Opro Aurora": "Opro Aurora",
   "Opro Sunset": "Opro Sunset",
   "Aurora glass • Nordic": "Verre aurore • Nordique",
-  "Sunset glass • Warm": "Verre couchant • Chaleureux"
+  "Sunset glass • Warm": "Verre couchant • Chaleureux",
+  "%Ln wallpapers": {
+    "one": "%Ln fond d'écran",
+    "many": "%Ln fonds d'écran",
+    "other": "%Ln fonds d'écran"
+  },
+  "Visual Theme Gallery": "Galerie des thèmes",
+  "Wallpaper Gallery": "Galerie de fonds d'écran",
+  "Fullscreen Gallery": "Galerie plein écran",
+  "Add Wallpaper…": "Ajouter un fond…",
+  "Choose Wallpaper Image": "Choisir une image de fond",
+  "theme gallery": "galerie des thèmes",
+  "wallpaper gallery": "galerie de fonds d'écran",
+  "Please choose a PNG, JPG, or WebP image.": "Veuillez choisir une image PNG, JPG ou WebP.",
+  "Could not save custom wallpaper: %1": "Impossible d'enregistrer le fond personnalisé : %1"
 }

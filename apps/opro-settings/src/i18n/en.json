@@ -412,5 +412,18 @@
   "Opro Aurora": "Opro Aurora",
   "Opro Sunset": "Opro Sunset",
   "Aurora glass • Nordic": "Aurora glass • Nordic",
-  "Sunset glass • Warm": "Sunset glass • Warm"
+  "Sunset glass • Warm": "Sunset glass • Warm",
+  "%Ln wallpapers": {
+    "one": "%Ln wallpaper",
+    "other": "%Ln wallpapers"
+  },
+  "Visual Theme Gallery": "Visual Theme Gallery",
+  "Wallpaper Gallery": "Wallpaper Gallery",
+  "Fullscreen Gallery": "Fullscreen Gallery",
+  "Add Wallpaper…": "Add Wallpaper…",
+  "Choose Wallpaper Image": "Choose Wallpaper Image",
+  "theme gallery": "theme gallery",
+  "wallpaper gallery": "wallpaper gallery",
+  "Please choose a PNG, JPG, or WebP image.": "Please choose a PNG, JPG, or WebP image.",
+  "Could not save custom wallpaper: %1": "Could not save custom wallpaper: %1"
 }

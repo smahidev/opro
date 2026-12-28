@@ -17,6 +17,7 @@ class Backend : public QObject {
 
     Q_PROPERTY(QString activePreset READ activePreset NOTIFY stateChanged)
     Q_PROPERTY(QString activeTheme READ activeTheme NOTIFY stateChanged)
+    Q_PROPERTY(QString activeWallpaper READ activeWallpaper NOTIFY stateChanged)
     Q_PROPERTY(QVariantList availableThemes READ availableThemes NOTIFY stateChanged)
     Q_PROPERTY(QVariantList availableWallpapers READ availableWallpapers NOTIFY stateChanged)
     Q_PROPERTY(bool autoThemeEnabled READ autoThemeEnabled NOTIFY stateChanged)
@@ -132,6 +133,7 @@ public:
 
     QString activePreset() const { return m_activePreset; }
     QString activeTheme() const { return m_activeTheme; }
+    QString activeWallpaper() const { return m_activeWallpaper; }
     QVariantList availableThemes() const { return m_availableThemes; }
     QVariantList availableWallpapers() const { return m_availableWallpapers; }
     bool autoThemeEnabled() const { return m_autoThemeEnabled; }
@@ -225,6 +227,9 @@ public:
     Q_INVOKABLE void applyAutoThemeNow();
     Q_INVOKABLE void setWallpaper(const QString &path);
     Q_INVOKABLE void nextWallpaper();
+    Q_INVOKABLE void importCustomWallpaper(const QString &sourcePath);
+    Q_INVOKABLE void openVisualThemePicker();
+    Q_INVOKABLE void openVisualWallpaperPicker();
 
     Q_INVOKABLE void setAnimationPreset(const QString &preset);
     Q_INVOKABLE void setBlur(bool enabled, int strength);
@@ -354,6 +359,7 @@ private:
 
     QString m_activePreset = "hybrid";
     QString m_activeTheme = "opro-glass-dark";
+    QString m_activeWallpaper;
     QVariantList m_availableThemes;
     QVariantList m_availableWallpapers;
     bool m_autoThemeEnabled = false;

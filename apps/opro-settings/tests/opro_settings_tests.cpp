@@ -1072,6 +1072,84 @@ private slots:
         QCOMPARE(calls.size(), beforeReject);
         QVERIFY(!backend.errorMessage().isEmpty());
     }
+
+    void themeGalleryMetadataAndCustomWallpaperImportWork() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(QDir(dir.path()).mkpath("config/themes/opro-glass-dark/backgrounds"));
+        QVERIFY(QDir(dir.path()).mkpath("stock-themes/tokyo-night/backgrounds"));
+        QVERIFY(QDir(dir.path()).mkpath("hypr"));
+        QVERIFY(QDir(dir.path()).mkpath("state/current"));
+
+        QVERIFY(write(dir.path() + "/config/themes/opro-glass-dark/colors.toml",
+                      "mode = \"dark\"\naccent = \"#5e9eff\"\nbackground = \"#0f121a\"\n"
+                      "lighter_background = \"#161b26\"\nforeground = \"#eef2fa\"\n"
+                      "color2 = \"#34d399\"\ncolor4 = \"#72dff2\"\n"));
+        QVERIFY(write(dir.path() + "/stock-themes/tokyo-night/colors.toml",
+                      "mode = \"dark\"\naccent = \"#7aa2f7\"\nbackground = \"#1a1b26\"\nforeground = \"#c0caf5\"\n"));
+
+        QImage bgImg(64, 36, QImage::Format_RGB32);
+        bgImg.fill(QColor("#1e293b"));
+        const QString heroBg = dir.path() + "/config/themes/opro-glass-dark/backgrounds/1-hero.png";
+        QVERIFY(bgImg.save(heroBg, "PNG"));
+        QVERIFY(bgImg.save(dir.path() + "/config/themes/opro-glass-dark/backgrounds/2-alt.png", "PNG"));
+        QVERIFY(bgImg.save(dir.path() + "/stock-themes/tokyo-night/backgrounds/1-tokyo.png", "PNG"));
+        QVERIFY(write(dir.path() + "/state/current/theme.name", "opro-glass-dark\n"));
+        QVERIFY(QFile::link(heroBg, dir.path() + "/state/current/background"));
+
+        const QString uploadSrc = dir.path() + "/upload.webp";
+        QImage customImg(96, 54, QImage::Format_RGB32);
+        customImg.fill(QColor("#2ee6a6"));
+        QVERIFY(customImg.save(uploadSrc, "WEBP"));
+        const QString badSrc = dir.path() + "/bad.txt";
+        QVERIFY(write(badSrc, "not an image"));
+
+        Backend::Paths paths{
+            dir.path() + "/config",
+            dir.path() + "/hypr",
+            dir.path() + "/state",
+            dir.path() + "/config/themes",
+            dir.path() + "/stock-themes",
+            "opro-preset",
+            {dir.path() + "/apps"},
+            dir.path() + "/locales.json",
+            dir.path() + "/exports",
+        };
+        QStringList calls;
+        Backend backend(paths, [&](const QString &prog, const QStringList &args, const QString &, std::function<void(bool, const QString &)> done) {
+            calls << prog + " " + args.join(' ');
+            done(true, {});
+        });
+
+        QCOMPARE(backend.availableThemes().size(), 2);
+        const QVariantMap proTheme = backend.availableThemes().first().toMap();
+        QCOMPARE(proTheme.value("slug").toString(), QStringLiteral("opro-glass-dark"));
+        QCOMPARE(proTheme.value("wallpaperCount").toInt(), 2);
+        QCOMPARE(proTheme.value("previewPath").toString(), heroBg);
+        QCOMPARE(proTheme.value("surface").toString(), QStringLiteral("#161b26"));
+        QCOMPARE(proTheme.value("secondary").toString(), QStringLiteral("#34d399"));
+
+        QCOMPARE(backend.availableWallpapers().size(), 2);
+        QCOMPARE(backend.availableWallpapers().first().toMap().value("active").toBool(), true);
+        QCOMPARE(backend.availableWallpapers().first().toMap().value("resolution").toString(), QStringLiteral("64×36"));
+
+        backend.importCustomWallpaper(badSrc);
+        QVERIFY(!backend.errorMessage().isEmpty());
+
+        calls.clear();
+        backend.importCustomWallpaper(uploadSrc);
+        QCOMPARE(backend.availableWallpapers().size(), 3);
+        const QString copiedPath = dir.path() + "/config/backgrounds/opro-glass-dark/upload.webp";
+        QVERIFY(QFileInfo::exists(copiedPath));
+        QCOMPARE(backend.activeWallpaper(), QFileInfo(copiedPath).canonicalFilePath());
+        QVERIFY(calls.contains(QStringLiteral("omarchy theme bg set ") + copiedPath));
+
+        calls.clear();
+        backend.openVisualThemePicker();
+        backend.openVisualWallpaperPicker();
+        QVERIFY(calls.contains(QStringLiteral("omarchy-shell shell summon omarchy.image-picker {\"source\":\"themes\"}")));
+        QVERIFY(calls.contains(QStringLiteral("omarchy-shell shell summon omarchy.image-picker {\"source\":\"backgrounds\"}")));
+    }
 };
 
 QTEST_MAIN(OproSettingsTests)

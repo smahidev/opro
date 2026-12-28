@@ -94,6 +94,16 @@ jobs:
               assert len(bgs) >= 2, f"Expected >= 2 wallpapers in {tdir}, found {len(bgs)}"
           print(f"Verified {len(expected)} Opro flagship themes.")
           PY
+          python3 -m py_compile plugins/opro.image-picker/scan-themes.py
+          python3 plugins/opro.image-picker/scan-themes.py --mode themes --user-themes ./themes --stock-themes /nonexistent | node -e '
+            const fs = require("fs");
+            const data = JSON.parse(fs.readFileSync(0, "utf8"));
+            if (!Array.isArray(data.themes) || data.themes.length !== 6) process.exit(1);
+            for (const t of data.themes) {
+              if (!t.isOpro || t.wallpaperCount !== 3 || !t.wallpaperPath || !t.accent || !t.surface) process.exit(2);
+            }
+            console.log("Verified scan-themes.py JSON contract across 6 Opro themes.");
+          '
 
       - name: Unit test BarModel, LauncherModel, SwitcherModel, OverviewModel, DrawerModel, ControlCenterModel, DockModel, SnapModel, LockModel, PowerModel, ClipboardModel & WindowControlsModel
         run: |
@@ -160,6 +170,11 @@ jobs:
             assert.strictEqual(tCmds.items.filter(x => x.id === "cmd:theme-aurora").length, 1);
             const sCmds = M.buildResults({ query: "sunset", category: "commands", apps, windows: [], commands: M.builtinCommands(), recentIds: [] });
             assert.strictEqual(sCmds.items.filter(x => x.id === "cmd:theme-sunset").length, 1);
+            const bgCmds = M.buildResults({ query: "wallpaper", category: "commands", apps, windows: [], commands: M.builtinCommands(), recentIds: [] });
+            assert.strictEqual(bgCmds.items.filter(x => x.id === "cmd:browse-wallpapers").length, 1);
+            assert.strictEqual(bgCmds.items.filter(x => x.id === "cmd:next-wallpaper").length, 1);
+            const thGal = M.buildResults({ query: "themes gallery", category: "commands", apps, windows: [], commands: M.builtinCommands(), recentIds: [] });
+            assert.strictEqual(thGal.items.filter(x => x.id === "cmd:browse-themes").length, 1);
             const w = M.buildResults({ query: "w test", category: "all", apps, windows: [{ address: "1", appId: "term", title: "Test Window", active: true }], commands: [], recentIds: [] });
             assert.strictEqual(w.effectiveCategory, "windows");
             assert.strictEqual(w.items.length, 1);
@@ -372,6 +387,41 @@ jobs:
             assert.strictEqual(WC.tooltipSummary("Chromium", "Chromium — Arch Linux Packages"), "Chromium — Arch Linux Packages");
             assert.strictEqual(WC.tooltipSummary("Ghostty", "~/Work/opro"), "Ghostty — ~/Work/opro");
             assert.strictEqual(WC.tooltipSummary("Terminal", "Terminal"), "Terminal");
+
+            const IP = require("./plugins/opro.image-picker/PickerModel.js");
+            assert.strictEqual(IP.formatTitle("1-opro-glass-night.jpg"), "Opro Glass Night");
+            assert.strictEqual(IP.resolutionTier(5120, 2880), "5K");
+            assert.strictEqual(IP.resolutionTier(3840, 2160), "4K");
+            assert.strictEqual(IP.resolutionTier(2560, 1440), "QHD");
+            assert.strictEqual(IP.resolutionLabel(2560, 1440), "2560×1440 · QHD");
+            const ipThemes = [
+              { slug: "opro-glass-dark", name: "Opro Glass Dark", isOpro: true, isLight: false, modeLabel: "dark", isActive: true, isDeletable: false },
+              { slug: "opro-glass-light", name: "Opro Glass Light", isOpro: true, isLight: true, modeLabel: "light", isActive: false, isDeletable: false },
+              { slug: "tokyo-night", name: "Tokyo Night", isOpro: false, isLight: false, modeLabel: "dark", isActive: false, isDeletable: false },
+              { slug: "my-custom", name: "My Custom", isOpro: false, isLight: false, modeLabel: "dark", isActive: false, isDeletable: true }
+            ];
+            const tfOpro = IP.filterThemes(ipThemes, "opro", "");
+            assert.strictEqual(tfOpro.items.length, 2);
+            assert.strictEqual(tfOpro.counts.all, 4);
+            assert.strictEqual(tfOpro.counts.omarchy, 2);
+            assert.strictEqual(tfOpro.counts.light, 1);
+            assert.strictEqual(IP.filterThemes(ipThemes, "dark", "tokyo").items[0].slug, "tokyo-night");
+            const wf = IP.filterWallpapers([
+              { filePath: "/a/1.jpg", fileName: "1.jpg", title: "One", themeName: "Opro Glass Dark", isCurrentTheme: true, isActive: false },
+              { filePath: "/b/2.jpg", fileName: "2.jpg", title: "Two", themeName: "Opro Aurora", isCurrentTheme: false, isActive: true }
+            ], "current", "");
+            assert.strictEqual(wf.items.length, 1);
+            assert.strictEqual(wf.counts.all, 2);
+            const gRows = IP.parseGenericRows("/tmp/01-sky.png\t/tmp/t01.jpg\n/tmp/02-sea.webp\t\n", "/tmp/02-sea.webp");
+            assert.strictEqual(gRows.length, 2);
+            assert.strictEqual(gRows[0].title, "Sky");
+            assert.strictEqual(gRows[1].isActive, true);
+            assert.strictEqual(IP.stepGridIndex(0, 7, 3, "down"), 3);
+            assert.strictEqual(IP.stepGridIndex(4, 7, 3, "down"), 6);
+            assert.strictEqual(IP.stepGridIndex(0, 7, 3, "left"), 6);
+            assert.strictEqual(IP.canDeleteTheme(ipThemes[3]), true);
+            assert.strictEqual(IP.canDeleteTheme(ipThemes[0]), false);
+            assert.strictEqual(IP.sanitizeLabel("Hello\n<script>"), "Hello <script>");
             console.log("All plugin JS model tests passed.");
           '
 

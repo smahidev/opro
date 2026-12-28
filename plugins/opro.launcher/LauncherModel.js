@@ -864,6 +864,36 @@ function builtinCommands(tFn) {
       command: "opro preset windows"
     },
     {
+      id: "cmd:browse-themes",
+      title: tr("pl.cmdBrowseThemesTitle", "Browse Themes Gallery"),
+      subtitle: tr("pl.cmdBrowseThemesSub", "Open the frosted-glass visual theme studio (Super + Ctrl + T)"),
+      badge: tr("pl.badgeTheme", "Theme"),
+      badgeAccent: true,
+      glyph: "\u{F03D8}",
+      keywords: "themes gallery switcher browse appearance glass omarchy",
+      command: "omarchy-shell shell summon omarchy.image-picker '{\"source\":\"themes\"}'"
+    },
+    {
+      id: "cmd:browse-wallpapers",
+      title: tr("pl.cmdBrowseWallpapersTitle", "Browse Wallpapers Gallery"),
+      subtitle: tr("pl.cmdBrowseWallpapersSub", "Open the frosted-glass desktop wallpaper gallery (Super + Ctrl + Space)"),
+      badge: tr("pl.badgeTheme", "Theme"),
+      badgeAccent: true,
+      glyph: "\u{F02E9}",
+      keywords: "wallpapers background picker gallery browse image",
+      command: "omarchy-shell shell summon omarchy.image-picker '{\"source\":\"backgrounds\"}'"
+    },
+    {
+      id: "cmd:next-wallpaper",
+      title: tr("pl.cmdNextWallpaperTitle", "Next Wallpaper"),
+      subtitle: tr("pl.cmdNextWallpaperSub", "Switch to the next curated wallpaper in the active theme"),
+      badge: tr("pl.badgeTheme", "Theme"),
+      badgeAccent: false,
+      glyph: "\u{F04AD}",
+      keywords: "wallpaper background next cycle random",
+      command: "omarchy theme bg next"
+    },
+    {
       id: "cmd:theme-glass-dark",
       title: tr("pl.cmdThemeGlassDarkTitle", "Theme: Opro Glass Dark"),
       subtitle: tr("pl.cmdThemeGlassDarkSub", "Frosted midnight glass with electric sapphire accent"),

@@ -170,5 +170,18 @@
   "Opro Aurora": "Opro Aurora",
   "Opro Sunset": "Opro Sunset",
   "Aurora glass • Nordic": "Nordlysglas • Nordisk",
-  "Sunset glass • Warm": "Solnedgangsglas • Varm"
+  "Sunset glass • Warm": "Solnedgangsglas • Varm",
+  "%Ln wallpapers": {
+    "one": "%Ln baggrund",
+    "other": "%Ln baggrunde"
+  },
+  "Visual Theme Gallery": "Visuelt temagalleri",
+  "Wallpaper Gallery": "Baggrundsgalleri",
+  "Fullscreen Gallery": "Fuldskærmsgalleri",
+  "Add Wallpaper…": "Tilføj baggrund…",
+  "Choose Wallpaper Image": "Vælg baggrundsbillede",
+  "theme gallery": "temagalleri",
+  "wallpaper gallery": "baggrundsgalleri",
+  "Please choose a PNG, JPG, or WebP image.": "Vælg venligst et PNG-, JPG- eller WebP-billede.",
+  "Could not save custom wallpaper: %1": "Kunne ikke gemme brugerdefineret baggrund: %1"
 }

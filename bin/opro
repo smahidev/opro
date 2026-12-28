@@ -16,6 +16,8 @@ Commands:
   status                        Show active preset, theme, bar, dock, and app status
   preset <hybrid|macos|windows> Switch desktop layout preset
   theme <slug>                  Switch theme (e.g. opro-glass-dark, opro-aurora, opro-sunset, opro-glass-light)
+  themes                        Open Opro Frosted-Glass Themes Gallery
+  wallpapers                    Open Opro Frosted-Glass Wallpapers Gallery
   settings                      Launch the standalone Opro Settings app
   displays                      Open Visual Multi-Monitor & Display Arrangement Studio
   store [--updates]             Launch Opro Store (Arch, AUR, Flatpak, Snap software center)
@@ -187,7 +189,7 @@ cmd_doctor() {
     err "shell.json missing or invalid JSON"
   fi
 
-  for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard; do
+  for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker; do
     if [[ -d "$CONFIG_DIR/plugins/$id" ]]; then
       if command -v omarchy >/dev/null 2>&1 && omarchy plugin validate "$CONFIG_DIR/plugins/$id" >/dev/null 2>&1; then
         pass "plugin $id"
@@ -408,6 +410,8 @@ case "${1:-status}" in
   status) shift || true; cmd_status "$@" ;;
   preset) shift || true; exec "$LOCAL_BIN/opro-preset" apply "$@" ;;
   theme) shift || true; exec omarchy theme set "$@" ;;
+  themes) shift || true; exec omarchy-shell shell summon omarchy.image-picker '{"source":"themes"}' ;;
+  wallpapers) shift || true; exec omarchy-shell shell summon omarchy.image-picker '{"source":"backgrounds"}' ;;
   auto-theme) shift || true; cmd_auto_theme "$@" ;;
   settings)
     shift || true

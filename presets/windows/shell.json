@@ -45,7 +45,8 @@
     "omarchy.osd",
     "omarchy.dock",
     "omarchy.lock",
-    "omarchy.clipboard"
+    "omarchy.clipboard",
+    "omarchy.image-picker"
   ],
   "plugins": [
     { "id": "opro.osd" },
@@ -57,6 +58,7 @@
     { "id": "opro.drawer" },
     { "id": "opro.snap" },
     { "id": "opro.power" },
-    { "id": "opro.clipboard" }
+    { "id": "opro.clipboard" },
+    { "id": "opro.image-picker" }
   ]
 }

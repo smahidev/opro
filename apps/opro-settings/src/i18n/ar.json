@@ -416,5 +416,22 @@
   "Opro Aurora": "Opro Aurora",
   "Opro Sunset": "Opro Sunset",
   "Aurora glass • Nordic": "زجاج الشفق • شمالي",
-  "Sunset glass • Warm": "زجاج الغروب • دافئ"
+  "Sunset glass • Warm": "زجاج الغروب • دافئ",
+  "%Ln wallpapers": {
+    "zero": "لا توجد خلفيات",
+    "one": "خلفية واحدة",
+    "two": "خلفيتان",
+    "few": "%Ln خلفيات",
+    "many": "%Ln خلفية",
+    "other": "%Ln خلفية"
+  },
+  "Visual Theme Gallery": "معرض السمات المرئي",
+  "Wallpaper Gallery": "معرض الخلفيات",
+  "Fullscreen Gallery": "المعرض بملء الشاشة",
+  "Add Wallpaper…": "إضافة خلفية…",
+  "Choose Wallpaper Image": "اختيار صورة خلفية",
+  "theme gallery": "معرض السمات",
+  "wallpaper gallery": "معرض الخلفيات",
+  "Please choose a PNG, JPG, or WebP image.": "يرجى اختيار صورة بصيغة PNG أو JPG أو WebP.",
+  "Could not save custom wallpaper: %1": "تعذر حفظ الخلفية المخصصة: %1"
 }

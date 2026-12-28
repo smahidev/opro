@@ -515,12 +515,31 @@ ApplicationWindow {
                                 width: parent.width
                                 spacing: 18
 
-                                Label { Layout.fillWidth: true; text: qsTr("Appearance & Themes"); font.pixelSize: 24; font.bold: true }
-                                Label {
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    text: qsTr("Choose between Frosted Glass and Minimal Opro aesthetics in Dark or Light mode.")
-                                    wrapMode: Text.Wrap
-                                    color: win.mutedText
+                                    spacing: 12
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 4
+                                        Label { Layout.fillWidth: true; text: qsTr("Appearance & Themes"); font.pixelSize: 24; font.bold: true }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: qsTr("Choose between Frosted Glass and Minimal Opro aesthetics in Dark or Light mode.")
+                                            wrapMode: Text.Wrap
+                                            color: win.mutedText
+                                        }
+                                    }
+
+                                    ChoiceButton {
+                                        text: qsTr("Visual Theme Gallery")
+                                        onClicked: backend.openVisualThemePicker()
+                                    }
+
+                                    ChoiceButton {
+                                        text: qsTr("Wallpaper Gallery")
+                                        onClicked: backend.openVisualWallpaperPicker()
+                                    }
                                 }
 
                                 SectionCard {
@@ -639,41 +658,135 @@ ApplicationWindow {
                                             readonly property bool selected: backend.activeTheme === modelData.slug
                                             objectName: "themeCard_" + modelData.slug
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 82
+                                            Layout.preferredHeight: 138
                                             radius: win.cardRadius
+                                            clip: true
                                             color: modelData.background
                                             border.width: selected ? 2 : 1
                                             border.color: selected ? modelData.accent : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.22)
 
-                                            RowLayout {
+                                            ColumnLayout {
                                                 anchors.fill: parent
-                                                anchors.margins: 12
-                                                spacing: 10
+                                                spacing: 0
 
-                                                Rectangle { Layout.preferredWidth: 28; Layout.preferredHeight: 28; radius: 14; color: modelData.accent }
-
-                                                ColumnLayout {
+                                                // Top 80px Wallpaper Preview Banner + Frosted Top Strip
+                                                Rectangle {
                                                     Layout.fillWidth: true
-                                                    spacing: 2
-                                                    Label { Layout.fillWidth: true; text: modelData.name; color: modelData.foreground; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight }
-                                                    Label { Layout.fillWidth: true; text: modelData.mode === "light" ? qsTr("Light") : qsTr("Dark"); color: modelData.foreground; opacity: 0.72; font.pixelSize: 11 }
+                                                    Layout.preferredHeight: 80
+                                                    color: modelData.surface || modelData.background
+                                                    clip: true
+
+                                                    Image {
+                                                        anchors.fill: parent
+                                                        visible: Boolean(modelData.previewPath && modelData.previewPath.length > 0)
+                                                        source: modelData.previewPath ? ("file://" + modelData.previewPath) : ""
+                                                        fillMode: Image.PreserveAspectCrop
+                                                        asynchronous: true
+                                                        sourceSize.width: 320
+                                                        sourceSize.height: 180
+                                                    }
+
+                                                    // Mini frosted bar simulation at top of banner
+                                                    Rectangle {
+                                                        anchors.top: parent.top
+                                                        anchors.left: parent.left
+                                                        anchors.right: parent.right
+                                                        height: 12
+                                                        color: Qt.rgba(Qt.color(modelData.background).r, Qt.color(modelData.background).g, Qt.color(modelData.background).b, 0.78)
+                                                        Rectangle {
+                                                            anchors.left: parent.left
+                                                            anchors.leftMargin: 8
+                                                            anchors.verticalCenter: parent.verticalCenter
+                                                            width: 18
+                                                            height: 4
+                                                            radius: 2
+                                                            color: modelData.accent
+                                                        }
+                                                    }
+
+                                                    Rectangle {
+                                                        visible: selected
+                                                        anchors.top: parent.top
+                                                        anchors.topMargin: 18
+                                                        anchors.left: parent.left
+                                                        anchors.leftMargin: 8
+                                                        implicitWidth: proActiveLbl.implicitWidth + 12
+                                                        implicitHeight: 18
+                                                        radius: 9
+                                                        color: modelData.accent
+                                                        Label {
+                                                            id: proActiveLbl
+                                                            anchors.centerIn: parent
+                                                            text: qsTr("Active")
+                                                            color: modelData.background
+                                                            font.pixelSize: 10
+                                                            font.bold: true
+                                                        }
+                                                    }
+
+                                                    Rectangle {
+                                                        anchors.top: parent.top
+                                                        anchors.topMargin: 18
+                                                        anchors.right: parent.right
+                                                        anchors.rightMargin: 8
+                                                        implicitWidth: proBadgeLbl.implicitWidth + 10
+                                                        implicitHeight: 18
+                                                        radius: 9
+                                                        color: Qt.rgba(0.06, 0.08, 0.14, 0.76)
+                                                        border.width: 1
+                                                        border.color: Qt.rgba(1, 1, 1, 0.24)
+                                                        Label {
+                                                            id: proBadgeLbl
+                                                            anchors.centerIn: parent
+                                                            text: "Opro"
+                                                            color: "#ffffff"
+                                                            font.pixelSize: 10
+                                                            font.bold: true
+                                                        }
+                                                    }
                                                 }
 
-                                                Rectangle {
-                                                    Layout.alignment: Qt.AlignTop
-                                                    implicitWidth: proBadgeLbl.implicitWidth + 10
-                                                    implicitHeight: 18
-                                                    radius: 9
-                                                    color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.20)
-                                                    border.width: 1
-                                                    border.color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.45)
-                                                    Label {
-                                                        id: proBadgeLbl
-                                                        anchors.centerIn: parent
-                                                        text: "Opro"
-                                                        color: modelData.accent
-                                                        font.pixelSize: 10
-                                                        font.bold: true
+                                                // Bottom 58px Theme Info & 4-Swatch Strip
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    Layout.fillHeight: true
+                                                    Layout.leftMargin: 12
+                                                    Layout.rightMargin: 12
+                                                    spacing: 8
+
+                                                    ColumnLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 2
+                                                        Label { Layout.fillWidth: true; text: modelData.name; color: modelData.foreground; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: (modelData.mode === "light" ? qsTr("Light") : qsTr("Dark")) + " · " + qsTr("%Ln wallpapers", "", modelData.wallpaperCount || 0)
+                                                            color: modelData.foreground
+                                                            opacity: 0.74
+                                                            font.pixelSize: 11
+                                                            elide: Text.ElideRight
+                                                        }
+                                                    }
+
+                                                    Row {
+                                                        spacing: 4
+                                                        Repeater {
+                                                            model: [
+                                                                modelData.accent || "#5e9eff",
+                                                                modelData.secondary || "#34d399",
+                                                                modelData.tertiary || "#a78bfa",
+                                                                modelData.foreground || "#eef2fa"
+                                                            ]
+                                                            delegate: Rectangle {
+                                                                required property string modelData
+                                                                width: 9
+                                                                height: 9
+                                                                radius: 4.5
+                                                                color: modelData
+                                                                border.width: 1
+                                                                border.color: Qt.rgba(0, 0, 0, 0.25)
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -722,24 +835,112 @@ ApplicationWindow {
                                                 readonly property bool selected: backend.activeTheme === modelData.slug
                                                 objectName: "themeCard_" + modelData.slug
                                                 Layout.fillWidth: true
-                                                Layout.preferredHeight: 82
+                                                Layout.preferredHeight: 132
                                                 radius: win.cardRadius
+                                                clip: true
                                                 color: modelData.background
                                                 border.width: selected ? 2 : 1
                                                 border.color: selected ? modelData.accent : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.22)
 
-                                                RowLayout {
+                                                ColumnLayout {
                                                     anchors.fill: parent
-                                                    anchors.margins: 12
-                                                    spacing: 10
+                                                    spacing: 0
 
-                                                    Rectangle { Layout.preferredWidth: 28; Layout.preferredHeight: 28; radius: 14; color: modelData.accent }
-
-                                                    ColumnLayout {
+                                                    Rectangle {
                                                         Layout.fillWidth: true
-                                                        spacing: 2
-                                                        Label { Layout.fillWidth: true; text: modelData.name; color: modelData.foreground; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight }
-                                                        Label { Layout.fillWidth: true; text: modelData.mode === "light" ? qsTr("Light") : qsTr("Dark"); color: modelData.foreground; opacity: 0.72; font.pixelSize: 11 }
+                                                        Layout.preferredHeight: 76
+                                                        color: modelData.surface || modelData.background
+                                                        clip: true
+
+                                                        Image {
+                                                            anchors.fill: parent
+                                                            visible: Boolean(modelData.previewPath && modelData.previewPath.length > 0)
+                                                            source: modelData.previewPath ? ("file://" + modelData.previewPath) : ""
+                                                            fillMode: Image.PreserveAspectCrop
+                                                            asynchronous: true
+                                                            sourceSize.width: 320
+                                                            sourceSize.height: 180
+                                                        }
+
+                                                        Rectangle {
+                                                            anchors.top: parent.top
+                                                            anchors.left: parent.left
+                                                            anchors.right: parent.right
+                                                            height: 10
+                                                            color: Qt.rgba(Qt.color(modelData.background).r, Qt.color(modelData.background).g, Qt.color(modelData.background).b, 0.78)
+                                                            Rectangle {
+                                                                anchors.left: parent.left
+                                                                anchors.leftMargin: 8
+                                                                anchors.verticalCenter: parent.verticalCenter
+                                                                width: 16
+                                                                height: 4
+                                                                radius: 2
+                                                                color: modelData.accent
+                                                            }
+                                                        }
+
+                                                        Rectangle {
+                                                            visible: selected
+                                                            anchors.top: parent.top
+                                                            anchors.topMargin: 16
+                                                            anchors.left: parent.left
+                                                            anchors.leftMargin: 8
+                                                            implicitWidth: omActiveLbl.implicitWidth + 12
+                                                            implicitHeight: 18
+                                                            radius: 9
+                                                            color: modelData.accent
+                                                            Label {
+                                                                id: omActiveLbl
+                                                                anchors.centerIn: parent
+                                                                text: qsTr("Active")
+                                                                color: modelData.background
+                                                                font.pixelSize: 10
+                                                                font.bold: true
+                                                            }
+                                                        }
+                                                    }
+
+                                                    RowLayout {
+                                                        Layout.fillWidth: true
+                                                        Layout.fillHeight: true
+                                                        Layout.leftMargin: 12
+                                                        Layout.rightMargin: 12
+                                                        spacing: 8
+
+                                                        ColumnLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 2
+                                                            Label { Layout.fillWidth: true; text: modelData.name; color: modelData.foreground; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight }
+                                                            Label {
+                                                                Layout.fillWidth: true
+                                                                text: (modelData.mode === "light" ? qsTr("Light") : qsTr("Dark")) + " · " + qsTr("%Ln wallpapers", "", modelData.wallpaperCount || 0)
+                                                                color: modelData.foreground
+                                                                opacity: 0.72
+                                                                font.pixelSize: 11
+                                                                elide: Text.ElideRight
+                                                            }
+                                                        }
+
+                                                        Row {
+                                                            spacing: 4
+                                                            Repeater {
+                                                                model: [
+                                                                    modelData.accent || "#5e9eff",
+                                                                    modelData.secondary || "#34d399",
+                                                                    modelData.tertiary || "#a78bfa",
+                                                                    modelData.foreground || "#eef2fa"
+                                                                ]
+                                                                delegate: Rectangle {
+                                                                    required property string modelData
+                                                                    width: 9
+                                                                    height: 9
+                                                                    radius: 4.5
+                                                                    color: modelData
+                                                                    border.width: 1
+                                                                    border.color: Qt.rgba(0, 0, 0, 0.25)
+                                                                }
+                                                            }
+                                                        }
                                                     }
                                                 }
 
@@ -756,48 +957,101 @@ ApplicationWindow {
                                 SectionCard {
                                     RowLayout {
                                         Layout.fillWidth: true
+                                        spacing: 8
                                         Label { Layout.fillWidth: true; text: qsTr("Wallpapers"); font.pixelSize: 15; font.bold: true }
+                                        ChoiceButton { text: qsTr("Fullscreen Gallery"); onClicked: backend.openVisualWallpaperPicker() }
+                                        ChoiceButton { text: qsTr("Add Wallpaper…"); onClicked: filePicker.pickFile("importWallpaper", qsTr("Choose Wallpaper Image"), "") }
                                         ChoiceButton { text: qsTr("Next Wallpaper"); onClicked: backend.nextWallpaper() }
                                     }
 
-                                    RowLayout {
+                                    GridLayout {
                                         Layout.fillWidth: true
-                                        spacing: 10
+                                        columns: 3
+                                        columnSpacing: 10
+                                        rowSpacing: 10
                                         visible: backend.availableWallpapers.length > 0
 
                                         Repeater {
-                                            model: backend.availableWallpapers.slice(0, 4)
+                                            model: backend.availableWallpapers
 
                                             delegate: Rectangle {
                                                 required property var modelData
+                                                readonly property bool isCurrentBg: !!modelData.active
                                                 Layout.fillWidth: true
-                                                Layout.preferredHeight: 92
-                                                radius: 8
+                                                Layout.preferredHeight: 112
+                                                radius: 10
                                                 clip: true
                                                 color: win.sidebarColor
-                                                border.width: 1
-                                                border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.22)
+                                                border.width: isCurrentBg ? 2 : 1
+                                                border.color: isCurrentBg ? theme.accent : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.22)
 
                                                 Image {
                                                     anchors.fill: parent
                                                     source: "file://" + modelData.path
                                                     fillMode: Image.PreserveAspectCrop
                                                     asynchronous: true
-                                                    sourceSize.width: 320
-                                                    sourceSize.height: 180
+                                                    sourceSize.width: 360
+                                                    sourceSize.height: 202
+                                                }
+
+                                                Rectangle {
+                                                    visible: isCurrentBg
+                                                    anchors.top: parent.top
+                                                    anchors.topMargin: 8
+                                                    anchors.left: parent.left
+                                                    anchors.leftMargin: 8
+                                                    implicitWidth: wpActiveLbl.implicitWidth + 12
+                                                    implicitHeight: 18
+                                                    radius: 9
+                                                    color: theme.accent
+                                                    Label {
+                                                        id: wpActiveLbl
+                                                        anchors.centerIn: parent
+                                                        text: qsTr("Active")
+                                                        color: theme.accentForeground
+                                                        font.pixelSize: 10
+                                                        font.bold: true
+                                                    }
+                                                }
+
+                                                Rectangle {
+                                                    visible: Boolean(modelData.resolution && modelData.resolution.length > 0)
+                                                    anchors.top: parent.top
+                                                    anchors.topMargin: 8
+                                                    anchors.right: parent.right
+                                                    anchors.rightMargin: 8
+                                                    implicitWidth: wpResLbl.implicitWidth + 10
+                                                    implicitHeight: 18
+                                                    radius: 9
+                                                    color: Qt.rgba(0.05, 0.07, 0.12, 0.72)
+                                                    border.width: 1
+                                                    border.color: Qt.rgba(1, 1, 1, 0.20)
+                                                    Label {
+                                                        id: wpResLbl
+                                                        anchors.centerIn: parent
+                                                        text: modelData.resolution || ""
+                                                        color: "#ffffff"
+                                                        font.pixelSize: 10
+                                                        font.bold: true
+                                                    }
                                                 }
 
                                                 Rectangle {
                                                     anchors.left: parent.left
                                                     anchors.right: parent.right
                                                     anchors.bottom: parent.bottom
-                                                    height: 24
-                                                    color: Qt.rgba(0, 0, 0, 0.55)
+                                                    height: 26
+                                                    color: Qt.rgba(0, 0, 0, 0.62)
                                                     Label {
-                                                        anchors.centerIn: parent
+                                                        anchors.fill: parent
+                                                        anchors.leftMargin: 8
+                                                        anchors.rightMargin: 8
+                                                        verticalAlignment: Text.AlignVCenter
+                                                        horizontalAlignment: Text.AlignHCenter
                                                         text: modelData.name
                                                         color: "#ffffff"
                                                         font.pixelSize: 11
+                                                        font.bold: isCurrentBg
                                                         elide: Text.ElideRight
                                                     }
                                                 }
@@ -3033,6 +3287,8 @@ ApplicationWindow {
                 backend.exportProfile(path)
             else if (requestId === "importProfile")
                 importPathField.text = path
+            else if (requestId === "importWallpaper")
+                backend.importCustomWallpaper(path)
         }
         function onFailed(requestId, error) {
             backend.reportError(error)

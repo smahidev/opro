@@ -1123,14 +1123,83 @@ BarWidget {
             anchors.margins: Style.space(8)
             spacing: Style.space(6)
 
-            Text {
-              textFormat: Text.PlainText
-              text: strings.t("menu.presets")
-              color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.60)
-              font.family: Style.font.family
-              font.pixelSize: Math.max(9, Style.font.caption - 1)
-              font.bold: true
-              leftPadding: Style.space(2)
+            Item {
+              width: parent.width
+              height: Style.space(22)
+
+              Text {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: strings.t("menu.presets")
+                color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.60)
+                font.family: Style.font.family
+                font.pixelSize: Math.max(9, Style.font.caption - 1)
+                font.bold: true
+                leftPadding: Style.space(2)
+              }
+
+              Row {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Style.space(4)
+
+                Repeater {
+                  model: [
+                    { icon: "\u{F03D8}", label: strings.t("menu.allThemes"), tip: strings.t("menu.allThemesTip"), sc: "Super + Ctrl + T", source: "themes" },
+                    { icon: "\u{F02E9}", label: strings.t("menu.wallpapers"), tip: strings.t("menu.wallpapersTip"), sc: "Super + Ctrl + Space", source: "backgrounds" }
+                  ]
+                  delegate: Rectangle {
+                    id: galleryPill
+                    required property var modelData
+                    width: galRow.implicitWidth + Style.space(12)
+                    height: Style.space(20)
+                    radius: Math.round(height / 2)
+                    color: galMa.containsMouse
+                      ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.20)
+                      : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.06)
+                    border.width: 1
+                    border.color: galMa.containsMouse
+                      ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.50)
+                      : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
+
+                    Row {
+                      id: galRow
+                      anchors.centerIn: parent
+                      spacing: Style.space(4)
+
+                      Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: galleryPill.modelData.icon
+                        color: Commons.Color.accent
+                        font.family: Style.font.family
+                        font.pixelSize: Math.max(9, Style.font.caption - 1)
+                      }
+
+                      Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: galleryPill.modelData.label
+                        color: Commons.Color.popups.text
+                        font.family: Style.font.family
+                        font.pixelSize: Math.max(9, Style.font.caption - 2)
+                        font.bold: true
+                      }
+                    }
+
+                    MouseArea {
+                      id: galMa
+                      anchors.fill: parent
+                      hoverEnabled: true
+                      cursorShape: Qt.PointingHandCursor
+                      onEntered: root.showInlineTip(galleryPill, galleryPill.modelData.tip, galleryPill.modelData.sc)
+                      onExited: root.clearInlineTip(galleryPill)
+                      onClicked: root.runAndClose("omarchy-shell shell summon omarchy.image-picker " + Util.shellQuote(JSON.stringify({ source: galleryPill.modelData.source })))
+                    }
+                  }
+                }
+              }
             }
 
             Row {

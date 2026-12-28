@@ -7,9 +7,10 @@ A shareable, update-safe desktop override suite for [Omarchy](https://omarchy.or
 ## What's Included
 
 - **3 Switchable Desktop Presets** (`Hybrid`, `macOS`, `Windows 11`) with fluid bezier motion curves, workspace sliding, and frosted glass blur layer rules
-- **4 Curated Themes** (both **Frosted Glass** and **Minimal Opro** in Dark and Light modes) plus a global `themed/shell.toml.tpl` that upgrades typography, spacing, and hairline borders across stock themes too
-- **17 Validated Quickshell Plugins**:
+- **6 Flagship Themes** (`Opro Glass Dark`, `Opro Glass Light`, `Opro Aurora`, `Opro Sunset`, `Opro Minimal Dark`, `Opro Minimal Light`) plus a universal `themed/shell.toml.tpl` that brings Opro's frosted glass bar, popups, and tooltips to all **23 stock Omarchy themes**
+- **18 Validated Quickshell Plugins**:
   - `opro.bar` — Floating glassy status bar / taskbar with width-budgeted section layout, hairline glass sheen, and smooth transitions
+  - `opro.image-picker` — Fullscreen frosted-glass Themes & Wallpapers studio replacing stock `omarchy.image-picker` (`Super + Ctrl + T`, `Super + Ctrl + Space`, desktop double-click) with live miniature desktop mockups, palette swatches, resolution badges, and theme filters (`All` / `Opro` / `Omarchy` / `Dark` / `Light`)
   - `opro.clipboard` — Frosted visual clipboard manager (`Super + Ctrl + V` / `Super + Shift + V`) with pinned clips, image previews, live hex color swatches, and link/text filters
   - `opro.dock` — Living Glass Dock with parabolic hover magnification (`1.0×` -> `1.36×`), live hover window thumbnail popovers, and a Downloads & Captures recent-files stack
   - `opro.lock` — Frosted glass lock screen replacing stock `omarchy.lock` with hero clock, user monogram card, battery/media pills, and full PAM + fingerprint unlock
@@ -109,6 +110,8 @@ Options:
 opro status                       # Active preset, theme, effects & app status
 opro preset hybrid|macos|windows  # Switch desktop layout preset
 opro theme opro-glass-light       # Switch theme
+opro themes                       # Open frosted-glass Themes Gallery
+opro wallpapers                   # Open frosted-glass Wallpapers Gallery
 opro auto-theme enable --day opro-glass-light --night opro-glass-dark --day-hour 7 --night-hour 19
 opro settings                     # Launch Opro Settings
 opro displays                     # Open Visual Multi-Monitor & Display Arrangement Studio

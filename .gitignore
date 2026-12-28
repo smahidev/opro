@@ -20,5 +20,7 @@ dist/
 # Backups and temporary files
 *.bak.*
 *.tmp
+__pycache__/
+*.pyc
 .DS_Store
 /tmp/
