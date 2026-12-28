@@ -20,6 +20,7 @@ Item {
   property string activeThemeSlug: ""
   property string activeWallpaperPath: ""
   property var themeItems: []
+  property var themeFamilyItems: []
   property var wallpaperItems: []
   property var genericItems: []
 
@@ -201,9 +202,33 @@ Item {
     }
   }
 
-  function applyItem(item) {
+  function applyItem(item, requestedMode) {
     if (!item || deleteThemeProc.running || awaitingDeleteRefresh) return
     if (mode === "themes") {
+      if (item.dark && item.light) {
+        var targetMode = (requestedMode === "light" || requestedMode === "dark")
+          ? requestedMode
+          : (item.activeMode === "light" || item.activeMode === "dark"
+              ? item.activeMode
+              : (item.dark.exists ? "dark" : "light"))
+        var variant = targetMode === "light" ? item.light : item.dark
+        if (variant && variant.exists && variant.slug) {
+          var vSlug = String(variant.slug)
+          activeThemeSlug = vSlug
+          opened = false
+          Util.execArgv(["omarchy-theme-set", vSlug])
+          return
+        }
+        var sourceSlug = String(item.sourceSlug || (item.dark.exists ? item.dark.slug : item.light.slug) || "")
+        if (!sourceSlug) return
+        opened = false
+        Util.execArgv([
+          "bash", "-c",
+          "helper=\"$HOME/.local/bin/opro-theme-helper\"; [ -x \"$helper\" ] || helper=opro-theme-helper; slug=\"$(\"$helper\" ensure-mode \"$1\" \"$2\")\" && [ -n \"$slug\" ] && exec omarchy-theme-set \"$slug\"",
+          "bash", sourceSlug, targetMode
+        ])
+        return
+      }
       var slug = String(item.slug || "")
       if (!slug) return
       activeThemeSlug = slug
@@ -241,8 +266,8 @@ Item {
 
   function requestDeleteTheme(item) {
     if (mode !== "themes" || !Model.canDeleteTheme(item) || deleteThemeProc.running || awaitingDeleteRefresh) return
-    pendingDeleteSlug = String(item.slug || "")
-    pendingDeleteName = String(item.name || item.slug || "")
+    pendingDeleteSlug = String(item.deleteSlug || item.slug || "")
+    pendingDeleteName = String(item.name || pendingDeleteSlug || "")
     deleteConfirmOpen = true
   }
 
@@ -286,7 +311,10 @@ Item {
     interval: 120
     onTriggered: {
       if (root.opened && root.mode === "themes" && pickerCard.selectedItem && !introPrepareProc.running) {
-        var slug = String(pickerCard.selectedItem.slug || "")
+        var variant = pickerCard.activeInspectorVariant
+        var slug = variant && variant.exists && variant.slug
+          ? String(variant.slug)
+          : String(pickerCard.selectedItem.sourceSlug || pickerCard.selectedItem.slug || "")
         if (slug) {
           introPrepareProc.theme = slug
           introPrepareProc.command = ["omarchy-theme-bg-boot-intro", "--prepare-theme", slug]
@@ -300,9 +328,12 @@ Item {
     id: introPrepareProc
     property string theme: ""
     onExited: {
-      if (root.opened && root.mode === "themes" && pickerCard.selectedItem
-          && String(pickerCard.selectedItem.slug || "") !== theme) {
-        introPrepareTimer.restart()
+      if (root.opened && root.mode === "themes" && pickerCard.selectedItem) {
+        var variant = pickerCard.activeInspectorVariant
+        var nextSlug = variant && variant.exists && variant.slug
+          ? String(variant.slug)
+          : String(pickerCard.selectedItem.sourceSlug || pickerCard.selectedItem.slug || "")
+        if (nextSlug !== theme) introPrepareTimer.restart()
       }
     }
   }
@@ -324,6 +355,7 @@ Item {
           var parsed = JSON.parse(String(themesScanOut.text || "{}"))
           if (parsed && Array.isArray(parsed.themes)) {
             root.themeItems = parsed.themes
+            root.themeFamilyItems = Array.isArray(parsed.themeFamilies) ? parsed.themeFamilies : []
             if (parsed.activeTheme) root.activeThemeSlug = String(parsed.activeTheme)
             if (root.opened && root.mode === "themes")
               pickerCard.syncActiveSelection("")
@@ -437,6 +469,7 @@ Item {
       strings: pickerStrings
       mode: root.mode
       themeItems: root.themeItems
+      themeFamilyItems: root.themeFamilyItems
       wallpaperItems: root.wallpaperItems
       genericItems: root.genericItems
       activeThemeSlug: root.activeThemeSlug
@@ -470,7 +503,8 @@ Item {
         if (nextMode === "themes") root.openThemes()
         else if (nextMode === "backgrounds") root.openBackgrounds()
       }
-      onApplyRequested: function(item) { root.applyItem(item) }
+      onApplyRequested: function(item) { root.applyItem(item, "") }
+      onApplyThemeVariantRequested: function(item, variantMode) { root.applyItem(item, variantMode) }
       onNextWallpaperRequested: {
         Util.execArgv(["omarchy-theme-bg-next"])
         nextBgRefreshTimer.restart()

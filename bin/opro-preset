@@ -18,9 +18,51 @@ usage() {
   cat <<USAGE
 Usage:
   opro-preset status [--json]
-  opro-preset apply <hybrid|macos|windows> [--reset-pins]
+  opro-preset apply <hybrid|macos|windows> [--reset-pins] [--keep-layout]
   opro-preset list
 USAGE
+}
+
+prune_backups() {
+  local base_path="$1"
+  local keep="${2:-5}"
+  local dir name
+  dir="$(dirname "$base_path")"
+  name="$(basename "$base_path")"
+  local -a files=()
+  while IFS= read -r -d '' f; do
+    files+=("$f")
+  done < <(find "$dir" -maxdepth 1 -type f -name "${name}.bak.*" -print0 2>/dev/null || true)
+
+  if (( ${#files[@]} <= keep )); then
+    return 0
+  fi
+
+  local idx=0
+  local sorted_file
+  while IFS= read -r sorted_file; do
+    [[ -z "$sorted_file" ]] && continue
+    idx=$((idx + 1))
+    if (( idx > keep )); then
+      rm -f "$sorted_file"
+    fi
+  done < <(printf '%s\n' "${files[@]}" | LC_ALL=C sort -r)
+}
+
+backup_with_prune() {
+  local src_file="$1"
+  local keep="${2:-5}"
+  [[ -f "$src_file" ]] || return 0
+
+  local ts bak_path seq=1
+  ts="$(date +%s)"
+  bak_path="${src_file}.bak.${ts}"
+  while [[ -e "$bak_path" ]]; do
+    bak_path="${src_file}.bak.${ts}.$(printf '%03d' "$seq")"
+    seq=$((seq + 1))
+  done
+  cp "$src_file" "$bak_path"
+  prune_backups "$src_file" "$keep"
 }
 
 current_preset() {
@@ -73,11 +115,16 @@ cmd_status() {
 cmd_apply() {
   local preset=""
   local reset_pins=false
+  local keep_layout=false
 
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --reset-pins)
         reset_pins=true
+        shift
+        ;;
+      --keep-layout)
+        keep_layout=true
         shift
         ;;
       -h|--help)
@@ -117,22 +164,44 @@ cmd_apply() {
 
   local prev_pinned=""
   local prev_idle=""
+  local prev_use24h=""
+  local prev_extra_plugins=""
+  local prev_disabled_plugins=""
+  local prev_bar=""
+  local prev_dock=""
   if [[ -f "$CONFIG_DIR/shell.json" ]] && command -v jq >/dev/null 2>&1; then
     if [[ "$reset_pins" != true ]]; then
       prev_pinned="$(jq -c 'if (type == "object") and (.dock | type == "object") and (.dock.pinned | type == "array") and (.dock.pinned | length > 0) and (.dock.pinned | all(type == "string" and length > 0)) then .dock.pinned else empty end' "$CONFIG_DIR/shell.json" 2>/dev/null || true)"
     fi
     prev_idle="$(jq -c 'if (type == "object") and (.idle | type == "object") and ((.idle.screensaver | type == "number") or (.idle.lock | type == "number")) then .idle else empty end' "$CONFIG_DIR/shell.json" 2>/dev/null || true)"
+    prev_use24h="$(jq -c 'if (type == "object") and (.bar | type == "object") and (.bar.layout | type == "object") then ([.bar.layout[]? | select(type == "array") | .[]? | select((type == "object") and (.id? == "opro.clock") and (.use24h | type == "boolean")) | .use24h] | first // empty) else empty end' "$CONFIG_DIR/shell.json" 2>/dev/null || true)"
+    prev_extra_plugins="$(jq -c 'if (type == "object") and (.plugins | type == "array") then ([.plugins[]? | select((type == "object") and (.id | type == "string") and (.id | startswith("opro.") | not))] | if length > 0 then . else empty end) else empty end' "$CONFIG_DIR/shell.json" 2>/dev/null || true)"
+    prev_disabled_plugins="$(jq -c 'if (type == "object") and (.disabledPlugins | type == "array") then ([.disabledPlugins[]? | select((type == "string") and length > 0)] | if length > 0 then . else empty end) else empty end' "$CONFIG_DIR/shell.json" 2>/dev/null || true)"
+    if [[ "$keep_layout" == true ]]; then
+      prev_bar="$(jq -c 'if (type == "object") and (.bar | type == "object") then .bar else empty end' "$CONFIG_DIR/shell.json" 2>/dev/null || true)"
+      prev_dock="$(jq -c 'if (type == "object") and (.dock | type == "object") then .dock else empty end' "$CONFIG_DIR/shell.json" 2>/dev/null || true)"
+    fi
   fi
 
-  if [[ -f "$CONFIG_DIR/shell.json" ]]; then
-    cp "$CONFIG_DIR/shell.json" "$CONFIG_DIR/shell.json.bak.$(date +%s)"
-  fi
+  backup_with_prune "$CONFIG_DIR/shell.json" 5
 
   local tmp_shell
   tmp_shell="$(mktemp "$CONFIG_DIR/shell.json.tmp.XXXXXX")"
-  if command -v jq >/dev/null 2>&1 && [[ -n "$prev_pinned" || -n "$prev_idle" ]]; then
+  if command -v jq >/dev/null 2>&1 && [[ -n "$prev_pinned" || -n "$prev_idle" || -n "$prev_use24h" || -n "$prev_extra_plugins" || -n "$prev_disabled_plugins" || -n "$prev_bar" || -n "$prev_dock" ]]; then
     local jq_expr="."
     local jq_args=()
+    if [[ -n "$prev_bar" ]]; then
+      jq_args+=(--argjson prevBar "$prev_bar")
+      jq_expr="$jq_expr | (.bar.id // \"opro.bar\") as \$targetBarId | .bar = (\$prevBar | .id = \$targetBarId)"
+    fi
+    if [[ -n "$prev_dock" ]]; then
+      jq_args+=(--argjson prevDock "$prev_dock")
+      if [[ "$reset_pins" == true ]]; then
+        jq_expr="$jq_expr | (.dock.pinned // []) as \$targetPinned | .dock = (\$prevDock | .pinned = \$targetPinned)"
+      else
+        jq_expr="$jq_expr | .dock = \$prevDock"
+      fi
+    fi
     if [[ -n "$prev_pinned" ]]; then
       jq_args+=(--argjson pinned "$prev_pinned")
       jq_expr="$jq_expr | .dock.pinned = \$pinned"
@@ -140,6 +209,18 @@ cmd_apply() {
     if [[ -n "$prev_idle" ]]; then
       jq_args+=(--argjson idle "$prev_idle")
       jq_expr="$jq_expr | .idle = ((.idle // {}) + \$idle)"
+    fi
+    if [[ -n "$prev_use24h" ]]; then
+      jq_args+=(--argjson use24h "$prev_use24h")
+      jq_expr="$jq_expr | .bar.layout |= (if type == \"object\" then with_entries(.value |= (if type == \"array\" then map(if (type == \"object\") and (.id? == \"opro.clock\") then . + {use24h: \$use24h} else . end) else . end)) else . end)"
+    fi
+    if [[ -n "$prev_extra_plugins" ]]; then
+      jq_args+=(--argjson extraPlugins "$prev_extra_plugins")
+      jq_expr="$jq_expr | .plugins = ((.plugins // []) as \$base | (\$base | map(.id)) as \$ids | \$base + [\$extraPlugins[] | select(.id as \$eid | (\$ids | index(\$eid)) == null)])"
+    fi
+    if [[ -n "$prev_disabled_plugins" ]]; then
+      jq_args+=(--argjson extraDisabled "$prev_disabled_plugins")
+      jq_expr="$jq_expr | .disabledPlugins = (((.disabledPlugins // []) + \$extraDisabled) | unique)"
     fi
     if jq "${jq_args[@]}" "$jq_expr" "$src_dir/shell.json" > "$tmp_shell" 2>/dev/null && [[ -s "$tmp_shell" ]]; then
       chmod 0644 "$tmp_shell"

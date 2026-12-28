@@ -38,10 +38,12 @@ ApplicationWindow {
     property string dockAppQuery: ""
     property string shortcutQuery: ""
     property bool scheduleEnabled: backend.autoThemeEnabled
-    property string scheduleDayTheme: backend.autoDayTheme
-    property string scheduleNightTheme: backend.autoNightTheme
     property int scheduleDayHour: backend.autoDayHour
     property int scheduleNightHour: backend.autoNightHour
+    property bool nlScheduled: backend.nightLightScheduled
+    property int nlStartHour: backend.nightLightStartHour
+    property int nlEndHour: backend.nightLightEndHour
+    property int nlTemp: backend.nightLightTemperature
     readonly property bool typing: displayRevertDialog.opened || helpDialog.opened || resetDialog.opened || welcomeDialog.opened
                                    || addStartupDialog.opened
                                    || shortcutFilter.activeFocus || customAccentField.activeFocus
@@ -49,7 +51,7 @@ ApplicationWindow {
                                    || profileNameField.activeFocus || startupCustomNameField.activeFocus
                                    || startupCustomCmdField.activeFocus || startupCustomCommentField.activeFocus
 
-    function splitThemes(list, proOnly) {
+    function splitFamilies(list, proOnly) {
         const arr = list || []
         const out = []
         for (let i = 0; i < arr.length; ++i) {
@@ -89,10 +91,12 @@ ApplicationWindow {
         target: backend
         function onStateChanged() {
             win.scheduleEnabled = backend.autoThemeEnabled
-            win.scheduleDayTheme = backend.autoDayTheme
-            win.scheduleNightTheme = backend.autoNightTheme
             win.scheduleDayHour = backend.autoDayHour
             win.scheduleNightHour = backend.autoNightHour
+            win.nlScheduled = backend.nightLightScheduled
+            win.nlStartHour = backend.nightLightStartHour
+            win.nlEndHour = backend.nightLightEndHour
+            win.nlTemp = backend.nightLightTemperature
             if (win.draggedMonitor === "" && !win.displayLayoutDirty)
                 win.syncDisplayDraft()
             if (backend.revertSecondsRemaining > 0 && !displayRevertDialog.opened)
@@ -234,6 +238,233 @@ ApplicationWindow {
             id: innerCol
             Layout.fillWidth: true
             spacing: 12
+        }
+    }
+
+    component ThemeFamilyCard: Rectangle {
+        id: famCard
+        required property var modelData
+        property bool flagship: false
+
+        readonly property var darkV: famCard.modelData.dark || ({})
+        readonly property var lightV: famCard.modelData.light || ({})
+        readonly property bool selected: Boolean(famCard.modelData.isActive)
+        readonly property bool selectedDark: selected && famCard.modelData.activeMode === "dark"
+        readonly property bool selectedLight: selected && famCard.modelData.activeMode === "light"
+        readonly property string darkBg: darkV.background || "#11131a"
+        readonly property string lightBg: lightV.background || "#f4f7fc"
+        readonly property string darkAcc: darkV.accent || "#5e9eff"
+        readonly property string lightAcc: lightV.accent || "#1d63eb"
+        readonly property string darkPreview: darkV.previewPath || ""
+        readonly property string lightPreview: lightV.previewPath || darkPreview
+
+        objectName: "themeFamilyCard_" + famCard.modelData.familyId
+        Layout.fillWidth: true
+        Layout.preferredHeight: famCard.flagship ? 156 : 138
+        radius: win.cardRadius
+        clip: true
+        color: win.surfaceColor
+        border.width: famCard.selected ? 2 : 1
+        border.color: famCard.selected
+            ? (famCard.selectedLight ? famCard.lightAcc : famCard.darkAcc)
+            : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.22)
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 0
+
+            Item {
+                Layout.fillWidth: true
+                Layout.preferredHeight: famCard.flagship ? 96 : 80
+                clip: true
+
+                Rectangle {
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+                    width: Math.floor(parent.width / 2)
+                    color: famCard.darkBg
+                    clip: true
+
+                    Image {
+                        anchors.fill: parent
+                        visible: famCard.darkPreview.length > 0
+                        source: famCard.darkPreview.length > 0 ? ("file://" + famCard.darkPreview) : ""
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        sourceSize.width: 280
+                        sourceSize.height: 180
+                    }
+
+                    Rectangle {
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: 11
+                        color: Qt.rgba(Qt.color(famCard.darkBg).r, Qt.color(famCard.darkBg).g, Qt.color(famCard.darkBg).b, 0.80)
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 16
+                            height: 4
+                            radius: 2
+                            color: famCard.darkAcc
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: backend.setThemeVariant(famCard.modelData.familyId, "dark")
+                    }
+                }
+
+                Rectangle {
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.right: parent.right
+                    width: parent.width - Math.floor(parent.width / 2)
+                    color: famCard.lightBg
+                    clip: true
+
+                    Image {
+                        anchors.fill: parent
+                        visible: famCard.lightPreview.length > 0
+                        source: famCard.lightPreview.length > 0 ? ("file://" + famCard.lightPreview) : ""
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        sourceSize.width: 280
+                        sourceSize.height: 180
+                    }
+
+                    Rectangle {
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: 11
+                        color: Qt.rgba(Qt.color(famCard.lightBg).r, Qt.color(famCard.lightBg).g, Qt.color(famCard.lightBg).b, 0.82)
+                        Rectangle {
+                            anchors.right: parent.right
+                            anchors.rightMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 16
+                            height: 4
+                            radius: 2
+                            color: famCard.lightAcc
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: backend.setThemeVariant(famCard.modelData.familyId, "light")
+                    }
+                }
+
+                Rectangle {
+                    x: Math.floor(parent.width / 2)
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: 1
+                    color: Qt.rgba(1, 1, 1, 0.35)
+                }
+
+                Rectangle {
+                    visible: famCard.selected
+                    anchors.top: parent.top
+                    anchors.topMargin: 16
+                    anchors.left: parent.left
+                    anchors.leftMargin: 8
+                    implicitWidth: famActiveLbl.implicitWidth + 12
+                    implicitHeight: 18
+                    radius: 9
+                    color: famCard.selectedLight ? famCard.lightAcc : famCard.darkAcc
+                    Label {
+                        id: famActiveLbl
+                        anchors.centerIn: parent
+                        text: qsTr("Active")
+                        color: famCard.selectedLight ? "#ffffff" : "#0b0e14"
+                        font.pixelSize: 10
+                        font.bold: true
+                    }
+                }
+
+                Rectangle {
+                    visible: famCard.flagship
+                    anchors.top: parent.top
+                    anchors.topMargin: 16
+                    anchors.right: parent.right
+                    anchors.rightMargin: 8
+                    implicitWidth: famProLbl.implicitWidth + 10
+                    implicitHeight: 18
+                    radius: 9
+                    color: Qt.rgba(0.06, 0.08, 0.14, 0.78)
+                    border.width: 1
+                    border.color: Qt.rgba(1, 1, 1, 0.24)
+                    Label {
+                        id: famProLbl
+                        anchors.centerIn: parent
+                        text: "Opro"
+                        color: "#ffffff"
+                        font.pixelSize: 10
+                        font.bold: true
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.leftMargin: 12
+                Layout.rightMargin: 12
+                spacing: 8
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Label { Layout.fillWidth: true; text: famCard.modelData.name; color: theme.foreground; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("%Ln wallpapers", "", famCard.modelData.wallpaperCount || 0)
+                        color: win.mutedText
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
+                    }
+                }
+
+                Row {
+                    spacing: 4
+                    Repeater {
+                        model: [
+                            { key: "dark", label: qsTr("Dark"), active: famCard.selectedDark, acc: famCard.darkAcc },
+                            { key: "light", label: qsTr("Light"), active: famCard.selectedLight, acc: famCard.lightAcc }
+                        ]
+                        delegate: Rectangle {
+                            required property var modelData
+                            implicitWidth: modeChipLbl.implicitWidth + 14
+                            height: 24
+                            radius: 7
+                            color: modelData.active ? modelData.acc : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
+                            border.width: 1
+                            border.color: modelData.active ? modelData.acc : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.16)
+                            Label {
+                                id: modeChipLbl
+                                anchors.centerIn: parent
+                                text: modelData.label
+                                color: modelData.active ? (modelData.key === "light" ? "#ffffff" : "#0b0e14") : theme.foreground
+                                font.pixelSize: 11
+                                font.bold: modelData.active
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: backend.setThemeVariant(famCard.modelData.familyId, modelData.key)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -718,156 +949,15 @@ ApplicationWindow {
 
                                 GridLayout {
                                     Layout.fillWidth: true
-                                    columns: 3
+                                    columns: 2
                                     columnSpacing: 12
                                     rowSpacing: 12
 
                                     Repeater {
-                                        model: win.splitThemes(backend.availableThemes, true)
+                                        model: win.splitFamilies(backend.themeFamilies, true)
 
-                                        delegate: Rectangle {
-                                            required property var modelData
-                                            readonly property bool selected: backend.activeTheme === modelData.slug
-                                            objectName: "themeCard_" + modelData.slug
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: 138
-                                            radius: win.cardRadius
-                                            clip: true
-                                            color: modelData.background
-                                            border.width: selected ? 2 : 1
-                                            border.color: selected ? modelData.accent : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.22)
-
-                                            ColumnLayout {
-                                                anchors.fill: parent
-                                                spacing: 0
-
-                                                // Top 80px Wallpaper Preview Banner + Frosted Top Strip
-                                                Rectangle {
-                                                    Layout.fillWidth: true
-                                                    Layout.preferredHeight: 80
-                                                    color: modelData.surface || modelData.background
-                                                    clip: true
-
-                                                    Image {
-                                                        anchors.fill: parent
-                                                        visible: Boolean(modelData.previewPath && modelData.previewPath.length > 0)
-                                                        source: modelData.previewPath ? ("file://" + modelData.previewPath) : ""
-                                                        fillMode: Image.PreserveAspectCrop
-                                                        asynchronous: true
-                                                        sourceSize.width: 320
-                                                        sourceSize.height: 180
-                                                    }
-
-                                                    // Mini frosted bar simulation at top of banner
-                                                    Rectangle {
-                                                        anchors.top: parent.top
-                                                        anchors.left: parent.left
-                                                        anchors.right: parent.right
-                                                        height: 12
-                                                        color: Qt.rgba(Qt.color(modelData.background).r, Qt.color(modelData.background).g, Qt.color(modelData.background).b, 0.78)
-                                                        Rectangle {
-                                                            anchors.left: parent.left
-                                                            anchors.leftMargin: 8
-                                                            anchors.verticalCenter: parent.verticalCenter
-                                                            width: 18
-                                                            height: 4
-                                                            radius: 2
-                                                            color: modelData.accent
-                                                        }
-                                                    }
-
-                                                    Rectangle {
-                                                        visible: selected
-                                                        anchors.top: parent.top
-                                                        anchors.topMargin: 18
-                                                        anchors.left: parent.left
-                                                        anchors.leftMargin: 8
-                                                        implicitWidth: proActiveLbl.implicitWidth + 12
-                                                        implicitHeight: 18
-                                                        radius: 9
-                                                        color: modelData.accent
-                                                        Label {
-                                                            id: proActiveLbl
-                                                            anchors.centerIn: parent
-                                                            text: qsTr("Active")
-                                                            color: modelData.background
-                                                            font.pixelSize: 10
-                                                            font.bold: true
-                                                        }
-                                                    }
-
-                                                    Rectangle {
-                                                        anchors.top: parent.top
-                                                        anchors.topMargin: 18
-                                                        anchors.right: parent.right
-                                                        anchors.rightMargin: 8
-                                                        implicitWidth: proBadgeLbl.implicitWidth + 10
-                                                        implicitHeight: 18
-                                                        radius: 9
-                                                        color: Qt.rgba(0.06, 0.08, 0.14, 0.76)
-                                                        border.width: 1
-                                                        border.color: Qt.rgba(1, 1, 1, 0.24)
-                                                        Label {
-                                                            id: proBadgeLbl
-                                                            anchors.centerIn: parent
-                                                            text: "Opro"
-                                                            color: "#ffffff"
-                                                            font.pixelSize: 10
-                                                            font.bold: true
-                                                        }
-                                                    }
-                                                }
-
-                                                // Bottom 58px Theme Info & 4-Swatch Strip
-                                                RowLayout {
-                                                    Layout.fillWidth: true
-                                                    Layout.fillHeight: true
-                                                    Layout.leftMargin: 12
-                                                    Layout.rightMargin: 12
-                                                    spacing: 8
-
-                                                    ColumnLayout {
-                                                        Layout.fillWidth: true
-                                                        spacing: 2
-                                                        Label { Layout.fillWidth: true; text: modelData.name; color: modelData.foreground; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight }
-                                                        Label {
-                                                            Layout.fillWidth: true
-                                                            text: (modelData.mode === "light" ? qsTr("Light") : qsTr("Dark")) + " · " + qsTr("%Ln wallpapers", "", modelData.wallpaperCount || 0)
-                                                            color: modelData.foreground
-                                                            opacity: 0.74
-                                                            font.pixelSize: 11
-                                                            elide: Text.ElideRight
-                                                        }
-                                                    }
-
-                                                    Row {
-                                                        spacing: 4
-                                                        Repeater {
-                                                            model: [
-                                                                modelData.accent || "#5e9eff",
-                                                                modelData.secondary || "#34d399",
-                                                                modelData.tertiary || "#a78bfa",
-                                                                modelData.foreground || "#eef2fa"
-                                                            ]
-                                                            delegate: Rectangle {
-                                                                required property string modelData
-                                                                width: 9
-                                                                height: 9
-                                                                radius: 4.5
-                                                                color: modelData
-                                                                border.width: 1
-                                                                border.color: Qt.rgba(0, 0, 0, 0.25)
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: backend.setTheme(modelData.slug)
-                                            }
+                                        delegate: ThemeFamilyCard {
+                                            flagship: true
                                         }
                                     }
                                 }
@@ -875,7 +965,7 @@ ApplicationWindow {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 8
-                                    visible: win.splitThemes(backend.availableThemes, false).length > 0
+                                    visible: win.splitFamilies(backend.themeFamilies, false).length > 0
 
                                     Label {
                                         Layout.fillWidth: true
@@ -900,127 +990,10 @@ ApplicationWindow {
                                         rowSpacing: 12
 
                                         Repeater {
-                                            model: win.splitThemes(backend.availableThemes, false)
+                                            model: win.splitFamilies(backend.themeFamilies, false)
 
-                                            delegate: Rectangle {
-                                                required property var modelData
-                                                readonly property bool selected: backend.activeTheme === modelData.slug
-                                                objectName: "themeCard_" + modelData.slug
-                                                Layout.fillWidth: true
-                                                Layout.preferredHeight: 132
-                                                radius: win.cardRadius
-                                                clip: true
-                                                color: modelData.background
-                                                border.width: selected ? 2 : 1
-                                                border.color: selected ? modelData.accent : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.22)
-
-                                                ColumnLayout {
-                                                    anchors.fill: parent
-                                                    spacing: 0
-
-                                                    Rectangle {
-                                                        Layout.fillWidth: true
-                                                        Layout.preferredHeight: 76
-                                                        color: modelData.surface || modelData.background
-                                                        clip: true
-
-                                                        Image {
-                                                            anchors.fill: parent
-                                                            visible: Boolean(modelData.previewPath && modelData.previewPath.length > 0)
-                                                            source: modelData.previewPath ? ("file://" + modelData.previewPath) : ""
-                                                            fillMode: Image.PreserveAspectCrop
-                                                            asynchronous: true
-                                                            sourceSize.width: 320
-                                                            sourceSize.height: 180
-                                                        }
-
-                                                        Rectangle {
-                                                            anchors.top: parent.top
-                                                            anchors.left: parent.left
-                                                            anchors.right: parent.right
-                                                            height: 10
-                                                            color: Qt.rgba(Qt.color(modelData.background).r, Qt.color(modelData.background).g, Qt.color(modelData.background).b, 0.78)
-                                                            Rectangle {
-                                                                anchors.left: parent.left
-                                                                anchors.leftMargin: 8
-                                                                anchors.verticalCenter: parent.verticalCenter
-                                                                width: 16
-                                                                height: 4
-                                                                radius: 2
-                                                                color: modelData.accent
-                                                            }
-                                                        }
-
-                                                        Rectangle {
-                                                            visible: selected
-                                                            anchors.top: parent.top
-                                                            anchors.topMargin: 16
-                                                            anchors.left: parent.left
-                                                            anchors.leftMargin: 8
-                                                            implicitWidth: omActiveLbl.implicitWidth + 12
-                                                            implicitHeight: 18
-                                                            radius: 9
-                                                            color: modelData.accent
-                                                            Label {
-                                                                id: omActiveLbl
-                                                                anchors.centerIn: parent
-                                                                text: qsTr("Active")
-                                                                color: modelData.background
-                                                                font.pixelSize: 10
-                                                                font.bold: true
-                                                            }
-                                                        }
-                                                    }
-
-                                                    RowLayout {
-                                                        Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        Layout.leftMargin: 12
-                                                        Layout.rightMargin: 12
-                                                        spacing: 8
-
-                                                        ColumnLayout {
-                                                            Layout.fillWidth: true
-                                                            spacing: 2
-                                                            Label { Layout.fillWidth: true; text: modelData.name; color: modelData.foreground; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight }
-                                                            Label {
-                                                                Layout.fillWidth: true
-                                                                text: (modelData.mode === "light" ? qsTr("Light") : qsTr("Dark")) + " · " + qsTr("%Ln wallpapers", "", modelData.wallpaperCount || 0)
-                                                                color: modelData.foreground
-                                                                opacity: 0.72
-                                                                font.pixelSize: 11
-                                                                elide: Text.ElideRight
-                                                            }
-                                                        }
-
-                                                        Row {
-                                                            spacing: 4
-                                                            Repeater {
-                                                                model: [
-                                                                    modelData.accent || "#5e9eff",
-                                                                    modelData.secondary || "#34d399",
-                                                                    modelData.tertiary || "#a78bfa",
-                                                                    modelData.foreground || "#eef2fa"
-                                                                ]
-                                                                delegate: Rectangle {
-                                                                    required property string modelData
-                                                                    width: 9
-                                                                    height: 9
-                                                                    radius: 4.5
-                                                                    color: modelData
-                                                                    border.width: 1
-                                                                    border.color: Qt.rgba(0, 0, 0, 0.25)
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-
-                                                MouseArea {
-                                                    anchors.fill: parent
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: backend.setTheme(modelData.slug)
-                                                }
+                                            delegate: ThemeFamilyCard {
+                                                flagship: false
                                             }
                                         }
                                     }
@@ -1171,10 +1144,17 @@ ApplicationWindow {
                                             Label { text: qsTr("Auto Day / Night Theme"); font.pixelSize: 15; font.bold: true }
                                             Label {
                                                 Layout.fillWidth: true
-                                                text: qsTr("Automatically switch between Light and Dark themes on a 15-minute user timer.")
+                                                text: qsTr("Automatically switch the active theme between Light and Dark on a 15-minute user timer.")
                                                 wrapMode: Text.Wrap
                                                 color: win.mutedText
                                                 font.pixelSize: 12
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Current theme family: %1 (%2)").arg(backend.activeThemeFamilyName).arg(backend.activeThemeMode === "light" ? qsTr("Light") : qsTr("Dark"))
+                                                color: theme.accent
+                                                font.pixelSize: 12
+                                                font.bold: true
                                             }
                                         }
                                         Switch {
@@ -1186,13 +1166,9 @@ ApplicationWindow {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         spacing: 8
-                                        Label { Layout.preferredWidth: 92; text: qsTr("Day Theme"); color: win.mutedText }
-                                        ChoiceButton { text: qsTr("Opro Glass Light"); activeChoice: win.scheduleDayTheme === "opro-glass-light"; onClicked: win.scheduleDayTheme = "opro-glass-light" }
-                                        ChoiceButton { text: qsTr("Opro Minimal Light"); activeChoice: win.scheduleDayTheme === "opro-minimal-light"; onClicked: win.scheduleDayTheme = "opro-minimal-light" }
-                                        Item { Layout.preferredWidth: 8 }
-                                        Label { text: qsTr("Start"); color: win.mutedText }
+                                        Label { Layout.preferredWidth: 120; text: qsTr("Switch to Light"); color: win.mutedText }
                                         Repeater {
-                                            model: [6, 7, 8]
+                                            model: [6, 7, 8, 9]
                                             delegate: ChoiceButton {
                                                 required property int modelData
                                                 text: (modelData < 10 ? "0" : "") + modelData + ":00"
@@ -1203,18 +1179,12 @@ ApplicationWindow {
                                         Item { Layout.fillWidth: true }
                                     }
 
-                                    Flow {
+                                    RowLayout {
                                         Layout.fillWidth: true
                                         spacing: 8
-                                        Label { width: 92; height: 32; verticalAlignment: Text.AlignVCenter; text: qsTr("Night Theme"); color: win.mutedText }
-                                        ChoiceButton { text: qsTr("Opro Glass Dark"); activeChoice: win.scheduleNightTheme === "opro-glass-dark"; onClicked: win.scheduleNightTheme = "opro-glass-dark" }
-                                        ChoiceButton { text: qsTr("Opro Minimal Dark"); activeChoice: win.scheduleNightTheme === "opro-minimal-dark"; onClicked: win.scheduleNightTheme = "opro-minimal-dark" }
-                                        ChoiceButton { text: qsTr("Opro Aurora"); activeChoice: win.scheduleNightTheme === "opro-aurora"; onClicked: win.scheduleNightTheme = "opro-aurora" }
-                                        ChoiceButton { text: qsTr("Opro Sunset"); activeChoice: win.scheduleNightTheme === "opro-sunset"; onClicked: win.scheduleNightTheme = "opro-sunset" }
-                                        Item { width: 8; height: 1 }
-                                        Label { height: 32; verticalAlignment: Text.AlignVCenter; text: qsTr("Start"); color: win.mutedText }
+                                        Label { Layout.preferredWidth: 120; text: qsTr("Switch to Dark"); color: win.mutedText }
                                         Repeater {
-                                            model: [18, 19, 20, 21]
+                                            model: [18, 19, 20, 21, 22]
                                             delegate: ChoiceButton {
                                                 required property int modelData
                                                 text: modelData + ":00"
@@ -1222,6 +1192,7 @@ ApplicationWindow {
                                                 onClicked: win.scheduleNightHour = modelData
                                             }
                                         }
+                                        Item { Layout.fillWidth: true }
                                     }
 
                                     RowLayout {
@@ -1229,7 +1200,7 @@ ApplicationWindow {
                                         spacing: 8
                                         PrimaryButton {
                                             text: qsTr("Save Schedule")
-                                            onClicked: backend.setAutoThemeSchedule(win.scheduleEnabled, win.scheduleDayTheme, win.scheduleNightTheme, win.scheduleDayHour, win.scheduleNightHour)
+                                            onClicked: backend.setAutoThemeHours(win.scheduleEnabled, win.scheduleDayHour, win.scheduleNightHour)
                                         }
                                         ChoiceButton {
                                             text: qsTr("Apply Now")
@@ -2282,12 +2253,91 @@ ApplicationWindow {
                                 }
 
                                 SectionCard {
-                                    Label { Layout.fillWidth: true; text: qsTr("Night Light"); font.pixelSize: 15; font.bold: true }
-                                    Switch {
-                                        checked: backend.nightLightEnabled
-                                        text: backend.nightLightEnabled ? qsTr("Warm screen filter enabled") : qsTr("Warm screen filter disabled")
-                                        Material.roundedScale: theme.radius
-                                        onToggled: backend.toggleNightLight()
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label { text: qsTr("Night Light"); font.pixelSize: 15; font.bold: true }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Automatically warm screen colors via hyprsunset between dusk and dawn.")
+                                                wrapMode: Text.Wrap
+                                                color: win.mutedText
+                                                font.pixelSize: 12
+                                            }
+                                        }
+                                        Switch {
+                                            checked: backend.nightLightEnabled
+                                            text: backend.nightLightEnabled ? qsTr("Warm screen filter enabled") : qsTr("Warm screen filter disabled")
+                                            Material.roundedScale: theme.radius
+                                            onToggled: backend.toggleNightLight()
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Label { Layout.fillWidth: true; text: qsTr("Schedule Day / Night"); font.pixelSize: 13; font.bold: true }
+                                        Switch {
+                                            checked: win.nlScheduled
+                                            onToggled: win.nlScheduled = checked
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label { Layout.preferredWidth: 132; text: qsTr("Turn On (Night)"); color: win.mutedText }
+                                        Repeater {
+                                            model: [18, 19, 20, 21, 22]
+                                            delegate: ChoiceButton {
+                                                required property int modelData
+                                                text: modelData + ":00"
+                                                activeChoice: win.nlStartHour === modelData
+                                                onClicked: win.nlStartHour = modelData
+                                            }
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label { Layout.preferredWidth: 132; text: qsTr("Turn Off (Morning)"); color: win.mutedText }
+                                        Repeater {
+                                            model: [6, 7, 8, 9]
+                                            delegate: ChoiceButton {
+                                                required property int modelData
+                                                text: (modelData < 10 ? "0" : "") + modelData + ":00"
+                                                activeChoice: win.nlEndHour === modelData
+                                                onClicked: win.nlEndHour = modelData
+                                            }
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label { Layout.preferredWidth: 132; text: qsTr("Warmth"); color: win.mutedText }
+                                        ChoiceButton { text: qsTr("Warm (3200K)"); activeChoice: win.nlTemp === 3200; onClicked: win.nlTemp = 3200 }
+                                        ChoiceButton { text: qsTr("Balanced (4000K)"); activeChoice: win.nlTemp === 4000; onClicked: win.nlTemp = 4000 }
+                                        ChoiceButton { text: qsTr("Gentle (4500K)"); activeChoice: win.nlTemp === 4500; onClicked: win.nlTemp = 4500 }
+                                        Item { Layout.fillWidth: true }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        PrimaryButton {
+                                            text: qsTr("Save Schedule")
+                                            onClicked: backend.setNightLightSchedule(win.nlScheduled, win.nlStartHour, win.nlEndHour, win.nlTemp)
+                                        }
+                                        ChoiceButton {
+                                            text: qsTr("Apply Now")
+                                            onClicked: backend.applyNightLightScheduleNow()
+                                        }
+                                        Item { Layout.fillWidth: true }
                                     }
                                 }
 
@@ -2790,7 +2840,8 @@ ApplicationWindow {
 
                                 SectionCard {
                                     Label { Layout.fillWidth: true; text: qsTr("About This System"); font.pixelSize: 15; font.bold: true }
-                                    Label { Layout.fillWidth: true; text: qsTr("Omarchy version: %1").arg(backend.omarchyVersion); color: win.mutedText }
+                                    Label { Layout.fillWidth: true; text: qsTr("Opro version: %1").arg(backend.oproVersion); color: win.mutedText }
+                                    Label { Layout.fillWidth: true; text: qsTr("Platform base: Omarchy %1").arg(backend.omarchyVersion); color: win.mutedText }
                                     Label { Layout.fillWidth: true; text: qsTr("Active preset: %1").arg(backend.activePreset); color: win.mutedText }
                                     Label { Layout.fillWidth: true; text: qsTr("Active theme: %1").arg(backend.activeTheme); color: win.mutedText }
 
@@ -3164,49 +3215,78 @@ ApplicationWindow {
 
                             GridLayout {
                                 Layout.fillWidth: true
-                                columns: 3
+                                columns: 2
                                 columnSpacing: 12
                                 rowSpacing: 12
 
                                 Repeater {
-                                    model: [
-                                        { slug: "opro-glass-dark", name: qsTr("Opro Glass Dark"), sub: qsTr("Frosted glass • Dark"), bg: "#0f121a", fg: "#eef2fa", acc: "#5e9eff" },
-                                        { slug: "opro-glass-light", name: qsTr("Opro Glass Light"), sub: qsTr("Frosted glass • Light"), bg: "#f4f7fc", fg: "#171c28", acc: "#1d63eb" },
-                                        { slug: "opro-aurora", name: qsTr("Opro Aurora"), sub: qsTr("Aurora glass • Nordic"), bg: "#0b1215", fg: "#e6f4f1", acc: "#2ee6a6" },
-                                        { slug: "opro-sunset", name: qsTr("Opro Sunset"), sub: qsTr("Sunset glass • Warm"), bg: "#151115", fg: "#f6eee8", acc: "#ff8c61" },
-                                        { slug: "opro-minimal-dark", name: qsTr("Opro Minimal Dark"), sub: qsTr("Minimal matte • Dark"), bg: "#121316", fg: "#eceef2", acc: "#8b85ff" },
-                                        { slug: "opro-minimal-light", name: qsTr("Opro Minimal Light"), sub: qsTr("Minimal matte • Light"), bg: "#fafaf9", fg: "#18181b", acc: "#4f46e5" }
-                                    ]
+                                    model: win.splitFamilies(backend.themeFamilies, true)
 
                                     delegate: Rectangle {
+                                        id: welFamCard
                                         required property var modelData
-                                        readonly property bool selected: backend.activeTheme === modelData.slug
+                                        readonly property var darkV: modelData.dark || ({})
+                                        readonly property var lightV: modelData.light || ({})
+                                        readonly property bool selected: Boolean(modelData.isActive)
+                                        readonly property bool selectedLight: selected && modelData.activeMode === "light"
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: 82
+                                        Layout.preferredHeight: 88
                                         radius: win.cardRadius
-                                        color: modelData.bg
+                                        color: darkV.background || "#0f121a"
                                         border.width: selected ? 2 : 1
-                                        border.color: selected ? modelData.acc : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.24)
+                                        border.color: selected
+                                            ? (selectedLight ? (lightV.accent || "#1d63eb") : (darkV.accent || "#5e9eff"))
+                                            : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.24)
 
                                         RowLayout {
                                             anchors.fill: parent
-                                            anchors.margins: 14
-                                            spacing: 12
+                                            anchors.margins: 12
+                                            spacing: 10
 
-                                            Rectangle { Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 15; color: modelData.acc }
+                                            Row {
+                                                spacing: -8
+                                                Rectangle { width: 24; height: 24; radius: 12; color: welFamCard.darkV.accent || "#5e9eff"; border.width: 1; border.color: "#0b0e14" }
+                                                Rectangle { width: 24; height: 24; radius: 12; color: welFamCard.lightV.accent || "#1d63eb"; border.width: 1; border.color: "#ffffff" }
+                                            }
 
                                             ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 2
-                                                Label { Layout.fillWidth: true; text: modelData.name; color: modelData.fg; font.pixelSize: 14; font.bold: true }
-                                                Label { Layout.fillWidth: true; text: modelData.sub; color: modelData.fg; opacity: 0.72; font.pixelSize: 11 }
+                                                Label { Layout.fillWidth: true; text: welFamCard.modelData.name; color: welFamCard.darkV.foreground || "#eef2fa"; font.pixelSize: 14; font.bold: true }
+                                                Label { Layout.fillWidth: true; text: qsTr("Dark & Light"); color: welFamCard.darkV.foreground || "#eef2fa"; opacity: 0.72; font.pixelSize: 11 }
                                             }
-                                        }
 
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: backend.setTheme(modelData.slug)
+                                            Row {
+                                                spacing: 4
+                                                Repeater {
+                                                    model: [
+                                                        { key: "dark", label: qsTr("Dark"), active: welFamCard.selected && welFamCard.modelData.activeMode === "dark", acc: welFamCard.darkV.accent || "#5e9eff" },
+                                                        { key: "light", label: qsTr("Light"), active: welFamCard.selected && welFamCard.modelData.activeMode === "light", acc: welFamCard.lightV.accent || "#1d63eb" }
+                                                    ]
+                                                    delegate: Rectangle {
+                                                        required property var modelData
+                                                        implicitWidth: wChipLbl.implicitWidth + 12
+                                                        height: 24
+                                                        radius: 7
+                                                        color: modelData.active ? modelData.acc : Qt.rgba(1, 1, 1, 0.10)
+                                                        border.width: 1
+                                                        border.color: modelData.active ? modelData.acc : Qt.rgba(1, 1, 1, 0.22)
+                                                        Label {
+                                                            id: wChipLbl
+                                                            anchors.centerIn: parent
+                                                            text: modelData.label
+                                                            color: modelData.active ? (modelData.key === "light" ? "#ffffff" : "#0b0e14") : "#eef2fa"
+                                                            font.pixelSize: 11
+                                                            font.bold: modelData.active
+                                                        }
+                                                        MouseArea {
+                                                            anchors.fill: parent
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: backend.setThemeVariant(welFamCard.modelData.familyId, modelData.key)
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }

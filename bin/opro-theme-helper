@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+"""Resolve Opro & Omarchy Dark/Light theme families and synthesize missing modes."""
+
+from __future__ import annotations
+
+import argparse
+import colorsys
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import tomllib
+
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+def family_id_for_slug(slug: str) -> str:
+    clean = slug.strip().lower()
+    if clean in ("catppuccin", "catppuccin-latte"):
+        return "catppuccin"
+    if clean.endswith("-dark"):
+        return clean[:-5]
+    if clean.endswith("-light"):
+        return clean[:-6]
+    return clean
+
+
+def format_name(slug: str) -> str:
+    parts = [p for p in re.split(r"[-_]+", slug.strip()) if p]
+    return " ".join(p[0].upper() + p[1:] for p in parts)
+
+
+def normalize_hex(value: object, fallback: str) -> str:
+    s = str(value or "").strip()
+    if re.fullmatch(r"#[0-9a-fA-F]{6}", s):
+        return s.lower()
+    if re.fullmatch(r"[0-9a-fA-F]{6}", s):
+        return "#" + s.lower()
+    return fallback
+
+
+def hex_to_rgb01(hx: str) -> tuple[float, float, float]:
+    s = hx.lstrip("#")
+    if len(s) != 6:
+        return (0.37, 0.62, 1.0)
+    return (int(s[0:2], 16) / 255.0, int(s[2:4], 16) / 255.0, int(s[4:6], 16) / 255.0)
+
+
+def rgb01_to_hex(r: float, g: float, b: float) -> str:
+    ri = max(0, min(255, round(r * 255.0)))
+    gi = max(0, min(255, round(g * 255.0)))
+    bi = max(0, min(255, round(b * 255.0)))
+    return f"#{ri:02x}{gi:02x}{bi:02x}"
+
+
+def blend_hex(a: str, b: str, ratio_b: float) -> str:
+    ar, ag, ab = hex_to_rgb01(a)
+    br, bg, bb = hex_to_rgb01(b)
+    t = max(0.0, min(1.0, ratio_b))
+    return rgb01_to_hex(ar + (br - ar) * t, ag + (bg - ag) * t, ab + (bb - ab) * t)
+
+
+def adjust_hsl(hx: str, target_lightness: float, min_sat: float = 0.0, max_sat: float = 1.0) -> str:
+    r, g, b = hex_to_rgb01(hx)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    s = max(min_sat, min(max_sat, s))
+    l = max(0.02, min(0.98, target_lightness))
+    nr, ng, nb = colorsys.hls_to_rgb(h, l, s)
+    return rgb01_to_hex(nr, ng, nb)
+
+
+def is_light_hex(hx: str) -> bool:
+    r, g, b = hex_to_rgb01(hx)
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) > 0.45
+
+
+def parse_colors_toml(path: pathlib.Path) -> dict[str, str]:
+    raw = path.read_text(encoding="utf-8", errors="replace")
+    try:
+        data = tomllib.loads(raw)
+        if isinstance(data, dict):
+            return {str(k): str(v) for k, v in data.items()}
+    except Exception:
+        pass
+    parsed: dict[str, str] = {}
+    for line in raw.splitlines():
+        m = re.match(r"^\s*([A-Za-z0-9_-]+)\s*=\s*['\"]?([^'\"#\s]+|#[0-9a-fA-F]{6})['\"]?", line)
+        if m:
+            parsed[m.group(1)] = m.group(2)
+    return parsed
+
+
+def theme_is_light(entry: pathlib.Path, colors: dict[str, str]) -> bool:
+    mode_raw = str(colors.get("mode", colors.get("theme_type", ""))).strip().lower()
+    if mode_raw in ("light", "dark"):
+        return mode_raw == "light"
+    if (entry / "light.mode").is_file():
+        return True
+    bg = normalize_hex(colors.get("background") or colors.get("bg") or colors.get("color0"), "#11131a")
+    return is_light_hex(bg)
+
+
+def scan_all_themes(user_dir: pathlib.Path, stock_dir: pathlib.Path) -> dict[str, dict[str, object]]:
+    seen: dict[str, dict[str, object]] = {}
+    for base, is_user in ((user_dir, True), (stock_dir, False)):
+        if not base.is_dir():
+            continue
+        for entry in sorted(base.iterdir(), key=lambda p: p.name.lower()):
+            if not entry.is_dir():
+                continue
+            slug = entry.name
+            if slug in seen:
+                continue
+            cpath = entry / "colors.toml"
+            if not cpath.is_file():
+                continue
+            colors = parse_colors_toml(cpath)
+            is_light = theme_is_light(entry, colors)
+            seen[slug] = {
+                "slug": slug,
+                "path": entry,
+                "is_user": is_user,
+                "is_light": is_light,
+                "colors": colors,
+                "family": family_id_for_slug(slug),
+            }
+    return seen
+
+
+def find_family_variants(slug: str, catalog: dict[str, dict[str, object]]) -> dict[str, object]:
+    fid = family_id_for_slug(slug)
+    dark_entry = None
+    light_entry = None
+
+    members = [info for info in catalog.values() if info["family"] == fid]
+    for info in sorted(members, key=lambda x: (0 if x["is_user"] else 1, str(x["slug"]))):
+        if info["is_light"] and light_entry is None:
+            light_entry = info
+        elif (not info["is_light"]) and dark_entry is None:
+            dark_entry = info
+
+    cur = catalog.get(slug)
+    current_mode = "light" if (cur and cur["is_light"]) else ("dark" if cur else ("light" if "light" in slug else "dark"))
+    return {
+        "familyId": fid,
+        "familyName": format_name(fid),
+        "currentMode": current_mode,
+        "darkSlug": str(dark_entry["slug"]) if dark_entry else "",
+        "lightSlug": str(light_entry["slug"]) if light_entry else "",
+        "hasDark": dark_entry is not None,
+        "hasLight": light_entry is not None,
+        "_dark": dark_entry,
+        "_light": light_entry,
+    }
+
+
+def synthesize_colors_for_mode(src_colors: dict[str, str], target_mode: str) -> dict[str, str]:
+    is_light = target_mode == "light"
+    accent_src = normalize_hex(src_colors.get("accent") or src_colors.get("blue") or src_colors.get("color4"), "#5e9eff")
+    accent_r, accent_g, accent_b = hex_to_rgb01(accent_src)
+    h, _, s = colorsys.rgb_to_hls(accent_r, accent_g, accent_b)
+    bg_tint_s = min(0.22, s * 0.30)
+
+    def tinted(luma: float, sat_mult: float = 1.0) -> str:
+        nr, ng, nb = colorsys.hls_to_rgb(h, luma, min(0.35, bg_tint_s * sat_mult))
+        return rgb01_to_hex(nr, ng, nb)
+
+    if is_light:
+        bg = tinted(0.965)
+        dark_bg = tinted(0.920)
+        darker_bg = tinted(0.875)
+        lighter_bg = "#ffffff"
+        fg = adjust_hsl(accent_src, 0.14, 0.08, 0.25)
+        dark_fg = adjust_hsl(accent_src, 0.34, 0.06, 0.22)
+        light_fg = adjust_hsl(accent_src, 0.22, 0.08, 0.24)
+        bright_fg = adjust_hsl(accent_src, 0.08, 0.08, 0.22)
+        muted = adjust_hsl(accent_src, 0.48, 0.05, 0.18)
+        accent = adjust_hsl(accent_src, 0.44, 0.55, 0.88)
+        selection = blend_hex(bg, accent, 0.20)
+    else:
+        bg = tinted(0.085)
+        dark_bg = tinted(0.060)
+        darker_bg = tinted(0.040)
+        lighter_bg = tinted(0.135)
+        fg = adjust_hsl(accent_src, 0.93, 0.06, 0.22)
+        dark_fg = adjust_hsl(accent_src, 0.65, 0.05, 0.20)
+        light_fg = adjust_hsl(accent_src, 0.82, 0.06, 0.22)
+        bright_fg = "#ffffff"
+        muted = adjust_hsl(accent_src, 0.46, 0.05, 0.18)
+        accent = adjust_hsl(accent_src, 0.64, 0.55, 0.92)
+        selection = blend_hex(bg, accent, 0.25)
+
+    def adapt_ansi(key: str, fb: str, light_l: float, dark_l: float) -> str:
+        raw = normalize_hex(src_colors.get(key), fb)
+        return adjust_hsl(raw, light_l if is_light else dark_l, 0.45, 0.92)
+
+    red = adapt_ansi("red", "#e05263", 0.46, 0.66)
+    yellow = adapt_ansi("yellow", "#d4a72c", 0.36, 0.68)
+    orange = adapt_ansi("orange", "#e67e45", 0.44, 0.66)
+    green = adapt_ansi("green", "#2bb673", 0.38, 0.64)
+    cyan = adapt_ansi("cyan", "#1fa3b8", 0.38, 0.66)
+    blue = adapt_ansi("blue", accent_src, 0.45, 0.66)
+    magenta = adapt_ansi("magenta", "#9b6bff", 0.48, 0.70)
+    brown = adapt_ansi("brown", "#8a6858", 0.38, 0.58)
+
+    return {
+        "mode": target_mode,
+        "accent": accent,
+        "selection": selection,
+        "muted": muted,
+        "background": bg,
+        "dark_background": dark_bg,
+        "darker_background": darker_bg,
+        "lighter_background": lighter_bg,
+        "foreground": fg,
+        "dark_foreground": dark_fg,
+        "light_foreground": light_fg,
+        "bright_foreground": bright_fg,
+        "red": red,
+        "yellow": yellow,
+        "orange": orange,
+        "green": green,
+        "cyan": cyan,
+        "blue": blue,
+        "magenta": magenta,
+        "brown": brown,
+        "bright_red": adjust_hsl(red, 0.52 if is_light else 0.74, 0.50, 0.95),
+        "bright_yellow": adjust_hsl(yellow, 0.42 if is_light else 0.76, 0.50, 0.95),
+        "bright_green": adjust_hsl(green, 0.44 if is_light else 0.72, 0.50, 0.95),
+        "bright_cyan": adjust_hsl(cyan, 0.44 if is_light else 0.74, 0.50, 0.95),
+        "bright_blue": adjust_hsl(blue, 0.50 if is_light else 0.74, 0.50, 0.95),
+        "bright_magenta": adjust_hsl(magenta, 0.54 if is_light else 0.78, 0.50, 0.95),
+        "icon_mark": accent,
+    }
+
+
+def write_colors_toml(dest: pathlib.Path, palette: dict[str, str]) -> None:
+    lines = [f'{k} = "{v}"' for k, v in palette.items()]
+    tmp = dest.with_suffix(".toml.tmp")
+    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    tmp.replace(dest)
+
+
+def link_backgrounds(source_dir: pathlib.Path, target_dir: pathlib.Path) -> None:
+    src_bg = source_dir / "backgrounds"
+    dst_bg = target_dir / "backgrounds"
+    if not src_bg.is_dir():
+        return
+    dst_bg.mkdir(parents=True, exist_ok=True)
+    for img in sorted(src_bg.iterdir(), key=lambda p: p.name.lower()):
+        if not img.is_file() or img.suffix.lower() not in IMAGE_EXTS:
+            continue
+        link_path = dst_bg / img.name
+        if link_path.exists() or link_path.is_symlink():
+            continue
+        os.symlink(img.resolve(), link_path)
+
+
+def ensure_mode(
+    source_slug: str,
+    target_mode: str,
+    user_dir: pathlib.Path,
+    stock_dir: pathlib.Path,
+) -> str:
+    catalog = scan_all_themes(user_dir, stock_dir)
+    info = find_family_variants(source_slug, catalog)
+
+    if target_mode == "light" and info["hasLight"]:
+        return str(info["lightSlug"])
+    if target_mode == "dark" and info["hasDark"]:
+        return str(info["darkSlug"])
+
+    fid = str(info["familyId"])
+    src_entry = catalog.get(source_slug) or info["_dark"] or info["_light"]
+    if not src_entry:
+        return source_slug
+
+    target_slug = f"{fid}-{target_mode}"
+    target_dir = user_dir / target_slug
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    palette = synthesize_colors_for_mode(src_entry["colors"], target_mode)
+    write_colors_toml(target_dir / "colors.toml", palette)
+
+    marker = target_dir / "light.mode"
+    if target_mode == "light":
+        marker.touch()
+    elif marker.exists():
+        marker.unlink()
+
+    link_backgrounds(pathlib.Path(src_entry["path"]), target_dir)
+    return target_slug
+
+
+def read_active_theme(state_dir: pathlib.Path) -> str:
+    tfile = state_dir / "current" / "theme.name"
+    if tfile.is_file():
+        val = tfile.read_text(encoding="utf-8", errors="replace").strip()
+        if val:
+            return val
+    link = state_dir / "current" / "theme"
+    if link.exists():
+        return link.resolve().name
+    return "opro-glass-dark"
+
+
+def main() -> int:
+    home = pathlib.Path.home()
+    xdg_config = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", home / ".config"))
+    xdg_state = pathlib.Path(os.environ.get("XDG_STATE_HOME", home / ".local/state"))
+    omarchy_path = os.environ.get("OMARCHY_PATH", "/usr/share/omarchy")
+
+    parser = argparse.ArgumentParser(description="Opro theme family & mode helper")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    def add_common(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--user-themes", default=str(xdg_config / "omarchy" / "themes"))
+        p.add_argument("--stock-themes", default=str(pathlib.Path(omarchy_path) / "themes"))
+        p.add_argument("--state-dir", default=str(xdg_state / "omarchy"))
+
+    p_fam = sub.add_parser("family")
+    p_fam.add_argument("slug")
+    add_common(p_fam)
+
+    p_ens = sub.add_parser("ensure-mode")
+    p_ens.add_argument("slug")
+    p_ens.add_argument("mode", choices=["dark", "light"])
+    add_common(p_ens)
+
+    p_sw = sub.add_parser("switch-mode")
+    p_sw.add_argument("mode", choices=["dark", "light", "toggle"])
+    p_sw.add_argument("--dry-run", action="store_true")
+    add_common(p_sw)
+
+    args = parser.parse_args()
+    user_dir = pathlib.Path(args.user_themes)
+    stock_dir = pathlib.Path(args.stock_themes)
+    state_dir = pathlib.Path(args.state_dir)
+
+    if args.cmd == "family":
+        catalog = scan_all_themes(user_dir, stock_dir)
+        res = find_family_variants(args.slug, catalog)
+        clean = {k: v for k, v in res.items() if not k.startswith("_")}
+        json.dump(clean, sys.stdout, ensure_ascii=False)
+        sys.stdout.write("\n")
+        return 0
+
+    if args.cmd == "ensure-mode":
+        target_slug = ensure_mode(args.slug, args.mode, user_dir, stock_dir)
+        print(target_slug)
+        return 0
+
+    if args.cmd == "switch-mode":
+        active = read_active_theme(state_dir)
+        catalog = scan_all_themes(user_dir, stock_dir)
+        cur = catalog.get(active)
+        cur_mode = "light" if (cur and cur["is_light"]) else "dark"
+        target_mode = ("dark" if cur_mode == "light" else "light") if args.mode == "toggle" else args.mode
+        target_slug = ensure_mode(active, target_mode, user_dir, stock_dir)
+        print(target_slug)
+        if not args.dry_run and target_slug != active:
+            subprocess.run(["omarchy", "theme", "set", target_slug], check=False)
+        return 0
+
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

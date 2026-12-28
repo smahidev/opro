@@ -92,6 +92,80 @@ QString toRgbaHex(const QColor &c, const QString &alphaHex) {
         .arg(alphaHex);
 }
 
+QColor adjustHslColor(const QColor &c, double targetLightness, double minSat = 0.0, double maxSat = 1.0) {
+    float h = c.hslHueF();
+    if (h < 0.0f)
+        h = 0.0f;
+    const float s = qBound(static_cast<float>(minSat), c.hslSaturationF(), static_cast<float>(maxSat));
+    const float l = qBound(0.02f, static_cast<float>(targetLightness), 0.98f);
+    return QColor::fromHslF(h, s, l);
+}
+
+QColor tintedSurfaceColor(const QColor &accentSrc, double targetLightness, double satMult = 1.0) {
+    float h = accentSrc.hslHueF();
+    if (h < 0.0f)
+        h = 0.0f;
+    const float bgS = qMin(0.35f, qMin(0.22f, accentSrc.hslSaturationF() * 0.30f) * static_cast<float>(satMult));
+    return QColor::fromHslF(h, bgS, qBound(0.02f, static_cast<float>(targetLightness), 0.98f));
+}
+
+QVariantMap makeVariantMap(const QVariantMap &src, const QString &mode, const QString &familyId, bool exists) {
+    QVariantMap out;
+    if (exists) {
+        out[QStringLiteral("slug")] = src.value(QStringLiteral("slug")).toString();
+        out[QStringLiteral("exists")] = true;
+        out[QStringLiteral("accent")] = src.value(QStringLiteral("accent")).toString();
+        out[QStringLiteral("background")] = src.value(QStringLiteral("background")).toString();
+        out[QStringLiteral("foreground")] = src.value(QStringLiteral("foreground")).toString();
+        out[QStringLiteral("surface")] = src.value(QStringLiteral("surface")).toString();
+        out[QStringLiteral("secondary")] = src.value(QStringLiteral("secondary")).toString();
+        out[QStringLiteral("tertiary")] = src.value(QStringLiteral("tertiary")).toString();
+        out[QStringLiteral("previewPath")] = src.value(QStringLiteral("previewPath")).toString();
+        out[QStringLiteral("wallpaperCount")] = src.value(QStringLiteral("wallpaperCount")).toInt();
+        out[QStringLiteral("path")] = src.value(QStringLiteral("path")).toString();
+        return out;
+    }
+
+    const bool isLight = (mode == QLatin1String("light"));
+    const QColor accSrc(src.value(QStringLiteral("accent")).toString());
+    const QColor secSrc(src.value(QStringLiteral("secondary")).toString());
+    const QColor tertSrc(src.value(QStringLiteral("tertiary")).toString());
+
+    out[QStringLiteral("slug")] = familyId + QLatin1Char('-') + mode;
+    out[QStringLiteral("exists")] = false;
+    out[QStringLiteral("accent")] = adjustHslColor(accSrc.isValid() ? accSrc : QColor("#5e9eff"), isLight ? 0.44 : 0.64, 0.55, 0.92).name();
+    out[QStringLiteral("background")] = tintedSurfaceColor(accSrc.isValid() ? accSrc : QColor("#5e9eff"), isLight ? 0.965 : 0.085).name();
+    out[QStringLiteral("foreground")] = adjustHslColor(accSrc.isValid() ? accSrc : QColor("#5e9eff"), isLight ? 0.14 : 0.93, 0.06, 0.25).name();
+    out[QStringLiteral("surface")] = isLight ? QStringLiteral("#ffffff") : tintedSurfaceColor(accSrc.isValid() ? accSrc : QColor("#5e9eff"), 0.135).name();
+    out[QStringLiteral("secondary")] = adjustHslColor(secSrc.isValid() ? secSrc : accSrc, isLight ? 0.38 : 0.64, 0.45, 0.90).name();
+    out[QStringLiteral("tertiary")] = adjustHslColor(tertSrc.isValid() ? tertSrc : accSrc, isLight ? 0.46 : 0.68, 0.45, 0.90).name();
+    out[QStringLiteral("previewPath")] = src.value(QStringLiteral("previewPath")).toString();
+    out[QStringLiteral("wallpaperCount")] = src.value(QStringLiteral("wallpaperCount")).toInt();
+    out[QStringLiteral("path")] = src.value(QStringLiteral("path")).toString();
+    return out;
+}
+
+void linkOrCopyDirectoryImages(const QString &srcBgDir, const QString &dstBgDir) {
+    QDir src(srcBgDir);
+    if (!src.exists())
+        return;
+    const QStringList filters = {QStringLiteral("*.jpg"), QStringLiteral("*.jpeg"), QStringLiteral("*.png"), QStringLiteral("*.webp")};
+    const QFileInfoList files = src.entryInfoList(filters, QDir::Files, QDir::Name);
+    if (files.isEmpty())
+        return;
+    QDir().mkpath(dstBgDir);
+    for (const QFileInfo &info : files) {
+        if (info.fileName().compare(QStringLiteral("omarchy.webp"), Qt::CaseInsensitive) == 0)
+            continue;
+        const QString target = dstBgDir + QLatin1Char('/') + info.fileName();
+        if (QFileInfo::exists(target) || QFileInfo(target).isSymLink())
+            continue;
+        const QString realSrc = info.canonicalFilePath().isEmpty() ? info.absoluteFilePath() : info.canonicalFilePath();
+        if (!QFile::link(realSrc, target))
+            QFile::copy(realSrc, target);
+    }
+}
+
 bool copyDirectoryImages(const QString &srcDir, const QString &dstDir) {
     QDir src(srcDir);
     if (!src.exists())
@@ -206,6 +280,21 @@ QString Backend::displayNameForSlug(const QString &slug) {
             p[0] = p[0].toUpper();
     }
     return parts.join(' ');
+}
+
+QString Backend::familyIdForSlug(const QString &slug) {
+    const QString clean = slug.trimmed().toLower();
+    if (clean == QLatin1String("catppuccin") || clean == QLatin1String("catppuccin-latte"))
+        return QStringLiteral("catppuccin");
+    if (clean.endsWith(QLatin1String("-dark")))
+        return clean.left(clean.size() - 5);
+    if (clean.endsWith(QLatin1String("-light")))
+        return clean.left(clean.size() - 6);
+    return clean;
+}
+
+QString Backend::oproVersion() const {
+    return QStringLiteral(OPRO_SUITE_VERSION);
 }
 
 Backend::Backend(QObject *parent)
@@ -328,6 +417,7 @@ void Backend::loadLocalState() {
     m_stayAwakeEnabled = QFileInfo::exists(m_paths.stateDir + "/toggles/idle-off");
     loadEffectsState();
     loadAutoThemeState();
+    loadNightLightState();
     loadFeaturesState();
     loadDisplayProfiles();
 
@@ -452,6 +542,23 @@ void Backend::loadAutoThemeState() {
         m_autoNightTheme = nightT;
     m_autoDayHour = qBound(0, obj.value("dayStartHour").toInt(7), 23);
     m_autoNightHour = qBound(0, obj.value("nightStartHour").toInt(19), 23);
+}
+
+void Backend::loadNightLightState() {
+    m_nightLightScheduled = false;
+    m_nightLightStartHour = 20;
+    m_nightLightEndHour = 7;
+    m_nightLightTemperature = 4000;
+
+    QFile f(m_paths.configDir + QStringLiteral("/opro-nightlight.json"));
+    if (!f.open(QIODevice::ReadOnly))
+        return;
+
+    const QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
+    m_nightLightScheduled = obj.value(QStringLiteral("scheduled")).toBool(false);
+    m_nightLightStartHour = qBound(0, obj.value(QStringLiteral("startHour")).toInt(20), 23);
+    m_nightLightEndHour = qBound(0, obj.value(QStringLiteral("endHour")).toInt(7), 23);
+    m_nightLightTemperature = qBound(2500, obj.value(QStringLiteral("temperature")).toInt(4000), 5500);
 }
 
 void Backend::loadEffectsState() {
@@ -665,6 +772,7 @@ void Backend::scanThemes() {
 
             QVariantMap map;
             map["slug"] = slug;
+            map["familyId"] = familyIdForSlug(slug);
             map["name"] = displayNameForSlug(slug);
             map["mode"] = palette.light ? QStringLiteral("light") : QStringLiteral("dark");
             map["accent"] = accentColor.name();
@@ -675,6 +783,7 @@ void Backend::scanThemes() {
             map["tertiary"] = tertiaryColor.name();
             map["previewPath"] = previewPath;
             map["wallpaperCount"] = wallpaperCount;
+            map["path"] = entry.filePath();
             map["isPro"] = slug.startsWith("opro-");
             themes << map;
         }
@@ -684,10 +793,12 @@ void Backend::scanThemes() {
         if (slug == QStringLiteral("opro-glass-dark")) return 0;
         if (slug == QStringLiteral("opro-glass-light")) return 1;
         if (slug == QStringLiteral("opro-aurora")) return 2;
-        if (slug == QStringLiteral("opro-sunset")) return 3;
-        if (slug == QStringLiteral("opro-minimal-dark")) return 4;
-        if (slug == QStringLiteral("opro-minimal-light")) return 5;
-        if (slug == QStringLiteral("opro-custom")) return 6;
+        if (slug == QStringLiteral("opro-aurora-light")) return 3;
+        if (slug == QStringLiteral("opro-sunset")) return 4;
+        if (slug == QStringLiteral("opro-sunset-light")) return 5;
+        if (slug == QStringLiteral("opro-minimal-dark")) return 6;
+        if (slug == QStringLiteral("opro-minimal-light")) return 7;
+        if (slug == QStringLiteral("opro-custom")) return 8;
         return 99;
     };
 
@@ -708,6 +819,90 @@ void Backend::scanThemes() {
     });
 
     m_availableThemes = themes;
+
+    QMap<QString, QVariantMap> grouped;
+    QStringList familyOrderKeys;
+    for (const QVariant &v : themes) {
+        const QVariantMap item = v.toMap();
+        const QString fid = item.value(QStringLiteral("familyId")).toString();
+        if (!grouped.contains(fid)) {
+            QVariantMap g;
+            g[QStringLiteral("familyId")] = fid;
+            g[QStringLiteral("name")] = displayNameForSlug(fid);
+            g[QStringLiteral("isPro")] = item.value(QStringLiteral("isPro")).toBool();
+            g[QStringLiteral("isActive")] = false;
+            g[QStringLiteral("activeMode")] = QString();
+            g[QStringLiteral("activeSlug")] = QString();
+            g[QStringLiteral("wallpaperCount")] = 0;
+            grouped.insert(fid, g);
+            familyOrderKeys << fid;
+        }
+        QVariantMap g = grouped.value(fid);
+        if (item.value(QStringLiteral("isPro")).toBool())
+            g[QStringLiteral("isPro")] = true;
+        g[QStringLiteral("wallpaperCount")] = qMax(
+            g.value(QStringLiteral("wallpaperCount")).toInt(),
+            item.value(QStringLiteral("wallpaperCount")).toInt()
+        );
+        const bool isLight = (item.value(QStringLiteral("mode")).toString() == QLatin1String("light"));
+        if (isLight && !g.contains(QStringLiteral("light")))
+            g[QStringLiteral("light")] = makeVariantMap(item, QStringLiteral("light"), fid, true);
+        else if (!isLight && !g.contains(QStringLiteral("dark")))
+            g[QStringLiteral("dark")] = makeVariantMap(item, QStringLiteral("dark"), fid, true);
+
+        if (item.value(QStringLiteral("slug")).toString() == m_activeTheme) {
+            g[QStringLiteral("isActive")] = true;
+            g[QStringLiteral("activeMode")] = isLight ? QStringLiteral("light") : QStringLiteral("dark");
+            g[QStringLiteral("activeSlug")] = m_activeTheme;
+        }
+        grouped[fid] = g;
+    }
+
+    QVariantList families;
+    m_activeThemeFamilyName = displayNameForSlug(familyIdForSlug(m_activeTheme));
+    m_activeThemeMode = m_activeTheme.endsWith(QLatin1String("-light")) ? QStringLiteral("light") : QStringLiteral("dark");
+
+    for (const QString &fid : familyOrderKeys) {
+        QVariantMap g = grouped.value(fid);
+        const bool hasDark = g.contains(QStringLiteral("dark"));
+        const bool hasLight = g.contains(QStringLiteral("light"));
+        if (!hasDark && hasLight)
+            g[QStringLiteral("dark")] = makeVariantMap(g.value(QStringLiteral("light")).toMap(), QStringLiteral("dark"), fid, false);
+        else if (!hasLight && hasDark)
+            g[QStringLiteral("light")] = makeVariantMap(g.value(QStringLiteral("dark")).toMap(), QStringLiteral("light"), fid, false);
+
+        if (g.value(QStringLiteral("isActive")).toBool()) {
+            m_activeThemeFamilyName = g.value(QStringLiteral("name")).toString();
+            m_activeThemeMode = g.value(QStringLiteral("activeMode")).toString();
+        }
+        families << g;
+    }
+
+    auto familyRank = [](const QString &fid) -> int {
+        if (fid == QLatin1String("opro-glass")) return 0;
+        if (fid == QLatin1String("opro-aurora")) return 1;
+        if (fid == QLatin1String("opro-sunset")) return 2;
+        if (fid == QLatin1String("opro-minimal")) return 3;
+        if (fid == QLatin1String("opro-custom")) return 4;
+        return 99;
+    };
+    std::stable_sort(families.begin(), families.end(), [&](const QVariant &a, const QVariant &b) {
+        const QVariantMap ma = a.toMap();
+        const QVariantMap mb = b.toMap();
+        const bool aPro = ma.value(QStringLiteral("isPro")).toBool();
+        const bool bPro = mb.value(QStringLiteral("isPro")).toBool();
+        if (aPro != bPro)
+            return aPro;
+        if (aPro) {
+            const int ra = familyRank(ma.value(QStringLiteral("familyId")).toString());
+            const int rb = familyRank(mb.value(QStringLiteral("familyId")).toString());
+            if (ra != rb)
+                return ra < rb;
+        }
+        return ma.value(QStringLiteral("name")).toString() < mb.value(QStringLiteral("name")).toString();
+    });
+
+    m_themeFamilies = families;
 }
 
 void Backend::scanWallpapers() {
@@ -1211,6 +1406,18 @@ void Backend::refresh() {
             return;
         loadMonitorsFromJson(out.toUtf8());
     });
+    queryAsync("omarchy", {"toggle", "nightlight", "--status"}, [this](bool ok, const QString &out) {
+        if (!ok || out.isEmpty())
+            return;
+        const QJsonDocument doc = QJsonDocument::fromJson(out.toUtf8());
+        if (doc.isObject() && doc.object().contains(QStringLiteral("enabled"))) {
+            const bool en = doc.object().value(QStringLiteral("enabled")).toBool(false);
+            if (m_nightLightEnabled != en) {
+                m_nightLightEnabled = en;
+                emit stateChanged();
+            }
+        }
+    });
 }
 
 void Backend::applyPreset(const QString &preset) {
@@ -1241,9 +1448,133 @@ void Backend::setTheme(const QString &slug) {
     if (clean.isEmpty())
         return;
     m_activeTheme = clean;
+    scanThemes();
     scanWallpapers();
     emit stateChanged();
     runCommand("omarchy", {"theme", "set", clean}, tr("theme"));
+}
+
+void Backend::setThemeVariant(const QString &familyId, const QString &targetMode) {
+    const QString cleanFamily = familyIdForSlug(familyId);
+    const QString cleanMode = normalizeChoice(targetMode, {"dark", "light"}, "dark");
+    if (cleanFamily.isEmpty())
+        return;
+
+    QVariantMap found;
+    for (const QVariant &v : std::as_const(m_themeFamilies)) {
+        const QVariantMap m = v.toMap();
+        if (m.value(QStringLiteral("familyId")).toString() == cleanFamily) {
+            found = m;
+            break;
+        }
+    }
+    if (found.isEmpty()) {
+        setTheme(cleanFamily);
+        return;
+    }
+
+    const QVariantMap targetVar = found.value(cleanMode).toMap();
+    if (targetVar.value(QStringLiteral("exists")).toBool()) {
+        setTheme(targetVar.value(QStringLiteral("slug")).toString());
+        return;
+    }
+
+    const QVariantMap oppositeVar = found.value(cleanMode == QLatin1String("light") ? QStringLiteral("dark") : QStringLiteral("light")).toMap();
+    const QString sourcePath = oppositeVar.value(QStringLiteral("path")).toString();
+    const QString colorsPath = sourcePath.isEmpty() ? QString() : (sourcePath + QStringLiteral("/colors.toml"));
+    const Theme::Palette palette = (!colorsPath.isEmpty() && QFileInfo::exists(colorsPath))
+        ? Theme::readThemeColors(colorsPath)
+        : Theme::Palette{};
+
+    const bool isLight = (cleanMode == QLatin1String("light"));
+    const QString oppAcc = oppositeVar.value(QStringLiteral("accent")).toString();
+    const QColor accSrc = palette.colors.value(QStringLiteral("accent"),
+        QColor(oppAcc.isEmpty() ? QStringLiteral("#5e9eff") : oppAcc));
+    const QColor bg = tintedSurfaceColor(accSrc, isLight ? 0.965 : 0.085);
+    const QColor darkBg = tintedSurfaceColor(accSrc, isLight ? 0.920 : 0.060);
+    const QColor darkerBg = tintedSurfaceColor(accSrc, isLight ? 0.875 : 0.040);
+    const QColor lighterBg = isLight ? QColor("#ffffff") : tintedSurfaceColor(accSrc, 0.135);
+    const QColor fg = adjustHslColor(accSrc, isLight ? 0.14 : 0.93, 0.06, 0.25);
+    const QColor darkFg = adjustHslColor(accSrc, isLight ? 0.34 : 0.65, 0.05, 0.22);
+    const QColor lightFg = adjustHslColor(accSrc, isLight ? 0.22 : 0.82, 0.06, 0.24);
+    const QColor brightFg = isLight ? adjustHslColor(accSrc, 0.08, 0.08, 0.22) : QColor("#ffffff");
+    const QColor muted = adjustHslColor(accSrc, isLight ? 0.48 : 0.46, 0.05, 0.18);
+    const QColor acc = adjustHslColor(accSrc, isLight ? 0.44 : 0.64, 0.55, 0.92);
+    const QColor selection = blendColor(acc, bg, isLight ? 0.20 : 0.25);
+
+    auto ansiCol = [&](const char *key, const char *fb, double ll, double dl) -> QColor {
+        const QColor c = palette.colors.value(QLatin1String(key), QColor(fb));
+        return adjustHslColor(c, isLight ? ll : dl, 0.45, 0.92);
+    };
+    const QColor red = ansiCol("red", "#e05263", 0.46, 0.66);
+    const QColor yellow = ansiCol("yellow", "#d4a72c", 0.36, 0.68);
+    const QColor orange = ansiCol("orange", "#e67e45", 0.44, 0.66);
+    const QColor green = ansiCol("green", "#2bb673", 0.38, 0.64);
+    const QColor cyan = ansiCol("cyan", "#1fa3b8", 0.38, 0.66);
+    const QColor blue = ansiCol("blue", accSrc.name().toLatin1().constData(), 0.45, 0.66);
+    const QColor magenta = ansiCol("magenta", "#9b6bff", 0.48, 0.70);
+    const QColor brown = ansiCol("brown", "#8a6858", 0.38, 0.58);
+
+    const QString colorsToml = QString(
+        "mode = \"%1\"\n\n"
+        "accent = \"%2\"\n"
+        "selection = \"%3\"\n"
+        "muted = \"%4\"\n\n"
+        "background = \"%5\"\n"
+        "dark_background = \"%6\"\n"
+        "darker_background = \"%7\"\n"
+        "lighter_background = \"%8\"\n\n"
+        "foreground = \"%9\"\n"
+        "dark_foreground = \"%10\"\n"
+        "light_foreground = \"%11\"\n"
+        "bright_foreground = \"%12\"\n\n"
+        "red = \"%13\"\n"
+        "yellow = \"%14\"\n"
+        "orange = \"%15\"\n"
+        "green = \"%16\"\n"
+        "cyan = \"%17\"\n"
+        "blue = \"%18\"\n"
+        "magenta = \"%19\"\n"
+        "brown = \"%20\"\n\n"
+        "bright_red = \"%21\"\n"
+        "bright_yellow = \"%22\"\n"
+        "bright_green = \"%23\"\n"
+        "bright_cyan = \"%24\"\n"
+        "bright_blue = \"%25\"\n"
+        "bright_magenta = \"%26\"\n\n"
+        "icon_mark = \"%2\"\n")
+        .arg(cleanMode, acc.name(), selection.name(), muted.name(),
+             bg.name(), darkBg.name(), darkerBg.name(), lighterBg.name(),
+             fg.name(), darkFg.name(), lightFg.name(), brightFg.name(),
+             red.name(), yellow.name(), orange.name(), green.name(),
+             cyan.name(), blue.name(), magenta.name(), brown.name(),
+             adjustHslColor(red, isLight ? 0.52 : 0.74, 0.50, 0.95).name(),
+             adjustHslColor(yellow, isLight ? 0.42 : 0.76, 0.50, 0.95).name(),
+             adjustHslColor(green, isLight ? 0.44 : 0.72, 0.50, 0.95).name(),
+             adjustHslColor(cyan, isLight ? 0.44 : 0.74, 0.50, 0.95).name(),
+             adjustHslColor(blue, isLight ? 0.50 : 0.74, 0.50, 0.95).name(),
+             adjustHslColor(magenta, isLight ? 0.54 : 0.78, 0.50, 0.95).name());
+
+    const QString targetSlug = cleanFamily + QLatin1Char('-') + cleanMode;
+    const QString targetDir = m_paths.userThemesDir + QLatin1Char('/') + targetSlug;
+    QString err;
+    if (!writeTextAtomic(targetDir + QStringLiteral("/colors.toml"), colorsToml.toUtf8(), &err)) {
+        setError(tr("Failed to save theme variant: %1").arg(err));
+        return;
+    }
+
+    const QString lightMarker = targetDir + QStringLiteral("/light.mode");
+    if (isLight) {
+        QString markerErr;
+        writeTextAtomic(lightMarker, QByteArray(), &markerErr);
+    } else {
+        QFile::remove(lightMarker);
+    }
+
+    if (!sourcePath.isEmpty())
+        linkOrCopyDirectoryImages(sourcePath + QStringLiteral("/backgrounds"), targetDir + QStringLiteral("/backgrounds"));
+
+    setTheme(targetSlug);
 }
 
 void Backend::createAndApplyCustomTheme(const QString &accentHex, const QString &mode, const QString &surface) {
@@ -1773,6 +2104,90 @@ void Backend::toggleNightLight() {
     m_nightLightEnabled = !m_nightLightEnabled;
     emit stateChanged();
     runCommand("omarchy", {"toggle", "nightlight"}, tr("night light"));
+}
+
+void Backend::setNightLightSchedule(bool scheduled, int startHour, int endHour, int temperature) {
+    const int cleanStart = qBound(0, startHour, 23);
+    int cleanEnd = qBound(0, endHour, 23);
+    if (cleanStart == cleanEnd)
+        cleanEnd = (cleanStart + 12) % 24;
+    const int cleanTemp = qBound(2500, temperature, 5500);
+
+    m_nightLightScheduled = scheduled;
+    m_nightLightStartHour = cleanStart;
+    m_nightLightEndHour = cleanEnd;
+    m_nightLightTemperature = cleanTemp;
+
+    QJsonObject obj;
+    obj.insert(QStringLiteral("scheduled"), m_nightLightScheduled);
+    obj.insert(QStringLiteral("startHour"), m_nightLightStartHour);
+    obj.insert(QStringLiteral("endHour"), m_nightLightEndHour);
+    obj.insert(QStringLiteral("temperature"), m_nightLightTemperature);
+
+    QString err;
+    if (!writeJsonAtomic(m_paths.configDir + QStringLiteral("/opro-nightlight.json"), obj, &err)) {
+        setError(err);
+        return;
+    }
+
+    const QString sunsetConf = m_paths.hyprDir + QStringLiteral("/hyprsunset.conf");
+    if (QFileInfo::exists(sunsetConf) && !QFileInfo::exists(sunsetConf + QStringLiteral(".pre-opro")))
+        copyFileAtomic(sunsetConf, sunsetConf + QStringLiteral(".pre-opro"), &err);
+
+    const QString sunsetLua = m_paths.hyprDir + QStringLiteral("/opro-nightlight.lua");
+    if (m_nightLightScheduled) {
+        const QString confBody = QStringLiteral(
+            "# Managed by Opro Night Light Schedule\n"
+            "profile {\n"
+            "    time = %1:00\n"
+            "    identity = true\n"
+            "}\n\n"
+            "profile {\n"
+            "    time = %2:00\n"
+            "    temperature = %3\n"
+            "}\n")
+            .arg(m_nightLightEndHour, 2, 10, QChar('0'))
+            .arg(m_nightLightStartHour, 2, 10, QChar('0'))
+            .arg(m_nightLightTemperature);
+        if (!writeTextAtomic(sunsetConf, confBody.toUtf8(), &err)
+            || !writeTextAtomic(sunsetLua, QByteArrayLiteral("-- Managed by Opro Night Light Schedule\no.launch_on_start(\"hyprsunset\")\n"), &err)) {
+            setError(err);
+            return;
+        }
+    } else {
+        const QByteArray offConf(
+            "# Makes hyprsunset do nothing to the screen by default\n"
+            "profile {\n"
+            "    time = 07:00\n"
+            "    identity = true\n"
+            "}\n");
+        if (!writeTextAtomic(sunsetConf, offConf, &err)
+            || !writeTextAtomic(sunsetLua, QByteArrayLiteral("-- Opro Night Light schedule disabled\n"), &err)) {
+            setError(err);
+            return;
+        }
+    }
+
+    emit stateChanged();
+
+    const QString localBin = QDir::homePath() + QStringLiteral("/.local/bin/opro");
+    const QString cli = (!m_testMode && QFileInfo::exists(localBin)) ? localBin : QStringLiteral("opro");
+    if (m_nightLightScheduled) {
+        runCommand(cli, {
+            QStringLiteral("nightlight"), QStringLiteral("enable"),
+            QStringLiteral("--start"), QString::number(m_nightLightStartHour),
+            QStringLiteral("--end"), QString::number(m_nightLightEndHour),
+            QStringLiteral("--temp"), QString::number(m_nightLightTemperature)
+        }, tr("night light schedule"));
+    } else {
+        runCommand(cli, {QStringLiteral("nightlight"), QStringLiteral("disable")}, tr("night light schedule"));
+    }
+}
+
+void Backend::applyNightLightScheduleNow() {
+    const QString localBin = QDir::homePath() + QStringLiteral("/.local/bin/opro");
+    const QString cli = (!m_testMode && QFileInfo::exists(localBin)) ? localBin : QStringLiteral("opro");
+    runCommand(cli, {QStringLiteral("nightlight"), QStringLiteral("apply")}, tr("night light schedule"));
 }
 
 void Backend::toggleStayAwake() {
@@ -2422,18 +2837,31 @@ void Backend::exportProfile(const QString &destinationDir) {
     QString err;
     writeJsonAtomic(stageRoot + "/manifest.json", manifest, &err);
 
-    for (const char *name : {"opro-preset", "shell.json", "language", "opro-features.json", "opro-auto-theme.json"}) {
+    for (const char *name : {
+             "opro-preset", "shell.json", "language", "opro-features.json", "opro-auto-theme.json",
+             "opro-nightlight.json", "opro-display-profiles.json", "opro-backup-schedule.json",
+             "opro-backup-jobs.json"
+         }) {
         const QString src = m_paths.configDir + "/" + QLatin1String(name);
         if (QFileInfo::exists(src))
             copyFileAtomic(src, stageRoot + "/config/" + QLatin1String(name), &err);
     }
-    for (const char *name : {"opro-effects.json", "opro-effects.lua"}) {
+    for (const char *bname : {"branding/about.txt", "branding/screensaver.txt"}) {
+        const QString src = m_paths.configDir + "/" + QLatin1String(bname);
+        if (QFileInfo::exists(src))
+            copyFileAtomic(src, stageRoot + "/config/" + QLatin1String(bname), &err);
+    }
+    const QString fastfetchSrc = QFileInfo(m_paths.configDir).absolutePath() + QStringLiteral("/fastfetch/config.jsonc");
+    if (QFileInfo::exists(fastfetchSrc))
+        copyFileAtomic(fastfetchSrc, stageRoot + QStringLiteral("/config/fastfetch/config.jsonc"), &err);
+    for (const char *name : {"opro-effects.json", "opro-effects.lua", "opro-nightlight.lua", "hyprsunset.conf"}) {
         const QString src = m_paths.hyprDir + "/" + QLatin1String(name);
         if (QFileInfo::exists(src))
             copyFileAtomic(src, stageRoot + "/hypr/" + QLatin1String(name), &err);
     }
-    if (QDir(m_paths.userThemesDir + "/opro-custom").exists()) {
-        copyTreeRecursive(m_paths.userThemesDir + "/opro-custom", stageRoot + "/config/themes/opro-custom");
+    QDir themesDir(m_paths.userThemesDir);
+    for (const QString &tname : themesDir.entryList({QStringLiteral("opro-custom*")}, QDir::Dirs | QDir::NoDotAndDotDot)) {
+        copyTreeRecursive(m_paths.userThemesDir + "/" + tname, stageRoot + "/config/themes/" + tname);
     }
 
     const QString stamp = QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss");
@@ -2531,18 +2959,31 @@ void Backend::importProfile(const QString &archivePath) {
                             }
 
                             QString err;
-                            for (const char *name : {"opro-preset", "shell.json", "language", "opro-features.json", "opro-auto-theme.json"}) {
+                            for (const char *name : {
+                                     "opro-preset", "shell.json", "language", "opro-features.json", "opro-auto-theme.json",
+                                     "opro-nightlight.json", "opro-display-profiles.json", "opro-backup-schedule.json",
+                                     "opro-backup-jobs.json"
+                                 }) {
                                 const QString src = rootPath + "/config/" + QLatin1String(name);
                                 if (QFileInfo::exists(src))
                                     copyFileAtomic(src, m_paths.configDir + "/" + QLatin1String(name), &err);
                             }
-                            for (const char *name : {"opro-effects.json", "opro-effects.lua"}) {
+                            for (const char *bname : {"branding/about.txt", "branding/screensaver.txt"}) {
+                                const QString src = rootPath + "/config/" + QLatin1String(bname);
+                                if (QFileInfo::exists(src))
+                                    copyFileAtomic(src, m_paths.configDir + "/" + QLatin1String(bname), &err);
+                            }
+                            const QString fastfetchDst = QFileInfo(m_paths.configDir).absolutePath() + QStringLiteral("/fastfetch/config.jsonc");
+                            if (QFileInfo::exists(rootPath + QStringLiteral("/config/fastfetch/config.jsonc")))
+                                copyFileAtomic(rootPath + QStringLiteral("/config/fastfetch/config.jsonc"), fastfetchDst, &err);
+                            for (const char *name : {"opro-effects.json", "opro-effects.lua", "opro-nightlight.lua", "hyprsunset.conf"}) {
                                 const QString src = rootPath + "/hypr/" + QLatin1String(name);
                                 if (QFileInfo::exists(src))
                                     copyFileAtomic(src, m_paths.hyprDir + "/" + QLatin1String(name), &err);
                             }
-                            if (QDir(rootPath + "/config/themes/opro-custom").exists()) {
-                                copyTreeRecursive(rootPath + "/config/themes/opro-custom", m_paths.userThemesDir + "/opro-custom");
+                            QDir stageThemes(rootPath + "/config/themes");
+                            for (const QString &tname : stageThemes.entryList({QStringLiteral("opro-custom*")}, QDir::Dirs | QDir::NoDotAndDotDot)) {
+                                copyTreeRecursive(stageThemes.filePath(tname), m_paths.userThemesDir + "/" + tname);
                             }
 
                             delete extractDir;
@@ -2832,6 +3273,43 @@ QString Backend::extractAccentFromWallpaper(const QString &wallpaperPath, const 
     emit stateChanged();
     setStatus(tr("Matched wallpaper accent %1").arg(m_extractedAccent));
     return m_extractedAccent;
+}
+
+void Backend::setAutoThemeHours(bool enabled, int dayHour, int nightHour) {
+    const int cleanDayH = qBound(0, dayHour, 23);
+    const int cleanNightH = qBound(0, nightHour, 23);
+
+    m_autoThemeEnabled = enabled;
+    m_autoDayHour = cleanDayH;
+    m_autoNightHour = cleanNightH;
+
+    QJsonObject obj;
+    obj["enabled"] = m_autoThemeEnabled;
+    obj["mode"] = QStringLiteral("follow-current");
+    obj["dayTheme"] = m_autoDayTheme;
+    obj["nightTheme"] = m_autoNightTheme;
+    obj["dayStartHour"] = m_autoDayHour;
+    obj["nightStartHour"] = m_autoNightHour;
+
+    QString err;
+    if (!writeJsonAtomic(m_paths.configDir + "/opro-auto-theme.json", obj, &err)) {
+        setError(err);
+        return;
+    }
+
+    emit stateChanged();
+
+    const QString localBin = QDir::homePath() + "/.local/bin/opro";
+    const QString cli = (!m_testMode && QFileInfo::exists(localBin)) ? localBin : QStringLiteral("opro");
+    if (m_autoThemeEnabled) {
+        runCommand(cli, {
+            "auto-theme", "enable",
+            "--day-hour", QString::number(m_autoDayHour),
+            "--night-hour", QString::number(m_autoNightHour)
+        }, tr("auto day/night theme schedule"));
+    } else {
+        runCommand(cli, {"auto-theme", "disable"}, tr("auto day/night theme schedule"));
+    }
 }
 
 void Backend::setAutoThemeSchedule(bool enabled, const QString &dayTheme, const QString &nightTheme,

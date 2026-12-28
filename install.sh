@@ -14,9 +14,183 @@ LEGACY_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-pro"
 
 PRESET=""
 THEME=""
+THEME_EXPLICIT=false
+PRESET_EXPLICIT=false
 BUILD_APP=true
 ASSUME_YES=false
 LAUNCH_WELCOME=false
+FASTFETCH_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/config.jsonc"
+
+prune_backups() {
+  local base_path="$1"
+  local keep="${2:-5}"
+  local dir name
+  dir="$(dirname "$base_path")"
+  name="$(basename "$base_path")"
+  local -a files=()
+  while IFS= read -r -d '' f; do
+    files+=("$f")
+  done < <(find "$dir" -maxdepth 1 -type f -name "${name}.bak.*" -print0 2>/dev/null || true)
+
+  if (( ${#files[@]} <= keep )); then
+    return 0
+  fi
+
+  local idx=0 sorted_file
+  while IFS= read -r sorted_file; do
+    [[ -z "$sorted_file" ]] && continue
+    idx=$((idx + 1))
+    (( idx > keep )) && rm -f "$sorted_file"
+  done < <(printf '%s\n' "${files[@]}" | LC_ALL=C sort -r)
+}
+
+record_branding_hash() {
+  local name="$1" hash="$2"
+  local db="$LOCAL_SHARE/branding.sha256"
+  mkdir -p "$(dirname "$db")"
+  local tmp_db
+  tmp_db="$(mktemp "${db}.tmp.XXXXXX")"
+  if [[ -f "$db" ]]; then
+    grep -v -E "^${name}=" "$db" > "$tmp_db" || true
+  fi
+  printf '%s=%s\n' "$name" "$hash" >> "$tmp_db"
+  mv "$tmp_db" "$db"
+}
+
+recorded_branding_hash() {
+  local name="$1"
+  local db="$LOCAL_SHARE/branding.sha256"
+  [[ -f "$db" ]] || return 0
+  awk -F= -v k="$name" '$1 == k { print $2; exit }' "$db"
+}
+
+install_branding_file() {
+  local src="$1" dst="$2" name="$3"
+  [[ -f "$src" ]] || return 0
+  mkdir -p "$(dirname "$dst")"
+
+  local src_hash dst_hash recorded_hash
+  src_hash="$(sha256sum "$src" | awk '{print $1}')"
+  recorded_hash="$(recorded_branding_hash "$name")"
+
+  if [[ -f "$dst" ]]; then
+    dst_hash="$(sha256sum "$dst" | awk '{print $1}')"
+    if [[ -n "$recorded_hash" && "$dst_hash" != "$recorded_hash" && "$dst_hash" != "$src_hash" ]]; then
+      echo "  Preserved user-customized branding: $dst"
+      return 0
+    fi
+    cp "$dst" "${dst}.bak.${STAMP}"
+    prune_backups "$dst" 5
+    [[ -f "${dst}.pre-opro" ]] || cp "$dst" "${dst}.pre-opro"
+  fi
+
+  cp "$src" "$dst"
+  record_branding_hash "$name" "$src_hash"
+}
+
+merge_menu_jsonc() {
+  local src="$1" dst="$2"
+  if [[ ! -f "$dst" ]] || ! command -v python3 >/dev/null 2>&1; then
+    cp "$src" "$dst"
+    return 0
+  fi
+
+  if python3 - "$src" "$dst" <<'PY'
+import json, re, sys
+
+src_path, dst_path = sys.argv[1], sys.argv[2]
+
+def strip_jsonc(text: str) -> str:
+    out = []
+    i = 0
+    n = len(text)
+    in_str = False
+    esc = False
+    while i < n:
+        ch = text[i]
+        if in_str:
+            out.append(ch)
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            i += 1
+            continue
+        if ch == '"':
+            in_str = True
+            out.append(ch)
+            i += 1
+        elif ch == "/" and i + 1 < n and text[i + 1] == "/":
+            i += 2
+            while i < n and text[i] not in "\r\n":
+                i += 1
+        elif ch == "/" and i + 1 < n and text[i + 1] == "*":
+            i += 2
+            while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
+                i += 1
+            i += 2
+        else:
+            out.append(ch)
+            i += 1
+    cleaned = "".join(out)
+    # Remove trailing commas before } or ] outside strings
+    res = []
+    i = 0
+    in_str = False
+    esc = False
+    while i < len(cleaned):
+        ch = cleaned[i]
+        if in_str:
+            res.append(ch)
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            i += 1
+            continue
+        if ch == '"':
+            in_str = True
+            res.append(ch)
+            i += 1
+            continue
+        if ch == ",":
+            j = i + 1
+            while j < len(cleaned) and cleaned[j] in " \t\r\n":
+                j += 1
+            if j < len(cleaned) and cleaned[j] in "}]":
+                i += 1
+                continue
+        res.append(ch)
+        i += 1
+    return "".join(res)
+
+repo_data = json.loads(strip_jsonc(open(src_path, encoding="utf-8").read()))
+user_data = json.loads(strip_jsonc(open(dst_path, encoding="utf-8").read()))
+if not isinstance(repo_data, dict) or not isinstance(user_data, dict):
+    sys.exit(1)
+
+merged = {}
+for k, v in repo_data.items():
+    merged[k] = v
+for k, v in user_data.items():
+    if k not in repo_data:
+        merged[k] = v
+
+with open(dst_path, "w", encoding="utf-8") as f:
+    f.write("// Opro menu extensions for ~/.config/omarchy/extensions/omarchy-menu.jsonc\n")
+    json.dump(merged, f, ensure_ascii=False, indent=2)
+    f.write("\n")
+PY
+  then
+    return 0
+  fi
+
+  cp "$src" "$dst"
+}
 
 usage() {
   cat <<USAGE
@@ -34,8 +208,8 @@ USAGE
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --preset) PRESET="${2:?--preset needs a value}"; shift 2 ;;
-    --theme) THEME="${2:?--theme needs a value}"; shift 2 ;;
+    --preset) PRESET="${2:?--preset needs a value}"; PRESET_EXPLICIT=true; shift 2 ;;
+    --theme) THEME="${2:?--theme needs a value}"; THEME_EXPLICIT=true; shift 2 ;;
     --no-build) BUILD_APP=false; shift ;;
     --welcome) LAUNCH_WELCOME=true; shift ;;
     --yes|-y) ASSUME_YES=true; shift ;;
@@ -52,6 +226,7 @@ if [[ "$ASSUME_YES" != true && -t 0 && -z "$PRESET" && -z "$THEME" ]]; then
   echo "  2) macOS       (top glassy bar + always-visible dock)"
   echo "  3) Windows 11  (unified bottom taskbar + Start menu + bottom-right clock)"
   read -r -p "Preset [1-3, default 1]: " pchoice
+  PRESET_EXPLICIT=true
   case "${pchoice:-1}" in
     2) PRESET="macos" ;;
     3) PRESET="windows" ;;
@@ -62,17 +237,22 @@ if [[ "$ASSUME_YES" != true && -t 0 && -z "$PRESET" && -z "$THEME" ]]; then
   echo "Choose your starting theme:"
   echo "  1) opro-glass-dark     (Opro Glass Dark — Frosted Sapphire Night)"
   echo "  2) opro-glass-light    (Opro Glass Light — Frosted Alpine Day)"
-  echo "  3) opro-aurora         (Opro Aurora — Nordic Obsidian & Emerald)"
-  echo "  4) opro-sunset         (Opro Sunset — Warm Obsidian & Coral-Amber)"
-  echo "  5) opro-minimal-dark   (Minimal Opro Dark — Matte Charcoal)"
-  echo "  6) opro-minimal-light  (Minimal Opro Light — Matte Porcelain)"
-  read -r -p "Theme [1-6, default 1]: " tchoice
+  echo "  3) opro-aurora         (Opro Aurora Dark — Nordic Obsidian & Emerald)"
+  echo "  4) opro-aurora-light   (Opro Aurora Light — Frosted Seafoam & Jade)"
+  echo "  5) opro-sunset         (Opro Sunset Dark — Warm Obsidian & Coral-Amber)"
+  echo "  6) opro-sunset-light   (Opro Sunset Light — Warm Porcelain & Terracotta)"
+  echo "  7) opro-minimal-dark   (Minimal Opro Dark — Matte Charcoal)"
+  echo "  8) opro-minimal-light  (Minimal Opro Light — Matte Porcelain)"
+  read -r -p "Theme [1-8, default 1]: " tchoice
+  THEME_EXPLICIT=true
   case "${tchoice:-1}" in
     2) THEME="opro-glass-light" ;;
     3) THEME="opro-aurora" ;;
-    4) THEME="opro-sunset" ;;
-    5) THEME="opro-minimal-dark" ;;
-    6) THEME="opro-minimal-light" ;;
+    4) THEME="opro-aurora-light" ;;
+    5) THEME="opro-sunset" ;;
+    6) THEME="opro-sunset-light" ;;
+    7) THEME="opro-minimal-dark" ;;
+    8) THEME="opro-minimal-light" ;;
     *) THEME="opro-glass-dark" ;;
   esac
 
@@ -87,6 +267,7 @@ if [[ "$ASSUME_YES" != true && -t 0 && -z "$PRESET" && -z "$THEME" ]]; then
   fi
 fi
 
+PRESET="${PRESET:-$(cat "$CONFIG_DIR/opro-preset" 2>/dev/null | tr -d '[:space:]' || true)}"
 PRESET="${PRESET:-hybrid}"
 THEME="${THEME:-opro-glass-dark}"
 
@@ -184,9 +365,10 @@ if [[ -f "$HYPR_DIR/hyprland.lua" ]]; then
 fi
 
 echo "[1/6] Backing up existing user configs..."
-for file in "$CONFIG_DIR/shell.json" "$CONFIG_DIR/extensions/omarchy-menu.jsonc" "$HYPR_DIR/hyprland.lua"; do
+for file in "$CONFIG_DIR/shell.json" "$CONFIG_DIR/extensions/omarchy-menu.jsonc" "$HYPR_DIR/hyprland.lua" "$HYPR_DIR/hyprsunset.conf"; do
   if [[ -f "$file" ]]; then
     cp "$file" "${file}.bak.${STAMP}"
+    prune_backups "$file" 5
     [[ -f "${file}.pre-opro" ]] || cp "$file" "${file}.pre-opro"
   fi
 done
@@ -194,9 +376,21 @@ done
 echo "[2/6] Installing themes and global shell template..."
 for theme_dir in "$REPO_DIR"/themes/opro-*; do
   [[ -d "$theme_dir" ]] || continue
-  target="$CONFIG_DIR/themes/$(basename "$theme_dir")"
-  rm -rf "$target"
-  cp -r "$theme_dir" "$target"
+  slug="$(basename "$theme_dir")"
+  case "$slug" in opro-custom*) continue ;; esac
+  target="$CONFIG_DIR/themes/$slug"
+  mkdir -p "$target/backgrounds"
+  for meta_file in colors.toml shell.toml dark.mode; do
+    [[ -f "$theme_dir/$meta_file" ]] && cp "$theme_dir/$meta_file" "$target/$meta_file"
+  done
+  if [[ -f "$theme_dir/light.mode" ]]; then
+    cp "$theme_dir/light.mode" "$target/light.mode"
+  else
+    rm -f "$target/light.mode"
+  fi
+  if [[ -d "$theme_dir/backgrounds" ]]; then
+    cp -a "$theme_dir/backgrounds/." "$target/backgrounds/"
+  fi
 done
 cp "$REPO_DIR/themed/shell.toml.tpl" "$CONFIG_DIR/themed/shell.toml.tpl"
 
@@ -208,17 +402,38 @@ for plugin in "$REPO_DIR"/plugins/opro.*; do
   cp -r "$plugin" "$target"
 done
 
-echo "[4/6] Installing menu extension, presets, and CLI tools..."
-cp "$REPO_DIR/extensions/omarchy-menu.jsonc" "$CONFIG_DIR/extensions/omarchy-menu.jsonc"
+echo "[4/6] Installing menu extension, branding, presets, and CLI tools..."
+merge_menu_jsonc "$REPO_DIR/extensions/omarchy-menu.jsonc" "$CONFIG_DIR/extensions/omarchy-menu.jsonc"
 rm -rf "$LOCAL_SHARE/presets"
-mkdir -p "$LOCAL_SHARE/presets"
+mkdir -p "$LOCAL_SHARE/presets" "$LOCAL_SHARE/branding"
 cp -r "$REPO_DIR/presets/." "$LOCAL_SHARE/presets/"
+if [[ -d "$REPO_DIR/branding" ]]; then
+  cp -r "$REPO_DIR/branding/." "$LOCAL_SHARE/branding/"
+  install_branding_file "$REPO_DIR/branding/about.txt" "$CONFIG_DIR/branding/about.txt" "about"
+  install_branding_file "$REPO_DIR/branding/screensaver.txt" "$CONFIG_DIR/branding/screensaver.txt" "screensaver"
+  if [[ -f "$REPO_DIR/branding/fastfetch.jsonc" ]]; then
+    mkdir -p "$(dirname "$FASTFETCH_CONFIG")"
+    if [[ ! -e "$FASTFETCH_CONFIG" ]]; then
+      cp "$REPO_DIR/branding/fastfetch.jsonc" "$FASTFETCH_CONFIG"
+    elif grep -q "Managed by Opro" "$FASTFETCH_CONFIG" 2>/dev/null; then
+      cp "$FASTFETCH_CONFIG" "${FASTFETCH_CONFIG}.bak.${STAMP}"
+      prune_backups "$FASTFETCH_CONFIG" 5
+      cp "$REPO_DIR/branding/fastfetch.jsonc" "$FASTFETCH_CONFIG"
+    else
+      echo "  Preserved existing custom fastfetch config: $FASTFETCH_CONFIG"
+    fi
+  fi
+fi
 cp "$REPO_DIR/uninstall.sh" "$LOCAL_SHARE/uninstall.sh"
 chmod +x "$LOCAL_SHARE/uninstall.sh"
 printf '%s\n' "$REPO_DIR" > "$LOCAL_SHARE/repo-dir"
 cp "$REPO_DIR/bin/opro-preset" "$LOCAL_BIN/opro-preset"
 cp "$REPO_DIR/bin/opro" "$LOCAL_BIN/opro"
 chmod +x "$LOCAL_BIN/opro-preset" "$LOCAL_BIN/opro"
+if [[ -f "$REPO_DIR/bin/opro-theme-helper" ]]; then
+  cp "$REPO_DIR/bin/opro-theme-helper" "$LOCAL_BIN/opro-theme-helper"
+  chmod +x "$LOCAL_BIN/opro-theme-helper"
+fi
 
 if [[ ! -f "$HYPR_DIR/hyprland.lua" && -f /usr/share/omarchy/config/hypr/hyprland.lua ]]; then
   cp /usr/share/omarchy/config/hypr/hyprland.lua "$HYPR_DIR/hyprland.lua"
@@ -243,9 +458,20 @@ else
 fi
 
 echo "[6/6] Applying preset '$PRESET' and theme '$THEME'..."
-"$LOCAL_BIN/opro-preset" apply "$PRESET"
+EXISTING_PRESET="$(cat "$CONFIG_DIR/opro-preset" 2>/dev/null | tr -d '[:space:]' || true)"
+if [[ -f "$CONFIG_DIR/shell.json" && -n "$EXISTING_PRESET" && "$EXISTING_PRESET" == "$PRESET" ]]; then
+  "$LOCAL_BIN/opro-preset" apply "$PRESET" --keep-layout
+else
+  "$LOCAL_BIN/opro-preset" apply "$PRESET"
+fi
+ACTIVE_THEME=""
+[[ -f "$STATE_DIR/current/theme.name" ]] && ACTIVE_THEME="$(tr -d '[:space:]' < "$STATE_DIR/current/theme.name" || true)"
 if command -v omarchy >/dev/null 2>&1; then
-  omarchy theme set "$THEME" >/dev/null 2>&1 || echo "Note: theme '$THEME' copied; run 'omarchy theme set $THEME' inside your desktop session to apply."
+  if [[ "$THEME_EXPLICIT" == true || -z "$ACTIVE_THEME" ]]; then
+    omarchy theme set "$THEME" >/dev/null 2>&1 || echo "Note: theme '$THEME' copied; run 'omarchy theme set $THEME' inside your desktop session to apply."
+  else
+    echo "  Preserved active theme: $ACTIVE_THEME"
+  fi
 fi
 if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
   if hyprctl reload >/dev/null 2>&1; then

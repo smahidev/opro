@@ -44,6 +44,7 @@
   "cc.batteryCharging": "En charge",
   "cc.nightLight": "Mode nuit",
   "cc.nightLightTip": "Activer ou couper le filtre lumière bleue",
+  "cc.nightLightScheduledTip": "Activer ou couper le filtre lumière bleue (Planifié %1)",
   "cc.dnd": "Ne pas déranger",
   "cc.dndTip": "Couper les notifications du bureau",
   "cc.stayAwake": "Rester éveillé",

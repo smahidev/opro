@@ -44,6 +44,7 @@
   "cc.batteryCharging": "قيد الشحن",
   "cc.nightLight": "الوضع الليلي",
   "cc.nightLightTip": "تبديل مرشح الضوء الأزرق الدافئ",
+  "cc.nightLightScheduledTip": "تبديل مرشح الضوء الأزرق الدافئ (مجدول %1)",
   "cc.dnd": "عدم الإزعاج",
   "cc.dndTip": "كتم إشعارات سطح المكتب",
   "cc.stayAwake": "منع السكون",

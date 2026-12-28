@@ -14,7 +14,8 @@ jobs:
 
       - name: Check shell script syntax
         run: |
-          bash -n install.sh uninstall.sh bin/opro bin/opro-preset scripts/package-release.sh packaging/PKGBUILD
+          bash -n install.sh uninstall.sh bin/opro bin/opro-preset scripts/package-release.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh packaging/PKGBUILD
+          python3 -m py_compile bin/opro-theme-helper plugins/opro.image-picker/scan-themes.py
 
       - name: Validate JSON files & plugin i18n parity
         run: |
@@ -67,7 +68,7 @@ jobs:
           print(f"Verified {len(plugins)} plugin manifests.")
           PY
 
-      - name: Verify Opro flagship themes (palettes, shell chrome & backgrounds)
+      - name: Verify Opro flagship themes (palettes, shell chrome & backgrounds) & branding
         run: |
           python3 - <<'PY'
           import pathlib, tomllib
@@ -79,7 +80,12 @@ jobs:
               "bright_red", "bright_yellow", "bright_green", "bright_cyan", "bright_blue", "bright_magenta",
               "icon_mark",
           }
-          expected = ["opro-glass-dark", "opro-glass-light", "opro-aurora", "opro-sunset", "opro-minimal-dark", "opro-minimal-light"]
+          expected = [
+              "opro-glass-dark", "opro-glass-light",
+              "opro-aurora", "opro-aurora-light",
+              "opro-sunset", "opro-sunset-light",
+              "opro-minimal-dark", "opro-minimal-light",
+          ]
           for slug in expected:
               tdir = pathlib.Path("themes") / slug
               cpath = tdir / "colors.toml"
@@ -92,17 +98,24 @@ jobs:
               assert tomllib.loads(spath.read_text(encoding="utf-8")), f"Invalid TOML: {spath}"
               bgs = [p for p in (tdir / "backgrounds").glob("*") if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")]
               assert len(bgs) >= 2, f"Expected >= 2 wallpapers in {tdir}, found {len(bgs)}"
-          print(f"Verified {len(expected)} Opro flagship themes.")
+          about = pathlib.Path("branding/about.txt").read_text(encoding="utf-8").splitlines()
+          assert 1 <= len(about) <= 26 and all(len(line) == 54 for line in about), "Unexpected branding/about.txt dimensions"
+          assert pathlib.Path("branding/screensaver.txt").read_text(encoding="utf-8").strip(), "Empty branding/screensaver.txt"
+          assert "Managed by Opro" in pathlib.Path("branding/fastfetch.jsonc").read_text(encoding="utf-8"), "Missing Managed by Opro header"
+          print(f"Verified {len(expected)} Opro flagship themes (4 Dark/Light pairs) and Opro branding.")
           PY
-          python3 -m py_compile plugins/opro.image-picker/scan-themes.py
           python3 plugins/opro.image-picker/scan-themes.py --mode themes --user-themes ./themes --stock-themes /nonexistent | node -e '
             const fs = require("fs");
             const data = JSON.parse(fs.readFileSync(0, "utf8"));
-            if (!Array.isArray(data.themes) || data.themes.length !== 6) process.exit(1);
+            if (!Array.isArray(data.themes) || data.themes.length !== 8) process.exit(1);
+            if (!Array.isArray(data.themeFamilies) || data.themeFamilies.length !== 4) process.exit(3);
             for (const t of data.themes) {
               if (!t.isOpro || t.wallpaperCount !== 3 || !t.wallpaperPath || !t.accent || !t.surface) process.exit(2);
             }
-            console.log("Verified scan-themes.py JSON contract across 6 Opro themes.");
+            for (const f of data.themeFamilies) {
+              if (!f.dark || !f.light || !f.dark.exists || !f.light.exists) process.exit(4);
+            }
+            console.log("Verified scan-themes.py JSON contract across 8 Opro themes & 4 Dark/Light families.");
           '
 
       - name: Unit test BarModel, LauncherModel, SwitcherModel, OverviewModel, DrawerModel, ControlCenterModel, DockModel, SnapModel, LockModel, PowerModel, ClipboardModel & WindowControlsModel
@@ -422,12 +435,24 @@ jobs:
             assert.strictEqual(IP.canDeleteTheme(ipThemes[3]), true);
             assert.strictEqual(IP.canDeleteTheme(ipThemes[0]), false);
             assert.strictEqual(IP.sanitizeLabel("Hello\n<script>"), "Hello <script>");
+            const ipFamilies = [
+              { familyId: "opro-glass", name: "Opro Glass", isOpro: true, isActive: true, activeMode: "dark", isDeletable: false, dark: { slug: "opro-glass-dark", exists: true }, light: { slug: "opro-glass-light", exists: true } },
+              { familyId: "tokyo-night", name: "Tokyo Night", isOpro: false, isActive: false, activeMode: "dark", isDeletable: false, dark: { slug: "tokyo-night", exists: true }, light: { slug: "tokyo-night-light", exists: false } }
+            ];
+            const ffOpro = IP.filterThemeFamilies(ipFamilies, "opro", "");
+            assert.strictEqual(ffOpro.items.length, 1);
+            assert.strictEqual(ffOpro.counts.all, 2);
+            assert.strictEqual(ffOpro.counts.omarchy, 1);
+            assert.strictEqual(IP.filterThemeFamilies(ipFamilies, "all", "tokyo").items[0].familyId, "tokyo-night");
 
             const LauncherMod = require("./plugins/opro.launcher/LauncherModel.js");
             const launcherCmds = LauncherMod.builtinCommands((k, fb) => fb || k);
             assert(launcherCmds.some(c => c.id === "cmd:capture"));
             assert(launcherCmds.some(c => c.id === "cmd:shortcuts"));
             assert(launcherCmds.some(c => c.id === "cmd:emojis"));
+            assert(launcherCmds.some(c => c.id === "cmd:theme-aurora-light"));
+            assert(launcherCmds.some(c => c.id === "cmd:theme-sunset-light"));
+            assert(launcherCmds.some(c => c.id === "cmd:theme-mode-toggle"));
             const capSearch = LauncherMod.buildResults({ query: "capture", category: "commands", apps: [], windows: [], commands: launcherCmds, files: [], recentIds: [], labels: {} });
             assert(capSearch.items.some(i => i.id === "cmd:capture"));
 
@@ -471,6 +496,11 @@ jobs:
 
             console.log("All plugin JS model tests passed.");
           '
+
+      - name: Run preset pin and config preservation regression tests
+        run: |
+          bash scripts/test-preset-pins.sh
+          bash scripts/test-config-preservation.sh
 
       - name: Verify release tarball packaging
         run: |

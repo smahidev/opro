@@ -68,6 +68,34 @@ function filterThemes(themes, category, query) {
   return { items: filtered, counts: counts }
 }
 
+function filterThemeFamilies(families, category, query) {
+  var list = Array.isArray(families) ? families : []
+  var cat = String(category || "all")
+  var needle = String(query || "").trim().toLowerCase()
+  var counts = { all: 0, opro: 0, omarchy: 0 }
+  var filtered = []
+
+  for (var i = 0; i < list.length; i++) {
+    var f = list[i]
+    if (!f) continue
+    var dSlug = f.dark && f.dark.slug ? String(f.dark.slug) : ""
+    var lSlug = f.light && f.light.slug ? String(f.light.slug) : ""
+    var hay = (String(f.name || "") + " " + String(f.familyId || "") + " " + dSlug + " " + lSlug + " " + (f.isOpro ? "opro" : "omarchy") + " dark light").toLowerCase()
+    if (needle && hay.indexOf(needle) === -1) continue
+
+    counts.all += 1
+    if (f.isOpro) counts.opro += 1
+    else counts.omarchy += 1
+
+    var matchCat = (cat === "all")
+      || (cat === "opro" && !!f.isOpro)
+      || (cat === "omarchy" && !f.isOpro)
+    if (matchCat) filtered.push(f)
+  }
+
+  return { items: filtered, counts: counts }
+}
+
 function filterWallpapers(wallpapers, scope, query) {
   var list = Array.isArray(wallpapers) ? wallpapers : []
   var mode = String(scope || "current")
@@ -155,7 +183,11 @@ function findActiveIndex(items, mode, activeTheme, activeWallpaper, selectedImag
     var it = list[i]
     if (!it) continue
     if (m === "themes") {
-      if (it.isActive || (themeSlug && it.slug === themeSlug)) return i
+      if (it.isActive || (themeSlug && it.slug === themeSlug)
+          || (themeSlug && it.dark && it.dark.slug === themeSlug)
+          || (themeSlug && it.light && it.light.slug === themeSlug)) {
+        return i
+      }
     } else if (m === "backgrounds") {
       if (it.isActive || (wallPath && it.filePath === wallPath) || (selPath && it.filePath === selPath)) return i
     } else {
@@ -176,6 +208,7 @@ if (typeof module !== "undefined") {
     resolutionTier: resolutionTier,
     resolutionLabel: resolutionLabel,
     filterThemes: filterThemes,
+    filterThemeFamilies: filterThemeFamilies,
     filterWallpapers: filterWallpapers,
     parseGenericRows: parseGenericRows,
     stepGridIndex: stepGridIndex,

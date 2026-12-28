@@ -38,15 +38,34 @@ for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills op
 done
 
 # 2. Remove opro-* (and any leftover legacy pro-*) themes.
-for slug in opro-glass-dark opro-glass-light opro-aurora opro-sunset opro-minimal-dark opro-minimal-light opro-custom \
+for slug in opro-glass-dark opro-glass-light opro-aurora opro-aurora-light opro-sunset opro-sunset-light opro-minimal-dark opro-minimal-light opro-custom opro-custom-dark opro-custom-light \
             pro-glass-dark pro-glass-light pro-minimal-dark pro-minimal-light pro-custom; do
   rm -rf "$CONFIG_DIR/themes/$slug"
 done
 
-# 3. Remove our global shell.toml.tpl only if it carries our marker.
+# 3. Remove our global shell.toml.tpl only if it carries our marker, and revert Opro branding if uncustomized.
 if [[ -f "$CONFIG_DIR/themed/shell.toml.tpl" ]] && grep -qE "(Opro|Omarchy Pro) global shell template" "$CONFIG_DIR/themed/shell.toml.tpl"; then
   rm -f "$CONFIG_DIR/themed/shell.toml.tpl"
 fi
+FASTFETCH_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/config.jsonc"
+if [[ -f "$FASTFETCH_CONFIG" ]] && grep -q "Managed by Opro" "$FASTFETCH_CONFIG" 2>/dev/null; then
+  rm -f "$FASTFETCH_CONFIG" "${FASTFETCH_CONFIG}.bak."*
+fi
+for bpair in "about:$CONFIG_DIR/branding/about.txt" "screensaver:$CONFIG_DIR/branding/screensaver.txt"; do
+  bkey="${bpair%%:*}"
+  bfile="${bpair#*:}"
+  if [[ -f "$bfile" && -f "$LOCAL_SHARE/branding.sha256" ]]; then
+    rec_hash="$(awk -F= -v k="$bkey" '$1 == k { print $2; exit }' "$LOCAL_SHARE/branding.sha256")"
+    cur_hash="$(sha256sum "$bfile" | awk '{print $1}')"
+    if [[ -n "$rec_hash" && "$cur_hash" == "$rec_hash" ]]; then
+      if [[ -f "${bfile}.pre-opro" ]]; then
+        cp "${bfile}.pre-opro" "$bfile"
+      else
+        rm -f "$bfile"
+      fi
+    fi
+  fi
+done
 
 # 4. Remove preset state, adaptive schedule, CLI tools, and shared data.
 if command -v systemctl >/dev/null 2>&1; then
@@ -56,7 +75,7 @@ rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/opro-auto-theme.service" \
       "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/opro-auto-theme.timer" \
       "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/omarchy-pro-auto-theme.service" \
       "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/omarchy-pro-auto-theme.timer"
-rm -f "$CONFIG_DIR/opro-preset" "$CONFIG_DIR/opro-auto-theme.json" "$CONFIG_DIR/opro-features.json" \
+rm -f "$CONFIG_DIR/opro-preset" "$CONFIG_DIR/opro-auto-theme.json" "$CONFIG_DIR/opro-nightlight.json" "$CONFIG_DIR/opro-features.json" \
       "$CONFIG_DIR/pro-preset" "$CONFIG_DIR/pro-auto-theme.json" "$CONFIG_DIR/pro-features.json" \
       "$STATE_DIR/opro-launcher-recents.json" \
       "$STATE_DIR/opro-drawer-notes.txt" \
@@ -65,12 +84,12 @@ rm -f "$CONFIG_DIR/opro-preset" "$CONFIG_DIR/opro-auto-theme.json" "$CONFIG_DIR/
       "$STATE_DIR/pro-launcher-recents.json" \
       "$STATE_DIR/pro-drawer-notes.txt" \
       "$STATE_DIR/pro-clipboard-pins.json"
-rm -f "$LOCAL_BIN/opro-preset" "$LOCAL_BIN/opro" \
+rm -f "$LOCAL_BIN/opro-preset" "$LOCAL_BIN/opro" "$LOCAL_BIN/opro-theme-helper" \
       "$LOCAL_BIN/omarchy-pro-preset" "$LOCAL_BIN/omarchy-pro"
 rm -rf "$LOCAL_SHARE" "${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-pro"
 
 # 5. Remove hypr overrides and guarded require line from hyprland.lua.
-rm -f "$HYPR_DIR/opro.lua" "$HYPR_DIR/opro-effects.lua" "$HYPR_DIR/opro-effects.json" \
+rm -f "$HYPR_DIR/opro.lua" "$HYPR_DIR/opro-effects.lua" "$HYPR_DIR/opro-effects.json" "$HYPR_DIR/opro-nightlight.lua" \
       "$HYPR_DIR/omarchy-pro.lua" "$HYPR_DIR/omarchy-pro-effects.lua" "$HYPR_DIR/omarchy-pro-effects.json"
 if [[ -f "$HYPR_DIR/hyprland.lua" ]]; then
   sed -i '/-- opro overrides/d;/pcall(require, "hypr\.opro")/d;/-- omarchy-pro overrides/d;/pcall(require, "hypr\.omarchy-pro")/d' "$HYPR_DIR/hyprland.lua"
@@ -78,7 +97,7 @@ fi
 
 # 6. Restore pre-install backups (falling back to latest *.bak.*) when requested.
 if [[ "$RESTORE_BACKUP" == true ]]; then
-  for file in "$CONFIG_DIR/shell.json" "$CONFIG_DIR/extensions/omarchy-menu.jsonc" "$HYPR_DIR/hyprland.lua"; do
+  for file in "$CONFIG_DIR/shell.json" "$CONFIG_DIR/extensions/omarchy-menu.jsonc" "$HYPR_DIR/hyprland.lua" "$HYPR_DIR/hyprsunset.conf" "$CONFIG_DIR/branding/about.txt" "$CONFIG_DIR/branding/screensaver.txt" "$FASTFETCH_CONFIG"; do
     if [[ -f "${file}.pre-opro" ]]; then
       cp "${file}.pre-opro" "$file"
       echo "Restored pre-install backup: $file"

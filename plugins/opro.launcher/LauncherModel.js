@@ -954,6 +954,16 @@ function builtinCommands(tFn) {
       command: "omarchy theme set opro-aurora"
     },
     {
+      id: "cmd:theme-aurora-light",
+      title: tr("pl.cmdThemeAuroraLightTitle", "Theme: Opro Aurora Light"),
+      subtitle: tr("pl.cmdThemeAuroraLightSub", "Frosted mint-alabaster light glass with Nordic emerald accent"),
+      badge: tr("pl.badgeTheme", "Theme"),
+      badgeAccent: true,
+      glyph: "\u{F03D8}",
+      keywords: "theme light aurora emerald mint bright nordic opro",
+      command: "omarchy theme set opro-aurora-light"
+    },
+    {
       id: "cmd:theme-sunset",
       title: tr("pl.cmdThemeSunsetTitle", "Theme: Opro Sunset"),
       subtitle: tr("pl.cmdThemeSunsetSub", "Warm obsidian glass with coral-amber & rose-gold"),
@@ -962,6 +972,16 @@ function builtinCommands(tFn) {
       glyph: "\u{F03D8}",
       keywords: "theme dark sunset amber rose warm dusk opro",
       command: "omarchy theme set opro-sunset"
+    },
+    {
+      id: "cmd:theme-sunset-light",
+      title: tr("pl.cmdThemeSunsetLightTitle", "Theme: Opro Sunset Light"),
+      subtitle: tr("pl.cmdThemeSunsetLightSub", "Sunlit warm ivory glass with coral-terracotta accent"),
+      badge: tr("pl.badgeTheme", "Theme"),
+      badgeAccent: true,
+      glyph: "\u{F03D8}",
+      keywords: "theme light sunset ivory coral terracotta warm opro",
+      command: "omarchy theme set opro-sunset-light"
     },
     {
       id: "cmd:theme-min-dark",
@@ -982,6 +1002,16 @@ function builtinCommands(tFn) {
       glyph: "\u{F03D8}",
       keywords: "theme light minimal matte porcelain opro",
       command: "omarchy theme set opro-minimal-light"
+    },
+    {
+      id: "cmd:theme-mode-toggle",
+      title: tr("pl.cmdThemeModeToggleTitle", "Toggle Dark / Light Mode"),
+      subtitle: tr("pl.cmdThemeModeToggleSub", "Switch the current theme between Dark and Light mode"),
+      badge: tr("pl.badgeTheme", "Theme"),
+      badgeAccent: true,
+      glyph: "\u{F050E}",
+      keywords: "dark light mode toggle switch appearance theme current",
+      command: "opro theme-mode toggle"
     },
     {
       id: "cmd:nightlight",

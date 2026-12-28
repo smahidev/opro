@@ -17,8 +17,11 @@ class Backend : public QObject {
 
     Q_PROPERTY(QString activePreset READ activePreset NOTIFY stateChanged)
     Q_PROPERTY(QString activeTheme READ activeTheme NOTIFY stateChanged)
+    Q_PROPERTY(QString activeThemeFamilyName READ activeThemeFamilyName NOTIFY stateChanged)
+    Q_PROPERTY(QString activeThemeMode READ activeThemeMode NOTIFY stateChanged)
     Q_PROPERTY(QString activeWallpaper READ activeWallpaper NOTIFY stateChanged)
     Q_PROPERTY(QVariantList availableThemes READ availableThemes NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList themeFamilies READ themeFamilies NOTIFY stateChanged)
     Q_PROPERTY(QVariantList availableWallpapers READ availableWallpapers NOTIFY stateChanged)
     Q_PROPERTY(bool autoThemeEnabled READ autoThemeEnabled NOTIFY stateChanged)
     Q_PROPERTY(QString autoDayTheme READ autoDayTheme NOTIFY stateChanged)
@@ -78,6 +81,10 @@ class Backend : public QObject {
     Q_PROPERTY(int brightnessPercent READ brightnessPercent NOTIFY stateChanged)
 
     Q_PROPERTY(bool nightLightEnabled READ nightLightEnabled NOTIFY stateChanged)
+    Q_PROPERTY(bool nightLightScheduled READ nightLightScheduled NOTIFY stateChanged)
+    Q_PROPERTY(int nightLightStartHour READ nightLightStartHour NOTIFY stateChanged)
+    Q_PROPERTY(int nightLightEndHour READ nightLightEndHour NOTIFY stateChanged)
+    Q_PROPERTY(int nightLightTemperature READ nightLightTemperature NOTIFY stateChanged)
     Q_PROPERTY(bool stayAwakeEnabled READ stayAwakeEnabled NOTIFY stateChanged)
     Q_PROPERTY(QString powerProfile READ powerProfile NOTIFY stateChanged)
     Q_PROPERTY(int idleScreensaverSeconds READ idleScreensaverSeconds NOTIFY stateChanged)
@@ -98,6 +105,7 @@ class Backend : public QObject {
     Q_PROPERTY(QString defaultEditor READ defaultEditor NOTIFY stateChanged)
     Q_PROPERTY(QVariantList startupApps READ startupApps NOTIFY stateChanged)
     Q_PROPERTY(QVariantList fileAssociations READ fileAssociations NOTIFY stateChanged)
+    Q_PROPERTY(QString oproVersion READ oproVersion CONSTANT)
     Q_PROPERTY(QString omarchyVersion READ omarchyVersion NOTIFY stateChanged)
     Q_PROPERTY(QString doctorOutput READ doctorOutput NOTIFY stateChanged)
     Q_PROPERTY(QString backupScheduleFrequency READ backupScheduleFrequency NOTIFY stateChanged)
@@ -139,8 +147,11 @@ public:
 
     QString activePreset() const { return m_activePreset; }
     QString activeTheme() const { return m_activeTheme; }
+    QString activeThemeFamilyName() const { return m_activeThemeFamilyName; }
+    QString activeThemeMode() const { return m_activeThemeMode; }
     QString activeWallpaper() const { return m_activeWallpaper; }
     QVariantList availableThemes() const { return m_availableThemes; }
+    QVariantList themeFamilies() const { return m_themeFamilies; }
     QVariantList availableWallpapers() const { return m_availableWallpapers; }
     bool autoThemeEnabled() const { return m_autoThemeEnabled; }
     QString autoDayTheme() const { return m_autoDayTheme; }
@@ -196,6 +207,10 @@ public:
     int brightnessPercent() const { return m_brightnessPercent; }
 
     bool nightLightEnabled() const { return m_nightLightEnabled; }
+    bool nightLightScheduled() const { return m_nightLightScheduled; }
+    int nightLightStartHour() const { return m_nightLightStartHour; }
+    int nightLightEndHour() const { return m_nightLightEndHour; }
+    int nightLightTemperature() const { return m_nightLightTemperature; }
     bool stayAwakeEnabled() const { return m_stayAwakeEnabled; }
     QString powerProfile() const { return m_powerProfile; }
     int idleScreensaverSeconds() const { return m_idleScreensaverSeconds; }
@@ -216,6 +231,7 @@ public:
     QString defaultEditor() const { return m_defaultEditor; }
     QVariantList startupApps() const { return m_startupApps; }
     QVariantList fileAssociations() const { return m_fileAssociations; }
+    QString oproVersion() const;
     QString omarchyVersion() const { return m_omarchyVersion; }
     QString doctorOutput() const { return m_doctorOutput; }
     QString backupScheduleFrequency() const { return m_backupScheduleFrequency; }
@@ -229,9 +245,11 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void applyPreset(const QString &preset);
     Q_INVOKABLE void setTheme(const QString &slug);
+    Q_INVOKABLE void setThemeVariant(const QString &familyId, const QString &targetMode);
     Q_INVOKABLE void createAndApplyCustomTheme(const QString &accentHex, const QString &mode, const QString &surface);
     Q_INVOKABLE QString extractAccentFromWallpaper(const QString &wallpaperPath = QString(), const QString &mode = QStringLiteral("dark"));
     Q_INVOKABLE void setAutoThemeSchedule(bool enabled, const QString &dayTheme, const QString &nightTheme, int dayHour, int nightHour);
+    Q_INVOKABLE void setAutoThemeHours(bool enabled, int dayHour, int nightHour);
     Q_INVOKABLE void applyAutoThemeNow();
     Q_INVOKABLE void setWallpaper(const QString &path);
     Q_INVOKABLE void nextWallpaper();
@@ -273,6 +291,8 @@ public:
     Q_INVOKABLE void setBrightness(int percent);
 
     Q_INVOKABLE void toggleNightLight();
+    Q_INVOKABLE void setNightLightSchedule(bool scheduled, int startHour, int endHour, int temperature);
+    Q_INVOKABLE void applyNightLightScheduleNow();
     Q_INVOKABLE void toggleStayAwake();
     Q_INVOKABLE void setPowerProfile(const QString &profile);
     Q_INVOKABLE void setIdleTimeouts(int screensaverSec, int lockSec);
@@ -322,6 +342,7 @@ public:
 
     static Paths defaultPaths();
     static QString displayNameForSlug(const QString &slug);
+    static QString familyIdForSlug(const QString &slug);
     static QString computeAccentFromImage(const QImage &image, bool lightMode = false);
     static bool isValidMonitorName(const QString &name);
     static bool isValidModeString(const QString &mode);
@@ -344,6 +365,7 @@ private:
     void loadLocalState();
     void loadEffectsState();
     void loadAutoThemeState();
+    void loadNightLightState();
     void loadFeaturesState();
     void loadDisplayProfiles();
     bool saveDisplayProfilesFile(const QString &label);
@@ -378,8 +400,11 @@ private:
 
     QString m_activePreset = "hybrid";
     QString m_activeTheme = "opro-glass-dark";
+    QString m_activeThemeFamilyName = "Opro Glass";
+    QString m_activeThemeMode = "dark";
     QString m_activeWallpaper;
     QVariantList m_availableThemes;
+    QVariantList m_themeFamilies;
     QVariantList m_availableWallpapers;
     bool m_autoThemeEnabled = false;
     QString m_autoDayTheme = "opro-glass-light";
@@ -435,6 +460,10 @@ private:
     int m_brightnessPercent = 80;
 
     bool m_nightLightEnabled = false;
+    bool m_nightLightScheduled = false;
+    int m_nightLightStartHour = 20;
+    int m_nightLightEndHour = 7;
+    int m_nightLightTemperature = 4000;
     bool m_stayAwakeEnabled = false;
     QString m_powerProfile = "balanced";
     int m_idleScreensaverSeconds = 300;

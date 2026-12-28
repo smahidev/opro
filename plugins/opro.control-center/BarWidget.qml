@@ -13,7 +13,35 @@ BarWidget {
 
   property bool popupOpen: false
   property bool nightLightOn: false
+  property bool nightLightScheduled: false
+  property int nightLightStartHour: 20
+  property int nightLightEndHour: 7
+  property int nightLightTemp: 4000
   property bool stayAwakeOn: false
+
+  readonly property string configDir: {
+    var cfg = Quickshell.env("XDG_CONFIG_HOME")
+    if (cfg && cfg.length > 0) return cfg + "/omarchy"
+    return (Quickshell.env("HOME") || "") + "/.config/omarchy"
+  }
+
+  FileView {
+    id: nightLightScheduleFile
+    path: root.configDir + "/opro-nightlight.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      try {
+        var obj = JSON.parse(String(text() || "{}") || "{}")
+        root.nightLightScheduled = !!obj.scheduled
+        if (typeof obj.startHour === "number") root.nightLightStartHour = obj.startHour
+        if (typeof obj.endHour === "number") root.nightLightEndHour = obj.endHour
+        if (typeof obj.temperature === "number") root.nightLightTemp = obj.temperature
+      } catch (e) {
+      }
+    }
+  }
   property bool dndOn: false
   property real volumeLevel: 0.65
   property bool audioMuted: false
@@ -206,7 +234,17 @@ BarWidget {
       for (var i = 0; i < lines.length; i++) {
         var line = lines[i].trim()
         if (line.indexOf("nl=") === 0) {
-          root.nightLightOn = /on|active|true|enabled/i.test(line.slice(3))
+          var nlRaw = line.slice(3).trim()
+          var parsedNl = false
+          try {
+            var nlObj = JSON.parse(nlRaw)
+            if (nlObj && typeof nlObj.enabled === "boolean") {
+              root.nightLightOn = nlObj.enabled
+              parsedNl = true
+            }
+          } catch (e) {
+          }
+          if (!parsedNl) root.nightLightOn = /^(on|active|true)$/i.test(nlRaw)
         } else if (line.indexOf("sa=") === 0) {
           root.stayAwakeOn = /stay|awake|on|disabled/i.test(line.slice(3))
         } else if (line.indexOf("vol=") === 0) {
@@ -1094,9 +1132,14 @@ BarWidget {
         }
 
         QuickTile {
+          readonly property string nlRange: (root.nightLightStartHour < 10 ? "0" : "") + root.nightLightStartHour + ":00–"
+            + (root.nightLightEndHour < 10 ? "0" : "") + root.nightLightEndHour + ":00"
           glyph: "\u{F050E}"
           labelText: strings.t("cc.nightLight")
-          tipText: strings.t("cc.nightLightTip")
+          subText: root.nightLightScheduled ? nlRange : ""
+          tipText: root.nightLightScheduled
+            ? strings.t("cc.nightLightScheduledTip").replace("%1", nlRange)
+            : strings.t("cc.nightLightTip")
           tileActive: root.nightLightOn
           onToggled: {
             root.nightLightOn = !root.nightLightOn

@@ -1226,6 +1226,89 @@ BarWidget {
               PresetChip { labelText: strings.t("menu.presetWindows"); presetId: "windows"; tipText: strings.t("menu.presetWindowsTip") }
             }
 
+            Item {
+              width: parent.width
+              height: Style.space(22)
+
+              Text {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: strings.t("menu.appearance")
+                color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.60)
+                font.family: Style.font.family
+                font.pixelSize: Math.max(9, Style.font.caption - 1)
+                font.bold: true
+                leftPadding: Style.space(2)
+              }
+
+              Row {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Style.space(4)
+
+                Repeater {
+                  model: [
+                    { mode: "dark", label: strings.t("menu.modeDark"), tip: strings.t("menu.modeDarkTip"), icon: "\u{F0594}" },
+                    { mode: "light", label: strings.t("menu.modeLight"), tip: strings.t("menu.modeLightTip"), icon: "\u{F0599}" }
+                  ]
+                  delegate: Rectangle {
+                    id: toneChip
+                    required property var modelData
+                    readonly property bool activeTone: (toneChip.modelData.mode === "dark") === root.darkAppearance
+                    width: toneRow.implicitWidth + Style.space(12)
+                    height: Style.space(20)
+                    radius: Math.round(height / 2)
+                    color: activeTone
+                      ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.22)
+                      : (toneMa.containsMouse
+                          ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
+                          : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.06))
+                    border.width: 1
+                    border.color: activeTone || toneMa.containsMouse
+                      ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
+                      : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
+
+                    Row {
+                      id: toneRow
+                      anchors.centerIn: parent
+                      spacing: Style.space(4)
+                      Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: toneChip.modelData.icon
+                        color: toneChip.activeTone ? Commons.Color.accent : Commons.Color.popups.text
+                        font.family: Style.font.family
+                        font.pixelSize: Math.max(9, Style.font.caption - 1)
+                      }
+                      Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: toneChip.modelData.label
+                        color: toneChip.activeTone ? Commons.Color.accent : Commons.Color.popups.text
+                        font.family: Style.font.family
+                        font.pixelSize: Math.max(9, Style.font.caption - 2)
+                        font.bold: toneChip.activeTone
+                      }
+                    }
+
+                    MouseArea {
+                      id: toneMa
+                      anchors.fill: parent
+                      hoverEnabled: true
+                      cursorShape: Qt.PointingHandCursor
+                      onEntered: root.showInlineTip(toneChip, toneChip.modelData.tip, "")
+                      onExited: root.clearInlineTip(toneChip)
+                      onClicked: {
+                        var cmd = "bash -c 'cli=\"$HOME/.local/bin/opro\"; [ -x \"$cli\" ] || cli=opro; exec \"$cli\" theme-mode " + toneChip.modelData.mode + "'"
+                        root.runAndClose(cmd)
+                      }
+                    }
+                  }
+                }
+              }
+            }
+
             Grid {
               width: parent.width
               columns: 2
@@ -1234,15 +1317,16 @@ BarWidget {
 
               Repeater {
                 model: [
-                  { label: strings.t("menu.dark"), tip: strings.t("menu.darkTip"), theme: "opro-glass-dark", dot: "#5e9eff" },
-                  { label: strings.t("menu.light"), tip: strings.t("menu.lightTip"), theme: "opro-glass-light", dot: "#1d63eb" },
-                  { label: strings.t("menu.aurora"), tip: strings.t("menu.auroraTip"), theme: "opro-aurora", dot: "#2ee6a6" },
-                  { label: strings.t("menu.sunset"), tip: strings.t("menu.sunsetTip"), theme: "opro-sunset", dot: "#ff8c61" }
+                  { label: strings.t("menu.dark"), tip: strings.t("menu.darkTip"), darkSlug: "opro-glass-dark", lightSlug: "opro-glass-light", darkDot: "#5e9eff", lightDot: "#1d63eb" },
+                  { label: strings.t("menu.aurora"), tip: strings.t("menu.auroraTip"), darkSlug: "opro-aurora", lightSlug: "opro-aurora-light", darkDot: "#2ee6a6", lightDot: "#0d9468" },
+                  { label: strings.t("menu.sunset"), tip: strings.t("menu.sunsetTip"), darkSlug: "opro-sunset", lightSlug: "opro-sunset-light", darkDot: "#ff8c61", lightDot: "#d9532b" },
+                  { label: strings.t("menu.light"), tip: strings.t("menu.lightTip"), darkSlug: "opro-minimal-dark", lightSlug: "opro-minimal-light", darkDot: "#8b85ff", lightDot: "#4f46e5" }
                 ]
                 delegate: Rectangle {
                   id: themeBtn
                   required property var modelData
-                  readonly property bool activeTheme: root.activeThemeSlug === themeBtn.modelData.theme
+                  readonly property string targetSlug: root.darkAppearance ? themeBtn.modelData.darkSlug : themeBtn.modelData.lightSlug
+                  readonly property bool activeTheme: root.activeThemeSlug === themeBtn.modelData.darkSlug || root.activeThemeSlug === themeBtn.modelData.lightSlug
                   width: Math.floor((layoutCardCol.width - Style.space(4)) / 2)
                   height: Style.space(26)
                   radius: Math.max(Style.space(6), Math.min(Style.cornerRadius, Style.space(8)))
@@ -1265,7 +1349,7 @@ BarWidget {
                       width: Style.space(8)
                       height: Style.space(8)
                       radius: width / 2
-                      color: themeBtn.modelData.dot
+                      color: root.darkAppearance ? themeBtn.modelData.darkDot : themeBtn.modelData.lightDot
                     }
 
                     Text {
@@ -1288,8 +1372,8 @@ BarWidget {
                     onEntered: root.showInlineTip(themeBtn, themeBtn.modelData.tip, "")
                     onExited: root.clearInlineTip(themeBtn)
                     onClicked: {
-                      root.activeThemeSlug = themeBtn.modelData.theme
-                      root.runAndClose("omarchy theme set " + Util.shellQuote(themeBtn.modelData.theme))
+                      root.activeThemeSlug = themeBtn.targetSlug
+                      root.runAndClose("omarchy theme set " + Util.shellQuote(themeBtn.targetSlug))
                     }
                   }
                 }

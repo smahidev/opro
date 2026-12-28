@@ -12,6 +12,7 @@ Item {
   required property var strings
   property string mode: "themes"
   property var themeItems: []
+  property var themeFamilyItems: []
   property var wallpaperItems: []
   property var genericItems: []
   property string activeThemeSlug: ""
@@ -25,6 +26,7 @@ Item {
   property string queryText: ""
   property int selectedIndex: 0
   property int confirmButtonIndex: 1
+  property string inspectorThemeMode: ""
 
   // Floating inline frosted tooltip state
   property string tipText: ""
@@ -36,6 +38,7 @@ Item {
 
   signal modeSwitchRequested(string nextMode)
   signal applyRequested(var item)
+  signal applyThemeVariantRequested(var item, string variantMode)
   signal nextWallpaperRequested()
   signal deleteRequested(var item)
   signal deleteConfirmed()
@@ -43,7 +46,11 @@ Item {
   signal settingsRequested()
   signal closeRequested()
 
-  readonly property var themeBundle: Model.filterThemes(themeItems, themeFilter, queryText)
+  readonly property var themeBundle: Model.filterThemeFamilies(
+    (themeFamilyItems && themeFamilyItems.length > 0) ? themeFamilyItems : themeItems,
+    themeFilter,
+    queryText
+  )
   readonly property var wallpaperBundle: Model.filterWallpapers(wallpaperItems, wallpaperScope, queryText)
   readonly property var displayedItems: {
     if (mode === "themes") return themeBundle.items
@@ -64,7 +71,30 @@ Item {
   readonly property var selectedItem: (selectedIndex >= 0 && selectedIndex < displayedItems.length)
     ? displayedItems[selectedIndex]
     : null
+  readonly property string activeInspectorModeKey: {
+    if (mode !== "themes" || !selectedItem) return "dark"
+    if (inspectorThemeMode === "light" || inspectorThemeMode === "dark") return inspectorThemeMode
+    if (selectedItem.activeMode === "light" || selectedItem.activeMode === "dark") return selectedItem.activeMode
+    return (selectedItem.dark && selectedItem.dark.exists) ? "dark" : "light"
+  }
+  readonly property var activeInspectorVariant: {
+    if (mode !== "themes" || !selectedItem) return null
+    if (selectedItem.dark && selectedItem.light) {
+      return activeInspectorModeKey === "light" ? selectedItem.light : selectedItem.dark
+    }
+    return selectedItem
+  }
   readonly property bool selectedCanDelete: mode === "themes" && Model.canDeleteTheme(selectedItem)
+
+  onSelectedItemChanged: {
+    if (mode === "themes" && selectedItem) {
+      inspectorThemeMode = (selectedItem.activeMode === "light" || selectedItem.activeMode === "dark")
+        ? selectedItem.activeMode
+        : ((selectedItem.dark && selectedItem.dark.exists) ? "dark" : "light")
+    } else {
+      inspectorThemeMode = ""
+    }
+  }
 
   onDisplayedItemsChanged: {
     if (displayedItems.length === 0) selectedIndex = 0
@@ -132,7 +162,11 @@ Item {
 
   function triggerApply() {
     if (!selectedItem) return
-    applyRequested(selectedItem)
+    if (mode === "themes" && selectedItem.dark && selectedItem.light) {
+      applyThemeVariantRequested(selectedItem, activeInspectorModeKey)
+    } else {
+      applyRequested(selectedItem)
+    }
   }
 
   function splitKeys(shortcut) {
@@ -668,9 +702,7 @@ Item {
             model: [
               { id: "all", label: cardRoot.strings.t("ip.filterAll"), count: cardRoot.themeBundle.counts.all },
               { id: "opro", label: cardRoot.strings.t("ip.filterOpro"), count: cardRoot.themeBundle.counts.opro },
-              { id: "omarchy", label: cardRoot.strings.t("ip.filterOmarchy"), count: cardRoot.themeBundle.counts.omarchy },
-              { id: "dark", label: cardRoot.strings.t("ip.filterDark"), count: cardRoot.themeBundle.counts.dark },
-              { id: "light", label: cardRoot.strings.t("ip.filterLight"), count: cardRoot.themeBundle.counts.light }
+              { id: "omarchy", label: cardRoot.strings.t("ip.filterOmarchy"), count: cardRoot.themeBundle.counts.omarchy }
             ]
             delegate: PillChip {
               required property var modelData
@@ -835,9 +867,15 @@ Item {
 
               readonly property bool selected: index === cardRoot.selectedIndex
               readonly property bool isThemeMode: cardRoot.mode === "themes"
+              readonly property var darkVariant: (isThemeMode && modelData.dark) ? modelData.dark : modelData
+              readonly property var lightVariant: (isThemeMode && modelData.light) ? modelData.light : modelData
+              readonly property string activeVariantMode: isThemeMode ? String(modelData.activeMode || "") : ""
               readonly property string imgPath: isThemeMode
-                ? String(modelData.wallpaperPath || "")
+                ? String((darkVariant && darkVariant.wallpaperPath) || modelData.wallpaperPath || "")
                 : String(modelData.thumbnailPath || modelData.filePath || "")
+              readonly property string lightImgPath: isThemeMode
+                ? String((lightVariant && lightVariant.wallpaperPath) || imgPath)
+                : ""
               readonly property string resTier: isThemeMode ? "" : Model.resolutionTier(modelData.width, modelData.height)
               readonly property string cardTitle: isThemeMode
                 ? Model.sanitizeLabel(modelData.name)
@@ -852,7 +890,7 @@ Item {
                 anchors.margins: Style.space(5)
                 radius: Style.space(13)
                 color: tileSlot.isThemeMode
-                  ? (modelData.background || Commons.Color.background)
+                  ? ((tileSlot.darkVariant && tileSlot.darkVariant.background) || Commons.Color.background)
                   : Util.alpha(Commons.Color.background, 0.72)
                 border.width: tileSlot.selected ? 2 : 1
                 border.color: tileSlot.selected
@@ -882,18 +920,18 @@ Item {
                     maskSpreadAtMin: 0.3
                   }
 
-                  // Gradient backdrop for themes lacking wallpaper preview
+                  // Non-theme image surface (wallpapers / generic)
                   Rectangle {
+                    visible: !tileSlot.isThemeMode
                     anchors.fill: parent
-                    color: tileSlot.isThemeMode
-                      ? (modelData.background || Commons.Color.background)
-                      : Commons.Color.background
+                    color: Commons.Color.background
                   }
 
                   Image {
                     id: tileImg
+                    visible: !tileSlot.isThemeMode
                     anchors.fill: parent
-                    source: tileSlot.imgPath ? Util.fileUrl(tileSlot.imgPath) : ""
+                    source: !tileSlot.isThemeMode && tileSlot.imgPath ? Util.fileUrl(tileSlot.imgPath) : ""
                     sourceSize.width: 480
                     sourceSize.height: 270
                     fillMode: Image.PreserveAspectCrop
@@ -905,35 +943,149 @@ Item {
                     }
                   }
 
-                  // Subtle theme preview micro-bar at top edge for themes
-                  Rectangle {
+                  // Split 50/50 Dark (Left) | Light (Right) Preview Canvas (Theme Mode)
+                  Item {
                     visible: tileSlot.isThemeMode
                     anchors.top: parent.top
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    height: Style.space(12)
-                    color: tileSlot.isThemeMode ? Util.alpha(modelData.background || "#11131a", 0.72) : "transparent"
+                    anchors.bottom: tileCaptionBar.top
 
-                    Rectangle {
-                      visible: tileSlot.isThemeMode
+                    // Left half: Dark Variant
+                    Item {
+                      anchors.top: parent.top
+                      anchors.bottom: parent.bottom
                       anchors.left: parent.left
-                      anchors.leftMargin: Style.space(8)
-                      anchors.verticalCenter: parent.verticalCenter
-                      width: Style.space(16)
-                      height: Style.space(4)
-                      radius: 2
-                      color: tileSlot.isThemeMode ? (modelData.accent || "#5e9eff") : "transparent"
+                      width: Math.floor(parent.width / 2)
+                      clip: true
+
+                      Rectangle {
+                        anchors.fill: parent
+                        color: (tileSlot.darkVariant && tileSlot.darkVariant.background) || "#11131a"
+                      }
+
+                      Image {
+                        anchors.fill: parent
+                        source: tileSlot.imgPath ? Util.fileUrl(tileSlot.imgPath) : ""
+                        sourceSize.width: 320
+                        sourceSize.height: 180
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        smooth: true
+                      }
+
+                      Rectangle {
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: Style.space(12)
+                        color: Util.alpha((tileSlot.darkVariant && tileSlot.darkVariant.background) || "#11131a", 0.78)
+                        Rectangle {
+                          anchors.left: parent.left
+                          anchors.leftMargin: Style.space(7)
+                          anchors.verticalCenter: parent.verticalCenter
+                          width: Style.space(16)
+                          height: Style.space(4)
+                          radius: 2
+                          color: (tileSlot.darkVariant && tileSlot.darkVariant.accent) || "#5e9eff"
+                        }
+                      }
+
+                      Rectangle {
+                        anchors.fill: parent
+                        color: Qt.rgba(1, 1, 1, leftHalfMa.containsMouse ? 0.08 : 0.0)
+                      }
+
+                      MouseArea {
+                        id: leftHalfMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: {
+                          cardRoot.selectedIndex = tileSlot.index
+                          cardRoot.inspectorThemeMode = "dark"
+                          cardRoot.showInlineTip(tileCard, cardRoot.strings.t("ip.applyDark"), "")
+                        }
+                        onExited: cardRoot.clearInlineTip(tileCard)
+                        onClicked: {
+                          cardRoot.selectedIndex = tileSlot.index
+                          cardRoot.inspectorThemeMode = "dark"
+                          cardRoot.applyThemeVariantRequested(modelData, "dark")
+                        }
+                      }
                     }
 
-                    Rectangle {
-                      visible: tileSlot.isThemeMode
+                    // Right half: Light Variant
+                    Item {
+                      anchors.top: parent.top
+                      anchors.bottom: parent.bottom
                       anchors.right: parent.right
-                      anchors.rightMargin: Style.space(8)
-                      anchors.verticalCenter: parent.verticalCenter
-                      width: Style.space(22)
-                      height: Style.space(4)
-                      radius: 2
-                      color: tileSlot.isThemeMode ? Util.alpha(modelData.foreground || "#ffffff", 0.55) : "transparent"
+                      width: parent.width - Math.floor(parent.width / 2)
+                      clip: true
+
+                      Rectangle {
+                        anchors.fill: parent
+                        color: (tileSlot.lightVariant && tileSlot.lightVariant.background) || "#f4f7fc"
+                      }
+
+                      Image {
+                        anchors.fill: parent
+                        source: tileSlot.lightImgPath ? Util.fileUrl(tileSlot.lightImgPath) : ""
+                        sourceSize.width: 320
+                        sourceSize.height: 180
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        smooth: true
+                      }
+
+                      Rectangle {
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: Style.space(12)
+                        color: Util.alpha((tileSlot.lightVariant && tileSlot.lightVariant.background) || "#f4f7fc", 0.80)
+                        Rectangle {
+                          anchors.right: parent.right
+                          anchors.rightMargin: Style.space(7)
+                          anchors.verticalCenter: parent.verticalCenter
+                          width: Style.space(16)
+                          height: Style.space(4)
+                          radius: 2
+                          color: (tileSlot.lightVariant && tileSlot.lightVariant.accent) || "#1d63eb"
+                        }
+                      }
+
+                      Rectangle {
+                        anchors.fill: parent
+                        color: Qt.rgba(0, 0, 0, rightHalfMa.containsMouse ? 0.06 : 0.0)
+                      }
+
+                      MouseArea {
+                        id: rightHalfMa
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: {
+                          cardRoot.selectedIndex = tileSlot.index
+                          cardRoot.inspectorThemeMode = "light"
+                          cardRoot.showInlineTip(tileCard, cardRoot.strings.t("ip.applyLight"), "")
+                        }
+                        onExited: cardRoot.clearInlineTip(tileCard)
+                        onClicked: {
+                          cardRoot.selectedIndex = tileSlot.index
+                          cardRoot.inspectorThemeMode = "light"
+                          cardRoot.applyThemeVariantRequested(modelData, "light")
+                        }
+                      }
+                    }
+
+                    // Crisp 1px vertical split line
+                    Rectangle {
+                      x: Math.floor(parent.width / 2)
+                      anchors.top: parent.top
+                      anchors.bottom: parent.bottom
+                      width: 1
+                      color: Qt.rgba(1, 1, 1, 0.35)
                     }
                   }
 
@@ -949,7 +1101,7 @@ Item {
                     radius: Math.round(height / 2)
                     color: Boolean(modelData.isActive)
                       ? Util.alpha(Commons.Color.accent, 0.92)
-                      : Qt.rgba(0.06, 0.08, 0.14, 0.74)
+                      : Qt.rgba(0.06, 0.08, 0.14, 0.78)
                     border.width: 1
                     border.color: Boolean(modelData.isActive)
                       ? Qt.rgba(1, 1, 1, 0.35)
@@ -997,12 +1149,13 @@ Item {
 
                   // Bottom Frosted Caption Bar
                   Rectangle {
+                    id: tileCaptionBar
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    height: tileSlot.isThemeMode ? Style.space(42) : Style.space(30)
+                    height: tileSlot.isThemeMode ? Style.space(44) : Style.space(30)
                     color: tileSlot.isThemeMode
-                      ? Util.alpha(modelData.background || "#11131a", 0.88)
+                      ? Util.alpha(Commons.Color.popups.background, 0.90)
                       : Qt.rgba(0.04, 0.06, 0.10, 0.74)
 
                     Rectangle {
@@ -1011,7 +1164,7 @@ Item {
                       anchors.right: parent.right
                       height: 1
                       color: tileSlot.isThemeMode
-                        ? Util.alpha(modelData.foreground || "#ffffff", 0.16)
+                        ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14)
                         : Qt.rgba(1, 1, 1, 0.14)
                     }
 
@@ -1023,14 +1176,14 @@ Item {
 
                       Column {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - (swatchStrip.visible ? swatchStrip.width + Style.space(6) : 0)
+                        width: parent.width - (tileModeRow.visible ? tileModeRow.width + Style.space(6) : 0)
                         spacing: 1
 
                         Text {
                           width: parent.width
                           textFormat: Text.PlainText
                           text: tileSlot.cardTitle
-                          color: tileSlot.isThemeMode ? (modelData.foreground || "#eef2fa") : "#f4f7fc"
+                          color: tileSlot.isThemeMode ? Commons.Color.popups.text : "#f4f7fc"
                           font.family: Style.font.family
                           font.pixelSize: Style.font.caption
                           font.bold: true
@@ -1042,42 +1195,74 @@ Item {
                           width: parent.width
                           textFormat: Text.PlainText
                           text: tileSlot.isThemeMode
-                            ? ((modelData.isLight ? cardRoot.strings.t("ip.badgeLight") : cardRoot.strings.t("ip.badgeDark"))
-                                + " · " + cardRoot.strings.tn("ip.wallpapersCount", modelData.wallpaperCount || 0).arg(Commons.I18n.formatNumber(modelData.wallpaperCount || 0)))
+                            ? cardRoot.strings.tn("ip.wallpapersCount", modelData.wallpaperCount || 0).arg(Commons.I18n.formatNumber(modelData.wallpaperCount || 0))
                             : ""
-                          color: tileSlot.isThemeMode
-                            ? Util.alpha(modelData.foreground || "#eef2fa", 0.68)
-                            : Qt.rgba(1, 1, 1, 0.65)
+                          color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.65)
                           font.family: Style.font.family
                           font.pixelSize: Math.max(9, Style.font.caption - 2)
                           elide: Text.ElideRight
                         }
                       }
 
-                      // 4-dot Color Swatch Strip (Theme Mode)
+                      // Interactive Dark | Light Segmented Mode Buttons (Theme Mode)
                       Row {
-                        id: swatchStrip
+                        id: tileModeRow
                         visible: tileSlot.isThemeMode
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: Style.space(3)
+                        spacing: Style.space(4)
 
                         Repeater {
                           model: tileSlot.isThemeMode
                             ? [
-                                modelData.accent || "#5e9eff",
-                                modelData.secondary || "#34d399",
-                                modelData.tertiary || "#a78bfa",
-                                modelData.foreground || "#eef2fa"
+                                { key: "dark", label: cardRoot.strings.t("ip.badgeDark"), acc: (tileSlot.darkVariant && tileSlot.darkVariant.accent) || "#5e9eff" },
+                                { key: "light", label: cardRoot.strings.t("ip.badgeLight"), acc: (tileSlot.lightVariant && tileSlot.lightVariant.accent) || "#1d63eb" }
                               ]
                             : []
                           delegate: Rectangle {
-                            required property string modelData
-                            width: Style.space(7)
-                            height: Style.space(7)
-                            radius: Math.round(width / 2)
-                            color: modelData
+                            id: tileModeBtn
+                            required property var modelData
+                            readonly property bool isModeActive: Boolean(tileSlot.modelData.isActive) && tileSlot.activeVariantMode === modelData.key
+                            width: modeBtnLbl.implicitWidth + Style.space(10)
+                            height: Style.space(22)
+                            radius: Style.space(6)
+                            color: isModeActive
+                              ? modelData.acc
+                              : (modeBtnMa.containsMouse
+                                  ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.16)
+                                  : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08))
                             border.width: 1
-                            border.color: Qt.rgba(0, 0, 0, 0.28)
+                            border.color: isModeActive
+                              ? Qt.rgba(1, 1, 1, 0.30)
+                              : (modeBtnMa.containsMouse ? modelData.acc : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14))
+
+                            Text {
+                              id: modeBtnLbl
+                              anchors.centerIn: parent
+                              textFormat: Text.PlainText
+                              text: tileModeBtn.modelData.label
+                              color: isModeActive
+                                ? ((tileModeBtn.modelData.key === "light") ? "#ffffff" : "#0b0e14")
+                                : Commons.Color.popups.text
+                              font.family: Style.font.family
+                              font.pixelSize: Math.max(9, Style.font.caption - 2)
+                              font.bold: isModeActive
+                            }
+
+                            MouseArea {
+                              id: modeBtnMa
+                              anchors.fill: parent
+                              hoverEnabled: true
+                              cursorShape: Qt.PointingHandCursor
+                              onEntered: {
+                                cardRoot.selectedIndex = tileSlot.index
+                                cardRoot.inspectorThemeMode = tileModeBtn.modelData.key
+                              }
+                              onClicked: {
+                                cardRoot.selectedIndex = tileSlot.index
+                                cardRoot.inspectorThemeMode = tileModeBtn.modelData.key
+                                cardRoot.applyThemeVariantRequested(tileSlot.modelData, tileModeBtn.modelData.key)
+                              }
+                            }
                           }
                         }
                       }
@@ -1087,6 +1272,7 @@ Item {
 
                 MouseArea {
                   id: tileMa
+                  visible: !tileSlot.isThemeMode
                   anchors.fill: parent
                   hoverEnabled: true
                   cursorShape: Qt.PointingHandCursor
@@ -1173,8 +1359,8 @@ Item {
               anchors.right: parent.right
               height: Math.round(width * 0.62)
               radius: Style.space(12)
-              color: (cardRoot.mode === "themes" && cardRoot.selectedItem)
-                ? (cardRoot.selectedItem.background || Commons.Color.background)
+              color: (cardRoot.mode === "themes" && cardRoot.activeInspectorVariant)
+                ? (cardRoot.activeInspectorVariant.background || Commons.Color.background)
                 : Commons.Color.background
               border.width: 1
               border.color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.18)
@@ -1203,10 +1389,15 @@ Item {
                 Image {
                   anchors.fill: parent
                   source: {
+                    if (cardRoot.mode === "themes") {
+                      var v = cardRoot.activeInspectorVariant
+                      var p = v ? v.wallpaperPath : ""
+                      return p ? Util.fileUrl(p) : ""
+                    }
                     var s = cardRoot.selectedItem
                     if (!s) return ""
-                    var p = cardRoot.mode === "themes" ? s.wallpaperPath : (s.filePath || s.thumbnailPath)
-                    return p ? Util.fileUrl(p) : ""
+                    var sp = s.filePath || s.thumbnailPath
+                    return sp ? Util.fileUrl(sp) : ""
                   }
                   sourceSize.width: 640
                   sourceSize.height: 400
@@ -1218,9 +1409,9 @@ Item {
                 // Miniature Opro Frosted Desktop Overlay (Themes Mode)
                 Item {
                   id: miniDesktop
-                  visible: cardRoot.mode === "themes" && !!cardRoot.selectedItem
+                  visible: cardRoot.mode === "themes" && !!cardRoot.activeInspectorVariant
                   anchors.fill: parent
-                  readonly property var th: cardRoot.selectedItem || ({})
+                  readonly property var th: cardRoot.activeInspectorVariant || ({})
                   readonly property string thBg: th.background || "#11131a"
                   readonly property string thSurface: th.surface || thBg
                   readonly property string thFg: th.foreground || "#eef2fa"
@@ -1346,28 +1537,54 @@ Item {
               }
             }
 
-            // 2. Title & Metadata
+            // 2. Title, Mode Toggle & Metadata
             Column {
               id: inspMeta
               anchors.top: previewStage.bottom
               anchors.topMargin: Style.space(12)
               anchors.left: parent.left
               anchors.right: parent.right
-              spacing: Style.space(4)
+              spacing: Style.space(6)
 
-              Text {
+              Row {
                 width: parent.width
-                textFormat: Text.PlainText
-                text: {
-                  var s = cardRoot.selectedItem
-                  if (!s) return ""
-                  return Model.sanitizeLabel(cardRoot.mode === "themes" ? s.name : s.title)
+                spacing: Style.space(8)
+
+                Text {
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: parent.width - (inspModeSwitch.visible ? inspModeSwitch.width + Style.space(8) : 0)
+                  textFormat: Text.PlainText
+                  text: {
+                    var s = cardRoot.selectedItem
+                    if (!s) return ""
+                    return Model.sanitizeLabel(cardRoot.mode === "themes" ? s.name : s.title)
+                  }
+                  color: Commons.Color.popups.text
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.title
+                  font.bold: true
+                  elide: Text.ElideRight
                 }
-                color: Commons.Color.popups.text
-                font.family: Style.font.family
-                font.pixelSize: Style.font.title
-                font.bold: true
-                elide: Text.ElideRight
+
+                Row {
+                  id: inspModeSwitch
+                  visible: cardRoot.mode === "themes" && !!cardRoot.selectedItem && !!cardRoot.selectedItem.dark
+                  anchors.verticalCenter: parent.verticalCenter
+                  spacing: Style.space(4)
+
+                  Repeater {
+                    model: [
+                      { key: "dark", label: cardRoot.strings.t("ip.badgeDark") },
+                      { key: "light", label: cardRoot.strings.t("ip.badgeLight") }
+                    ]
+                    delegate: PillChip {
+                      required property var modelData
+                      labelText: modelData.label
+                      activePill: cardRoot.activeInspectorModeKey === modelData.key
+                      onActivated: cardRoot.inspectorThemeMode = modelData.key
+                    }
+                  }
+                }
               }
 
               Text {
@@ -1378,7 +1595,7 @@ Item {
                   if (!s) return ""
                   if (cardRoot.mode === "themes") {
                     var origin = s.isOpro ? cardRoot.strings.t("ip.oproFlagship") : cardRoot.strings.t("ip.omarchyTheme")
-                    var tone = s.isLight ? cardRoot.strings.t("ip.badgeLight") : cardRoot.strings.t("ip.badgeDark")
+                    var tone = cardRoot.activeInspectorModeKey === "light" ? cardRoot.strings.t("ip.badgeLight") : cardRoot.strings.t("ip.badgeDark")
                     var cnt = cardRoot.strings.tn("ip.wallpapersCount", s.wallpaperCount || 0).arg(Commons.I18n.formatNumber(s.wallpaperCount || 0))
                     return origin + " · " + tone + " · " + cnt
                   }
@@ -1396,7 +1613,7 @@ Item {
 
             // 3. 5-Swatch Interactive Palette Strip (Themes Mode)
             Column {
-              visible: cardRoot.mode === "themes" && !!cardRoot.selectedItem
+              visible: cardRoot.mode === "themes" && !!cardRoot.activeInspectorVariant
               anchors.top: inspMeta.bottom
               anchors.topMargin: Style.space(14)
               anchors.left: parent.left
@@ -1418,7 +1635,7 @@ Item {
 
                 Repeater {
                   model: {
-                    var s = cardRoot.selectedItem
+                    var s = cardRoot.activeInspectorVariant
                     if (!s || cardRoot.mode !== "themes") return []
                     return [
                       { name: cardRoot.strings.t("ip.paletteBg"), hex: s.background || "#11131a" },
@@ -1479,7 +1696,14 @@ Item {
               // Primary CTA
               Rectangle {
                 id: applyCta
-                readonly property bool isAlreadyActive: Boolean(cardRoot.selectedItem && cardRoot.selectedItem.isActive) && cardRoot.mode !== "generic"
+                readonly property bool isAlreadyActive: {
+                  if (!cardRoot.selectedItem || cardRoot.mode === "generic") return false
+                  if (cardRoot.mode === "themes" && cardRoot.selectedItem.dark) {
+                    return Boolean(cardRoot.selectedItem.isActive)
+                      && cardRoot.selectedItem.activeMode === cardRoot.activeInspectorModeKey
+                  }
+                  return Boolean(cardRoot.selectedItem.isActive)
+                }
                 width: parent.width - (secondaryCta.visible ? secondaryCta.width + Style.space(8) : 0)
                 height: Style.space(36)
                 radius: Style.space(11)
@@ -1494,7 +1718,10 @@ Item {
                   textFormat: Text.PlainText
                   text: {
                     if (cardRoot.mode === "themes") {
-                      return applyCta.isAlreadyActive ? cardRoot.strings.t("ip.activeThemeBtn") : cardRoot.strings.t("ip.applyTheme")
+                      if (applyCta.isAlreadyActive) return cardRoot.strings.t("ip.activeThemeBtn")
+                      return cardRoot.activeInspectorModeKey === "light"
+                        ? cardRoot.strings.t("ip.applyLight")
+                        : cardRoot.strings.t("ip.applyDark")
                     }
                     if (cardRoot.mode === "backgrounds") {
                       return applyCta.isAlreadyActive ? cardRoot.strings.t("ip.activeWallpaperBtn") : cardRoot.strings.t("ip.setWallpaper")

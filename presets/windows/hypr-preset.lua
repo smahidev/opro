@@ -104,3 +104,6 @@ o.bind("CTRL + SHIFT + ESCAPE", "Task Manager", { launch = "opro-monitor", focus
 
 -- Optional user tweaks written by Opro Settings -> Effects & Motion
 pcall(require, "hypr.opro-effects")
+
+-- Optional Night Light schedule autostart written by `opro nightlight` / Opro Settings
+pcall(require, "hypr.opro-nightlight")

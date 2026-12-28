@@ -44,6 +44,7 @@
   "cc.batteryCharging": "Cargando",
   "cc.nightLight": "Luz nocturna",
   "cc.nightLightTip": "Alternar filtro cálido nocturno",
+  "cc.nightLightScheduledTip": "Alternar filtro cálido nocturno (Programado %1)",
   "cc.dnd": "No molestar",
   "cc.dndTip": "Silenciar notificaciones del escritorio",
   "cc.stayAwake": "Mantener activo",

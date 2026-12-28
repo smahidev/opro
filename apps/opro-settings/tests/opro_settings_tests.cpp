@@ -1396,6 +1396,163 @@ private slots:
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
     }
+
+    void themeFamiliesAndOnDemandCompanionSynthesisWork() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(QDir(dir.path()).mkpath("config/themes/opro-aurora/backgrounds"));
+        QVERIFY(QDir(dir.path()).mkpath("config/themes/opro-aurora-light/backgrounds"));
+        QVERIFY(QDir(dir.path()).mkpath("stock-themes/tokyo-night/backgrounds"));
+        QVERIFY(QDir(dir.path()).mkpath("stock-themes/catppuccin/backgrounds"));
+        QVERIFY(QDir(dir.path()).mkpath("stock-themes/catppuccin-latte/backgrounds"));
+        QVERIFY(QDir(dir.path()).mkpath("hypr"));
+        QVERIFY(QDir(dir.path()).mkpath("state/current"));
+
+        QVERIFY(write(dir.path() + "/config/themes/opro-aurora/colors.toml",
+                      "mode = \"dark\"\naccent = \"#2ee6a6\"\nbackground = \"#0b1215\"\nforeground = \"#e6f4f1\"\n"));
+        QVERIFY(write(dir.path() + "/config/themes/opro-aurora-light/colors.toml",
+                      "mode = \"light\"\naccent = \"#0d9468\"\nbackground = \"#f3faf8\"\nforeground = \"#112220\"\n"));
+        QVERIFY(write(dir.path() + "/stock-themes/catppuccin/colors.toml",
+                      "mode = \"dark\"\naccent = \"#89b4fa\"\nbackground = \"#1e1e2e\"\nforeground = \"#cdd6f4\"\n"));
+        QVERIFY(write(dir.path() + "/stock-themes/catppuccin-latte/colors.toml",
+                      "mode = \"light\"\naccent = \"#1e66f5\"\nbackground = \"#eff1f5\"\nforeground = \"#4c4f69\"\n"));
+        QVERIFY(write(dir.path() + "/stock-themes/tokyo-night/colors.toml",
+                      "mode = \"dark\"\naccent = \"#7aa2f7\"\nbackground = \"#1a1b26\"\nforeground = \"#c0caf5\"\n"
+                      "red = \"#f7768e\"\ngreen = \"#9ece6a\"\nyellow = \"#e0af68\"\nblue = \"#7aa2f7\"\n"));
+
+        QImage bg(32, 18, QImage::Format_RGB32);
+        bg.fill(QColor("#1a1b26"));
+        QVERIFY(bg.save(dir.path() + "/stock-themes/tokyo-night/backgrounds/1-tokyo.png", "PNG"));
+        QVERIFY(write(dir.path() + "/state/current/theme.name", "opro-aurora\n"));
+
+        Backend::Paths paths{
+            dir.path() + "/config",
+            dir.path() + "/hypr",
+            dir.path() + "/state",
+            dir.path() + "/config/themes",
+            dir.path() + "/stock-themes",
+            "opro-preset",
+            {dir.path() + "/apps"},
+            dir.path() + "/locales.json",
+            dir.path() + "/exports",
+        };
+        QStringList calls;
+        Backend backend(paths, [&](const QString &prog, const QStringList &args, const QString &, std::function<void(bool, const QString &)> done) {
+            calls << prog + " " + args.join(' ');
+            done(true, {});
+        });
+
+        QCOMPARE(backend.oproVersion(), QStringLiteral(OPRO_SUITE_VERSION));
+        QCOMPARE(backend.themeFamilies().size(), 3);
+        QCOMPARE(backend.activeThemeFamilyName(), QStringLiteral("Opro Aurora"));
+        QCOMPARE(backend.activeThemeMode(), QStringLiteral("dark"));
+
+        const QVariantMap auroraFam = backend.themeFamilies().first().toMap();
+        QCOMPARE(auroraFam.value("familyId").toString(), QStringLiteral("opro-aurora"));
+        QVERIFY(auroraFam.value("dark").toMap().value("exists").toBool());
+        QVERIFY(auroraFam.value("light").toMap().value("exists").toBool());
+
+        // Switching Aurora to light uses existing opro-aurora-light directly.
+        backend.setThemeVariant("opro-aurora", "light");
+        QCOMPARE(backend.activeTheme(), QStringLiteral("opro-aurora-light"));
+        QVERIFY(calls.contains(QStringLiteral("omarchy theme set opro-aurora-light")));
+
+        // Catppuccin pairs with catppuccin-latte automatically.
+        backend.setThemeVariant("catppuccin", "light");
+        QCOMPARE(backend.activeTheme(), QStringLiteral("catppuccin-latte"));
+        QVERIFY(calls.contains(QStringLiteral("omarchy theme set catppuccin-latte")));
+
+        // Switching single-mode Tokyo Night to light synthesizes tokyo-night-light with valid TOML & wallpapers.
+        calls.clear();
+        backend.setThemeVariant("tokyo-night", "light");
+        QCOMPARE(backend.activeTheme(), QStringLiteral("tokyo-night-light"));
+        QVERIFY(calls.contains(QStringLiteral("omarchy theme set tokyo-night-light")));
+        QFile synthColors(dir.path() + "/config/themes/tokyo-night-light/colors.toml");
+        QVERIFY(synthColors.open(QIODevice::ReadOnly));
+        const QString synthText = QString::fromUtf8(synthColors.readAll());
+        QVERIFY(synthText.contains(QStringLiteral("mode = \"light\"")));
+        QVERIFY(synthText.contains(QStringLiteral("bright_magenta =")));
+        QVERIFY(QFileInfo::exists(dir.path() + "/config/themes/tokyo-night-light/light.mode"));
+        QVERIFY(QFileInfo::exists(dir.path() + "/config/themes/tokyo-night-light/backgrounds/1-tokyo.png"));
+    }
+
+    void followCurrentAutoThemeNightLightAndProfileRoundTripWork() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(QDir(dir.path()).mkpath("config/branding"));
+        QVERIFY(QDir(dir.path()).mkpath("fastfetch"));
+        QVERIFY(QDir(dir.path()).mkpath("config/themes/opro-custom"));
+        QVERIFY(QDir(dir.path()).mkpath("hypr"));
+        QVERIFY(QDir(dir.path()).mkpath("state"));
+        QVERIFY(QDir(dir.path()).mkpath("exports"));
+
+        QVERIFY(write(dir.path() + "/config/opro-preset", "hybrid\n"));
+        QVERIFY(write(dir.path() + "/config/shell.json", "{\"version\":1}"));
+        QVERIFY(write(dir.path() + "/hypr/hyprsunset.conf", "profile { time = 07:00 identity = true }\n"));
+        QVERIFY(write(dir.path() + "/config/branding/about.txt", "OPRO_LOGO\n"));
+        QVERIFY(write(dir.path() + "/config/branding/screensaver.txt", "OPRO_SAVER\n"));
+        QVERIFY(write(dir.path() + "/fastfetch/config.jsonc", "{\"os\":\"Opro\"}\n"));
+        QVERIFY(write(dir.path() + "/config/opro-display-profiles.json", "{\"Desk\":[]}\n"));
+        QVERIFY(write(dir.path() + "/config/themes/opro-custom/colors.toml", "mode = \"dark\"\n"));
+
+        Backend::Paths paths{
+            dir.path() + "/config",
+            dir.path() + "/hypr",
+            dir.path() + "/state",
+            dir.path() + "/config/themes",
+            dir.path() + "/stock-themes",
+            "opro-preset",
+            {dir.path() + "/apps"},
+            dir.path() + "/locales.json",
+            dir.path() + "/exports",
+        };
+        QStringList calls;
+        Backend backend(paths, [&](const QString &prog, const QStringList &args, const QString &, std::function<void(bool, const QString &)> done) {
+            calls << prog + " " + args.join(' ');
+            done(true, {});
+        });
+
+        // Follow-current Auto Day/Night hours
+        backend.setAutoThemeHours(true, 6, 20);
+        QCOMPARE(backend.autoThemeEnabled(), true);
+        QCOMPARE(backend.autoDayHour(), 6);
+        QCOMPARE(backend.autoNightHour(), 20);
+        QVERIFY(calls.contains(QStringLiteral("opro auto-theme enable --day-hour 6 --night-hour 20")));
+        const QJsonObject autoObj = readCatalog(dir.path() + "/config/opro-auto-theme.json");
+        QCOMPARE(autoObj.value("mode").toString(), QStringLiteral("follow-current"));
+
+        // Scheduled Night Light
+        backend.setNightLightSchedule(true, 21, 7, 3600);
+        QCOMPARE(backend.nightLightScheduled(), true);
+        QCOMPARE(backend.nightLightStartHour(), 21);
+        QCOMPARE(backend.nightLightEndHour(), 7);
+        QCOMPARE(backend.nightLightTemperature(), 3600);
+        QVERIFY(calls.contains(QStringLiteral("opro nightlight enable --start 21 --end 7 --temp 3600")));
+        QVERIFY(QFileInfo::exists(dir.path() + "/hypr/hyprsunset.conf.pre-opro"));
+        QFile nlLua(dir.path() + "/hypr/opro-nightlight.lua");
+        QVERIFY(nlLua.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(nlLua.readAll()).contains(QStringLiteral("o.launch_on_start(\"hyprsunset\")")));
+
+        // Full profile export -> mutate -> import restores nightlight, branding, fastfetch & display profiles.
+        backend.exportProfile(dir.path() + "/exports");
+        QTRY_VERIFY(!backend.lastExportPath().isEmpty());
+        const QString exported = backend.lastExportPath();
+
+        backend.setNightLightSchedule(false, 20, 8, 4200);
+        QCOMPARE(backend.nightLightScheduled(), false);
+        QVERIFY(write(dir.path() + "/config/branding/about.txt", "CHANGED\n"));
+
+        backend.importProfile(exported);
+        QTRY_COMPARE(backend.nightLightScheduled(), true);
+        QCOMPARE(backend.nightLightStartHour(), 21);
+        QCOMPARE(backend.nightLightTemperature(), 3600);
+        QFile restoredAbout(dir.path() + "/config/branding/about.txt");
+        QVERIFY(restoredAbout.open(QIODevice::ReadOnly));
+        QCOMPARE(QString::fromUtf8(restoredAbout.readAll()), QStringLiteral("OPRO_LOGO\n"));
+        QFile restoredFf(dir.path() + "/fastfetch/config.jsonc");
+        QVERIFY(restoredFf.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(restoredFf.readAll()).contains(QStringLiteral("Opro")));
+    }
 };
 
 QTEST_MAIN(OproSettingsTests)

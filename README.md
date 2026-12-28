@@ -134,18 +134,20 @@ Switch presets anytime from **Opro Settings**, the top/start **System Menu**, or
 
 ## Themes and Wallpapers
 
-Opro ships **6 curated flagship themes** (3 paired `2.5K` / `4K` wallpapers each) plus a universal [themed/shell.toml.tpl](themed/shell.toml.tpl) (`0.74` bar / `0.86` popup / `0.96` tooltip frosted glass) that seamlessly themes all **23 stock Omarchy themes** without touching system directories:
+Opro ships **8 curated flagship themes** organized into **4 Dark & Light paired families** (3 paired `2.5K` / `4K` wallpapers each) plus a universal [themed/shell.toml.tpl](themed/shell.toml.tpl) (`0.74` bar / `0.86` popup / `0.96` tooltip frosted glass) that seamlessly themes all **23 stock Omarchy themes** without touching system directories:
 
-| Theme Slug | Display Name | Mode | Accent | Chrome Opacity (Bar / Popup) | Wallpapers |
+| Family | Dark Slug | Light Slug | Primary Accent | Chrome Opacity (Bar / Popup) | Wallpapers |
 |---|---|---|---|---|---|
-| `opro-glass-dark` | **Opro Glass Dark** | Dark | `#5e9eff` | `0.72` / `0.86` Frosted Glass | 3 |
-| `opro-glass-light` | **Opro Glass Light** | Light | `#1d63eb` | `0.72` / `0.86` Frosted Glass | 3 |
-| `opro-aurora` | **Opro Aurora** | Dark | `#2ee6a6` | `0.72` / `0.86` Frosted Glass | 3 |
-| `opro-sunset` | **Opro Sunset** | Dark | `#ff8c61` | `0.72` / `0.86` Frosted Glass | 3 |
-| `opro-minimal-dark` | **Opro Minimal Dark** | Dark | `#8b85ff` | `0.96` / `0.98` Matte Surface | 3 |
-| `opro-minimal-light` | **Opro Minimal Light** | Light | `#4f46e5` | `0.96` / `0.98` Matte Surface | 3 |
+| **Opro Glass** | `opro-glass-dark` (`#5e9eff`) | `opro-glass-light` (`#1d63eb`) | Sapphire | `0.72` / `0.86` Frosted Glass | 3 + 3 |
+| **Opro Aurora** | `opro-aurora` (`#2ee6a6`) | `opro-aurora-light` (`#0d9468`) | Aurora Emerald | `0.72` / `0.86` Frosted Glass | 3 + 3 |
+| **Opro Sunset** | `opro-sunset` (`#ff8c61`) | `opro-sunset-light` (`#d9532b`) | Sunset Coral | `0.72` / `0.86` Frosted Glass | 3 + 3 |
+| **Opro Minimal** | `opro-minimal-dark` (`#8b85ff`) | `opro-minimal-light` (`#4f46e5`) | Matte Indigo | `0.96` / `0.98` Matte Surface | 3 + 3 |
 
-In **Opro Settings -> Appearance & Themes**, you can also generate live `opro-custom` overlays from any hex color, extract an accent directly from your current wallpaper (**Match Wallpaper Accent**), or automate sunrise/sunset theme switching with `opro auto-theme`.
+In **Opro Settings -> Appearance & Themes** and the fullscreen **Frosted Theme Gallery**, every theme family appears as a **single split Dark | Light card** with instant tone toggles. Single-mode Omarchy or custom themes automatically generate a color-harmonized Light or Dark companion on demand via `opro-theme-helper` (`~/.config/omarchy/themes/`).
+
+You can also generate live `opro-custom` overlays from any hex color, extract an accent directly from your current wallpaper (**Match Wallpaper Accent**), run **Follow-Current Auto Day/Night Theme** (`opro auto-theme enable`, switching only between Light and Dark of your current theme), and schedule **Automatic Day/Night Light** color warmth via `opro nightlight enable` (backed by native `hyprsunset`).
+
+Opro also unifies desktop branding (`Opro 1.23.0`) in **About** (`fastfetch` via `~/.config/fastfetch/config.jsonc`) and **Screensaver** (`~/.config/omarchy/branding/`), preserving any custom user branding with automatic `.pre-opro` backups and SHA-256 customization tracking.
 
 ---
 
@@ -246,13 +248,17 @@ cd opro
 
 ```bash
 # Status, Presets & Appearance
-opro status                                       # Active preset, theme, effects & installed apps
-opro preset <hybrid|macos|windows>                # Switch preset (preserves pinned dock apps & idle)
+opro status                                       # Active preset, theme, night light, effects & apps
+opro version                                      # Print installed Opro suite version
+opro preset <hybrid|macos|windows>                # Switch preset (preserves pins, idle, clock 24h & plugins)
+opro-preset apply <preset> --keep-layout          # Update preset hooks while preserving bar & dock layout
 opro-preset apply <preset> --reset-pins           # Switch preset and restore default dock pins
 opro theme <slug>                                 # Apply any Opro or Omarchy theme
-opro themes                                       # Open fullscreen Frosted Themes Gallery
+opro theme-mode <dark|light|toggle>               # Switch current active theme family to Dark or Light
+opro themes                                       # Open fullscreen Frosted Themes Gallery (split Dark|Light cards)
 opro wallpapers                                   # Open fullscreen Frosted Wallpapers Gallery
-opro auto-theme enable --day opro-glass-light --night opro-glass-dark --day-hour 7 --night-hour 19
+opro auto-theme enable --day-hour 7 --night-hour 19          # Follow-current theme Light/Dark day-night schedule
+opro nightlight enable --start 20 --end 7 --temp 4000
 
 # Applications & Overlays
 opro settings [--displays|--startup|--defaults]   # Open Opro Settings
@@ -325,15 +331,16 @@ opro/
 ├── apps/
 │   ├── common/            # Shared OproUi 1.0 components, Theme watcher, I18n & PortalFilePicker
 │   └── opro-*/            # 8 standalone Qt 6 / C++ desktop utilities + QtTest suites
-├── bin/                   # Unified `opro` & `opro-preset` CLI scripts
+├── bin/                   # Unified `opro`, `opro-preset`, and `opro-theme-helper` CLI tools
+├── branding/              # Unified Opro About & Screensaver ASCII branding + `fastfetch.jsonc`
 ├── docs/screenshots/      # Curated application screenshots
 ├── extensions/            # Omarchy launcher menu entries (`omarchy-menu.jsonc`)
 ├── packaging/             # Arch Linux `PKGBUILD`
 ├── plugins/               # 22 validated Quickshell plugins (`opro.*`) with `en/fr/es/ar` i18n
 ├── presets/               # `hybrid`, `macos`, and `windows` `shell.json` + Hyprland Lua configs
-├── scripts/               # Regression checks (`test-preset-pins.sh`) & release tarball packager
+├── scripts/               # Regression checks (`test-preset-pins.sh`, `test-config-preservation.sh`) & release packager
 ├── themed/                # Universal frosted-glass template (`shell.toml.tpl`) for stock themes
-├── themes/                # 6 flagship Opro themes with paired 2.5K/4K wallpapers
+├── themes/                # 8 flagship Opro themes (4 Dark/Light pairs) with paired 2.5K/4K wallpapers
 ├── install.sh             # Non-destructive guided & scriptable installer
 └── uninstall.sh           # Clean uninstaller & `.pre-opro` backup restorer
 ```
@@ -341,9 +348,11 @@ opro/
 ### Build and Run All Tests
 
 ```bash
-# Preset & shell script checks
-bash -n install.sh uninstall.sh bin/opro bin/opro-preset scripts/package-release.sh scripts/test-preset-pins.sh
+# Preset & config preservation checks
+bash -n install.sh uninstall.sh bin/opro bin/opro-preset scripts/package-release.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh
+python3 -m py_compile bin/opro-theme-helper plugins/opro.image-picker/scan-themes.py
 bash scripts/test-preset-pins.sh
+bash scripts/test-config-preservation.sh
 
 # Build and run QtTest suites for every native application
 for app in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio; do
@@ -356,7 +365,7 @@ done
 Build a reproducible release archive with verified `SHA256SUMS`:
 
 ```bash
-bash scripts/package-release.sh v1.22.0 dist
+bash scripts/package-release.sh v1.23.0 dist
 ```
 
 Or build an Arch Linux package using [packaging/PKGBUILD](packaging/PKGBUILD).

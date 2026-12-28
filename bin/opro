@@ -7,15 +7,30 @@ CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy"
 HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
 LOCAL_BIN="${HOME}/.local/bin"
 LOCAL_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/opro"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OPRO_VERSION="1.23.0"
+
+resolve_theme_helper() {
+  if [[ -x "$SCRIPT_DIR/opro-theme-helper" ]]; then
+    printf '%s\n' "$SCRIPT_DIR/opro-theme-helper"
+  elif [[ -x "$LOCAL_BIN/opro-theme-helper" ]]; then
+    printf '%s\n' "$LOCAL_BIN/opro-theme-helper"
+  else
+    printf '%s\n' "opro-theme-helper"
+  fi
+}
 
 usage() {
   cat <<USAGE
 Usage: opro <command> [args...]
 
 Commands:
+  version                       Print the installed Opro suite version
   status                        Show active preset, theme, bar, dock, and app status
-  preset <hybrid|macos|windows> Switch desktop layout preset
+  preset <hybrid|macos|windows> Switch desktop layout preset (preserves pinned dock apps & idle)
   theme <slug>                  Switch theme (e.g. opro-glass-dark, opro-aurora, opro-sunset, opro-glass-light)
+  theme-mode <dark|light|toggle>
+                                Switch only Dark/Light mode for the current active theme
   themes                        Open Opro Frosted-Glass Themes Gallery
   wallpapers                    Open Opro Frosted-Glass Wallpapers Gallery
   capture                       Open Opro Capture & Screen-Recording Studio
@@ -40,7 +55,9 @@ Commands:
                                 Launch Opro Audio (PipeWire Mixer, App Routing, Mic Meter & Codecs)
   welcome                       Launch the 4-step First-Run Welcome Wizard
   auto-theme <status|apply|enable|disable>
-                                Adaptive Day / Night theme schedule (--day, --night, --day-hour, --night-hour)
+                                Adaptive Day/Night Dark/Light toggle for the current theme (--day-hour, --night-hour)
+  nightlight <status|enable|disable|apply>
+                                Schedule automatic warm Night Light (--start, --end, --temp)
   update [--no-build] [--no-pull] [--repo <dir>]
                                 Pull latest repo and update while preserving custom tweaks
   doctor                        Validate plugins, shell.json, binaries, and Hyprland config
@@ -112,19 +129,39 @@ cmd_status() {
   fi
 
   if [[ -f "$CONFIG_DIR/opro-auto-theme.json" ]] && command -v jq >/dev/null 2>&1; then
-    local at_en at_day at_night at_dh at_nh
+    local at_en at_mode at_day at_night at_dh at_nh
     at_en="$(jq -r '.enabled // false' "$CONFIG_DIR/opro-auto-theme.json")"
+    at_mode="$(jq -r '.mode // "follow-current"' "$CONFIG_DIR/opro-auto-theme.json")"
     at_day="$(jq -r '.dayTheme // "opro-glass-light"' "$CONFIG_DIR/opro-auto-theme.json")"
     at_night="$(jq -r '.nightTheme // "opro-glass-dark"' "$CONFIG_DIR/opro-auto-theme.json")"
     at_dh="$(jq -r '.dayStartHour // 7' "$CONFIG_DIR/opro-auto-theme.json")"
     at_nh="$(jq -r '.nightStartHour // 19' "$CONFIG_DIR/opro-auto-theme.json")"
     if [[ "$at_en" == "true" ]]; then
-      echo "auto-theme: on (day=$at_day@${at_dh}h night=$at_night@${at_nh}h)"
+      if [[ "$at_mode" == "fixed" ]]; then
+        echo "auto-theme: on (day=$at_day@${at_dh}h night=$at_night@${at_nh}h)"
+      else
+        echo "auto-theme: on (current theme: light@${at_dh}h / dark@${at_nh}h)"
+      fi
     else
       echo "auto-theme: off"
     fi
   else
     echo "auto-theme: off"
+  fi
+
+  if [[ -f "$CONFIG_DIR/opro-nightlight.json" ]] && command -v jq >/dev/null 2>&1; then
+    local nl_sched nl_start nl_end nl_temp
+    nl_sched="$(jq -r '.scheduled // false' "$CONFIG_DIR/opro-nightlight.json")"
+    nl_start="$(jq -r '.startHour // 20' "$CONFIG_DIR/opro-nightlight.json")"
+    nl_end="$(jq -r '.endHour // 7' "$CONFIG_DIR/opro-nightlight.json")"
+    nl_temp="$(jq -r '.temperature // 4000' "$CONFIG_DIR/opro-nightlight.json")"
+    if [[ "$nl_sched" == "true" ]]; then
+      printf 'nightlight-schedule: on (%02d:00-%02d:00, %dK)\n' "$nl_start" "$nl_end" "$nl_temp"
+    else
+      echo "nightlight-schedule: off"
+    fi
+  else
+    echo "nightlight-schedule: off"
   fi
 }
 
@@ -137,7 +174,7 @@ cmd_doctor() {
 
   echo "=== opro doctor ==="
 
-  for bin in opro opro-preset; do
+  for bin in opro opro-preset opro-theme-helper; do
     if [[ -x "$LOCAL_BIN/$bin" ]] || command -v "$bin" >/dev/null 2>&1; then
       pass "binary $bin"
     else
@@ -294,6 +331,20 @@ cmd_update() {
   fi
 }
 
+cmd_theme_mode() {
+  local mode="${1:-toggle}"
+  case "$mode" in
+    dark|light|toggle) ;;
+    *)
+      echo "Usage: opro theme-mode <dark|light|toggle>" >&2
+      exit 1
+      ;;
+  esac
+  local helper
+  helper="$(resolve_theme_helper)"
+  exec "$helper" switch-mode "$mode"
+}
+
 cmd_auto_theme() {
   local sub="${1:-status}"
   shift || true
@@ -301,6 +352,7 @@ cmd_auto_theme() {
   local auto_file="$CONFIG_DIR/opro-auto-theme.json"
   local systemd_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
   local enabled="false"
+  local mode="follow-current"
   local day_theme="opro-glass-light"
   local night_theme="opro-glass-dark"
   local day_hour="7"
@@ -308,6 +360,7 @@ cmd_auto_theme() {
 
   if [[ -f "$auto_file" ]] && command -v jq >/dev/null 2>&1; then
     enabled="$(jq -r '.enabled // false' "$auto_file" 2>/dev/null || echo false)"
+    mode="$(jq -r '.mode // "follow-current"' "$auto_file" 2>/dev/null || echo follow-current)"
     day_theme="$(jq -r '.dayTheme // "opro-glass-light"' "$auto_file" 2>/dev/null || echo opro-glass-light)"
     night_theme="$(jq -r '.nightTheme // "opro-glass-dark"' "$auto_file" 2>/dev/null || echo opro-glass-dark)"
     day_hour="$(jq -r '.dayStartHour // 7' "$auto_file" 2>/dev/null || echo 7)"
@@ -316,44 +369,69 @@ cmd_auto_theme() {
 
   case "$sub" in
     status)
-      echo "auto-theme: enabled=$enabled day=$day_theme@${day_hour}h night=$night_theme@${night_hour}h"
+      if [[ "$mode" == "fixed" ]]; then
+        echo "auto-theme: enabled=$enabled mode=fixed day=$day_theme@${day_hour}h night=$night_theme@${night_hour}h"
+      else
+        echo "auto-theme: enabled=$enabled mode=follow-current light@${day_hour}h dark@${night_hour}h"
+      fi
       ;;
     apply)
-      local hour_str hour target
-      hour_str="$(date +%H)"
-      hour=$((10#$hour_str))
+      local hour_str hour
+      if [[ -n "${OPRO_AUTO_THEME_TEST_HOUR:-}" ]]; then
+        hour=$((10#${OPRO_AUTO_THEME_TEST_HOUR}))
+      else
+        hour_str="$(date +%H)"
+        hour=$((10#$hour_str))
+      fi
       local is_day=false
       if (( day_hour < night_hour )); then
         if (( hour >= day_hour && hour < night_hour )); then is_day=true; fi
       else
         if (( hour >= day_hour || hour < night_hour )); then is_day=true; fi
       fi
-      if [[ "$is_day" == true ]]; then
-        target="$day_theme"
-      else
-        target="$night_theme"
-      fi
 
-      local state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
-      local cur_theme=""
-      [[ -f "$state_dir/current/theme.name" ]] && cur_theme="$(head -n 1 "$state_dir/current/theme.name" | tr -d '[:space:]')"
-      echo "auto-theme: target=$target (hour=$hour)"
-      if [[ "$target" != "$cur_theme" ]] && command -v omarchy >/dev/null 2>&1; then
-        omarchy theme set "$target" >/dev/null 2>&1 || true
+      local target_mode="dark"
+      [[ "$is_day" == true ]] && target_mode="light"
+
+      if [[ "$mode" == "fixed" ]]; then
+        local target="$night_theme"
+        [[ "$is_day" == true ]] && target="$day_theme"
+        local state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+        local cur_theme=""
+        [[ -f "$state_dir/current/theme.name" ]] && cur_theme="$(head -n 1 "$state_dir/current/theme.name" | tr -d '[:space:]')"
+        echo "auto-theme: target=$target (hour=$hour)"
+        if [[ "${OPRO_AUTO_THEME_DRY_RUN:-0}" != "1" && "$target" != "$cur_theme" ]] && command -v omarchy >/dev/null 2>&1; then
+          omarchy theme set "$target" >/dev/null 2>&1 || true
+        fi
+      else
+        local helper sw_args=()
+        helper="$(resolve_theme_helper)"
+        [[ "${OPRO_AUTO_THEME_DRY_RUN:-0}" == "1" ]] && sw_args+=(--dry-run)
+        local target
+        target="$("$helper" switch-mode "$target_mode" "${sw_args[@]}")"
+        echo "auto-theme: target=$target (mode=$target_mode, hour=$hour)"
       fi
       ;;
     enable)
+      local fixed_flag=false
       while [[ $# -gt 0 ]]; do
         case "$1" in
           --day) day_theme="${2:?--day needs a theme slug}"; shift 2 ;;
           --night) night_theme="${2:?--night needs a theme slug}"; shift 2 ;;
           --day-hour) day_hour="${2:?--day-hour needs 0-23}"; shift 2 ;;
           --night-hour) night_hour="${2:?--night-hour needs 0-23}"; shift 2 ;;
+          --fixed) fixed_flag=true; shift ;;
+          --follow-current) fixed_flag=false; shift ;;
           *) echo "opro auto-theme enable: unknown option '$1'" >&2; exit 1 ;;
         esac
       done
       if ! [[ "$day_hour" =~ ^[0-9]+$ ]] || (( day_hour < 0 || day_hour > 23 )); then day_hour=7; fi
       if ! [[ "$night_hour" =~ ^[0-9]+$ ]] || (( night_hour < 0 || night_hour > 23 )); then night_hour=19; fi
+      if [[ "$fixed_flag" == true ]]; then
+        mode="fixed"
+      else
+        mode="follow-current"
+      fi
 
       mkdir -p "$CONFIG_DIR" "$systemd_dir"
       if command -v jq >/dev/null 2>&1; then
@@ -361,11 +439,13 @@ cmd_auto_theme() {
         tmp_json="$(mktemp "${auto_file}.XXXXXX")"
         jq -n \
           --argjson enabled true \
+          --arg mode "$mode" \
           --arg dayTheme "$day_theme" \
           --arg nightTheme "$night_theme" \
           --argjson dayStartHour "$day_hour" \
           --argjson nightStartHour "$night_hour" \
-          '{enabled: $enabled, dayTheme: $dayTheme, nightTheme: $nightTheme, dayStartHour: $dayStartHour, nightStartHour: $nightStartHour}' > "$tmp_json"
+          '{enabled: $enabled, mode: $mode, dayTheme: $dayTheme, nightTheme: $nightTheme, dayStartHour: $dayStartHour, nightStartHour: $nightStartHour}' > "$tmp_json"
+        chmod 0644 "$tmp_json"
         mv "$tmp_json" "$auto_file"
       fi
 
@@ -390,18 +470,24 @@ Persistent=true
 WantedBy=timers.target
 EOF
 
-      systemctl --user daemon-reload >/dev/null 2>&1 || true
-      systemctl --user enable --now opro-auto-theme.timer >/dev/null 2>&1 || true
+      if [[ "${OPRO_AUTO_THEME_NO_SYSTEMD:-0}" != "1" ]] && command -v systemctl >/dev/null 2>&1; then
+        systemctl --user daemon-reload >/dev/null 2>&1 || true
+        systemctl --user enable --now opro-auto-theme.timer >/dev/null 2>&1 || true
+      fi
       cmd_auto_theme apply
       ;;
     disable)
-      systemctl --user disable --now opro-auto-theme.timer >/dev/null 2>&1 || true
+      if [[ "${OPRO_AUTO_THEME_NO_SYSTEMD:-0}" != "1" ]] && command -v systemctl >/dev/null 2>&1; then
+        systemctl --user disable --now opro-auto-theme.timer >/dev/null 2>&1 || true
+      fi
       rm -f "$systemd_dir/opro-auto-theme.service" "$systemd_dir/opro-auto-theme.timer"
-      systemctl --user daemon-reload >/dev/null 2>&1 || true
+      if [[ "${OPRO_AUTO_THEME_NO_SYSTEMD:-0}" != "1" ]] && command -v systemctl >/dev/null 2>&1; then
+        systemctl --user daemon-reload >/dev/null 2>&1 || true
+      fi
       if [[ -f "$auto_file" ]] && command -v jq >/dev/null 2>&1; then
         local tmp_json
         tmp_json="$(mktemp "${auto_file}.XXXXXX")"
-        jq '.enabled = false' "$auto_file" > "$tmp_json" && mv "$tmp_json" "$auto_file"
+        jq '.enabled = false' "$auto_file" > "$tmp_json" && chmod 0644 "$tmp_json" && mv "$tmp_json" "$auto_file"
       fi
       echo "auto-theme: disabled"
       ;;
@@ -412,16 +498,164 @@ EOF
   esac
 }
 
+cmd_nightlight() {
+  local sub="${1:-status}"
+  shift || true
+
+  local nl_file="$CONFIG_DIR/opro-nightlight.json"
+  local sunset_conf="$HYPR_DIR/hyprsunset.conf"
+  local sunset_lua="$HYPR_DIR/opro-nightlight.lua"
+  local scheduled="false"
+  local start_hour="20"
+  local end_hour="7"
+  local temp="4000"
+
+  if [[ -f "$nl_file" ]] && command -v jq >/dev/null 2>&1; then
+    scheduled="$(jq -r '.scheduled // false' "$nl_file" 2>/dev/null || echo false)"
+    start_hour="$(jq -r '.startHour // 20' "$nl_file" 2>/dev/null || echo 20)"
+    end_hour="$(jq -r '.endHour // 7' "$nl_file" 2>/dev/null || echo 7)"
+    temp="$(jq -r '.temperature // 4000' "$nl_file" 2>/dev/null || echo 4000)"
+  fi
+
+  case "$sub" in
+    status)
+      local live_state=""
+      if command -v omarchy >/dev/null 2>&1 && [[ "${OPRO_NIGHTLIGHT_NO_RELOAD:-0}" != "1" ]]; then
+        live_state="$(omarchy toggle nightlight --status 2>/dev/null || true)"
+      fi
+      printf 'nightlight: scheduled=%s start=%02d:00 end=%02d:00 temp=%dK%s\n' \
+        "$scheduled" "$start_hour" "$end_hour" "$temp" "${live_state:+ ($live_state)}"
+      ;;
+    enable)
+      while [[ $# -gt 0 ]]; do
+        case "$1" in
+          --start) start_hour="${2:?--start needs 0-23}"; shift 2 ;;
+          --end) end_hour="${2:?--end needs 0-23}"; shift 2 ;;
+          --temp) temp="${2:?--temp needs 2500-5500}"; shift 2 ;;
+          *) echo "opro nightlight enable: unknown option '$1'" >&2; exit 1 ;;
+        esac
+      done
+      if ! [[ "$start_hour" =~ ^[0-9]+$ ]] || (( start_hour < 0 || start_hour > 23 )); then start_hour=20; fi
+      if ! [[ "$end_hour" =~ ^[0-9]+$ ]] || (( end_hour < 0 || end_hour > 23 )); then end_hour=7; fi
+      if ! [[ "$temp" =~ ^[0-9]+$ ]] || (( temp < 2500 || temp > 5500 )); then temp=4000; fi
+      if (( start_hour == end_hour )); then
+        end_hour=$(( (start_hour + 12) % 24 ))
+      fi
+
+      mkdir -p "$CONFIG_DIR" "$HYPR_DIR"
+      if command -v jq >/dev/null 2>&1; then
+        local tmp_json
+        tmp_json="$(mktemp "${nl_file}.XXXXXX")"
+        jq -n \
+          --argjson scheduled true \
+          --argjson startHour "$start_hour" \
+          --argjson endHour "$end_hour" \
+          --argjson temperature "$temp" \
+          '{scheduled: $scheduled, startHour: $startHour, endHour: $endHour, temperature: $temperature}' > "$tmp_json"
+        chmod 0644 "$tmp_json"
+        mv "$tmp_json" "$nl_file"
+      fi
+
+      if [[ -f "$sunset_conf" && ! -f "${sunset_conf}.pre-opro" ]]; then
+        cp "$sunset_conf" "${sunset_conf}.pre-opro"
+      fi
+
+      local tmp_conf tmp_lua
+      tmp_conf="$(mktemp "${sunset_conf}.XXXXXX")"
+      printf '# Managed by Opro Night Light Schedule\nprofile {\n    time = %02d:00\n    identity = true\n}\n\nprofile {\n    time = %02d:00\n    temperature = %d\n}\n' \
+        "$end_hour" "$start_hour" "$temp" > "$tmp_conf"
+      chmod 0644 "$tmp_conf"
+      mv "$tmp_conf" "$sunset_conf"
+
+      tmp_lua="$(mktemp "${sunset_lua}.XXXXXX")"
+      printf '%s\n' '-- Managed by Opro Night Light Schedule' 'o.launch_on_start("hyprsunset")' > "$tmp_lua"
+      chmod 0644 "$tmp_lua"
+      mv "$tmp_lua" "$sunset_lua"
+
+      cmd_nightlight apply
+      ;;
+    apply)
+      if [[ "$scheduled" == "true" ]]; then
+        printf 'nightlight: scheduled %02d:00-%02d:00 (%dK)\n' "$start_hour" "$end_hour" "$temp"
+        if [[ "${OPRO_NIGHTLIGHT_NO_RELOAD:-0}" != "1" ]]; then
+          if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+            hyprctl reload >/dev/null 2>&1 || true
+          fi
+          if command -v omarchy >/dev/null 2>&1 && [[ -n "${WAYLAND_DISPLAY:-}" || -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+            omarchy restart hyprsunset >/dev/null 2>&1 || true
+          fi
+          if command -v omarchy-shell >/dev/null 2>&1; then
+            omarchy-shell -q nightlight refresh || true
+          fi
+        fi
+      else
+        echo "nightlight: schedule is disabled"
+      fi
+      ;;
+    disable)
+      mkdir -p "$CONFIG_DIR" "$HYPR_DIR"
+      if command -v jq >/dev/null 2>&1; then
+        local tmp_json
+        tmp_json="$(mktemp "${nl_file}.XXXXXX")"
+        jq -n \
+          --argjson scheduled false \
+          --argjson startHour "$start_hour" \
+          --argjson endHour "$end_hour" \
+          --argjson temperature "$temp" \
+          '{scheduled: $scheduled, startHour: $startHour, endHour: $endHour, temperature: $temperature}' > "$tmp_json"
+        chmod 0644 "$tmp_json"
+        mv "$tmp_json" "$nl_file"
+      fi
+
+      local tmp_conf tmp_lua
+      tmp_conf="$(mktemp "${sunset_conf}.XXXXXX")"
+      cat > "$tmp_conf" <<'CONF'
+# Makes hyprsunset do nothing to the screen by default
+profile {
+    time = 07:00
+    identity = true
+}
+CONF
+      chmod 0644 "$tmp_conf"
+      mv "$tmp_conf" "$sunset_conf"
+
+      tmp_lua="$(mktemp "${sunset_lua}.XXXXXX")"
+      printf '%s\n' '-- Opro Night Light schedule disabled' > "$tmp_lua"
+      chmod 0644 "$tmp_lua"
+      mv "$tmp_lua" "$sunset_lua"
+
+      if [[ "${OPRO_NIGHTLIGHT_NO_RELOAD:-0}" != "1" ]]; then
+        if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+          hyprctl hyprsunset temperature 6500 >/dev/null 2>&1 || true
+          hyprctl hyprsunset identity >/dev/null 2>&1 || true
+          hyprctl reload >/dev/null 2>&1 || true
+        fi
+        if command -v omarchy-shell >/dev/null 2>&1; then
+          omarchy-shell -q nightlight refresh || true
+        fi
+      fi
+      echo "nightlight: schedule disabled"
+      ;;
+    *)
+      echo "Usage: opro nightlight <status|enable|disable|apply>" >&2
+      exit 1
+      ;;
+  esac
+}
+
 case "${1:-status}" in
+  version|--version|-v) echo "$OPRO_VERSION" ;;
   status) shift || true; cmd_status "$@" ;;
   preset) shift || true; exec "$LOCAL_BIN/opro-preset" apply "$@" ;;
   theme) shift || true; exec omarchy theme set "$@" ;;
+  theme-mode) shift || true; cmd_theme_mode "$@" ;;
   themes) shift || true; exec omarchy-shell shell summon omarchy.image-picker '{"source":"themes"}' ;;
   wallpapers) shift || true; exec omarchy-shell shell summon omarchy.image-picker '{"source":"backgrounds"}' ;;
   capture) shift || true; exec omarchy-shell shell toggle opro.capture ;;
   shortcuts) shift || true; exec omarchy-shell shell toggle opro.shortcuts ;;
   emojis) shift || true; exec omarchy-shell shell toggle omarchy.emojis ;;
   auto-theme) shift || true; cmd_auto_theme "$@" ;;
+  nightlight) shift || true; cmd_nightlight "$@" ;;
   settings)
     shift || true
     if [[ -x "${LOCAL_BIN}/opro-settings" ]]; then exec "${LOCAL_BIN}/opro-settings" "$@"; fi

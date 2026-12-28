@@ -44,6 +44,7 @@
   "cc.batteryCharging": "Charging",
   "cc.nightLight": "Night Light",
   "cc.nightLightTip": "Toggle warm blue-light filter",
+  "cc.nightLightScheduledTip": "Toggle warm blue-light filter (Scheduled %1)",
   "cc.dnd": "Do Not Disturb",
   "cc.dndTip": "Silence desktop notification toasts",
   "cc.stayAwake": "Stay Awake",
