@@ -23,6 +23,7 @@ QVariantMap makeAlt(const QString &source, const QString &name, const QString &r
     m.insert("source", source);
     m.insert("name", name);
     m.insert("repo", repo);
+    m.insert("installed", false);
     return m;
 }
 
@@ -353,7 +354,7 @@ void StoreBackend::setSourceFilter(const QString &filter) {
     if (m_sourceFilter == clean)
         return;
     m_sourceFilter = clean;
-    emit searchChanged();
+    emit sourceFilterChanged();
 }
 
 void StoreBackend::setLogDrawerOpen(bool open) {
@@ -1287,13 +1288,17 @@ void StoreBackend::clearSearch() {
     m_searchPending = 0;
     m_searching = false;
     m_searchQuery.clear();
+    m_lastSearchFilter.clear();
     m_searchResults.clear();
     emit searchChanged();
 }
 
 void StoreBackend::search(const QString &query, const QString &sourceFilter) {
-    if (!sourceFilter.isEmpty())
-        m_sourceFilter = sourceFilter;
+    const QString cleanFilter = sourceFilter.trimmed();
+    if (!cleanFilter.isEmpty() && m_sourceFilter != cleanFilter) {
+        m_sourceFilter = cleanFilter;
+        emit sourceFilterChanged();
+    }
     const QString clean = query.trimmed();
     m_searchQuery = clean;
 
@@ -1303,26 +1308,27 @@ void StoreBackend::search(const QString &query, const QString &sourceFilter) {
     if (clean.isEmpty()) {
         m_searchPending = 0;
         m_searching = false;
+        m_lastSearchFilter.clear();
         m_searchResults.clear();
         emit searchChanged();
         return;
     }
 
     const QString filter = m_sourceFilter.isEmpty() ? QString("all") : m_sourceFilter;
+    m_lastSearchFilter = filter;
     const bool wantArch = m_archAvailable && (filter == "all" || filter == "arch");
     const bool wantAur = m_aurAvailable && !m_offlineMode && (filter == "all" || filter == "aur");
     const bool wantFlatpak = m_flatpakAvailable && (filter == "all" || filter == "flatpak");
     const bool wantSnap = m_snapAvailable && (filter == "all" || filter == "snap");
-    const bool wantMise = m_miseAvailable && !m_offlineMode && (filter == "all" || filter == "mise");
+    const bool wantMise = m_miseAvailable && (filter == "all" || filter == "mise");
 
     m_searchPending = (wantArch ? 1 : 0) + (wantAur ? 1 : 0) + (wantFlatpak ? 1 : 0) + (wantSnap ? 1 : 0) + (wantMise ? 1 : 0);
     m_searching = m_searchPending > 0;
+    m_searchResults.clear();
     emit searchChanged();
 
-    if (m_searchPending == 0) {
-        m_searchResults.clear();
+    if (m_searchPending == 0)
         return;
-    }
 
     const QString queryLower = clean.toLower();
     auto finishOne = [this, token, queryLower](const QVariantList &batch) {
@@ -2053,17 +2059,22 @@ void StoreBackend::refreshCuratedState() {
         QString instName;
 
         const QVariantList alts = app.value("alternatives").toList();
+        QVariantList updatedAlts;
+        updatedAlts.reserve(alts.size());
         for (const QVariant &altVar : alts) {
-            const QVariantMap alt = altVar.toMap();
+            QVariantMap alt = altVar.toMap();
             const QString s = alt.value("source").toString();
             const QString n = alt.value("name").toString();
-            if (!installedEntryFor(s, n).isEmpty()) {
+            const bool altInstalled = !installedEntryFor(s, n).isEmpty();
+            alt.insert("installed", altInstalled);
+            updatedAlts.append(alt);
+            if (!found && altInstalled) {
                 found = true;
                 instSource = s;
                 instName = n;
-                break;
             }
         }
+        app.insert("alternatives", updatedAlts);
         app.insert("installed", found);
         app.insert("installedSource", instSource);
         app.insert("installedName", instName);

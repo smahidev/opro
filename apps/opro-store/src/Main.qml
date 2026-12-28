@@ -40,6 +40,14 @@ ApplicationWindow {
             searchField.text = initialQuery
     }
 
+    onSectionChanged: {
+        if (section === 1) {
+            const q = searchField.text.trim() || backend.searchQuery.trim()
+            if (q.length > 0 && backend.lastSearchFilter !== backend.sourceFilter)
+                backend.search(q, backend.sourceFilter)
+        }
+    }
+
     function sourceLabel(src) {
         if (src === "arch") return "Arch"
         if (src === "aur") return "AUR"
@@ -147,12 +155,65 @@ ApplicationWindow {
     }
 
     function filteredCuratedList() {
-        var list = backend.curatedApps || []
-        if (win.curatedCategory === "all")
-            return list
-        var out = []
+        const list = backend.curatedApps || []
+        const cat = win.curatedCategory
+        const src = backend.sourceFilter || "all"
+        const out = []
         for (let i = 0; i < list.length; i++) {
-            if (list[i].category === win.curatedCategory)
+            const app = list[i]
+            if (cat !== "all" && app.category !== cat)
+                continue
+            if (src === "all") {
+                out.push(app)
+                continue
+            }
+            const alts = app.alternatives || []
+            let matched = null
+            for (let j = 0; j < alts.length; j++) {
+                if (alts[j].source === src) {
+                    matched = alts[j]
+                    break
+                }
+            }
+            if (!matched && app.source === src) {
+                matched = {
+                    source: app.source,
+                    name: app.name,
+                    repo: app.repo,
+                    installed: app.installed && app.installedSource === app.source
+                }
+            }
+            if (!matched)
+                continue
+            const inst = !!matched.installed
+            out.push({
+                id: app.id,
+                title: app.title,
+                category: app.category,
+                glyph: app.glyph,
+                iconName: app.iconName,
+                iconUrl: app.iconUrl,
+                summary: app.summary,
+                source: matched.source,
+                name: matched.name,
+                repo: matched.repo || win.sourceLabel(matched.source),
+                alternatives: alts,
+                installed: inst,
+                installedSource: inst ? matched.source : "",
+                installedName: inst ? matched.name : ""
+            })
+        }
+        return out
+    }
+
+    function filteredUpdatesList() {
+        const list = backend.updates || []
+        const src = backend.sourceFilter || "all"
+        if (src === "all")
+            return list
+        const out = []
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].source === src)
                 out.push(list[i])
         }
         return out
@@ -611,12 +672,16 @@ ApplicationWindow {
                                 }
                                 delegate: PillChip {
                                     required property var modelData
+                                    objectName: "sourceChip_" + modelData.id
                                     text: modelData.label
                                     selected: backend.sourceFilter === modelData.id
                                     onClicked: {
                                         backend.sourceFilter = modelData.id
-                                        if (win.section === 1 && searchField.text.trim().length > 0)
-                                            backend.search(searchField.text, modelData.id)
+                                        if (win.section === 1) {
+                                            const q = searchField.text.trim() || backend.searchQuery.trim()
+                                            if (q.length > 0)
+                                                backend.search(q, modelData.id)
+                                        }
                                     }
                                 }
                             }
@@ -727,6 +792,13 @@ ApplicationWindow {
                                 id: discoverCol
                                 width: discoverFlick.width
                                 spacing: 16
+
+                                readonly property var activeCurated: {
+                                    const _c = backend.curatedApps
+                                    const _cat = win.curatedCategory
+                                    const _f = backend.sourceFilter
+                                    return win.filteredCuratedList()
+                                }
 
                                 StoreCard {
                                     RowLayout {
@@ -859,16 +931,14 @@ ApplicationWindow {
 
                                 GridLayout {
                                     Layout.fillWidth: true
+                                    visible: discoverCol.activeCurated.length > 0
                                     columns: Math.max(1, Math.min(3, Math.floor((discoverFlick.width + 12) / 310)))
                                     columnSpacing: 12
                                     rowSpacing: 12
 
                                     Repeater {
-                                        model: {
-                                            var _c = backend.curatedApps
-                                            var _cat = win.curatedCategory
-                                            return win.filteredCuratedList()
-                                        }
+                                        objectName: "discoverRepeater"
+                                        model: discoverCol.activeCurated
 
                                         delegate: Rectangle {
                                             required property var modelData
@@ -977,6 +1047,29 @@ ApplicationWindow {
                                         }
                                     }
                                 }
+
+                                StoreCard {
+                                    Layout.fillWidth: true
+                                    visible: discoverCol.activeCurated.length === 0
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: qsTr("No curated apps match the current filter")
+                                        color: win.mutedText
+                                        font.pixelSize: 14
+                                    }
+
+                                    OutlineButton {
+                                        objectName: "resetCuratedFiltersBtn"
+                                        Layout.alignment: Qt.AlignHCenter
+                                        text: qsTr("Reset filters")
+                                        onClicked: {
+                                            win.curatedCategory = "all"
+                                            backend.sourceFilter = "all"
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -1020,6 +1113,7 @@ ApplicationWindow {
 
                                 ListView {
                                     id: searchList
+                                    objectName: "searchList"
                                     anchors.fill: parent
                                     clip: true
                                     spacing: 8
@@ -1181,6 +1275,7 @@ ApplicationWindow {
 
                                 ListView {
                                     id: installedList
+                                    objectName: "installedList"
                                     anchors.fill: parent
                                     clip: true
                                     spacing: 8
@@ -1279,9 +1374,16 @@ ApplicationWindow {
                     // 3. Updates & Maintenance
                     Item {
                         ColumnLayout {
+                            id: updatesCol
                             anchors.fill: parent
                             anchors.margins: 18
                             spacing: 12
+
+                            readonly property var activeUpdates: {
+                                const _u = backend.updates
+                                const _f = backend.sourceFilter
+                                return win.filteredUpdatesList()
+                            }
 
                             StoreCard {
                                 RowLayout {
@@ -1302,9 +1404,12 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             text: {
                                                 var _l = translator.language
-                                                return backend.updatesCount > 0
-                                                    ? qsTr("%Ln updates available", "", backend.updatesCount)
-                                                    : qsTr("Everything is up to date")
+                                                const count = updatesCol.activeUpdates.length
+                                                if (count > 0)
+                                                    return qsTr("%Ln updates available", "", count)
+                                                if (backend.sourceFilter !== "all" && backend.updatesCount > 0)
+                                                    return qsTr("No %1 updates available").arg(win.sourceLabel(backend.sourceFilter))
+                                                return qsTr("Everything is up to date")
                                             }
                                             font.pixelSize: 13
                                             color: win.mutedText
@@ -1330,11 +1435,12 @@ ApplicationWindow {
                                 Layout.fillHeight: true
 
                                 ListView {
+                                    objectName: "updatesList"
                                     anchors.fill: parent
                                     clip: true
                                     spacing: 8
-                                    visible: backend.updatesCount > 0
-                                    model: backend.updates
+                                    visible: updatesCol.activeUpdates.length > 0
+                                    model: updatesCol.activeUpdates
                                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
                                     delegate: Rectangle {
@@ -1399,10 +1505,15 @@ ApplicationWindow {
 
                                 Label {
                                     anchors.centerIn: parent
-                                    visible: !backend.checkingUpdates && backend.updatesCount === 0
+                                    visible: !backend.checkingUpdates && updatesCol.activeUpdates.length === 0
                                     font.pixelSize: 14
                                     color: win.mutedText
-                                    text: qsTr("Everything is up to date")
+                                    text: {
+                                        var _l = translator.language
+                                        if (backend.sourceFilter !== "all" && backend.updatesCount > 0)
+                                            return qsTr("No %1 updates available").arg(win.sourceLabel(backend.sourceFilter))
+                                        return qsTr("Everything is up to date")
+                                    }
                                 }
                             }
 

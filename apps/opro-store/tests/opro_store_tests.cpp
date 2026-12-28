@@ -838,6 +838,222 @@ private slots:
         QCOMPARE(backend.iconRevision(), 1);
         QVERIFY(QFileInfo::exists(dir.path() + "/cache/mise_node.svg"));
     }
+
+    void providerFilterFiltersDiscoverSearchInstalledAndUpdates() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("theme"));
+        QVERIFY(writeFile(dir.path() + "/theme/colors.toml", "mode = \"dark\"\naccent = \"#5e9eff\"\nbackground = \"#11131a\"\nforeground = \"#eef2f9\"\n"));
+        QVERIFY(writeFile(dir.path() + "/language", "en\n"));
+
+        Translator translator(dir.path() + "/language");
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path());
+
+        auto deps = makeStubDeps(
+            {"pacman", "yay", "mise", "pkexec"},
+            [](const QString &prog, const QStringList &args) {
+                StoreBackend::CommandResult r;
+                r.exitCode = 0;
+                if (prog.endsWith("/pacman")) {
+                    if (args.contains("-Qm")) {
+                        r.stdoutText = "brave-bin 1.74-1\n";
+                    } else if (args.contains("-Qi")) {
+                        r.stdoutText =
+                            "Name            : firefox\n"
+                            "Version         : 134.0-1\n"
+                            "Description     : Fast Web Browser\n"
+                            "Installed Size  : 260.4 MiB\n"
+                            "\n"
+                            "Name            : brave-bin\n"
+                            "Version         : 1.74-1\n"
+                            "Description     : Privacy browser\n"
+                            "Installed Size  : 410.0 MiB\n";
+                    } else if (args.contains("-Qu")) {
+                        r.stdoutText = "firefox 134.0-1 -> 134.1-1\n";
+                    } else if (args.contains("-Ss")) {
+                        r.stdoutText =
+                            "extra/nodejs 22.12.0-1\n"
+                            "    Evented I/O for V8 javascript\n";
+                    }
+                } else if (prog.endsWith("/mise")) {
+                    if (args.contains("--installed")) {
+                        r.stdoutText =
+                            "{\"node\":[{\"version\":\"22.12.0\",\"install_path\":\"/mock/mise/node/22.12.0\",\"installed\":true,\"active\":true}]}";
+                    } else if (args.contains("outdated")) {
+                        r.stdoutText = "{\"node\":{\"name\":\"node\",\"current\":\"22.12.0\",\"latest\":\"22.13.0\"}}";
+                    } else if (args.contains("search")) {
+                        r.stdoutText = "node  Node.js runtime environment. https://mise.jdx.dev/lang/node.html\n";
+                    }
+                }
+                return r;
+            },
+            [](const QString &url) {
+                StoreBackend::HttpResponse r;
+                r.statusCode = 200;
+                if (url.contains("/search/")) {
+                    r.body = "{\"results\":[{\"Name\":\"nodejs-bin\",\"PackageBase\":\"nodejs-bin\","
+                             "\"Version\":\"22.12.0\",\"Description\":\"Prebuilt Node.js binary\","
+                             "\"NumVotes\":42}]}";
+                }
+                return r;
+            });
+        StoreBackend backend(deps);
+        backend.refreshAll();
+
+        TestFilePicker filePicker;
+        QQmlApplicationEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImageProvider(QStringLiteral("appicon"), new AppIconProvider(backend.iconResolver()));
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("filePicker", &filePicker);
+        engine.rootContext()->setContextProperty("initialSection", 0);
+        engine.rootContext()->setContextProperty("initialQuery", "");
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        auto clickItem = [window](QQuickItem *item) {
+            QVERIFY(item);
+            QVERIFY(item->isVisible());
+            const QPoint pt = item->mapToScene(QPointF(item->width() / 2.0, item->height() / 2.0)).toPoint();
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, pt);
+        };
+
+        auto *discoverRepeater = findItem(window->contentItem(), "discoverRepeater");
+        auto *searchList = findItem(window->contentItem(), "searchList");
+        auto *installedList = findItem(window->contentItem(), "installedList");
+        auto *updatesList = findItem(window->contentItem(), "updatesList");
+        auto *resetBtn = findItem(window->contentItem(), "resetCuratedFiltersBtn");
+        auto *chipAll = findItem(window->contentItem(), "sourceChip_all");
+        auto *chipArch = findItem(window->contentItem(), "sourceChip_arch");
+        auto *chipAur = findItem(window->contentItem(), "sourceChip_aur");
+        auto *chipFlatpak = findItem(window->contentItem(), "sourceChip_flatpak");
+        auto *chipMise = findItem(window->contentItem(), "sourceChip_mise");
+        auto *searchField = findItem(window->contentItem(), "searchField");
+        QVERIFY(discoverRepeater && searchList && installedList && updatesList && resetBtn);
+        QVERIFY(chipAll && chipArch && chipAur && chipFlatpak && chipMise && searchField);
+
+        // 1. Discover provider filtering & per-source projection
+        const int totalCurated = backend.curatedApps().size();
+        QVERIFY(totalCurated > 40);
+        QCOMPARE(discoverRepeater->property("count").toInt(), totalCurated);
+
+        clickItem(chipMise);
+        QCOMPARE(backend.sourceFilter(), QString("mise"));
+        QTRY_COMPARE(discoverRepeater->property("count").toInt(), 18);
+        const QVariantList miseCurated = discoverRepeater->property("model").toList();
+        bool sawNodeInstalled = false;
+        bool sawNeovimProjected = false;
+        for (const QVariant &v : miseCurated) {
+            const QVariantMap m = v.toMap();
+            QCOMPARE(m.value("source").toString(), QString("mise"));
+            if (m.value("id").toString() == "node") {
+                QVERIFY(m.value("installed").toBool());
+                sawNodeInstalled = true;
+            }
+            if (m.value("id").toString() == "neovim") {
+                QCOMPARE(m.value("name").toString(), QString("neovim"));
+                QVERIFY(!m.value("installed").toBool());
+                sawNeovimProjected = true;
+            }
+        }
+        QVERIFY(sawNodeInstalled && sawNeovimProjected);
+
+        // Projecting Firefox under Flatpak must report Flatpak ID & installed == false
+        clickItem(chipFlatpak);
+        QCOMPARE(backend.sourceFilter(), QString("flatpak"));
+        const QVariantList flatpakCurated = discoverRepeater->property("model").toList();
+        QVERIFY(!flatpakCurated.isEmpty());
+        bool sawFlatpakFirefox = false;
+        for (const QVariant &v : flatpakCurated) {
+            const QVariantMap m = v.toMap();
+            QCOMPARE(m.value("source").toString(), QString("flatpak"));
+            if (m.value("id").toString() == "firefox") {
+                QCOMPARE(m.value("name").toString(), QString("org.mozilla.firefox"));
+                QVERIFY(!m.value("installed").toBool());
+                sawFlatpakFirefox = true;
+            }
+        }
+        QVERIFY(sawFlatpakFirefox);
+
+        // Empty Discover filter combination shows reset button and clicking resets both
+        window->setProperty("curatedCategory", "gaming");
+        clickItem(chipMise);
+        QTRY_COMPARE(discoverRepeater->property("count").toInt(), 0);
+        QTRY_VERIFY(resetBtn->isVisible());
+        clickItem(resetBtn);
+        QTRY_COMPARE(backend.sourceFilter(), QString("all"));
+        QCOMPARE(window->property("curatedCategory").toString(), QString("all"));
+        QTRY_COMPARE(discoverRepeater->property("count").toInt(), totalCurated);
+
+        // 2. Installed tab respects provider filter
+        window->setProperty("section", 2);
+        QTRY_COMPARE(installedList->property("count").toInt(), 3);
+        clickItem(chipArch);
+        QTRY_COMPARE(installedList->property("count").toInt(), 1);
+        clickItem(chipAur);
+        QTRY_COMPARE(installedList->property("count").toInt(), 1);
+        clickItem(chipMise);
+        QTRY_COMPARE(installedList->property("count").toInt(), 1);
+        clickItem(chipFlatpak);
+        QTRY_COMPARE(installedList->property("count").toInt(), 0);
+
+        // 3. Updates tab respects provider filter
+        window->setProperty("section", 3);
+        clickItem(chipAll);
+        QTRY_COMPARE(updatesList->property("count").toInt(), 2);
+        clickItem(chipArch);
+        QTRY_COMPARE(updatesList->property("count").toInt(), 1);
+        clickItem(chipMise);
+        QTRY_COMPARE(updatesList->property("count").toInt(), 1);
+        clickItem(chipAur);
+        QTRY_COMPARE(updatesList->property("count").toInt(), 0);
+
+        // 4. Search tab re-queries on chip clicks, clears on unavailable source, works offline for mise, and syncs on tab switch
+        window->setProperty("section", 1);
+        clickItem(chipAll);
+        searchField->setProperty("text", "node");
+        backend.search("node", backend.sourceFilter());
+        QTRY_COMPARE(searchList->property("count").toInt(), 3);
+
+        clickItem(chipMise);
+        QTRY_COMPARE(searchList->property("count").toInt(), 1);
+        QCOMPARE(backend.searchResults().first().toMap().value("source").toString(), QString("mise"));
+
+        // Unavailable provider clears prior results cleanly
+        clickItem(chipFlatpak);
+        QTRY_COMPARE(backend.searchResults().size(), 0);
+        QTRY_COMPARE(searchList->property("count").toInt(), 0);
+
+        // Offline mode still supports local mise search
+        backend.setOfflineMode(true);
+        clickItem(chipMise);
+        QTRY_COMPARE(searchList->property("count").toInt(), 1);
+
+        // Switching provider outside Search tab refreshes Search when returning
+        window->setProperty("section", 0);
+        clickItem(chipArch);
+        window->setProperty("section", 1);
+        QTRY_COMPARE(backend.lastSearchFilter(), QString("arch"));
+        QTRY_COMPARE(searchList->property("count").toInt(), 1);
+        QCOMPARE(backend.searchResults().first().toMap().value("source").toString(), QString("arch"));
+
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QCoreApplication::removeTranslator(&translator);
+    }
 };
 
 QTEST_MAIN(OproStoreTests)

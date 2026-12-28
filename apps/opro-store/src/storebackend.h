@@ -41,7 +41,8 @@ class StoreBackend : public QObject {
     Q_PROPERTY(int orphanCount READ orphanCount NOTIFY installedChanged)
     Q_PROPERTY(QStringList orphanPackages READ orphanPackages NOTIFY installedChanged)
     Q_PROPERTY(QString searchQuery READ searchQuery NOTIFY searchChanged)
-    Q_PROPERTY(QString sourceFilter READ sourceFilter WRITE setSourceFilter NOTIFY searchChanged)
+    Q_PROPERTY(QString sourceFilter READ sourceFilter WRITE setSourceFilter NOTIFY sourceFilterChanged)
+    Q_PROPERTY(QString lastSearchFilter READ lastSearchFilter NOTIFY searchChanged)
 
     Q_PROPERTY(bool searching READ searching NOTIFY searchChanged)
     Q_PROPERTY(bool loadingInstalled READ loadingInstalled NOTIFY installedChanged)
@@ -124,6 +125,7 @@ public:
     QStringList orphanPackages() const { return m_orphanPackages; }
     QString searchQuery() const { return m_searchQuery; }
     QString sourceFilter() const { return m_sourceFilter; }
+    QString lastSearchFilter() const { return m_lastSearchFilter; }
     void setSourceFilter(const QString &filter);
 
     bool searching() const { return m_searching; }
@@ -201,6 +203,7 @@ signals:
     void sourcesChanged();
     void curatedChanged();
     void searchChanged();
+    void sourceFilterChanged();
     void installedChanged();
     void updatesChanged();
     void detailsChanged();
@@ -276,6 +279,7 @@ private:
 
     QString m_searchQuery;
     QString m_sourceFilter = "all";
+    QString m_lastSearchFilter;
     int m_searchToken = 0;
     int m_searchPending = 0;
     QVariantList m_searchAccumulator;
