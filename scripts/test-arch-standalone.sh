@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Isolated fake-$HOME regression tests for Opro's 3 install modes:
+#   1. omarchy mode (backward compatibility)
+#   2. standalone Arch mode (Hyprland .conf + opro-shell + opro-theme)
+#   3. apps-only mode (KDE/GNOME/XFCE safe — zero Hyprland/Omarchy edits)
+
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TMP_ROOT="$(mktemp -d)"
+trap 'rm -rf "$TMP_ROOT"' EXIT
+
+assert_eq() {
+  local got="$1" want="$2" msg="$3"
+  if [[ "$got" != "$want" ]]; then
+    echo "FAIL: $msg (got='$got', want='$want')" >&2
+    exit 1
+  fi
+}
+
+assert_file() {
+  [[ -f "$1" ]] || { echo "FAIL: expected file missing: $1" >&2; exit 1; }
+}
+
+assert_not_exists() {
+  [[ ! -e "$1" ]] || { echo "FAIL: expected path to not exist: $1" >&2; exit 1; }
+}
+
+echo "=== [1/3] Testing omarchy mode round-trip ==="
+H1="$TMP_ROOT/omarchy-home"
+mkdir -p "$H1/.config/omarchy/branding" "$H1/.config/hypr" "$H1/.config/omarchy/extensions" "$H1/.local/state/omarchy/current"
+echo '{"bar":{"id":"omarchy.bar","position":"top"},"dock":{"pinned":["my-app"]}}' > "$H1/.config/omarchy/shell.json"
+echo '-- user hypr' > "$H1/.config/hypr/hyprland.lua"
+echo 'STOCK_ABOUT' > "$H1/.config/omarchy/branding/about.txt"
+env HOME="$H1" XDG_CONFIG_HOME="$H1/.config" XDG_DATA_HOME="$H1/.local/share" XDG_STATE_HOME="$H1/.local/state" \
+  OPRO_MODE=omarchy OPRO_PRESET_NO_RELOAD=1 bash "$REPO_DIR/install.sh" --mode omarchy --no-build --yes >/dev/null
+assert_eq "$(jq -r '.dock.pinned[0]' "$H1/.config/omarchy/shell.json")" "my-app" "omarchy mode preserves pinned app"
+assert_eq "$(ls -1 "$H1/.config/omarchy/plugins" | wc -l)" "22" "omarchy mode installs 22 plugins"
+assert_eq "$(cat "$H1/.local/share/opro/mode")" "omarchy" "omarchy mode persisted"
+env HOME="$H1" XDG_CONFIG_HOME="$H1/.config" XDG_DATA_HOME="$H1/.local/share" XDG_STATE_HOME="$H1/.local/state" \
+  bash "$H1/.local/share/opro/uninstall.sh" --yes --restore-backup >/dev/null
+assert_eq "$(jq -r '.bar.id' "$H1/.config/omarchy/shell.json")" "omarchy.bar" "omarchy uninstall restores shell.json"
+assert_eq "$(cat "$H1/.config/omarchy/branding/about.txt")" "STOCK_ABOUT" "omarchy uninstall restores about.txt"
+
+echo "=== [2/3] Testing standalone Arch mode round-trip ==="
+H2="$TMP_ROOT/standalone-home"
+mkdir -p "$H2/.config/hypr"
+printf '# user hyprland.conf\nmonitor=,preferred,auto,1\n' > "$H2/.config/hypr/hyprland.conf"
+env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
+  OPRO_MODE=standalone OPRO_FORCE_NO_OMARCHY=1 OPRO_PRESET_NO_RELOAD=1 OPRO_THEME_NO_APPLY=1 \
+  bash "$REPO_DIR/install.sh" --mode standalone --no-build --yes --preset macos --theme opro-glass-dark >/dev/null
+
+assert_eq "$(cat "$H2/.local/share/opro/mode")" "standalone" "standalone mode persisted"
+assert_file "$H2/.config/opro/shell.json"
+assert_eq "$(ls -1 "$H2/.config/opro/plugins" | wc -l)" "22" "standalone installs 22 plugins"
+assert_eq "$(ls -1 "$H2/.config/opro/themes" | wc -l)" "8" "standalone installs 8 flagship themes"
+assert_file "$H2/.local/share/opro/shell/shell.qml"
+assert_file "$H2/.local/share/opro/shell/Commons/qmldir"
+assert_file "$H2/.local/share/opro/shell/Ui/qmldir"
+assert_file "$H2/.config/hypr/opro.conf"
+assert_file "$H2/.config/hypr/opro-colors.conf"
+assert_file "$H2/.config/hypr/opro-effects.conf"
+grep -q 'source = ~/.config/hypr/opro.conf' "$H2/.config/hypr/hyprland.conf" || { echo "FAIL: missing source line in hyprland.conf" >&2; exit 1; }
+assert_not_exists "$H2/.config/omarchy"
+
+# Verify standalone theme switching updates symlink, theme.name, and Hyprland border color
+env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
+  OPRO_MODE=standalone OPRO_FORCE_NO_OMARCHY=1 OPRO_THEME_NO_APPLY=1 \
+  "$H2/.local/bin/opro-theme" set opro-aurora --standalone >/dev/null
+assert_eq "$(cat "$H2/.local/state/opro/current/theme.name")" "opro-aurora" "opro-theme writes theme.name"
+assert_file "$H2/.local/state/opro/current/theme/colors.toml"
+grep -q "2ee6a6" "$H2/.config/hypr/opro-colors.conf" || { echo "FAIL: opro-colors.conf missing aurora accent" >&2; exit 1; }
+
+# Verify platform --json, status, and doctor pass in standalone mode
+plat_json="$(env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
+  OPRO_FORCE_NO_OMARCHY=1 "$H2/.local/bin/opro" platform --json)"
+assert_eq "$(printf '%s' "$plat_json" | jq -r '.installedMode')" "standalone" "opro platform reports standalone"
+env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
+  OPRO_FORCE_NO_OMARCHY=1 "$H2/.local/bin/opro" doctor >/dev/null
+status_out="$(env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
+  OPRO_FORCE_NO_OMARCHY=1 "$H2/.local/bin/opro" status)"
+printf '%s\n' "$status_out" | grep -q "mode: standalone" || { echo "FAIL: opro status missing standalone mode" >&2; exit 1; }
+
+# Verify preset switch writes hypr-preset.conf for windows
+env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
+  OPRO_MODE=standalone OPRO_FORCE_NO_OMARCHY=1 OPRO_PRESET_NO_RELOAD=1 \
+  "$H2/.local/bin/opro-preset" apply windows >/dev/null
+grep -q "SUPER, UP, fullscreen, 1" "$H2/.config/hypr/opro.conf" || { echo "FAIL: windows preset not applied to opro.conf" >&2; exit 1; }
+
+# Uninstall and verify original hyprland.conf is restored cleanly
+env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
+  bash "$H2/.local/share/opro/uninstall.sh" --yes --restore-backup >/dev/null
+assert_not_exists "$H2/.config/hypr/opro.conf"
+assert_not_exists "$H2/.config/opro/plugins"
+if grep -q 'opro.conf' "$H2/.config/hypr/hyprland.conf"; then
+  echo "FAIL: hyprland.conf still references opro.conf after uninstall" >&2
+  exit 1
+fi
+grep -q 'monitor=,preferred,auto,1' "$H2/.config/hypr/hyprland.conf" || { echo "FAIL: original hyprland.conf content lost" >&2; exit 1; }
+
+echo "=== [3/3] Testing apps-only mode round-trip ==="
+H3="$TMP_ROOT/apps-only-home"
+mkdir -p "$H3/.config"
+env HOME="$H3" XDG_CONFIG_HOME="$H3/.config" XDG_DATA_HOME="$H3/.local/share" XDG_STATE_HOME="$H3/.local/state" \
+  OPRO_MODE=apps-only OPRO_FORCE_NO_OMARCHY=1 OPRO_THEME_NO_APPLY=1 \
+  bash "$REPO_DIR/install.sh" --mode apps-only --no-build --yes --theme opro-sunset >/dev/null
+
+assert_eq "$(cat "$H3/.local/share/opro/mode")" "apps-only" "apps-only mode persisted"
+assert_not_exists "$H3/.config/omarchy"
+assert_not_exists "$H3/.config/opro/shell.json"
+assert_not_exists "$H3/.config/opro/plugins"
+assert_eq "$(cat "$H3/.local/state/opro/current/theme.name")" "opro-sunset" "apps-only sets opro-sunset theme"
+env HOME="$H3" XDG_CONFIG_HOME="$H3/.config" XDG_DATA_HOME="$H3/.local/share" XDG_STATE_HOME="$H3/.local/state" \
+  OPRO_FORCE_NO_OMARCHY=1 "$H3/.local/bin/opro" doctor >/dev/null
+env HOME="$H3" XDG_CONFIG_HOME="$H3/.config" XDG_DATA_HOME="$H3/.local/share" XDG_STATE_HOME="$H3/.local/state" \
+  bash "$H3/.local/share/opro/uninstall.sh" --yes >/dev/null
+assert_not_exists "$H3/.local/bin/opro"
+
+echo "PASS: all 3 Opro install modes (omarchy, standalone, apps-only) passed round-trip checks."

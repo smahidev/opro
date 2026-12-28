@@ -1,0 +1,63 @@
+#!/bin/bash
+# Dual-mode IPC dispatcher for Opro overlays and shell actions.
+# Routes to omarchy-shell in Omarchy mode, or standalone qs (opro-shell) otherwise.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OPRO_REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+LIB_PATH=""
+for cand in "${XDG_DATA_HOME:-$HOME/.local/share}/opro/lib/opro-platform.sh" "$OPRO_REPO_DIR/lib/opro-platform.sh" "/usr/share/opro/lib/opro-platform.sh"; do
+  if [[ -f "$cand" ]]; then
+    LIB_PATH="$cand"
+    break
+  fi
+done
+# shellcheck source=../lib/opro-platform.sh
+[[ -n "$LIB_PATH" ]] && source "$LIB_PATH" && opro_resolve_paths
+
+QUIET=false
+if [[ "${1:-}" == "-q" || "${1:-}" == "--quiet" ]]; then
+  QUIET=true
+  shift
+fi
+
+if [[ $# -eq 0 ]]; then
+  echo "Usage: opro-shell-ipc [-q] <target> <method> [args...]" >&2
+  exit 1
+fi
+
+run_ipc() {
+  if [[ "${OPRO_ACTIVE_MODE:-standalone}" == "omarchy" ]] && command -v omarchy-shell >/dev/null 2>&1; then
+    if [[ "$QUIET" == true ]]; then
+      omarchy-shell -q "$@" >/dev/null 2>&1 || true
+    else
+      exec omarchy-shell "$@"
+    fi
+    return 0
+  fi
+
+  local qs_bin=""
+  if command -v qs >/dev/null 2>&1; then
+    qs_bin="qs"
+  elif command -v quickshell >/dev/null 2>&1; then
+    qs_bin="quickshell"
+  fi
+
+  if [[ -z "$qs_bin" ]]; then
+    if [[ "$QUIET" == true ]]; then
+      return 0
+    fi
+    echo "opro-shell-ipc: neither omarchy-shell nor quickshell (qs) found" >&2
+    return 1
+  fi
+
+  local shell_dir="${OPRO_SHELL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/opro/shell}"
+  if [[ "$QUIET" == true ]]; then
+    "$qs_bin" -p "$shell_dir" ipc call "$@" >/dev/null 2>&1 || true
+  else
+    exec "$qs_bin" -p "$shell_dir" ipc call "$@"
+  fi
+}
+
+run_ipc "$@"

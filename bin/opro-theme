@@ -1,0 +1,253 @@
+#!/bin/bash
+# Standalone theme & wallpaper engine for Opro (works without Omarchy).
+# Delegates to `omarchy theme set` in Omarchy mode unless --standalone is passed.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OPRO_REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+LIB_PATH=""
+for cand in "${XDG_DATA_HOME:-$HOME/.local/share}/opro/lib/opro-platform.sh" "$OPRO_REPO_DIR/lib/opro-platform.sh" "/usr/share/opro/lib/opro-platform.sh"; do
+  if [[ -f "$cand" ]]; then
+    LIB_PATH="$cand"
+    break
+  fi
+done
+# shellcheck source=../lib/opro-platform.sh
+[[ -n "$LIB_PATH" ]] && source "$LIB_PATH" && opro_resolve_paths
+
+CONFIG_DIR="${OPRO_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opro}"
+STATE_DIR="${OPRO_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/opro}"
+HYPR_DIR="${OPRO_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}"
+LOCAL_SHARE="${OPRO_LOCAL_SHARE:-${XDG_DATA_HOME:-$HOME/.local/share}/opro}"
+
+theme_search_dirs() {
+  local -a dirs=(
+    "$CONFIG_DIR/themes"
+    "$LOCAL_SHARE/themes"
+    "$OPRO_REPO_DIR/themes"
+    "/usr/share/opro/themes"
+    "/usr/share/omarchy/themes"
+  )
+  local d
+  for d in "${dirs[@]}"; do
+    [[ -d "$d" ]] && printf '%s\n' "$d"
+  done
+}
+
+resolve_theme_dir() {
+  local slug="$1"
+  [[ -n "$slug" && "$slug" != */* && "$slug" != .* ]] || return 1
+  local d
+  while IFS= read -r d; do
+    if [[ -f "$d/$slug/colors.toml" ]]; then
+      printf '%s\n' "$d/$slug"
+      return 0
+    fi
+  done < <(theme_search_dirs)
+  return 1
+}
+
+toml_color() {
+  local file="$1" key="$2" fallback="$3"
+  local val
+  val="$(awk -F= -v k="$key" '
+    $1 ~ "^[[:space:]]*" k "[[:space:]]*$" {
+      if (match($2, /#[0-9a-fA-F]{6}/)) {
+        print substr($2, RSTART, RLENGTH)
+        exit
+      }
+    }
+  ' "$file" 2>/dev/null || true)"
+  if [[ -n "$val" ]]; then
+    printf '%s\n' "$val"
+  else
+    printf '%s\n' "$fallback"
+  fi
+}
+
+apply_wallpaper() {
+  local bg="$1"
+  [[ -f "$bg" ]] || return 0
+  [[ "${OPRO_THEME_NO_APPLY:-0}" == "1" ]] && return 0
+  [[ -n "${WAYLAND_DISPLAY:-}" ]] || return 0
+
+  if command -v swww >/dev/null 2>&1; then
+    if ! pgrep -x swww-daemon >/dev/null 2>&1 && command -v swww-daemon >/dev/null 2>&1; then
+      nohup swww-daemon >/dev/null 2>&1 &
+      sleep 0.2
+    fi
+    swww img "$bg" --transition-type fade --transition-duration 0.4 >/dev/null 2>&1 || true
+  elif command -v hyprctl >/dev/null 2>&1 && pgrep -x hyprpaper >/dev/null 2>&1; then
+    hyprctl hyprpaper preload "$bg" >/dev/null 2>&1 || true
+    hyprctl hyprpaper wallpaper ",$bg" >/dev/null 2>&1 || true
+  elif command -v swaybg >/dev/null 2>&1; then
+    pkill -x swaybg >/dev/null 2>&1 || true
+    nohup swaybg -i "$bg" -m fill >/dev/null 2>&1 &
+  fi
+}
+
+notify_theme_reload() {
+  [[ "${OPRO_THEME_NO_APPLY:-0}" == "1" ]] && return 0
+  if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+    hyprctl reload >/dev/null 2>&1 || true
+  fi
+  local ipc=""
+  for cand in "${OPRO_LOCAL_BIN:-$HOME/.local/bin}/opro-shell-ipc" "$SCRIPT_DIR/opro-shell-ipc"; do
+    if [[ -x "$cand" ]]; then
+      ipc="$cand"
+      break
+    fi
+  done
+  if [[ -n "$ipc" ]]; then
+    "$ipc" -q shell reloadTheme || true
+  fi
+}
+
+cmd_list() {
+  local json_out=false
+  [[ "${1:-}" == "--json" ]] && json_out=true
+  python3 - "$json_out" "$(theme_search_dirs | tr '\n' ':')" "$STATE_DIR/current/theme.name" <<'PY'
+import json, pathlib, sys
+as_json = sys.argv[1] == "true"
+dirs = [pathlib.Path(p) for p in sys.argv[2].split(":") if p]
+cur_file = pathlib.Path(sys.argv[3])
+current = cur_file.read_text(encoding="utf-8").strip() if cur_file.is_file() else ""
+seen = {}
+for root in dirs:
+    for entry in sorted(root.iterdir()):
+        if not entry.is_dir() or entry.name in seen:
+            continue
+        colors = entry / "colors.toml"
+        if colors.is_file():
+            seen[entry.name] = {"slug": entry.name, "path": str(entry), "active": entry.name == current}
+if as_json:
+    print(json.dumps(list(seen.values()), indent=2))
+else:
+    for slug in seen:
+        mark = "*" if seen[slug]["active"] else " "
+        print(f"{mark} {slug}")
+PY
+}
+
+cmd_current() {
+  if [[ -f "$STATE_DIR/current/theme.name" ]]; then
+    tr -d '[:space:]' < "$STATE_DIR/current/theme.name"
+    printf '\n'
+  else
+    printf '%s\n' "opro-glass-dark"
+  fi
+}
+
+cmd_set() {
+  local slug="" standalone=false
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --standalone) standalone=true; shift ;;
+      -*) echo "opro-theme: unknown option '$1'" >&2; exit 1 ;;
+      *) slug="$1"; shift ;;
+    esac
+  done
+  [[ -n "$slug" ]] || { echo "Usage: opro-theme set <slug> [--standalone]" >&2; exit 1; }
+
+  if [[ "$standalone" != true && "${OPRO_ACTIVE_MODE:-standalone}" == "omarchy" ]] && command -v omarchy >/dev/null 2>&1; then
+    exec omarchy theme set "$slug"
+  fi
+
+  local tdir
+  if ! tdir="$(resolve_theme_dir "$slug")"; then
+    echo "opro-theme: theme not found: $slug" >&2
+    exit 1
+  fi
+
+  mkdir -p "$STATE_DIR/current" "$HYPR_DIR"
+
+  # Atomically update symlink to theme directory and theme.name
+  local tmp_link="$STATE_DIR/current/theme.tmp.$$"
+  ln -sfn "$tdir" "$tmp_link"
+  mv -Tf "$tmp_link" "$STATE_DIR/current/theme"
+  printf '%s\n' "$slug" > "$STATE_DIR/current/theme.name"
+
+  # Link first wallpaper if present
+  local first_bg=""
+  if [[ -d "$tdir/backgrounds" ]]; then
+    first_bg="$(find "$tdir/backgrounds" -maxdepth 1 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) | LC_ALL=C sort | head -n 1 || true)"
+  fi
+  if [[ -n "$first_bg" ]]; then
+    local tmp_bg="$STATE_DIR/current/background.tmp.$$"
+    ln -sfn "$first_bg" "$tmp_bg"
+    mv -Tf "$tmp_bg" "$STATE_DIR/current/background"
+  fi
+
+  # Generate Hyprland accent border colors for standalone mode
+  local colors_toml="$tdir/colors.toml"
+  local accent inactive
+  accent="$(toml_color "$colors_toml" "accent" "#5e9eff")"
+  inactive="$(toml_color "$colors_toml" "muted" "#3a4256")"
+  local accent_hex="${accent#\#}"
+  local inactive_hex="${inactive#\#}"
+  cat > "$HYPR_DIR/opro-colors.conf" <<CONF
+# Generated by opro-theme for '$slug'
+general {
+    col.active_border = rgb(${accent_hex})
+    col.inactive_border = rgba(${inactive_hex}99)
+}
+CONF
+
+  [[ -n "$first_bg" ]] && apply_wallpaper "$first_bg"
+  notify_theme_reload
+  echo "Applied theme: $slug"
+}
+
+cmd_bg_set() {
+  local bg="${1:-}"
+  [[ -f "$bg" ]] || { echo "opro-theme: wallpaper not found: $bg" >&2; exit 1; }
+  mkdir -p "$STATE_DIR/current"
+  local abs
+  abs="$(realpath "$bg")"
+  local tmp_bg="$STATE_DIR/current/background.tmp.$$"
+  ln -sfn "$abs" "$tmp_bg"
+  mv -Tf "$tmp_bg" "$STATE_DIR/current/background"
+  apply_wallpaper "$abs"
+  notify_theme_reload
+  echo "Applied wallpaper: $abs"
+}
+
+cmd_bg_next() {
+  local tdir="$STATE_DIR/current/theme"
+  [[ -d "$tdir/backgrounds" ]] || { echo "opro-theme: no backgrounds directory for current theme" >&2; exit 1; }
+  local -a bgs=()
+  while IFS= read -r f; do
+    [[ -n "$f" ]] && bgs+=("$f")
+  done < <(find "$tdir/backgrounds" -maxdepth 1 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) | LC_ALL=C sort)
+  (( ${#bgs[@]} > 0 )) || { echo "opro-theme: no wallpapers found" >&2; exit 1; }
+  local cur=""
+  [[ -L "$STATE_DIR/current/background" || -f "$STATE_DIR/current/background" ]] && cur="$(realpath "$STATE_DIR/current/background" 2>/dev/null || true)"
+  local next="${bgs[0]}"
+  local i
+  for ((i = 0; i < ${#bgs[@]}; i++)); do
+    if [[ "$(realpath "${bgs[$i]}")" == "$cur" ]]; then
+      next="${bgs[$(((i + 1) % ${#bgs[@]}))]}"
+      break
+    fi
+  done
+  cmd_bg_set "$next"
+}
+
+SUB="${1:-current}"
+shift || true
+case "$SUB" in
+  list) cmd_list "$@" ;;
+  current) cmd_current "$@" ;;
+  set) cmd_set "$@" ;;
+  bg-set) cmd_bg_set "$@" ;;
+  bg-next) cmd_bg_next "$@" ;;
+  -h|--help)
+    echo "Usage: opro-theme <list [--json]|current|set <slug> [--standalone]|bg-set <path>|bg-next>"
+    exit 0
+    ;;
+  *)
+    echo "opro-theme: unknown command '$SUB'" >&2
+    exit 1
+    ;;
+esac

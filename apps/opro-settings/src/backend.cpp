@@ -252,12 +252,19 @@ Backend::Paths Backend::defaultPaths() {
         if (!clean.isEmpty() && !appDirs.contains(clean))
             appDirs << clean;
     }
+    const bool hasOmarchy = QFileInfo::exists(QStringLiteral("/usr/share/omarchy"))
+        && qEnvironmentVariable("OPRO_FORCE_NO_OMARCHY") != QLatin1String("1");
+    const bool useOproPaths = !hasOmarchy
+        && (QFileInfo::exists(xdgConfig + "/opro/shell.json") || !QFileInfo::exists(xdgConfig + "/omarchy"));
+    const QString cfgDir = useOproPaths ? (xdgConfig + "/opro") : (xdgConfig + "/omarchy");
+    const QString stDir = useOproPaths ? (xdgState + "/opro") : (xdgState + "/omarchy");
+    const QString stockThemes = useOproPaths ? QStringLiteral("/usr/share/opro/themes") : QStringLiteral("/usr/share/omarchy/themes");
     return {
-        xdgConfig + "/omarchy",
+        cfgDir,
         xdgConfig + "/hypr",
-        xdgState + "/omarchy",
-        xdgConfig + "/omarchy/themes",
-        "/usr/share/omarchy/themes",
+        stDir,
+        cfgDir + "/themes",
+        stockThemes,
         QFileInfo::exists(localBin) ? localBin : QStringLiteral("opro-preset"),
         appDirs,
         QStringLiteral("/usr/share/omarchy/default/i18n/locales.json"),
@@ -1451,7 +1458,11 @@ void Backend::setTheme(const QString &slug) {
     scanThemes();
     scanWallpapers();
     emit stateChanged();
-    runCommand("omarchy", {"theme", "set", clean}, tr("theme"));
+    if (!m_testMode && QStandardPaths::findExecutable(QStringLiteral("omarchy")).isEmpty()) {
+        runCommand(QStringLiteral("opro-theme"), {QStringLiteral("set"), clean}, tr("theme"));
+    } else {
+        runCommand("omarchy", {"theme", "set", clean}, tr("theme"));
+    }
 }
 
 void Backend::setThemeVariant(const QString &familyId, const QString &targetMode) {

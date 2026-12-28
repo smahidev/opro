@@ -14,7 +14,7 @@ jobs:
 
       - name: Check shell script syntax
         run: |
-          bash -n install.sh uninstall.sh bin/opro bin/opro-preset scripts/package-release.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh packaging/PKGBUILD
+          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc scripts/package-release.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh scripts/test-arch-standalone.sh packaging/PKGBUILD
           python3 -m py_compile bin/opro-theme-helper plugins/opro.image-picker/scan-themes.py
 
       - name: Validate JSON files & plugin i18n parity
@@ -535,6 +535,7 @@ jobs:
         run: |
           bash scripts/test-preset-pins.sh
           bash scripts/test-config-preservation.sh
+          bash scripts/test-arch-standalone.sh
 
       - name: Verify release tarball packaging
         run: |

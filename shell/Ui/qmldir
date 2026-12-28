@@ -1,0 +1,8 @@
+module qs.Ui
+OverlayWindow 1.0 OverlayWindow.qml
+PopupCard 1.0 PopupCard.qml
+BarWidget 1.0 BarWidget.qml
+Button 1.0 Button.qml
+Toggle 1.0 Toggle.qml
+BackgroundMedia 1.0 BackgroundMedia.qml
+PluginBarApi 1.0 PluginBarApi.qml

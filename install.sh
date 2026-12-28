@@ -5,13 +5,12 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy"
-HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
-LOCAL_BIN="${HOME}/.local/bin"
-LOCAL_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/opro"
-LEGACY_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-pro"
+OPRO_REPO_DIR="$REPO_DIR"
+# shellcheck source=lib/opro-platform.sh
+source "$REPO_DIR/lib/opro-platform.sh"
 
+REQUESTED_MODE="${OPRO_MODE:-auto}"
+INSTALL_DEPS=false
 PRESET=""
 THEME=""
 THEME_EXPLICIT=false
@@ -197,6 +196,9 @@ usage() {
 Usage: ./install.sh [options]
 
 Options:
+  --mode <auto|omarchy|standalone|apps-only>
+                                    Install mode (default: auto-detect)
+  --install-deps                    Install missing Arch Linux packages via pacman
   --preset <hybrid|macos|windows>   Desktop layout preset (default: hybrid)
   --theme <slug>                    Initial theme slug (default: opro-glass-dark)
   --no-build                        Skip building/installing standalone apps (opro-settings, opro-store, opro-devices, opro-monitor, opro-backup, opro-network, opro-disks, opro-audio)
@@ -208,6 +210,8 @@ USAGE
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --mode) REQUESTED_MODE="${2:?--mode needs a value}"; shift 2 ;;
+    --install-deps) INSTALL_DEPS=true; shift ;;
     --preset) PRESET="${2:?--preset needs a value}"; PRESET_EXPLICIT=true; shift 2 ;;
     --theme) THEME="${2:?--theme needs a value}"; THEME_EXPLICIT=true; shift 2 ;;
     --no-build) BUILD_APP=false; shift ;;
@@ -217,6 +221,20 @@ while [[ $# -gt 0 ]]; do
     *) echo "install.sh: unknown option '$1'" >&2; usage >&2; exit 1 ;;
   esac
 done
+
+case "$REQUESTED_MODE" in
+  auto|omarchy|standalone|apps-only) ;;
+  *) echo "install.sh: invalid --mode '$REQUESTED_MODE' (expected auto, omarchy, standalone, or apps-only)" >&2; exit 1 ;;
+esac
+
+opro_resolve_paths "$REQUESTED_MODE"
+INSTALL_MODE="$OPRO_ACTIVE_MODE"
+CONFIG_DIR="$OPRO_CONFIG_DIR"
+HYPR_DIR="$OPRO_HYPR_DIR"
+STATE_DIR="$OPRO_STATE_DIR"
+LOCAL_BIN="$OPRO_LOCAL_BIN"
+LOCAL_SHARE="$OPRO_LOCAL_SHARE"
+LEGACY_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-pro"
 
 # Interactive guided setup when run directly in a terminal without flags.
 if [[ "$ASSUME_YES" != true && -t 0 && -z "$PRESET" && -z "$THEME" ]]; then
@@ -284,17 +302,100 @@ fi
 if [[ "$ASSUME_YES" != true ]]; then
   echo
   echo "Summary:"
+  echo "  Mode:   $INSTALL_MODE (distro: $(opro_detect_distro), session: $(opro_detect_session))"
   echo "  Preset: $PRESET"
   echo "  Theme:  $THEME"
   echo "  Apps:   $([[ "$BUILD_APP" == true ]] && echo "build & install opro-settings + opro-store + opro-devices + opro-monitor + opro-backup + opro-network + opro-disks + opro-audio" || echo "skip")"
-  echo "  Paths:  $CONFIG_DIR, $HYPR_DIR, $LOCAL_BIN, $LOCAL_SHARE"
+  echo "  Paths:  $CONFIG_DIR, $([[ "$INSTALL_MODE" == "apps-only" ]] && echo "(apps only)" || echo "$HYPR_DIR"), $LOCAL_BIN, $LOCAL_SHARE"
   read -r -p "Proceed? [Y/n] " reply
   [[ "${reply:-Y}" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
 fi
 
+if [[ "$INSTALL_DEPS" == true ]]; then
+  distro="$(opro_detect_distro)"
+  if [[ "$distro" == "arch" || "$distro" == "omarchy" ]]; then
+    mapfile -t missing_pkgs < <(opro_missing_arch_packages "$INSTALL_MODE")
+    if (( ${#missing_pkgs[@]} > 0 )); then
+      echo "Installing missing Arch packages: ${missing_pkgs[*]}"
+      if [[ $EUID -eq 0 ]]; then
+        pacman -Syu --needed --noconfirm "${missing_pkgs[@]}"
+      elif command -v sudo >/dev/null 2>&1; then
+        sudo pacman -Syu --needed --noconfirm "${missing_pkgs[@]}"
+      elif command -v pkexec >/dev/null 2>&1; then
+        pkexec pacman -Syu --needed --noconfirm "${missing_pkgs[@]}"
+      else
+        echo "install.sh: need root, sudo, or pkexec to install packages" >&2
+        exit 1
+      fi
+    fi
+  else
+    echo "Note: --install-deps currently supports Arch-based distros (detected: $distro)."
+  fi
+fi
+
 STAMP="$(date +%s)"
+mkdir -p "$LOCAL_BIN" "$LOCAL_SHARE/lib" "$LOCAL_SHARE/themes" "$STATE_DIR"
+printf '%s\n' "$INSTALL_MODE" > "$LOCAL_SHARE/mode"
+cp "$REPO_DIR/lib/opro-platform.sh" "$LOCAL_SHARE/lib/opro-platform.sh"
+chmod +x "$LOCAL_SHARE/lib/opro-platform.sh"
+
+# Always install helper CLI tools for every mode.
+for helper in opro opro-theme opro-exec opro-shell-ipc opro-theme-helper; do
+  if [[ -f "$REPO_DIR/bin/$helper" ]]; then
+    cp "$REPO_DIR/bin/$helper" "$LOCAL_BIN/$helper"
+    chmod +x "$LOCAL_BIN/$helper"
+  fi
+done
+cp "$REPO_DIR/uninstall.sh" "$LOCAL_SHARE/uninstall.sh"
+chmod +x "$LOCAL_SHARE/uninstall.sh"
+[[ -f "$REPO_DIR/VERSION" ]] && cp "$REPO_DIR/VERSION" "$LOCAL_SHARE/VERSION"
+printf '%s\n' "$REPO_DIR" > "$LOCAL_SHARE/repo-dir"
+
+if [[ "$INSTALL_MODE" == "apps-only" ]]; then
+  echo "[1/3] Installing Opro themes for standalone apps..."
+  mkdir -p "$CONFIG_DIR/themes"
+  for theme_dir in "$REPO_DIR"/themes/opro-*; do
+    [[ -d "$theme_dir" ]] || continue
+    slug="$(basename "$theme_dir")"
+    case "$slug" in opro-custom*) continue ;; esac
+    target="$CONFIG_DIR/themes/$slug"
+    mkdir -p "$target/backgrounds"
+    for meta_file in colors.toml shell.toml dark.mode; do
+      [[ -f "$theme_dir/$meta_file" ]] && cp "$theme_dir/$meta_file" "$target/$meta_file"
+    done
+    if [[ -f "$theme_dir/light.mode" ]]; then
+      cp "$theme_dir/light.mode" "$target/light.mode"
+    else
+      rm -f "$target/light.mode"
+    fi
+    if [[ -d "$theme_dir/backgrounds" ]]; then
+      cp -a "$theme_dir/backgrounds/." "$target/backgrounds/"
+    fi
+  done
+
+  if [[ "$BUILD_APP" == true ]]; then
+    echo "[2/3] Building and installing standalone Opro apps..."
+    for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio; do
+      if [[ -d "$REPO_DIR/apps/$app_dir" ]]; then
+        (cd "$REPO_DIR/apps/$app_dir" && ./bin/build && cmake --install build --prefix "$HOME/.local")
+      fi
+    done
+  else
+    echo "[2/3] Skipping standalone app builds (--no-build)."
+  fi
+
+  echo "[3/3] Setting default theme '$THEME' (apps-only mode; Hyprland and desktop shell untouched)..."
+  OPRO_MODE=apps-only OPRO_THEME_NO_APPLY=1 "$LOCAL_BIN/opro-theme" set "$THEME" --standalone >/dev/null || true
+
+  echo
+  echo "opro (apps-only mode) installed successfully!"
+  echo "  Manage anytime:   opro status | doctor | settings | store | devices | monitor | backup | network | disks | audio | theme <slug>"
+  echo "  Uninstall anytime: opro uninstall [--restore-backup]"
+  exit 0
+fi
+
 mkdir -p "$CONFIG_DIR/themes" "$CONFIG_DIR/themed" "$CONFIG_DIR/plugins" "$CONFIG_DIR/extensions" \
-         "$HYPR_DIR" "$STATE_DIR" "$LOCAL_BIN" "$LOCAL_SHARE/presets"
+         "$HYPR_DIR" "$LOCAL_SHARE/presets"
 
 # Migrate any prior omarchy-pro installation cleanly into opro without losing backups or user settings.
 for file in "$CONFIG_DIR/shell.json" "$CONFIG_DIR/extensions/omarchy-menu.jsonc" "$HYPR_DIR/hyprland.lua"; do
@@ -365,7 +466,13 @@ if [[ -f "$HYPR_DIR/hyprland.lua" ]]; then
 fi
 
 echo "[1/6] Backing up existing user configs..."
-for file in "$CONFIG_DIR/shell.json" "$CONFIG_DIR/extensions/omarchy-menu.jsonc" "$HYPR_DIR/hyprland.lua" "$HYPR_DIR/hyprsunset.conf"; do
+backup_targets=("$CONFIG_DIR/shell.json" "$HYPR_DIR/hyprsunset.conf")
+if [[ "$INSTALL_MODE" == "omarchy" ]]; then
+  backup_targets+=("$CONFIG_DIR/extensions/omarchy-menu.jsonc" "$HYPR_DIR/hyprland.lua")
+else
+  backup_targets+=("$HYPR_DIR/hyprland.conf")
+fi
+for file in "${backup_targets[@]}"; do
   if [[ -f "$file" ]]; then
     cp "$file" "${file}.bak.${STAMP}"
     prune_backups "$file" 5
@@ -403,14 +510,25 @@ for plugin in "$REPO_DIR"/plugins/opro.*; do
 done
 
 echo "[4/6] Installing menu extension, branding, presets, and CLI tools..."
-merge_menu_jsonc "$REPO_DIR/extensions/omarchy-menu.jsonc" "$CONFIG_DIR/extensions/omarchy-menu.jsonc"
+if [[ "$INSTALL_MODE" == "omarchy" ]]; then
+  merge_menu_jsonc "$REPO_DIR/extensions/omarchy-menu.jsonc" "$CONFIG_DIR/extensions/omarchy-menu.jsonc"
+fi
 rm -rf "$LOCAL_SHARE/presets"
 mkdir -p "$LOCAL_SHARE/presets" "$LOCAL_SHARE/branding"
 cp -r "$REPO_DIR/presets/." "$LOCAL_SHARE/presets/"
+if [[ "$INSTALL_MODE" == "standalone" && -d "$REPO_DIR/shell" ]]; then
+  rm -rf "$LOCAL_SHARE/shell"
+  mkdir -p "$LOCAL_SHARE/shell"
+  cp -r "$REPO_DIR/shell/." "$LOCAL_SHARE/shell/"
+  cp "$REPO_DIR/bin/opro-shell" "$LOCAL_BIN/opro-shell"
+  chmod +x "$LOCAL_BIN/opro-shell"
+fi
 if [[ -d "$REPO_DIR/branding" ]]; then
   cp -r "$REPO_DIR/branding/." "$LOCAL_SHARE/branding/"
-  install_branding_file "$REPO_DIR/branding/about.txt" "$CONFIG_DIR/branding/about.txt" "about"
-  install_branding_file "$REPO_DIR/branding/screensaver.txt" "$CONFIG_DIR/branding/screensaver.txt" "screensaver"
+  if [[ "$INSTALL_MODE" == "omarchy" ]]; then
+    install_branding_file "$REPO_DIR/branding/about.txt" "$CONFIG_DIR/branding/about.txt" "about"
+    install_branding_file "$REPO_DIR/branding/screensaver.txt" "$CONFIG_DIR/branding/screensaver.txt" "screensaver"
+  fi
   if [[ -f "$REPO_DIR/branding/fastfetch.jsonc" ]]; then
     mkdir -p "$(dirname "$FASTFETCH_CONFIG")"
     if [[ ! -e "$FASTFETCH_CONFIG" ]]; then
@@ -424,27 +542,42 @@ if [[ -d "$REPO_DIR/branding" ]]; then
     fi
   fi
 fi
-cp "$REPO_DIR/uninstall.sh" "$LOCAL_SHARE/uninstall.sh"
-chmod +x "$LOCAL_SHARE/uninstall.sh"
-[[ -f "$REPO_DIR/VERSION" ]] && cp "$REPO_DIR/VERSION" "$LOCAL_SHARE/VERSION"
-printf '%s\n' "$REPO_DIR" > "$LOCAL_SHARE/repo-dir"
 cp "$REPO_DIR/bin/opro-preset" "$LOCAL_BIN/opro-preset"
-cp "$REPO_DIR/bin/opro" "$LOCAL_BIN/opro"
-chmod +x "$LOCAL_BIN/opro-preset" "$LOCAL_BIN/opro"
-if [[ -f "$REPO_DIR/bin/opro-theme-helper" ]]; then
-  cp "$REPO_DIR/bin/opro-theme-helper" "$LOCAL_BIN/opro-theme-helper"
-  chmod +x "$LOCAL_BIN/opro-theme-helper"
-fi
+chmod +x "$LOCAL_BIN/opro-preset"
 
-if [[ ! -f "$HYPR_DIR/hyprland.lua" && -f /usr/share/omarchy/config/hypr/hyprland.lua ]]; then
-  cp /usr/share/omarchy/config/hypr/hyprland.lua "$HYPR_DIR/hyprland.lua"
-fi
-if [[ -f "$HYPR_DIR/hyprland.lua" ]] && ! grep -q "hypr\.opro" "$HYPR_DIR/hyprland.lua"; then
-  cat >> "$HYPR_DIR/hyprland.lua" <<'LUA'
+if [[ "$INSTALL_MODE" == "omarchy" ]]; then
+  if [[ ! -f "$HYPR_DIR/hyprland.lua" && -f /usr/share/omarchy/config/hypr/hyprland.lua ]]; then
+    cp /usr/share/omarchy/config/hypr/hyprland.lua "$HYPR_DIR/hyprland.lua"
+  fi
+  if [[ -f "$HYPR_DIR/hyprland.lua" ]] && ! grep -q "hypr\.opro" "$HYPR_DIR/hyprland.lua"; then
+    cat >> "$HYPR_DIR/hyprland.lua" <<'LUA'
 
 -- opro overrides (managed by install.sh / uninstall.sh)
 pcall(require, "hypr.opro")
 LUA
+  fi
+else
+  [[ -f "$HYPR_DIR/opro-colors.conf" ]] || printf '%s\n' '# Generated by opro-theme' > "$HYPR_DIR/opro-colors.conf"
+  [[ -f "$HYPR_DIR/opro-effects.conf" ]] || printf '%s\n' '# Optional Opro effects overrides' > "$HYPR_DIR/opro-effects.conf"
+  if [[ ! -f "$HYPR_DIR/hyprland.conf" ]]; then
+    cat > "$HYPR_DIR/hyprland.conf" <<'CONF'
+# Minimal Hyprland config generated by Opro standalone installer
+$terminal = ghostty
+$fileManager = nautilus
+bind = SUPER, Return, exec, ~/.local/bin/opro-exec terminal
+bind = SUPER, Q, killactive
+bind = SUPER, M, exit
+
+# opro overrides (managed by install.sh / uninstall.sh)
+source = ~/.config/hypr/opro.conf
+CONF
+  elif ! grep -q "hypr/opro\.conf" "$HYPR_DIR/hyprland.conf"; then
+    cat >> "$HYPR_DIR/hyprland.conf" <<'CONF'
+
+# opro overrides (managed by install.sh / uninstall.sh)
+source = ~/.config/hypr/opro.conf
+CONF
+  fi
 fi
 
 if [[ "$BUILD_APP" == true ]]; then
@@ -461,18 +594,22 @@ fi
 echo "[6/6] Applying preset '$PRESET' and theme '$THEME'..."
 EXISTING_PRESET="$(cat "$CONFIG_DIR/opro-preset" 2>/dev/null | tr -d '[:space:]' || true)"
 if [[ -f "$CONFIG_DIR/shell.json" && -n "$EXISTING_PRESET" && "$EXISTING_PRESET" == "$PRESET" ]]; then
-  "$LOCAL_BIN/opro-preset" apply "$PRESET" --keep-layout
+  OPRO_MODE="$INSTALL_MODE" "$LOCAL_BIN/opro-preset" apply "$PRESET" --keep-layout
 else
-  "$LOCAL_BIN/opro-preset" apply "$PRESET"
+  OPRO_MODE="$INSTALL_MODE" "$LOCAL_BIN/opro-preset" apply "$PRESET"
 fi
 ACTIVE_THEME=""
 [[ -f "$STATE_DIR/current/theme.name" ]] && ACTIVE_THEME="$(tr -d '[:space:]' < "$STATE_DIR/current/theme.name" || true)"
-if command -v omarchy >/dev/null 2>&1; then
+if [[ "$INSTALL_MODE" == "omarchy" ]] && command -v omarchy >/dev/null 2>&1; then
   if [[ "$THEME_EXPLICIT" == true || -z "$ACTIVE_THEME" ]]; then
     omarchy theme set "$THEME" >/dev/null 2>&1 || echo "Note: theme '$THEME' copied; run 'omarchy theme set $THEME' inside your desktop session to apply."
   else
     echo "  Preserved active theme: $ACTIVE_THEME"
   fi
+elif [[ "$THEME_EXPLICIT" == true || -z "$ACTIVE_THEME" ]]; then
+  OPRO_MODE="$INSTALL_MODE" "$LOCAL_BIN/opro-theme" set "$THEME" --standalone >/dev/null 2>&1 || echo "Note: theme '$THEME' copied; run 'opro theme $THEME' inside your session."
+else
+  echo "  Preserved active theme: $ACTIVE_THEME"
 fi
 if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
   if hyprctl reload >/dev/null 2>&1; then

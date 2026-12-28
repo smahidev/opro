@@ -3,11 +3,32 @@
 
 set -euo pipefail
 
-CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy"
-HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
-LOCAL_BIN="${HOME}/.local/bin"
-LOCAL_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/opro"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OPRO_REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+LIB_PATH=""
+for cand in "${XDG_DATA_HOME:-$HOME/.local/share}/opro/lib/opro-platform.sh" "$OPRO_REPO_DIR/lib/opro-platform.sh" "/usr/share/opro/lib/opro-platform.sh"; do
+  if [[ -f "$cand" ]]; then
+    LIB_PATH="$cand"
+    break
+  fi
+done
+if [[ -n "$LIB_PATH" ]]; then
+  # shellcheck source=../lib/opro-platform.sh
+  source "$LIB_PATH"
+  opro_resolve_paths
+  CONFIG_DIR="$OPRO_CONFIG_DIR"
+  HYPR_DIR="$OPRO_HYPR_DIR"
+  STATE_DIR="$OPRO_STATE_DIR"
+  LOCAL_BIN="$OPRO_LOCAL_BIN"
+  LOCAL_SHARE="$OPRO_LOCAL_SHARE"
+else
+  OPRO_ACTIVE_MODE="omarchy"
+  CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy"
+  HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+  STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+  LOCAL_BIN="${HOME}/.local/bin"
+  LOCAL_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/opro"
+fi
 
 resolve_version() {
   local vf
@@ -44,6 +65,9 @@ Usage: opro <command> [args...]
 
 Commands:
   version                       Print the installed Opro suite version
+  platform [--json]             Show detected distro, session, mode, and dependencies
+  shell [start|stop|restart|status]
+                                Control the standalone opro-shell Quickshell host
   status                        Show active preset, theme, bar, dock, and app status
   preset <hybrid|macos|windows> Switch desktop layout preset (preserves pinned dock apps & idle)
   theme <slug>                  Switch theme (e.g. opro-glass-dark, opro-aurora, opro-sunset, opro-glass-light)
@@ -86,8 +110,11 @@ USAGE
 
 cmd_status() {
   echo "=== opro status ==="
+  echo "mode: ${OPRO_ACTIVE_MODE:-omarchy}"
   local preset_bin
-  if preset_bin="$(resolve_bin opro-preset)"; then
+  if [[ "${OPRO_ACTIVE_MODE:-omarchy}" == "apps-only" ]]; then
+    echo "preset: n/a (apps-only mode)"
+  elif preset_bin="$(resolve_bin opro-preset)"; then
     "$preset_bin" status
   else
     echo "preset: not installed"
@@ -245,18 +272,45 @@ cmd_doctor() {
     echo "[WARN] opro-audio not built (run install.sh without --no-build)"
   fi
 
+  if [[ "${OPRO_ACTIVE_MODE:-omarchy}" == "apps-only" ]]; then
+    if [[ -x "$LOCAL_BIN/opro-theme" ]] || command -v opro-theme >/dev/null 2>&1; then
+      pass "binary opro-theme"
+    else
+      err "missing binary opro-theme"
+    fi
+    echo "[INFO] apps-only mode: skipping shell.json and plugin validation"
+    echo "Summary: $ok passed, $fail failed"
+    [[ $fail -eq 0 ]]
+    return $?
+  fi
+
   if [[ -f "$CONFIG_DIR/shell.json" ]] && jq empty "$CONFIG_DIR/shell.json" >/dev/null 2>&1; then
     pass "shell.json is valid JSON"
   else
     err "shell.json missing or invalid JSON"
   fi
 
+  if [[ "${OPRO_ACTIVE_MODE:-omarchy}" == "standalone" ]]; then
+    local shell_dir="${OPRO_SHELL_DIR:-$LOCAL_SHARE/shell}"
+    if [[ -f "$shell_dir/shell.qml" ]]; then
+      pass "standalone opro-shell host ($shell_dir/shell.qml)"
+    else
+      err "missing standalone opro-shell host ($shell_dir/shell.qml)"
+    fi
+  fi
+
   for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis; do
     if [[ -d "$CONFIG_DIR/plugins/$id" ]]; then
-      if command -v omarchy >/dev/null 2>&1 && omarchy plugin validate "$CONFIG_DIR/plugins/$id" >/dev/null 2>&1; then
+      if [[ "${OPRO_ACTIVE_MODE:-omarchy}" == "omarchy" ]] && command -v omarchy >/dev/null 2>&1; then
+        if omarchy plugin validate "$CONFIG_DIR/plugins/$id" >/dev/null 2>&1; then
+          pass "plugin $id"
+        else
+          err "plugin $id failed validation"
+        fi
+      elif [[ -f "$CONFIG_DIR/plugins/$id/manifest.json" ]] && jq empty "$CONFIG_DIR/plugins/$id/manifest.json" >/dev/null 2>&1; then
         pass "plugin $id"
       else
-        err "plugin $id failed validation"
+        err "plugin $id invalid manifest.json"
       fi
     else
       err "plugin $id missing"
@@ -653,19 +707,63 @@ CONF
 
 case "${1:-status}" in
   version|--version|-v) echo "$OPRO_VERSION" ;;
+  platform)
+    shift || true
+    if [[ "${1:-}" == "--json" ]]; then
+      opro_platform_json
+    else
+      echo "distro:  $(opro_detect_distro) ($(opro_distro_pretty))"
+      echo "session: $(opro_detect_session)"
+      echo "mode:    ${OPRO_ACTIVE_MODE:-omarchy}"
+      echo "config:  $CONFIG_DIR"
+      echo "state:   $STATE_DIR"
+    fi
+    ;;
+  shell)
+    shift || true
+    shell_bin="$(resolve_bin opro-shell || printf '%s' "$LOCAL_BIN/opro-shell")"
+    exec "$shell_bin" "$@"
+    ;;
   status) shift || true; cmd_status "$@" ;;
   preset)
     shift || true
     preset_bin="$(resolve_bin opro-preset || printf '%s' "$LOCAL_BIN/opro-preset")"
     exec "$preset_bin" apply "$@"
     ;;
-  theme) shift || true; exec omarchy theme set "$@" ;;
+  theme)
+    shift || true
+    if [[ "${OPRO_ACTIVE_MODE:-omarchy}" == "omarchy" ]] && command -v omarchy >/dev/null 2>&1; then
+      exec omarchy theme set "$@"
+    fi
+    theme_bin="$(resolve_bin opro-theme || printf '%s' "$LOCAL_BIN/opro-theme")"
+    exec "$theme_bin" set "$@"
+    ;;
   theme-mode) shift || true; cmd_theme_mode "$@" ;;
-  themes) shift || true; exec omarchy-shell shell summon omarchy.image-picker '{"source":"themes"}' ;;
-  wallpapers) shift || true; exec omarchy-shell shell summon omarchy.image-picker '{"source":"backgrounds"}' ;;
-  capture) shift || true; exec omarchy-shell shell toggle opro.capture ;;
-  shortcuts) shift || true; exec omarchy-shell shell toggle opro.shortcuts ;;
-  emojis) shift || true; exec omarchy-shell shell toggle omarchy.emojis ;;
+  themes)
+    shift || true
+    ipc_bin="$(resolve_bin opro-shell-ipc || printf '%s' "$LOCAL_BIN/opro-shell-ipc")"
+    exec "$ipc_bin" shell summon omarchy.image-picker '{"source":"themes"}'
+    ;;
+  wallpapers)
+    shift || true
+    ipc_bin="$(resolve_bin opro-shell-ipc || printf '%s' "$LOCAL_BIN/opro-shell-ipc")"
+    exec "$ipc_bin" shell summon omarchy.image-picker '{"source":"backgrounds"}'
+    ;;
+  capture)
+    shift || true
+    ipc_bin="$(resolve_bin opro-shell-ipc || printf '%s' "$LOCAL_BIN/opro-shell-ipc")"
+    exec "$ipc_bin" shell toggle opro.capture
+    ;;
+  shortcuts)
+    shift || true
+    ipc_bin="$(resolve_bin opro-shell-ipc || printf '%s' "$LOCAL_BIN/opro-shell-ipc")"
+    exec "$ipc_bin" shell toggle opro.shortcuts
+    ;;
+  emojis)
+    shift || true
+    ipc_bin="$(resolve_bin opro-shell-ipc || printf '%s' "$LOCAL_BIN/opro-shell-ipc")"
+    exec "$ipc_bin" shell toggle omarchy.emojis
+    ;;
   auto-theme) shift || true; cmd_auto_theme "$@" ;;
   nightlight) shift || true; cmd_nightlight "$@" ;;
   settings)

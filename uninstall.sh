@@ -4,11 +4,19 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy"
-HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+XDG_CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+XDG_ST="${XDG_STATE_HOME:-$HOME/.local/state}"
+CONFIG_DIR="${XDG_CFG}/omarchy"
+OPRO_CONFIG_DIR="${XDG_CFG}/opro"
+HYPR_DIR="${XDG_CFG}/hypr"
+STATE_DIR="${XDG_ST}/omarchy"
+OPRO_STATE_DIR="${XDG_ST}/opro"
 LOCAL_BIN="${HOME}/.local/bin"
 LOCAL_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/opro"
+INSTALLED_MODE="omarchy"
+if [[ -f "$LOCAL_SHARE/mode" ]]; then
+  INSTALLED_MODE="$(tr -d '[:space:]' < "$LOCAL_SHARE/mode" 2>/dev/null || echo omarchy)"
+fi
 ASSUME_YES=false
 RESTORE_BACKUP=false
 
@@ -31,16 +39,20 @@ if [[ "$ASSUME_YES" != true ]]; then
   [[ "$reply" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
 fi
 
-# 1. Remove opro.* (and any leftover legacy pro.*) plugins.
-for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis \
-          pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd pro.dock pro.lock pro.launcher pro.switcher pro.overview pro.drawer pro.snap pro.power pro.clipboard; do
-  rm -rf "$CONFIG_DIR/plugins/$id"
+# 1. Remove opro.* (and any leftover legacy pro.*) plugins from both omarchy and standalone dirs.
+for pdir in "$CONFIG_DIR/plugins" "$OPRO_CONFIG_DIR/plugins"; do
+  for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis \
+            pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd pro.dock pro.lock pro.launcher pro.switcher pro.overview pro.drawer pro.snap pro.power pro.clipboard; do
+    rm -rf "$pdir/$id"
+  done
 done
 
-# 2. Remove opro-* (and any leftover legacy pro-*) themes.
-for slug in opro-glass-dark opro-glass-light opro-aurora opro-aurora-light opro-sunset opro-sunset-light opro-minimal-dark opro-minimal-light opro-custom opro-custom-dark opro-custom-light \
-            pro-glass-dark pro-glass-light pro-minimal-dark pro-minimal-light pro-custom; do
-  rm -rf "$CONFIG_DIR/themes/$slug"
+# 2. Remove opro-* (and any leftover legacy pro-*) themes from both omarchy and standalone dirs.
+for tdir in "$CONFIG_DIR/themes" "$OPRO_CONFIG_DIR/themes"; do
+  for slug in opro-glass-dark opro-glass-light opro-aurora opro-aurora-light opro-sunset opro-sunset-light opro-minimal-dark opro-minimal-light opro-custom opro-custom-dark opro-custom-light \
+              pro-glass-dark pro-glass-light pro-minimal-dark pro-minimal-light pro-custom; do
+    rm -rf "$tdir/$slug"
+  done
 done
 
 # 3. Remove our global shell.toml.tpl only if it carries our marker, and revert Opro branding if uncustomized.
@@ -85,19 +97,28 @@ rm -f "$CONFIG_DIR/opro-preset" "$CONFIG_DIR/opro-auto-theme.json" "$CONFIG_DIR/
       "$STATE_DIR/pro-drawer-notes.txt" \
       "$STATE_DIR/pro-clipboard-pins.json"
 rm -f "$LOCAL_BIN/opro-preset" "$LOCAL_BIN/opro" "$LOCAL_BIN/opro-theme-helper" \
+      "$LOCAL_BIN/opro-theme" "$LOCAL_BIN/opro-exec" "$LOCAL_BIN/opro-shell" "$LOCAL_BIN/opro-shell-ipc" \
       "$LOCAL_BIN/omarchy-pro-preset" "$LOCAL_BIN/omarchy-pro"
+rm -f "$OPRO_CONFIG_DIR/shell.json" "$OPRO_CONFIG_DIR/opro-preset" "$OPRO_CONFIG_DIR/opro-auto-theme.json" \
+      "$OPRO_CONFIG_DIR/opro-nightlight.json" "$OPRO_CONFIG_DIR/opro-features.json"
+rm -rf "$OPRO_CONFIG_DIR/themed" "$OPRO_STATE_DIR/current"
+rmdir "$OPRO_CONFIG_DIR/themes" "$OPRO_CONFIG_DIR/plugins" "$OPRO_CONFIG_DIR/extensions" "$OPRO_CONFIG_DIR" "$OPRO_STATE_DIR" 2>/dev/null || true
 rm -rf "$LOCAL_SHARE" "${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-pro"
 
-# 5. Remove hypr overrides and guarded require line from hyprland.lua.
+# 5. Remove hypr overrides and guarded require/source lines from hyprland.lua / hyprland.conf.
 rm -f "$HYPR_DIR/opro.lua" "$HYPR_DIR/opro-effects.lua" "$HYPR_DIR/opro-effects.json" "$HYPR_DIR/opro-nightlight.lua" \
+      "$HYPR_DIR/opro.conf" "$HYPR_DIR/opro-colors.conf" "$HYPR_DIR/opro-effects.conf" \
       "$HYPR_DIR/omarchy-pro.lua" "$HYPR_DIR/omarchy-pro-effects.lua" "$HYPR_DIR/omarchy-pro-effects.json"
 if [[ -f "$HYPR_DIR/hyprland.lua" ]]; then
   sed -i '/-- opro overrides/d;/pcall(require, "hypr\.opro")/d;/-- omarchy-pro overrides/d;/pcall(require, "hypr\.omarchy-pro")/d' "$HYPR_DIR/hyprland.lua"
 fi
+if [[ -f "$HYPR_DIR/hyprland.conf" ]]; then
+  sed -i '/# opro overrides/d;/source = ~\/\.config\/hypr\/opro\.conf/d' "$HYPR_DIR/hyprland.conf"
+fi
 
 # 6. Restore pre-install backups (falling back to latest *.bak.*) when requested.
 if [[ "$RESTORE_BACKUP" == true ]]; then
-  for file in "$CONFIG_DIR/shell.json" "$CONFIG_DIR/extensions/omarchy-menu.jsonc" "$HYPR_DIR/hyprland.lua" "$HYPR_DIR/hyprsunset.conf" "$CONFIG_DIR/branding/about.txt" "$CONFIG_DIR/branding/screensaver.txt" "$FASTFETCH_CONFIG"; do
+  for file in "$CONFIG_DIR/shell.json" "$CONFIG_DIR/extensions/omarchy-menu.jsonc" "$HYPR_DIR/hyprland.lua" "$HYPR_DIR/hyprland.conf" "$HYPR_DIR/hyprsunset.conf" "$CONFIG_DIR/branding/about.txt" "$CONFIG_DIR/branding/screensaver.txt" "$FASTFETCH_CONFIG"; do
     if [[ -f "${file}.pre-opro" ]]; then
       cp "${file}.pre-opro" "$file"
       echo "Restored pre-install backup: $file"
@@ -171,8 +192,8 @@ fi
 rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/opro-backup-auto.timer" \
       "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/opro-backup-auto.service"
 
-# 8. Restore Omarchy's default bar/shell if running inside a desktop session.
-if command -v omarchy >/dev/null 2>&1 && pgrep -x quickshell >/dev/null 2>&1; then
+# 8. Restore Omarchy's default bar/shell if running inside an Omarchy desktop session.
+if [[ "$INSTALLED_MODE" == "omarchy" ]] && command -v omarchy >/dev/null 2>&1 && pgrep -x quickshell >/dev/null 2>&1; then
   if [[ "$RESTORE_BACKUP" == true ]]; then
     if command -v omarchy-shell >/dev/null 2>&1; then
       omarchy-shell -q shell rescanPlugins || true
@@ -182,6 +203,10 @@ if command -v omarchy >/dev/null 2>&1 && pgrep -x quickshell >/dev/null 2>&1; th
     omarchy bar reset >/dev/null 2>&1 || true
     omarchy refresh shell >/dev/null 2>&1 || true
   fi
+fi
+if [[ "$INSTALLED_MODE" == "standalone" ]]; then
+  pkill -f "quickshell.*${LOCAL_SHARE}/shell" >/dev/null 2>&1 || true
+  pkill -f "qs -p ${LOCAL_SHARE}/shell" >/dev/null 2>&1 || true
 fi
 if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
   hyprctl reload >/dev/null 2>&1 || true

@@ -5,23 +5,50 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QStyleHints>
 #include <cmath>
 
 namespace {
 
-// Without Omarchy: a dark surface and Omarchy's fallback yellow.
-const QHash<QString, QColor> &fallbackColors() {
-    static const QHash<QString, QColor> colors{
+// Without Omarchy/Opro state: neutral dark or light palette following the desktop scheme.
+const QHash<QString, QColor> &fallbackColors(bool light = false) {
+    static const QHash<QString, QColor> darkColors{
         {"accent", QColor("#FFD60A")},  {"background", QColor("#0e0e10")}, {"foreground", QColor("#e6e6e9")},
         {"selection", QColor("#3a3a40")}, {"muted", QColor("#5c5c66")},    {"red", QColor("#f7768e")},
         {"green", QColor("#9ece6a")},   {"yellow", QColor("#e0af68")},     {"orange", QColor("#ff9e64")},
         {"blue", QColor("#7aa2f7")},    {"magenta", QColor("#bb9af7")},    {"cyan", QColor("#7dcfff")},
     };
-    return colors;
+    static const QHash<QString, QColor> lightColors{
+        {"accent", QColor("#3b78f5")},  {"background", QColor("#f6f8fc")}, {"foreground", QColor("#141923")},
+        {"selection", QColor("#dbe6f9")}, {"muted", QColor("#64748b")},    {"red", QColor("#d93d5a")},
+        {"green", QColor("#0f9a6e")},   {"yellow", QColor("#b7791f")},     {"orange", QColor("#d9532b")},
+        {"blue", QColor("#2563eb")},    {"magenta", QColor("#7c3aed")},    {"cyan", QColor("#0891b2")},
+    };
+    return light ? lightColors : darkColors;
+}
+
+bool systemPrefersLight() {
+    if (QGuiApplication::instance() && QGuiApplication::styleHints()) {
+        return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Light;
+    }
+    return false;
+}
+
+QString resolveDefaultStateDirectory() {
+    const QString xdgState = qEnvironmentVariable("XDG_STATE_HOME");
+    const QString stateBase = !xdgState.isEmpty() ? xdgState : QDir::homePath() + "/.local/state";
+    const QString oproDir = stateBase + "/opro/current";
+    const QString omarchyDir = stateBase + "/omarchy/current";
+    if (QFileInfo::exists(oproDir + "/theme/colors.toml") || !QFileInfo::exists(omarchyDir + "/theme/colors.toml")) {
+        if (QFileInfo::exists(oproDir))
+            return oproDir;
+    }
+    return omarchyDir;
 }
 
 // Older and hand-made themes name some colors differently. Each key takes the
@@ -46,10 +73,7 @@ double luminance(const QColor &c) {
 
 Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, const QString &hyprlandEvents)
     : QObject(parent),
-      m_directory(!directory.isEmpty() ? directory
-                  : (!qEnvironmentVariable("XDG_STATE_HOME").isEmpty()
-                         ? qEnvironmentVariable("XDG_STATE_HOME") + "/omarchy/current"
-                         : QDir::homePath() + "/.local/state/omarchy/current")) {
+      m_directory(!directory.isEmpty() ? directory : resolveDefaultStateDirectory()) {
     oproCommonInitResources();
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
@@ -174,12 +198,14 @@ Theme::Palette Theme::readThemeColors(const QString &path) {
 QColor Theme::color(const QString &key) const {
     if (const auto it = m_colors.constFind(key); it != m_colors.constEnd())
         return *it;
-    return fallbackColors().value(key, fallbackColors().value("foreground"));
+    const auto &fb = fallbackColors(m_light);
+    return fb.value(key, fb.value("foreground"));
 }
 
 QVariantMap Theme::colors() const {
     QVariantMap colors;
-    for (auto it = fallbackColors().begin(); it != fallbackColors().end(); ++it)
+    const auto &fb = fallbackColors(m_light);
+    for (auto it = fb.begin(); it != fb.end(); ++it)
         colors.insert(it.key(), it.value());
     for (auto it = m_colors.begin(); it != m_colors.end(); ++it)
         colors.insert(it.key(), it.value());
@@ -210,7 +236,7 @@ void Theme::reload() {
             m_watcher.addPath(path);
 
     const Palette palette = readThemeColors(m_directory + "/theme/colors.toml");
-    const bool light = palette.colors.isEmpty() ? false : palette.light;
+    const bool light = palette.colors.isEmpty() ? systemPrefersLight() : palette.light;
     if (palette.colors != m_colors || light != m_light) {
         m_colors = palette.colors;
         m_light = light;

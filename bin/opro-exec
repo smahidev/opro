@@ -1,0 +1,243 @@
+#!/bin/bash
+# Standard Linux desktop action shim for Opro.
+# Uses Omarchy helper binaries when present, falling back to native Wayland/XDG tools.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OPRO_REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+LIB_PATH=""
+for cand in "${XDG_DATA_HOME:-$HOME/.local/share}/opro/lib/opro-platform.sh" "$OPRO_REPO_DIR/lib/opro-platform.sh" "/usr/share/opro/lib/opro-platform.sh"; do
+  if [[ -f "$cand" ]]; then
+    LIB_PATH="$cand"
+    break
+  fi
+done
+# shellcheck source=../lib/opro-platform.sh
+[[ -n "$LIB_PATH" ]] && source "$LIB_PATH" && opro_resolve_paths
+
+find_shell_ipc() {
+  if [[ -x "${OPRO_LOCAL_BIN:-$HOME/.local/bin}/opro-shell-ipc" ]]; then
+    printf '%s\n' "${OPRO_LOCAL_BIN:-$HOME/.local/bin}/opro-shell-ipc"
+  elif [[ -x "$SCRIPT_DIR/opro-shell-ipc" ]]; then
+    printf '%s\n' "$SCRIPT_DIR/opro-shell-ipc"
+  elif command -v opro-shell-ipc >/dev/null 2>&1; then
+    command -v opro-shell-ipc
+  else
+    return 1
+  fi
+}
+
+cmd_terminal() {
+  if command -v omarchy-launch-terminal >/dev/null 2>&1; then
+    exec omarchy-launch-terminal "$@"
+  fi
+  local term=""
+  if [[ -n "${TERMINAL:-}" ]] && command -v "$TERMINAL" >/dev/null 2>&1; then
+    term="$TERMINAL"
+  else
+    for cand in ghostty kitty alacritty foot wezterm konsole gnome-terminal xfce4-terminal xterm; do
+      if command -v "$cand" >/dev/null 2>&1; then
+        term="$cand"
+        break
+      fi
+    done
+  fi
+  [[ -n "$term" ]] || { echo "opro-exec: no terminal emulator found" >&2; exit 1; }
+  if [[ $# -eq 0 ]]; then
+    exec "$term"
+  fi
+  case "$(basename "$term")" in
+    gnome-terminal) exec "$term" -- "$@" ;;
+    *) exec "$term" -e "$@" ;;
+  esac
+}
+
+cmd_browser() {
+  if command -v omarchy-launch-browser >/dev/null 2>&1; then
+    exec omarchy-launch-browser "$@"
+  fi
+  if command -v xdg-open >/dev/null 2>&1 && [[ $# -gt 0 ]]; then
+    exec xdg-open "$1"
+  fi
+  for cand in chromium google-chrome firefox brave librewolf zen-browser; do
+    if command -v "$cand" >/dev/null 2>&1; then
+      exec "$cand" "$@"
+    fi
+  done
+  echo "opro-exec: no web browser found" >&2
+  exit 1
+}
+
+cmd_files() {
+  if command -v omarchy-launch-files >/dev/null 2>&1; then
+    exec omarchy-launch-files "$@"
+  fi
+  local target="${1:-$HOME}"
+  if command -v xdg-open >/dev/null 2>&1; then
+    exec xdg-open "$target"
+  fi
+  for cand in nautilus dolphin thunar nemo pcmanfm; do
+    if command -v "$cand" >/dev/null 2>&1; then
+      exec "$cand" "$target"
+    fi
+  done
+  echo "opro-exec: no file manager found" >&2
+  exit 1
+}
+
+cmd_lock() {
+  if command -v omarchy-system-lock >/dev/null 2>&1; then
+    exec omarchy-system-lock
+  fi
+  local ipc=""
+  if ipc="$(find_shell_ipc)"; then
+    if "$ipc" -q lock open 2>/dev/null; then
+      return 0
+    fi
+  fi
+  if command -v hyprlock >/dev/null 2>&1; then
+    exec hyprlock
+  elif command -v swaylock >/dev/null 2>&1; then
+    exec swaylock
+  elif command -v loginctl >/dev/null 2>&1; then
+    exec loginctl lock-session
+  fi
+  echo "opro-exec: no screen locker found" >&2
+  exit 1
+}
+
+cmd_notify() {
+  local title="${1:-Opro}"
+  local body="${2:-}"
+  if command -v omarchy-notification-send >/dev/null 2>&1; then
+    if [[ -n "$body" ]]; then
+      exec omarchy-notification-send "$title" "$body"
+    else
+      exec omarchy-notification-send "$title"
+    fi
+  elif command -v notify-send >/dev/null 2>&1; then
+    if [[ -n "$body" ]]; then
+      exec notify-send "$title" "$body"
+    else
+      exec notify-send "$title"
+    fi
+  fi
+}
+
+cmd_capture() {
+  local kind="${1:-region}"
+  shift || true
+  case "$kind" in
+    region|window|output)
+      if command -v omarchy-capture-screenshot >/dev/null 2>&1; then
+        exec omarchy-capture-screenshot "$kind" "$@"
+      fi
+      command -v grim >/dev/null 2>&1 || { echo "opro-exec: grim not installed" >&2; exit 1; }
+      local out_dir="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
+      mkdir -p "$out_dir"
+      local file="$out_dir/opro-$(date +%Y%m%d-%H%M%S).png"
+      if [[ "$kind" == "region" ]] && command -v slurp >/dev/null 2>&1; then
+        grim -g "$(slurp)" "$file"
+      else
+        grim "$file"
+      fi
+      if command -v wl-copy >/dev/null 2>&1; then
+        wl-copy < "$file" || true
+      fi
+      cmd_notify "Screenshot saved" "$file" || true
+      ;;
+    record)
+      if command -v omarchy-capture-screenrecording >/dev/null 2>&1; then
+        exec omarchy-capture-screenrecording "$@"
+      fi
+      if pgrep -x wf-recorder >/dev/null 2>&1; then
+        pkill -INT -x wf-recorder
+        cmd_notify "Recording stopped" || true
+        return 0
+      fi
+      command -v wf-recorder >/dev/null 2>&1 || { echo "opro-exec: wf-recorder not installed" >&2; exit 1; }
+      local vid_dir="${XDG_VIDEOS_DIR:-$HOME/Videos}"
+      mkdir -p "$vid_dir"
+      exec wf-recorder -f "$vid_dir/opro-$(date +%Y%m%d-%H%M%S).mp4" "$@"
+      ;;
+    ocr)
+      if command -v omarchy-capture-text >/dev/null 2>&1; then
+        exec omarchy-capture-text
+      fi
+      command -v grim >/dev/null 2>&1 && command -v slurp >/dev/null 2>&1 && command -v tesseract >/dev/null 2>&1 || {
+        echo "opro-exec: ocr requires grim, slurp, and tesseract" >&2
+        exit 1
+      }
+      local tmp_img
+      tmp_img="$(mktemp --suffix=.png)"
+      trap 'rm -f "$tmp_img"' EXIT
+      grim -g "$(slurp)" "$tmp_img"
+      local txt
+      txt="$(tesseract "$tmp_img" stdout 2>/dev/null || true)"
+      if [[ -n "$txt" ]] && command -v wl-copy >/dev/null 2>&1; then
+        printf '%s' "$txt" | wl-copy
+        cmd_notify "Text copied" "${txt:0:80}" || true
+      fi
+      ;;
+    qr)
+      if command -v omarchy-capture-qr >/dev/null 2>&1; then
+        exec omarchy-capture-qr
+      fi
+      command -v grim >/dev/null 2>&1 && command -v slurp >/dev/null 2>&1 && command -v zbarimg >/dev/null 2>&1 || {
+        echo "opro-exec: qr requires grim, slurp, and zbarimg" >&2
+        exit 1
+      }
+      local tmp_qr
+      tmp_qr="$(mktemp --suffix=.png)"
+      trap 'rm -f "$tmp_qr"' EXIT
+      grim -g "$(slurp)" "$tmp_qr"
+      local decoded
+      decoded="$(zbarimg --raw -q "$tmp_qr" 2>/dev/null || true)"
+      if [[ -n "$decoded" ]] && command -v wl-copy >/dev/null 2>&1; then
+        printf '%s' "$decoded" | wl-copy
+        cmd_notify "QR copied" "$decoded" || true
+      fi
+      ;;
+    *)
+      echo "Usage: opro-exec capture <region|window|output|record|ocr|qr>" >&2
+      exit 1
+      ;;
+  esac
+}
+
+cmd_layout_toggle() {
+  if command -v omarchy-hyprland-workspace-layout-toggle >/dev/null 2>&1; then
+    exec omarchy-hyprland-workspace-layout-toggle
+  fi
+  command -v hyprctl >/dev/null 2>&1 || exit 0
+  local cur="dwindle"
+  if command -v jq >/dev/null 2>&1; then
+    cur="$(hyprctl -j getoption general:layout 2>/dev/null | jq -r '.str // "dwindle"' || echo "dwindle")"
+  fi
+  if [[ "$cur" == "master" ]]; then
+    hyprctl keyword general:layout dwindle >/dev/null 2>&1 || true
+  else
+    hyprctl keyword general:layout master >/dev/null 2>&1 || true
+  fi
+}
+
+ACTION="${1:-}"
+shift || true
+case "$ACTION" in
+  terminal) cmd_terminal "$@" ;;
+  browser) cmd_browser "$@" ;;
+  files) cmd_files "$@" ;;
+  lock) cmd_lock "$@" ;;
+  notify) cmd_notify "$@" ;;
+  capture) cmd_capture "$@" ;;
+  layout-toggle) cmd_layout_toggle "$@" ;;
+  -h|--help|"")
+    echo "Usage: opro-exec <terminal|browser|files|lock|notify|capture|layout-toggle> [args...]"
+    exit 0
+    ;;
+  *)
+    echo "opro-exec: unknown action '$ACTION'" >&2
+    exit 1
+    ;;
+esac

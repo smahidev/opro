@@ -1553,6 +1553,20 @@ private slots:
         QVERIFY(restoredFf.open(QIODevice::ReadOnly));
         QVERIFY(QString::fromUtf8(restoredFf.readAll()).contains(QStringLiteral("Opro")));
     }
+
+    void standaloneThemeDirectoryLoadsColors() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString themeDir = dir.path() + "/opro/current/theme";
+        QVERIFY(QDir().mkpath(themeDir));
+        QVERIFY(write(themeDir + "/colors.toml",
+                      "mode = \"light\"\naccent = \"#0d9468\"\nbackground = \"#f4faf7\"\nforeground = \"#10201a\"\n"));
+        qputenv("XDG_STATE_HOME", dir.path().toUtf8());
+        Theme standaloneTheme;
+        qunsetenv("XDG_STATE_HOME");
+        QCOMPARE(standaloneTheme.accent(), QColor("#0d9468"));
+        QCOMPARE(standaloneTheme.light(), true);
+    }
 };
 
 QTEST_MAIN(OproSettingsTests)
