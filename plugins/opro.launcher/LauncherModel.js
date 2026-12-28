@@ -1289,7 +1289,7 @@ function buildResults(opts) {
         }
       }
       sortItems(cmdMatches)
-      var cmdCap = cat === "commands" ? 40 : (term ? 24 : 6)
+      var cmdCap = cat === "commands" ? 40 : (term ? 36 : 6)
       for (var cx = 0; cx < cmdMatches.length && cx < cmdCap; cx++) {
         items.push(cmdMatches[cx])
       }

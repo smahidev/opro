@@ -10,6 +10,7 @@ depends=(
   'qt6-base'
   'qt6-declarative'
   'qt6-svg'
+  'qt6-imageformats'
   'qt6-5compat'
   'jq'
   'python'

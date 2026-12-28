@@ -549,7 +549,7 @@ jobs:
     steps:
       - name: Install build dependencies
         run: |
-          pacman -Syu --noconfirm --needed base-devel cmake qt6-base qt6-declarative qt6-svg tar git
+          pacman -Syu --noconfirm --needed base-devel cmake qt6-base qt6-declarative qt6-svg qt6-imageformats tar git
 
       - uses: actions/checkout@v4
 
