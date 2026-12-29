@@ -23,8 +23,7 @@ makedepends=(
   'gcc'
 )
 source=("https://github.com/smahidev/opro/releases/download/v${pkgver}/${pkgname}-${pkgver}.tar.gz")
-# Update with real SHA-256 from v2.1.0 release SHA256SUMS after publishing.
-sha256sums=('SKIP')
+sha256sums=('3652232bdb6410c18c8ac9f51178c56980385b092d0225ed4005c74cd15b5709')
 
 build() {
   cd "${srcdir}/${pkgname}-${pkgver}"

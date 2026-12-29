@@ -16,8 +16,7 @@ optdepends=(
 provides=("opro=${pkgver}")
 conflicts=('opro' 'opro-git')
 source=("https://github.com/smahidev/opro/releases/download/v${pkgver}/opro-bin-${pkgver}-x86_64.tar.gz")
-# Fill with the real checksum from the release SHA256SUMS before publishing to the AUR.
-sha256sums=('SKIP')
+sha256sums=('15edaaeb127679fcfd78879a14d524ff1c5db5625eb643579651bee5f02bc5c1')
 
 package() {
   cp -a "${srcdir}/opro-bin-${pkgver}/usr" "${pkgdir}/usr"
