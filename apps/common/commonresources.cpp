@@ -1,6 +1,6 @@
 #include "commonresources.h"
 
-#include <QtResource>
+#include <QResource>
 
 void oproCommonInitResources() {
     Q_INIT_RESOURCE(opro_common);

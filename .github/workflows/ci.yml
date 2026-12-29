@@ -533,8 +533,10 @@ jobs:
 
       - name: Run preset pin and config preservation regression tests
         run: |
-          bash scripts/test-preset-pins.sh
-          bash scripts/test-config-preservation.sh
+          FAKE_OM="$(mktemp -d)"
+          trap 'rm -rf "$FAKE_OM"' EXIT
+          OPRO_MODE=omarchy OPRO_OMARCHY_ROOT="$FAKE_OM" bash scripts/test-preset-pins.sh
+          OPRO_MODE=omarchy OPRO_OMARCHY_ROOT="$FAKE_OM" bash scripts/test-config-preservation.sh
           bash scripts/test-arch-standalone.sh
 
       - name: Verify release tarball packaging

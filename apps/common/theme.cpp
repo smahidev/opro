@@ -33,9 +33,11 @@ const QHash<QString, QColor> &fallbackColors(bool light = false) {
 }
 
 bool systemPrefersLight() {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     if (QGuiApplication::instance() && QGuiApplication::styleHints()) {
         return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Light;
     }
+#endif
     return false;
 }
 
