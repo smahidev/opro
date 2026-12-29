@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 
 Button {
     id: btn
@@ -14,7 +13,6 @@ Button {
     rightPadding: 16
     topPadding: 6
     bottomPadding: 6
-    Material.roundedScale: theme.radius
 
     contentItem: Label {
         id: lbl
