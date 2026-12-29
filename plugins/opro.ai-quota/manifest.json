@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "opro.ai-quota",
+  "name": "Opro AI Quota",
+  "version": "1.0.0",
+  "author": "opro",
+  "description": "Detect installed AI coding CLIs, track local usage and quota windows, and install missing providers in one click",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Opro AI Quota",
+    "description": "AI provider detection, quota/usage tracking, and 1-click installer",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

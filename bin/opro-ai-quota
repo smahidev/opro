@@ -1,0 +1,1051 @@
+#!/usr/bin/env python3
+"""Read-only AI provider detection, quota/usage probe, and visible-terminal installer for Opro.
+
+Privacy & Security:
+  - Never reads, prints, logs, or transmits API keys, OAuth tokens, or prompt text.
+  - All provider IDs are validated against a hardcoded allowlist before any action.
+  - Only binary presence, version, auth metadata/boolean, and numeric usage/rate-limit
+    counters are surfaced.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import glob
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+try:
+    from zoneinfo import ZoneInfo
+except Exception:  # pragma: no cover
+    ZoneInfo = None  # type: ignore[assignment]
+
+CACHE_TTL_SECONDS = 45
+SEMVER_RE = re.compile(r"\b(\d+\.\d+(?:\.\d+)?)\b")
+AIDER_START_RE = re.compile(r"^#\s*aider chat started at\s+(\d{4}-\d{2}-\d{2})", re.IGNORECASE)
+
+PROVIDER_SPECS: list[dict[str, Any]] = [
+    {
+        "id": "antigravity",
+        "name": "Antigravity",
+        "shortName": "Antigravity",
+        "glyph": "\U000F0674",
+        "accent": "#5e9eff",
+        "installNote": "AUR / antigravity.google",
+    },
+    {
+        "id": "claude",
+        "name": "Claude Code",
+        "shortName": "Claude",
+        "glyph": "\U000F06A9",
+        "accent": "#d97757",
+        "installNote": "curl: claude.ai/install.sh",
+    },
+    {
+        "id": "codex",
+        "name": "OpenAI Codex",
+        "shortName": "Codex",
+        "glyph": "\U000F0169",
+        "accent": "#10a37f",
+        "installNote": "npm: @openai/codex",
+    },
+    {
+        "id": "gemini",
+        "name": "Gemini CLI",
+        "shortName": "Gemini",
+        "glyph": "\U000F0674",
+        "accent": "#4285f4",
+        "installNote": "npm: @google/gemini-cli",
+    },
+    {
+        "id": "opencode",
+        "name": "OpenCode",
+        "shortName": "OpenCode",
+        "glyph": "\U000F018D",
+        "accent": "#a78bfa",
+        "installNote": "curl: opencode.ai/install",
+    },
+    {
+        "id": "copilot",
+        "name": "GitHub Copilot",
+        "shortName": "Copilot",
+        "glyph": "\U000F06A9",
+        "accent": "#6e7681",
+        "installNote": "npm: @github/copilot",
+    },
+    {
+        "id": "cursor",
+        "name": "Cursor",
+        "shortName": "Cursor",
+        "glyph": "\U000F0A1E",
+        "accent": "#38bdf8",
+        "installNote": "curl: cursor.com/install",
+    },
+    {
+        "id": "aider",
+        "name": "Aider",
+        "shortName": "Aider",
+        "glyph": "\U000F018D",
+        "accent": "#2ee6a6",
+        "installNote": "curl: aider.chat/install.sh",
+    },
+]
+
+SPEC_BY_ID: dict[str, dict[str, Any]] = {s["id"]: s for s in PROVIDER_SPECS}
+
+
+def _env_path() -> str | None:
+    if "OPRO_AI_QUOTA_PATH" in os.environ:
+        return os.environ["OPRO_AI_QUOTA_PATH"]
+    return os.environ.get("PATH")
+
+
+def _which(name: str) -> str | None:
+    path_val = _env_path()
+    if path_val is not None and path_val == "":
+        return None
+    return shutil.which(name, path=path_val)
+
+
+def _now_utc() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def _today_utc_str() -> str:
+    return _now_utc().strftime("%Y-%m-%d")
+
+
+def _cache_path() -> Path:
+    base = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
+    return base / "opro" / "ai-quota.json"
+
+
+def _read_tail_text(path: Path, max_bytes: int) -> str:
+    try:
+        size = path.stat().st_size
+        with path.open("rb") as f:
+            if size > max_bytes:
+                f.seek(size - max_bytes)
+                # Skip partial first line when seeking mid-file.
+                f.readline()
+            data = f.read()
+        return data.decode("utf-8", errors="ignore")
+    except OSError:
+        return ""
+
+
+def _read_json_keys_safe(path: Path) -> tuple[set[str], dict[str, Any]]:
+    """Read only safe non-secret metadata fields from a JSON file.
+
+    Returns (top_level_keys, safe_meta). Never stores or returns token/key values.
+    """
+    try:
+        if not path.is_file() or path.stat().st_size > 2 * 1024 * 1024:
+            return set(), {}
+        obj = json.loads(path.read_text(encoding="utf-8", errors="ignore"))
+        if not isinstance(obj, dict):
+            return set(), {}
+        keys = set(obj.keys())
+        meta: dict[str, Any] = {}
+        oauth = obj.get("claudeAiOauth")
+        if isinstance(oauth, dict):
+            sub = oauth.get("subscriptionType")
+            if isinstance(sub, str) and re.fullmatch(r"[A-Za-z0-9_ -]{1,24}", sub.strip()):
+                meta["plan"] = sub.strip()
+        auth_mode = obj.get("auth_mode")
+        if isinstance(auth_mode, str) and re.fullmatch(r"[A-Za-z0-9_ -]{1,24}", auth_mode.strip()):
+            meta["auth_mode"] = auth_mode.strip()
+        return keys, meta
+    except Exception:
+        return set(), {}
+
+
+def _probe_version(binary: str | None) -> str:
+    if not binary or os.environ.get("OPRO_AI_QUOTA_FAST") == "1":
+        return ""
+    try:
+        res = subprocess.run(
+            [binary, "--version"],
+            capture_output=True,
+            text=True,
+            timeout=0.45,
+            check=False,
+        )
+        out = ((res.stdout or "") + "\n" + (res.stderr or "")).strip()
+        m = SEMVER_RE.search(out)
+        return m.group(1) if m else ""
+    except Exception:
+        return ""
+
+
+def _iso_from_reset(val: Any) -> str:
+    if val is None or val == "":
+        return ""
+    try:
+        if isinstance(val, (int, float)):
+            ts = float(val)
+            if ts > 1e12:
+                ts /= 1000.0
+            if ts <= 0:
+                return ""
+            return dt.datetime.fromtimestamp(ts, tz=dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        s = str(val).strip()
+        if not s:
+            return ""
+        if s.endswith("Z"):
+            dt.datetime.fromisoformat(s[:-1] + "+00:00")
+            return s
+        parsed = dt.datetime.fromisoformat(s)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=dt.timezone.utc)
+        return parsed.astimezone(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    except Exception:
+        return ""
+
+
+def _parse_window_obj(raw: Any, default_id: str, default_label: str) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    used_raw = raw.get("used_percent")
+    if used_raw is None:
+        used_raw = raw.get("usedPercent")
+    if used_raw is None:
+        return None
+    try:
+        used = max(0.0, min(100.0, float(used_raw)))
+    except (TypeError, ValueError):
+        return None
+    remaining = max(0, min(100, round(100.0 - used)))
+    win_mins = raw.get("window_minutes")
+    if win_mins is None:
+        win_mins = raw.get("windowMinutes")
+    win_id = default_id
+    label = default_label
+    if isinstance(win_mins, (int, float)):
+        mins = int(win_mins)
+        if mins == 300:
+            win_id, label = "5h", "5h Window"
+        elif mins == 10080:
+            win_id, label = "7d", "Weekly"
+        elif mins == 1440:
+            win_id, label = "daily", "Daily"
+    resets_at = _iso_from_reset(raw.get("resets_at") if "resets_at" in raw else raw.get("resetsAt"))
+    return {
+        "id": win_id,
+        "label": label,
+        "usedPct": round(used, 1),
+        "remainingPct": int(remaining),
+        "resetsAt": resets_at,
+    }
+
+
+def _next_pacific_midnight_iso() -> str:
+    try:
+        if ZoneInfo is None:
+            now = _now_utc()
+            nxt = (now + dt.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+            return nxt.isoformat().replace("+00:00", "Z")
+        tz = ZoneInfo("America/Los_Angeles")
+        now_la = _now_utc().astimezone(tz)
+        nxt_la = (now_la + dt.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        return nxt_la.astimezone(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    except Exception:
+        return ""
+
+
+def _recent_files(pattern: str, max_age_days: int, limit: int) -> list[Path]:
+    cutoff = time.time() - (max_age_days * 86400)
+    matches: list[tuple[float, Path]] = []
+    for p_str in glob.iglob(pattern, recursive=True):
+        p = Path(p_str)
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        if not p.is_file() or st.st_mtime < cutoff:
+            continue
+        matches.append((st.st_mtime, p))
+    matches.sort(key=lambda item: item[0], reverse=True)
+    return [p for _, p in matches[:limit]]
+
+
+def _is_modified_today(path: Path) -> bool:
+    try:
+        mtime = dt.datetime.fromtimestamp(path.stat().st_mtime, tz=dt.timezone.utc)
+        return mtime.date() == _now_utc().date()
+    except OSError:
+        return False
+
+
+def _entry_is_today(obj: dict[str, Any], today_str: str) -> bool:
+    for key in ("timestamp", "created_at", "createdAt", "time", "date"):
+        val = obj.get(key)
+        if isinstance(val, str) and val.startswith(today_str):
+            return True
+    return False
+
+
+def _dir_has_entries(path: Path) -> bool:
+    try:
+        return path.is_dir() and any(path.iterdir())
+    except OSError:
+        return False
+
+
+def _probe_antigravity(home: Path) -> dict[str, Any]:
+    spec = SPEC_BY_ID["antigravity"]
+    bin_path = _which("agy") or _which("antigravity")
+    ag_dir = home / ".gemini" / "antigravity"
+    cfg_dir = home / ".config" / "Antigravity"
+    accounts_dir = home / ".local" / "state" / "omarchy" / "agent-accounts"
+    installed = bool(bin_path or ag_dir.is_dir() or cfg_dir.is_dir())
+
+    auth_status = "not_signed_in"
+    if installed:
+        if (ag_dir / "daemon").is_dir() or cfg_dir.is_dir() or _dir_has_entries(accounts_dir):
+            auth_status = "signed_in"
+        elif os.environ.get("GEMINI_API_KEY"):
+            auth_status = "api_key"
+
+    requests_today = 0
+    if installed:
+        seen_today = 0
+        for sub in ("conversations", "brain"):
+            d = ag_dir / sub
+            if d.is_dir():
+                try:
+                    for entry in d.iterdir():
+                        if _is_modified_today(entry):
+                            seen_today += 1
+                except OSError:
+                    pass
+        requests_today = seen_today
+
+    status_note = "Active today" if requests_today > 0 else ("Ready" if installed else "")
+    return {
+        **spec,
+        "installed": installed,
+        "version": _probe_version(bin_path) if installed else "",
+        "authStatus": auth_status if installed else "unknown",
+        "plan": "",
+        "remainingPct": None,
+        "windows": [],
+        "tokensToday": 0,
+        "requestsToday": requests_today,
+        "statusNote": status_note,
+        "binary": os.path.basename(bin_path) if bin_path else "",
+    }
+
+
+def _probe_claude(home: Path) -> dict[str, Any]:
+    spec = SPEC_BY_ID["claude"]
+    bin_path = _which("claude")
+    claude_dir = home / ".claude"
+    installed = bool(bin_path or claude_dir.is_dir())
+
+    auth_status = "not_signed_in"
+    plan = ""
+    if installed:
+        if os.environ.get("ANTHROPIC_API_KEY"):
+            auth_status = "api_key"
+        cred_keys, cred_meta = _read_json_keys_safe(claude_dir / ".credentials.json")
+        if "claudeAiOauth" in cred_keys:
+            auth_status = "signed_in"
+            plan = str(cred_meta.get("plan") or "")
+        else:
+            root_keys, _ = _read_json_keys_safe(home / ".claude.json")
+            if "oauthAccount" in root_keys:
+                auth_status = "signed_in"
+
+    tokens_today = 0
+    requests_today = 0
+    today_str = _today_utc_str()
+    if installed and (claude_dir / "projects").is_dir():
+        pattern = str(claude_dir / "projects" / "**" / "*.jsonl")
+        for fpath in _recent_files(pattern, max_age_days=7, limit=60):
+            text = _read_tail_text(fpath, 512 * 1024)
+            file_today = _is_modified_today(fpath)
+            for line in text.splitlines():
+                line = line.strip()
+                if not line or not line.startswith("{"):
+                    continue
+                if "usage" not in line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except Exception:
+                    continue
+                if not isinstance(obj, dict):
+                    continue
+                if not (_entry_is_today(obj, today_str) or (file_today and "timestamp" not in obj)):
+                    continue
+                usage = None
+                msg = obj.get("message")
+                if isinstance(msg, dict) and isinstance(msg.get("usage"), dict):
+                    usage = msg["usage"]
+                elif isinstance(obj.get("usage"), dict):
+                    usage = obj["usage"]
+                if not usage:
+                    continue
+                total = 0
+                for tk in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"):
+                    val = usage.get(tk)
+                    if isinstance(val, (int, float)) and val > 0:
+                        total += int(val)
+                if total > 0:
+                    tokens_today += total
+                    requests_today += 1
+
+    return {
+        **spec,
+        "installed": installed,
+        "version": _probe_version(bin_path) if installed else "",
+        "authStatus": auth_status if installed else "unknown",
+        "plan": plan,
+        "remainingPct": None,
+        "windows": [],
+        "tokensToday": tokens_today,
+        "requestsToday": requests_today,
+        "statusNote": "Ready" if installed and tokens_today == 0 and requests_today == 0 else "",
+        "binary": os.path.basename(bin_path) if bin_path else "",
+    }
+
+
+def _extract_codex_rate_limits(obj: dict[str, Any]) -> dict[str, Any] | None:
+    rl = obj.get("rate_limits")
+    if isinstance(rl, dict):
+        return rl
+    payload = obj.get("payload")
+    if isinstance(payload, dict) and isinstance(payload.get("rate_limits"), dict):
+        return payload["rate_limits"]
+    return None
+
+
+def _extract_codex_token_count(obj: dict[str, Any]) -> int:
+    candidates = [obj]
+    payload = obj.get("payload")
+    if isinstance(payload, dict):
+        candidates.append(payload)
+        info = payload.get("info")
+        if isinstance(info, dict):
+            candidates.append(info)
+    for c in candidates:
+        for k in ("last_token_usage", "total_token_usage", "token_usage", "usage"):
+            u = c.get(k)
+            if isinstance(u, dict):
+                tot = u.get("total_tokens")
+                if isinstance(tot, (int, float)) and tot > 0:
+                    return int(tot)
+                s = 0
+                for subk in ("input_tokens", "output_tokens", "cached_input_tokens", "reasoning_output_tokens"):
+                    v = u.get(subk)
+                    if isinstance(v, (int, float)) and v > 0:
+                        s += int(v)
+                if s > 0:
+                    return s
+    return 0
+
+
+def _probe_codex(home: Path) -> dict[str, Any]:
+    spec = SPEC_BY_ID["codex"]
+    bin_path = _which("codex")
+    codex_dir = home / ".codex"
+    installed = bool(bin_path or codex_dir.is_dir())
+
+    auth_status = "not_signed_in"
+    if installed:
+        if os.environ.get("OPENAI_API_KEY"):
+            auth_status = "api_key"
+        auth_file = codex_dir / "auth.json"
+        if auth_file.is_file():
+            auth_keys, auth_meta = _read_json_keys_safe(auth_file)
+            if auth_keys or auth_meta.get("auth_mode"):
+                auth_status = "signed_in"
+
+    windows: list[dict[str, Any]] = []
+    tokens_today = 0
+    requests_today = 0
+    today_str = _today_utc_str()
+    latest_rl: dict[str, Any] | None = None
+    latest_rl_ts = ""
+
+    if installed and (codex_dir / "sessions").is_dir():
+        pattern = str(codex_dir / "sessions" / "**" / "*.jsonl")
+        for fpath in _recent_files(pattern, max_age_days=7, limit=40):
+            text = _read_tail_text(fpath, 256 * 1024)
+            file_today = _is_modified_today(fpath)
+            for line in text.splitlines():
+                line = line.strip()
+                if not line or not line.startswith("{"):
+                    continue
+                if "rate_limits" not in line and "token_count" not in line and "token_usage" not in line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except Exception:
+                    continue
+                if not isinstance(obj, dict):
+                    continue
+                rl = _extract_codex_rate_limits(obj)
+                if rl is not None:
+                    ts_val = str(obj.get("timestamp") or fpath.stat().st_mtime)
+                    if latest_rl is None or ts_val >= latest_rl_ts:
+                        latest_rl = rl
+                        latest_rl_ts = ts_val
+                if _entry_is_today(obj, today_str) or (file_today and "timestamp" not in obj):
+                    tc = _extract_codex_token_count(obj)
+                    if tc > 0:
+                        tokens_today += tc
+                        requests_today += 1
+
+    if latest_rl:
+        w1 = _parse_window_obj(latest_rl.get("primary"), "5h", "5h Window")
+        w2 = _parse_window_obj(latest_rl.get("secondary"), "7d", "Weekly")
+        if w1:
+            windows.append(w1)
+        if w2:
+            windows.append(w2)
+
+    remaining_pct = min((w["remainingPct"] for w in windows), default=None)
+    return {
+        **spec,
+        "installed": installed,
+        "version": _probe_version(bin_path) if installed else "",
+        "authStatus": auth_status if installed else "unknown",
+        "plan": "",
+        "remainingPct": remaining_pct,
+        "windows": windows,
+        "tokensToday": tokens_today,
+        "requestsToday": requests_today,
+        "statusNote": "Ready" if installed and not windows and tokens_today == 0 else "",
+        "binary": os.path.basename(bin_path) if bin_path else "",
+    }
+
+
+def _sum_numeric_tokens(obj: Any, depth: int = 0) -> int:
+    if depth > 4:
+        return 0
+    if isinstance(obj, dict):
+        total = 0
+        tok = obj.get("tokens")
+        if isinstance(tok, (int, float)) and tok > 0:
+            total += int(tok)
+        elif isinstance(tok, dict):
+            for k in ("input", "output", "total", "cached", "reasoning", "thoughts", "prompt", "candidates"):
+                v = tok.get(k)
+                if isinstance(v, (int, float)) and v > 0:
+                    if k == "total":
+                        return int(v)
+                    total += int(v)
+        for v in obj.values():
+            if isinstance(v, (dict, list)):
+                total += _sum_numeric_tokens(v, depth + 1)
+        return total
+    if isinstance(obj, list):
+        return sum(_sum_numeric_tokens(item, depth + 1) for item in obj[:120])
+    return 0
+
+
+def _probe_gemini(home: Path) -> dict[str, Any]:
+    spec = SPEC_BY_ID["gemini"]
+    bin_path = _which("gemini")
+    gem_dir = home / ".gemini"
+    installed = bool(
+        bin_path
+        or (gem_dir / "settings.json").is_file()
+        or (gem_dir / "oauth_creds.json").is_file()
+    )
+
+    auth_status = "not_signed_in"
+    if installed:
+        if os.environ.get("GEMINI_API_KEY"):
+            auth_status = "api_key"
+        elif (gem_dir / "oauth_creds.json").is_file() or (gem_dir / "google_accounts.json").is_file():
+            auth_status = "signed_in"
+
+    tokens_today = 0
+    requests_today = 0
+    if installed and (gem_dir / "tmp").is_dir():
+        pattern = str(gem_dir / "tmp" / "*" / "chats" / "*.json")
+        for fpath in _recent_files(pattern, max_age_days=1, limit=40):
+            if not _is_modified_today(fpath):
+                continue
+            try:
+                if fpath.stat().st_size > 2 * 1024 * 1024:
+                    continue
+                obj = json.loads(fpath.read_text(encoding="utf-8", errors="ignore"))
+            except Exception:
+                continue
+            if isinstance(obj, dict):
+                tok = _sum_numeric_tokens(obj)
+                tokens_today += tok
+                msgs = obj.get("messages")
+                if isinstance(msgs, list):
+                    requests_today += max(1, sum(1 for m in msgs if isinstance(m, dict) and m.get("type") in ("gemini", "assistant")))
+                else:
+                    requests_today += 1
+
+    windows: list[dict[str, Any]] = []
+    if requests_today > 0:
+        resets_at = _next_pacific_midnight_iso()
+        if resets_at:
+            windows.append({
+                "id": "daily",
+                "label": "Daily",
+                "usedPct": None,
+                "remainingPct": None,
+                "resetsAt": resets_at,
+            })
+
+    return {
+        **spec,
+        "installed": installed,
+        "version": _probe_version(bin_path) if installed else "",
+        "authStatus": auth_status if installed else "unknown",
+        "plan": "",
+        "remainingPct": None,
+        "windows": windows,
+        "tokensToday": tokens_today,
+        "requestsToday": requests_today,
+        "statusNote": "Ready" if installed and requests_today == 0 else "",
+        "binary": os.path.basename(bin_path) if bin_path else "",
+    }
+
+
+def _probe_opencode(home: Path) -> dict[str, Any]:
+    spec = SPEC_BY_ID["opencode"]
+    bin_path = _which("opencode")
+    data_dir = home / ".local" / "share" / "opencode"
+    cfg_dir = home / ".config" / "opencode"
+    installed = bool(bin_path or data_dir.is_dir() or cfg_dir.is_dir())
+
+    auth_status = "not_signed_in"
+    if installed:
+        if (data_dir / "auth.json").is_file():
+            auth_status = "signed_in"
+        elif any(os.environ.get(k) for k in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY")):
+            auth_status = "api_key"
+
+    tokens_today = 0
+    requests_today = 0
+    storage_dir = data_dir / "storage"
+    if installed and storage_dir.is_dir():
+        pattern = str(storage_dir / "**" / "*.json")
+        for fpath in _recent_files(pattern, max_age_days=1, limit=40):
+            if not _is_modified_today(fpath):
+                continue
+            try:
+                if fpath.stat().st_size > 1024 * 1024:
+                    continue
+                obj = json.loads(fpath.read_text(encoding="utf-8", errors="ignore"))
+            except Exception:
+                continue
+            tok = _sum_numeric_tokens(obj)
+            if tok > 0:
+                tokens_today += tok
+                requests_today += 1
+
+    return {
+        **spec,
+        "installed": installed,
+        "version": _probe_version(bin_path) if installed else "",
+        "authStatus": auth_status if installed else "unknown",
+        "plan": "",
+        "remainingPct": None,
+        "windows": [],
+        "tokensToday": tokens_today,
+        "requestsToday": requests_today,
+        "statusNote": "Ready" if installed and tokens_today == 0 else "",
+        "binary": os.path.basename(bin_path) if bin_path else "",
+    }
+
+
+def _probe_copilot(home: Path) -> dict[str, Any]:
+    spec = SPEC_BY_ID["copilot"]
+    bin_path = _which("copilot")
+    gh_bin = _which("gh")
+    gh_ext = home / ".local" / "share" / "gh" / "extensions" / "gh-copilot"
+    cfg_dir = home / ".config" / "github-copilot"
+    dot_dir = home / ".copilot"
+    installed = bool(bin_path or (gh_bin and gh_ext.is_dir()) or cfg_dir.is_dir() or dot_dir.is_dir())
+
+    auth_status = "not_signed_in"
+    if installed:
+        if (
+            (home / ".config" / "gh" / "hosts.yml").is_file()
+            or (cfg_dir / "hosts.json").is_file()
+            or (cfg_dir / "apps.json").is_file()
+        ):
+            auth_status = "signed_in"
+
+    binary_label = "copilot" if bin_path else ("gh copilot" if (gh_bin and gh_ext.is_dir()) else "")
+    return {
+        **spec,
+        "installed": installed,
+        "version": _probe_version(bin_path) if bin_path else "",
+        "authStatus": auth_status if installed else "unknown",
+        "plan": "",
+        "remainingPct": None,
+        "windows": [],
+        "tokensToday": 0,
+        "requestsToday": 0,
+        "statusNote": "Ready" if installed else "",
+        "binary": binary_label,
+    }
+
+
+def _probe_cursor(home: Path) -> dict[str, Any]:
+    spec = SPEC_BY_ID["cursor"]
+    bin_path = _which("cursor-agent") or _which("cursor")
+    dot_dir = home / ".cursor"
+    cfg_dir = home / ".config" / "Cursor"
+    installed = bool(bin_path or dot_dir.is_dir() or cfg_dir.is_dir())
+
+    auth_status = "not_signed_in"
+    if installed:
+        if (
+            (dot_dir / "cli-config.json").is_file()
+            or (cfg_dir / "User" / "globalStorage" / "state.vscdb").is_file()
+        ):
+            auth_status = "signed_in"
+
+    return {
+        **spec,
+        "installed": installed,
+        "version": _probe_version(bin_path) if installed else "",
+        "authStatus": auth_status if installed else "unknown",
+        "plan": "",
+        "remainingPct": None,
+        "windows": [],
+        "tokensToday": 0,
+        "requestsToday": 0,
+        "statusNote": "Ready" if installed else "",
+        "binary": os.path.basename(bin_path) if bin_path else "",
+    }
+
+
+def _probe_aider(home: Path) -> dict[str, Any]:
+    spec = SPEC_BY_ID["aider"]
+    bin_path = _which("aider")
+    conf_file = home / ".aider.conf.yml"
+    hist_file = home / ".aider.chat.history.md"
+    installed = bool(bin_path or conf_file.is_file() or hist_file.is_file())
+
+    auth_status = "not_signed_in"
+    if installed:
+        if any(os.environ.get(k) for k in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY")) or conf_file.is_file():
+            auth_status = "api_key"
+
+    requests_today = 0
+    if installed and hist_file.is_file():
+        today_str = _today_utc_str()
+        tail = _read_tail_text(hist_file, 64 * 1024)
+        for line in tail.splitlines():
+            m = AIDER_START_RE.match(line.strip())
+            if m and m.group(1) == today_str:
+                requests_today += 1
+
+    return {
+        **spec,
+        "installed": installed,
+        "version": _probe_version(bin_path) if installed else "",
+        "authStatus": auth_status if installed else "unknown",
+        "plan": "",
+        "remainingPct": None,
+        "windows": [],
+        "tokensToday": 0,
+        "requestsToday": requests_today,
+        "statusNote": "Active today" if requests_today > 0 else ("Ready" if installed else ""),
+        "binary": os.path.basename(bin_path) if bin_path else "",
+    }
+
+
+PROBES = [
+    _probe_antigravity,
+    _probe_claude,
+    _probe_codex,
+    _probe_gemini,
+    _probe_opencode,
+    _probe_copilot,
+    _probe_cursor,
+    _probe_aider,
+]
+
+
+def _install_command(provider_id: str) -> str:
+    if provider_id not in SPEC_BY_ID:
+        raise KeyError(provider_id)
+    if provider_id == "antigravity":
+        if _which("yay"):
+            return "yay -S --needed antigravity"
+        if _which("paru"):
+            return "paru -S --needed antigravity"
+        return "echo 'Download Antigravity from: https://antigravity.google/download' && (xdg-open 'https://antigravity.google/download' >/dev/null 2>&1 || true)"
+    if provider_id == "claude":
+        return "curl -fsSL https://claude.ai/install.sh | bash"
+    if provider_id == "codex":
+        return "npm install -g @openai/codex"
+    if provider_id == "gemini":
+        return "npm install -g @google/gemini-cli"
+    if provider_id == "opencode":
+        return "curl -fsSL https://opencode.ai/install | bash"
+    if provider_id == "copilot":
+        return "npm install -g @github/copilot"
+    if provider_id == "cursor":
+        return "curl -fsSL https://cursor.com/install | bash"
+    if provider_id == "aider":
+        return "curl -LsSf https://aider.chat/install.sh | sh"
+    raise KeyError(provider_id)
+
+
+def _launch_command(provider_id: str, home: Path) -> str:
+    if provider_id not in SPEC_BY_ID:
+        raise KeyError(provider_id)
+    if provider_id == "antigravity":
+        return "antigravity" if (not _which("agy") and _which("antigravity")) else "agy"
+    if provider_id == "claude":
+        return "claude"
+    if provider_id == "codex":
+        return "codex"
+    if provider_id == "gemini":
+        return "gemini"
+    if provider_id == "opencode":
+        return "opencode"
+    if provider_id == "copilot":
+        gh_ext = home / ".local" / "share" / "gh" / "extensions" / "gh-copilot"
+        return "gh copilot" if (not _which("copilot") and _which("gh") and gh_ext.is_dir()) else "copilot"
+    if provider_id == "cursor":
+        return "cursor" if (not _which("cursor-agent") and _which("cursor")) else "cursor-agent"
+    if provider_id == "aider":
+        return "aider"
+    raise KeyError(provider_id)
+
+
+def _login_command(provider_id: str) -> str:
+    if provider_id not in SPEC_BY_ID:
+        raise KeyError(provider_id)
+    return {
+        "antigravity": "agy",
+        "claude": "claude /login",
+        "codex": "codex login",
+        "gemini": "gemini",
+        "opencode": "opencode auth login",
+        "copilot": "gh auth login",
+        "cursor": "cursor-agent login",
+        "aider": "aider --help",
+    }[provider_id]
+
+
+def _resolve_opro_exec() -> str:
+    script_dir = Path(__file__).resolve().parent
+    for cand in (
+        Path.home() / ".local" / "bin" / "opro-exec",
+        script_dir / "opro-exec",
+        Path("/usr/bin/opro-exec"),
+    ):
+        if cand.is_file() and os.access(cand, os.X_OK):
+            return str(cand)
+    found = shutil.which("opro-exec")
+    if found:
+        return found
+    raise FileNotFoundError("opro-exec not found")
+
+
+def _build_payload(home: Path) -> dict[str, Any]:
+    results = [probe(home) for probe in PROBES]
+    # Installed first, preserving canonical order inside each group.
+    results.sort(key=lambda p: 0 if p["installed"] else 1)
+
+    installed = [p for p in results if p["installed"]]
+    with_pct = [p for p in installed if isinstance(p.get("remainingPct"), (int, float))]
+    lowest_pct: int | None = None
+    lowest_id = ""
+    lowest_name = ""
+    if with_pct:
+        lowest = min(with_pct, key=lambda p: int(p["remainingPct"]))
+        lowest_pct = int(lowest["remainingPct"])
+        lowest_id = str(lowest["id"])
+        lowest_name = str(lowest["shortName"])
+
+    if lowest_pct is None:
+        severity = "neutral"
+    elif lowest_pct <= 10:
+        severity = "critical"
+    elif lowest_pct <= 25:
+        severity = "warn"
+    else:
+        severity = "ok"
+
+    return {
+        "schemaVersion": 1,
+        "updatedAt": _now_utc().replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+        "summary": {
+            "installedCount": len(installed),
+            "totalCount": len(results),
+            "lowestRemainingPct": lowest_pct,
+            "lowestProviderId": lowest_id,
+            "lowestProviderName": lowest_name,
+            "severity": severity,
+        },
+        "providers": results,
+    }
+
+
+def _load_cached(max_age: int = CACHE_TTL_SECONDS) -> dict[str, Any] | None:
+    cpath = _cache_path()
+    try:
+        if not cpath.is_file():
+            return None
+        if (time.time() - cpath.stat().st_mtime) > max_age:
+            return None
+        obj = json.loads(cpath.read_text(encoding="utf-8"))
+        if isinstance(obj, dict) and obj.get("schemaVersion") == 1 and isinstance(obj.get("providers"), list):
+            return obj
+    except Exception:
+        return None
+    return None
+
+
+def _save_cache(payload: dict[str, Any]) -> None:
+    cpath = _cache_path()
+    try:
+        cpath.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(prefix=".ai-quota.", suffix=".tmp", dir=str(cpath.parent))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False)
+                f.write("\n")
+            os.replace(tmp_name, cpath)
+        except Exception:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+    except Exception:
+        pass
+
+
+def _run_in_terminal(script: str) -> int:
+    opro_exec = _resolve_opro_exec()
+    os.execv(opro_exec, [opro_exec, "terminal", "bash", "-lc", script])
+    return 0
+
+
+def _cmd_install(provider_id: str) -> int:
+    if provider_id not in SPEC_BY_ID:
+        print(f"opro-ai-quota: unknown provider '{provider_id}'", file=sys.stderr)
+        return 2
+    spec = SPEC_BY_ID[provider_id]
+    cmd = _install_command(provider_id)
+    opro_exec = _resolve_opro_exec()
+    cache_file = str(_cache_path())
+    name_q = shlex.quote(spec["name"])
+    exec_q = shlex.quote(opro_exec)
+    cache_q = shlex.quote(cache_file)
+    cmd_display_q = shlex.quote(cmd)
+
+    npm_guard = ""
+    if cmd.startswith("npm "):
+        npm_guard = (
+            'if ! command -v npm >/dev/null 2>&1; then\n'
+            '  echo "Error: npm is required to install this provider."\n'
+            '  echo "Install Node.js/npm first (e.g. mise use -g node, or pacman/dnf/apt install nodejs npm)."\n'
+            '  read -r -p "Press Enter to close..." _\n'
+            '  exit 1\n'
+            'fi\n'
+        )
+
+    script = (
+        f'printf "=== Installing %s ===\\n" {name_q}\n'
+        f'printf "Command: %s\\n\\n" {cmd_display_q}\n'
+        f"{npm_guard}"
+        f"if {cmd}; then\n"
+        f'  rm -f {cache_q}\n'
+        f'  {exec_q} notify "AI Quota" "Installed {spec["name"]}" >/dev/null 2>&1 || true\n'
+        f'  printf "\\nDone installing %s.\\n" {name_q}\n'
+        "else\n"
+        f'  printf "\\nInstallation exited with an error for %s.\\n" {name_q}\n'
+        "fi\n"
+        'read -r -p "Press Enter to close..." _\n'
+    )
+    return _run_in_terminal(script)
+
+
+def _cmd_launch(provider_id: str, home: Path) -> int:
+    if provider_id not in SPEC_BY_ID:
+        print(f"opro-ai-quota: unknown provider '{provider_id}'", file=sys.stderr)
+        return 2
+    cmd = _launch_command(provider_id, home)
+    return _run_in_terminal(f"exec {cmd}")
+
+
+def _cmd_login(provider_id: str) -> int:
+    if provider_id not in SPEC_BY_ID:
+        print(f"opro-ai-quota: unknown provider '{provider_id}'", file=sys.stderr)
+        return 2
+    spec = SPEC_BY_ID[provider_id]
+    cmd = _login_command(provider_id)
+    cache_q = shlex.quote(str(_cache_path()))
+    name_q = shlex.quote(spec["name"])
+    script = (
+        f'printf "=== Sign in: %s ===\\n\\n" {name_q}\n'
+        f"{cmd} || true\n"
+        f"rm -f {cache_q}\n"
+        'read -r -p "Press Enter to close..." _\n'
+    )
+    return _run_in_terminal(script)
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description="Opro AI provider detection & quota probe")
+    parser.add_argument("--json", action="store_true", help="Output provider status as JSON (default)")
+    parser.add_argument("--refresh", action="store_true", help="Bypass 45s cache and re-probe providers")
+    parser.add_argument("--home", default="", help="Override home directory (disables cache)")
+    parser.add_argument("--print-install", metavar="ID", help="Print the install command for provider ID")
+    parser.add_argument("--install", metavar="ID", help="Launch a visible terminal to install provider ID")
+    parser.add_argument("--launch", metavar="ID", help="Launch provider ID CLI in a terminal")
+    parser.add_argument("--login", metavar="ID", help="Launch provider ID sign-in flow in a terminal")
+    args = parser.parse_args(argv)
+
+    home = Path(args.home).expanduser() if args.home else Path.home()
+
+    if args.print_install:
+        pid = args.print_install.strip()
+        if pid not in SPEC_BY_ID:
+            print(f"opro-ai-quota: unknown provider '{pid}'", file=sys.stderr)
+            return 2
+        print(_install_command(pid))
+        return 0
+
+    if args.install:
+        return _cmd_install(args.install.strip())
+
+    if args.launch:
+        return _cmd_launch(args.launch.strip(), home)
+
+    if args.login:
+        return _cmd_login(args.login.strip())
+
+    use_cache = (not args.refresh) and (not args.home)
+    payload = _load_cached() if use_cache else None
+    if payload is None:
+        payload = _build_payload(home)
+        if not args.home:
+            _save_cache(payload)
+
+    print(json.dumps(payload, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

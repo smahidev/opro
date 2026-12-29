@@ -2,7 +2,7 @@
 pkgname=opro
 pkgver=2.1.0
 pkgrel=1
-pkgdesc="Opro — premium frosted-glass desktop override suite (22 Quickshell plugins, themes, presets, Opro Settings, Opro Store, Opro Devices, Opro Monitor, Opro Backup, Opro Network, Opro Disks, Opro Audio, and the Opro Setup installer) for Omarchy and Arch Linux"
+pkgdesc="Opro — premium frosted-glass desktop override suite (23 Quickshell plugins, themes, presets, Opro Settings, Opro Store, Opro Devices, Opro Monitor, Opro Backup, Opro Network, Opro Disks, Opro Audio, and the Opro Setup installer) for Omarchy and Arch Linux"
 arch=('x86_64')
 url="https://github.com/smahidev/opro"
 license=('MIT')
@@ -58,7 +58,7 @@ package() {
   install -Dm755 bin/opro "${pkgdir}/usr/bin/opro"
   install -Dm755 bin/opro-preset "${pkgdir}/usr/bin/opro-preset"
   install -Dm755 bin/opro-theme-helper "${pkgdir}/usr/bin/opro-theme-helper"
-  for tool in opro-theme opro-exec opro-shell opro-shell-ipc; do
+  for tool in opro-theme opro-exec opro-shell opro-shell-ipc opro-ai-quota; do
     install -Dm755 "bin/${tool}" "${pkgdir}/usr/bin/${tool}"
   done
   install -Dm755 install.sh "${pkgdir}/usr/share/opro/install.sh"

@@ -12,7 +12,7 @@ Refined bars, living dock, themes, studio overlays, and 8 native Qt 6 / C++ syst
 
 <p>
   <img src="https://img.shields.io/badge/Omarchy-Desktop%20Suite-5e9eff?style=for-the-badge" alt="Omarchy Desktop Suite" />
-  <img src="https://img.shields.io/badge/Hyprland%20%2B%20Quickshell-22%20Plugins-2ee6a6?style=for-the-badge" alt="22 Quickshell Plugins" />
+  <img src="https://img.shields.io/badge/Hyprland%20%2B%20Quickshell-23%20Plugins-2ee6a6?style=for-the-badge" alt="23 Quickshell Plugins" />
   <img src="https://img.shields.io/badge/Qt%206%20%2F%20C%2B%2B-8%20Native%20Apps-ff8c61?style=for-the-badge" alt="8 Native Apps" />
   <img src="https://img.shields.io/badge/Themes-8%20Flagship%20%2B%2023%20Stock-8b85ff?style=for-the-badge" alt="8 Flagship and 23 Stock Themes" />
   <img src="https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge" alt="MIT License" />
@@ -23,7 +23,7 @@ Refined bars, living dock, themes, studio overlays, and 8 native Qt 6 / C++ syst
   <a href="#desktop-presets">Desktop Presets</a> •
   <a href="#screenshots">Screenshots</a> •
   <a href="#themes-and-wallpapers">Themes</a> •
-  <a href="#22-quickshell-plugins">22 Plugins</a> •
+  <a href="#23-quickshell-plugins">23 Plugins</a> •
   <a href="#8-native-desktop-applications">8 Apps</a> •
   <a href="#keyboard-shortcuts">Shortcuts</a>
 </p>
@@ -41,7 +41,7 @@ Refined bars, living dock, themes, studio overlays, and 8 native Qt 6 / C++ syst
 - [Desktop Presets](#desktop-presets)
 - [Screenshots](#screenshots)
 - [Themes and Wallpapers](#themes-and-wallpapers)
-- [22 Quickshell Plugins](#22-quickshell-plugins)
+- [23 Quickshell Plugins](#23-quickshell-plugins)
 - [8 Native Desktop Applications](#8-native-desktop-applications)
 - [Quick Install](#quick-install)
 - [Everyday CLI](#everyday-cli)
@@ -54,7 +54,7 @@ Refined bars, living dock, themes, studio overlays, and 8 native Qt 6 / C++ syst
 ## Overview
 
 - **3 Instant Desktop Layouts:** Switch between **Hybrid** *(default)*, **macOS**, and **Windows 11** ergonomics without losing your pinned dock applications or idle timers.
-- **22 Validated Quickshell Plugins:** Unified frosted-glass bar, Dynamic Island clock, living magnification dock with live window previews, Spotlight-style launcher, Mission Control overview, Snap Layouts HUD, Capture Studio, Visual Clipboard, Frosted Lock Screen, and more.
+- **23 Validated Quickshell Plugins:** Unified frosted-glass bar, AI Quota monitor & 1-click installer, Dynamic Island clock, living magnification dock with live window previews, Spotlight-style launcher, Mission Control overview, Snap Layouts HUD, Capture Studio, Visual Clipboard, Frosted Lock Screen, and more.
 - **8 Native Qt Quick / C++ Apps:** Visual Settings & Display Studio, Multi-Source Software Store (**Arch**, **AUR**, **Flatpak/Flathub**, **Snap**, **Mise**), Device Manager & COM/Serial Console, System Monitor, Backup & Snapshots, Network/VPN/Firewall, Disks & Storage Analyzer, and PipeWire Audio Studio.
 - **8 Flagship Themes + 23 Stock Omarchy Themes:** Bespoke frosted glass and minimal matte palettes with paired wallpapers, custom accent generation, wallpaper accent matching, and universal frosted glass templating (`themed/shell.toml.tpl`) for every built-in Omarchy theme.
 - **Shortcut-Aware Multilingual UI:** Built-in hover tooltips display Hyprland keybindings (`Super`, `Ctrl`, `Shift`, `Alt`), with localized `en`, `da`, `fr`, `es`, and RTL `ar` support across apps and plugins.
@@ -156,11 +156,11 @@ Opro also unifies desktop branding (`Opro 2.0.0`) in **About** (`fastfetch` via 
 
 ---
 
-## 22 Quickshell Plugins
+## 23 Quickshell Plugins
 
 All `opro.*` plugins pass `omarchy plugin validate` and replace overlapping stock surfaces via clean `~/.config/omarchy/shell.json` overrides:
 
-### Bar & Status Widgets (7)
+### Bar & Status Widgets (8)
 
 | Plugin | Role | Highlights |
 |---|---|---|
@@ -171,6 +171,7 @@ All `opro.*` plugins pass `omarchy plugin validate` and replace overlapping stoc
 | `opro.taskbar-apps` | Search & Running Windows | Preset-aware Windows 11 taskbar (`Search`, pinned apps, live windows with context menu) and macOS Spotlight pill |
 | `opro.clock` | Morphing Dynamic Island | Live recording / reminder / MPRIS equalizer capsule + frosted calendar popup, quick reminders (`+15m`/`+30m`/`+1h`), and DND |
 | `opro.control-center` | Unified Control Center | Live MPRIS Now Playing card, UPower battery, Wi-Fi / Bluetooth / VPN drawers, live UFW state, audio mixer shortcut & power profiles |
+| `opro.ai-quota` | AI Quota & Installer | Auto-detects 8 AI CLIs (Antigravity, Claude, Codex, Gemini, OpenCode, Copilot, Cursor, Aider), shows quota/usage windows, and 1-click installs missing tools |
 
 ### Dock & Workspace Overlays (7)
 
@@ -310,7 +311,7 @@ opro capture | shortcuts | emojis | welcome
 
 # Maintenance
 opro update [--no-build] [--no-pull] [--repo dir] # Update repo & configs while preserving custom tweaks
-opro doctor                                       # Validate binaries, shell.json, 22 plugins & Hyprland
+opro doctor                                       # Validate binaries, shell.json, 23 plugins & Hyprland
 opro uninstall [--yes] [--restore-backup]         # Cleanly remove opro from anywhere
 ```
 
@@ -372,7 +373,7 @@ opro/
 ├── docs/screenshots/      # Curated application screenshots
 ├── extensions/            # Omarchy launcher menu entries (`omarchy-menu.jsonc`)
 ├── packaging/             # Arch Linux `PKGBUILD`
-├── plugins/               # 22 validated Quickshell plugins (`opro.*`) with `en/fr/es/ar` i18n
+├── plugins/               # 23 validated Quickshell plugins (`opro.*`) with `en/fr/es/ar` i18n
 ├── presets/               # `hybrid`, `macos`, and `windows` `shell.json` + Hyprland Lua configs
 ├── scripts/               # Regression checks (`test-preset-pins.sh`, `test-config-preservation.sh`) & release packager
 ├── themed/                # Universal frosted-glass template (`shell.toml.tpl`) for stock themes

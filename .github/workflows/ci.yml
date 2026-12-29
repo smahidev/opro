@@ -15,7 +15,7 @@ jobs:
       - name: Check shell script syntax
         run: |
           bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc scripts/package-release.sh scripts/package-binaries.sh scripts/get-opro.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh scripts/test-arch-standalone.sh packaging/PKGBUILD packaging/opro-bin/PKGBUILD packaging/opro-git/PKGBUILD
-          python3 -m py_compile bin/opro-theme-helper plugins/opro.image-picker/scan-themes.py
+          python3 -m py_compile bin/opro-theme-helper bin/opro-ai-quota plugins/opro.image-picker/scan-themes.py
 
       - name: Validate JSON files & plugin i18n parity
         run: |
@@ -497,6 +497,31 @@ jobs:
             assert.deepStrictEqual(EMMod.filterEmojis(emParsed, ["🔥"], "recent", "", 10).map(x => x.e), ["🔥"]);
             assert(EMMod.filterEmojis(emParsed, [], "symbols", "arrow", 50).length >= 5);
 
+            const AQMod = require("./plugins/opro.ai-quota/AiQuotaModel.js");
+            assert.strictEqual(AQMod.sanitizeText("<img src=x>hi\nthere", 20), "img src=xhi there");
+            assert.strictEqual(AQMod.severityForPct(80), "ok");
+            assert.strictEqual(AQMod.severityForPct(20), "warn");
+            assert.strictEqual(AQMod.severityForPct(5), "critical");
+            assert.strictEqual(AQMod.severityForPct(null), "neutral");
+            assert.strictEqual(AQMod.formatTokens(1500), "1.5k");
+            assert.strictEqual(AQMod.formatTokens(2500000), "2.5M");
+            assert.strictEqual(AQMod.formatResetCountdown("2026-01-01T02:30:00Z", Date.parse("2026-01-01T00:00:00Z")), "2h 30m");
+            const aqParsed = AQMod.parsePayload(JSON.stringify({
+              updatedAt: "2026-01-01T00:00:00Z",
+              providers: [
+                { id: "codex", name: "<b>Codex</b>", shortName: "Codex", installed: true, remainingPct: 42, windows: [{ id: "5h", label: "5h", remainingPct: 42, usedPct: 58, resetsAt: "" }] },
+                { id: "claude", name: "Claude Code", shortName: "Claude", installed: false, remainingPct: null, windows: [] },
+                { id: "bad id!", name: "Drop", installed: true }
+              ]
+            }));
+            assert.strictEqual(aqParsed.providers.length, 2);
+            assert.strictEqual(aqParsed.providers[0].name, "bCodex/b");
+            assert.strictEqual(aqParsed.summary.installedCount, 1);
+            assert.strictEqual(aqParsed.summary.lowestRemainingPct, 42);
+            const aqSum = AQMod.buildBarSummary(aqParsed, { barEmpty: "AI", barCount: "%1 AI" });
+            assert.strictEqual(aqSum.label, "42%");
+            assert.strictEqual(AQMod.filterProviders(aqParsed.providers, "available").length, 1);
+
             console.log("All plugin JS model tests passed.");
           '
 
@@ -506,8 +531,49 @@ jobs:
           test -n "$VER"
           grep -q "^pkgver=${VER}$" packaging/PKGBUILD
           test "$(bash bin/opro version)" = "$VER"
-          grep -q "22 Quickshell plugins" packaging/PKGBUILD
+          grep -q "23 Quickshell plugins" packaging/PKGBUILD
           ! grep -rnE 'omarchy-shell["'"'"' ,]+ipc["'"'"' ,]+call' presets/ plugins/ apps/ bin/ scripts/ extensions/ --exclude-dir=build
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess, tempfile, time
+          with tempfile.TemporaryDirectory() as td:
+              h = pathlib.Path(td)
+              # Mock Codex with secret token + rate_limits snapshot
+              (h / ".codex" / "sessions" / "2026").mkdir(parents=True)
+              (h / ".codex" / "auth.json").write_text(json.dumps({"auth_mode": "chatgpt", "access_token": "SECRET_CODEX_TOK"}), encoding="utf-8")
+              rl_line = json.dumps({
+                  "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                  "payload": {"rate_limits": {
+                      "primary": {"used_percent": 32, "window_minutes": 300, "resets_at": int(time.time()) + 3600},
+                      "secondary": {"used_percent": 15, "window_minutes": 10080, "resets_at": int(time.time()) + 86400},
+                  }}
+              })
+              (h / ".codex" / "sessions" / "2026" / "s1.jsonl").write_text(rl_line + "\n", encoding="utf-8")
+              # Mock Claude with secret token + today's token usage
+              (h / ".claude" / "projects" / "demo").mkdir(parents=True)
+              (h / ".claude" / ".credentials.json").write_text(json.dumps({"claudeAiOauth": {"accessToken": "SECRET_CLAUDE_TOK", "subscriptionType": "max"}}), encoding="utf-8")
+              cl_line = json.dumps({
+                  "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                  "message": {"usage": {"input_tokens": 1200, "output_tokens": 300}},
+              })
+              (h / ".claude" / "projects" / "demo" / "c1.jsonl").write_text(cl_line + "\n", encoding="utf-8")
+              # Mock Gemini chat
+              (h / ".gemini" / "tmp" / "proj" / "chats").mkdir(parents=True)
+              (h / ".gemini" / "oauth_creds.json").write_text(json.dumps({"access_token": "SECRET_GEMINI_TOK"}), encoding="utf-8")
+              (h / ".gemini" / "tmp" / "proj" / "chats" / "chat1.json").write_text(json.dumps({"messages": [{"type": "gemini", "tokens": {"input": 400, "output": 100}}]}), encoding="utf-8")
+              env = dict(os.environ, OPRO_AI_QUOTA_PATH="", OPRO_AI_QUOTA_FAST="1")
+              out = subprocess.check_output(["python3", "bin/opro-ai-quota", "--json", "--home", str(h)], env=env, text=True)
+              assert "SECRET_CODEX_TOK" not in out and "SECRET_CLAUDE_TOK" not in out and "SECRET_GEMINI_TOK" not in out
+              data = json.loads(out)
+              by_id = {p["id"]: p for p in data["providers"]}
+              assert len(data["providers"]) == 8
+              assert by_id["codex"]["installed"] and by_id["codex"]["remainingPct"] == 68 and len(by_id["codex"]["windows"]) == 2
+              assert by_id["claude"]["installed"] and by_id["claude"]["plan"] == "max" and by_id["claude"]["tokensToday"] == 1500
+              assert by_id["gemini"]["installed"] and by_id["gemini"]["tokensToday"] == 500
+              assert subprocess.check_output(["python3", "bin/opro-ai-quota", "--print-install", "codex"], env=env, text=True).strip() == "npm install -g @openai/codex"
+              bad = subprocess.run(["python3", "bin/opro-ai-quota", "--print-install", "bad;id"], env=env, capture_output=True)
+              assert bad.returncode != 0
+          print("Verified opro-ai-quota fixture parsing, allowlist, and secret redaction.")
+          PY
           python3 - <<'PY'
           import pathlib, re
           for qml in sorted(pathlib.Path("plugins").rglob("*.qml")):
@@ -525,7 +591,7 @@ jobs:
           echo 'STOCK_SCREENSAVER' > "$FAKE/.config/omarchy/branding/screensaver.txt"
           HOME="$FAKE" XDG_CONFIG_HOME="$FAKE/.config" XDG_DATA_HOME="$FAKE/.local/share" XDG_STATE_HOME="$FAKE/.local/state" OPRO_OMARCHY_ROOT="$FAKE/omarchy-root" OPRO_MODE=omarchy OPRO_PRESET_NO_RELOAD=1 bash install.sh --mode omarchy --no-build --yes
           test "$(jq -r '.dock.pinned[0]' "$FAKE/.config/omarchy/shell.json")" = "my-app"
-          test "$(ls -1 "$FAKE/.config/omarchy/plugins" | wc -l)" -eq 22
+          test "$(ls -1 "$FAKE/.config/omarchy/plugins" | wc -l)" -eq 23
           HOME="$FAKE" XDG_CONFIG_HOME="$FAKE/.config" XDG_DATA_HOME="$FAKE/.local/share" XDG_STATE_HOME="$FAKE/.local/state" bash "$FAKE/.local/share/opro/uninstall.sh" --yes --restore-backup
           test -z "$(ls -A "$FAKE/.config/omarchy/plugins" 2>/dev/null || true)"
           test "$(cat "$FAKE/.config/omarchy/branding/about.txt")" = "STOCK_ABOUT"

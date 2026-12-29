@@ -24,6 +24,7 @@
       ],
       "right": [
         { "id": "omarchy.tray" },
+        { "id": "opro.ai-quota" },
         { "id": "opro.control-center" },
         {
           "id": "opro.clock",
