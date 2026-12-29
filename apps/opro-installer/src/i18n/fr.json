@@ -68,7 +68,7 @@
   "Review & Install": "Vérifier et installer",
   "Session: %1": "Session : %1",
   "Show live log": "Afficher le journal en direct",
-  "Standalone Arch + Hyprland + opro-shell host, 22 Quickshell plugins, 8 themes, and 8 native Qt 6 apps. Safely adds one source line to hyprland.conf.": "Arch autonome + Hyprland + opro-shell, 22 extensions Quickshell, 8 thèmes et 8 apps Qt 6. Ajoute une seule ligne source à hyprland.conf.",
+  "Standalone Arch + Hyprland + opro-shell host, 23 Quickshell plugins, 8 themes, and 8 native Qt 6 apps. Safely hooks into hyprland.lua.": "Arch autonome + Hyprland + opro-shell, 23 extensions Quickshell, 8 thèmes et 8 apps Qt 6. Se branche proprement dans hyprland.lua.",
   "Standalone Linux": "Linux autonome",
   "Starting Opro installation…": "Démarrage de l'installation d'Opro…",
   "Starting Theme: %1": "Thème initial : %1",
@@ -95,6 +95,6 @@
   "Your original configuration files have been restored cleanly.": "Vos fichiers de configuration d'origine ont été restaurés.",
   "macOS": "macOS",
   "~/.config/omarchy + ~/.config/hypr/opro.lua": "~/.config/omarchy + ~/.config/hypr/opro.lua",
-  "~/.config/opro + ~/.config/hypr/opro.conf": "~/.config/opro + ~/.config/hypr/opro.conf",
+  "~/.config/opro + ~/.config/hypr/opro.lua": "~/.config/opro + ~/.config/hypr/opro.lua",
   "~/.local/bin + ~/.config/opro/themes": "~/.local/bin + ~/.config/opro/themes"
 }

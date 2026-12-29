@@ -291,7 +291,7 @@ Item {
 
   FileView {
     id: themeNameFile
-    path: root.stateHome + "/omarchy/current/theme.name"
+    path: (Quickshell.env("OPRO_STATE_DIR") || (root.stateHome + "/omarchy")) + "/current/theme.name"
     watchChanges: true
     printErrors: false
     onFileChanged: {

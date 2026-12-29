@@ -29,6 +29,8 @@ Item {
   readonly property bool mediaOsd: iconKey.indexOf("media") === 0 || iconKey.indexOf("player") === 0
 
   readonly property string shellConfigPath: {
+    var envDir = Quickshell.env("OPRO_CONFIG_DIR")
+    if (envDir && envDir.length > 0) return envDir + "/shell.json"
     var cfg = Quickshell.env("XDG_CONFIG_HOME")
     if (cfg && cfg.length > 0) return cfg + "/omarchy/shell.json"
     return (Quickshell.env("HOME") || "") + "/.config/omarchy/shell.json"

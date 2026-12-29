@@ -2161,7 +2161,7 @@ void Backend::setNightLightSchedule(bool scheduled, int startHour, int endHour, 
             .arg(m_nightLightStartHour, 2, 10, QChar('0'))
             .arg(m_nightLightTemperature);
         if (!writeTextAtomic(sunsetConf, confBody.toUtf8(), &err)
-            || !writeTextAtomic(sunsetLua, QByteArrayLiteral("-- Managed by Opro Night Light Schedule\no.launch_on_start(\"hyprsunset\")\n"), &err)) {
+            || !writeTextAtomic(sunsetLua, QByteArrayLiteral("-- Managed by Opro Night Light Schedule\nif o and o.launch_on_start then o.launch_on_start(\"hyprsunset\") else hl.on(\"hyprland.start\", function() hl.exec_cmd(\"hyprsunset\") end) end\n"), &err)) {
             setError(err);
             return;
         }

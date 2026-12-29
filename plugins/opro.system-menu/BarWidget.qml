@@ -27,7 +27,7 @@ BarWidget {
   property real tipH: 0
 
   FileView {
-    path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/omarchy/opro-preset"
+    path: (Quickshell.env("OPRO_CONFIG_DIR") || ((Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/omarchy")) + "/opro-preset"
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
@@ -38,7 +38,7 @@ BarWidget {
   }
 
   FileView {
-    path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy/current/theme.name"
+    path: (Quickshell.env("OPRO_STATE_DIR") || ((Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy")) + "/current/theme.name"
     watchChanges: true
     printErrors: false
     onFileChanged: reload()

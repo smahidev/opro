@@ -18,6 +18,8 @@ Item {
   property int powerConfirmSeconds: 5
 
   readonly property string configDir: {
+    var envDir = Quickshell.env("OPRO_CONFIG_DIR")
+    if (envDir && envDir.length > 0) return envDir
     var cfg = Quickshell.env("XDG_CONFIG_HOME")
     if (cfg && cfg.length > 0) return cfg + "/omarchy"
     return (Quickshell.env("HOME") || "") + "/.config/omarchy"

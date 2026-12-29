@@ -437,8 +437,8 @@ ApplicationWindow {
                                     {
                                         id: "standalone",
                                         title: qsTr("Full Opro Desktop"),
-                                        subtitle: qsTr("Standalone Arch + Hyprland + opro-shell host, 22 Quickshell plugins, 8 themes, and 8 native Qt 6 apps. Safely adds one source line to hyprland.conf."),
-                                        target: qsTr("~/.config/opro + ~/.config/hypr/opro.conf")
+                                        subtitle: qsTr("Standalone Arch + Hyprland + opro-shell host, 23 Quickshell plugins, 8 themes, and 8 native Qt 6 apps. Safely hooks into hyprland.lua."),
+                                        target: qsTr("~/.config/opro + ~/.config/hypr/opro.lua")
                                     },
                                     {
                                         id: "omarchy",

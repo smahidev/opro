@@ -637,7 +637,7 @@ cmd_nightlight() {
       mv "$tmp_conf" "$sunset_conf"
 
       tmp_lua="$(mktemp "${sunset_lua}.XXXXXX")"
-      printf '%s\n' '-- Managed by Opro Night Light Schedule' 'o.launch_on_start("hyprsunset")' > "$tmp_lua"
+      printf '%s\n' '-- Managed by Opro Night Light Schedule' 'if o and o.launch_on_start then o.launch_on_start("hyprsunset") else hl.on("hyprland.start", function() hl.exec_cmd("hyprsunset") end) end' > "$tmp_lua"
       chmod 0644 "$tmp_lua"
       mv "$tmp_lua" "$sunset_lua"
 

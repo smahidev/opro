@@ -29,8 +29,8 @@ Item {
   readonly property bool sessionLocked: !!(root.shell && root.shell.sessionLocked)
   property bool barHidden: false
   property string home: Quickshell.env("HOME")
-  property string stateHome: home + "/.local/state"
-  property string omarchyConfigDir: home + "/.config/omarchy"
+  property string stateHome: Quickshell.env("XDG_STATE_HOME") || (home + "/.local/state")
+  property string omarchyConfigDir: Quickshell.env("OPRO_CONFIG_DIR") || ((Quickshell.env("XDG_CONFIG_HOME") || (home + "/.config")) + "/omarchy")
 
   readonly property string position: BarModel.normalizePosition(barConfig ? barConfig.position : "top")
   readonly property bool vertical: position === "left" || position === "right"
@@ -212,7 +212,7 @@ Item {
   // Watch the toggle file written by `omarchy toggle bar`.
   FileView {
     id: barOffWatcher
-    path: root.stateHome + "/omarchy/toggles/bar-off"
+    path: (Quickshell.env("OPRO_STATE_DIR") || (root.stateHome + "/omarchy")) + "/toggles/bar-off"
     watchChanges: true
     printErrors: false
     onFileChanged: reload()

@@ -107,11 +107,11 @@ rmdir "$OPRO_CONFIG_DIR/themes" "$OPRO_CONFIG_DIR/plugins" "$OPRO_CONFIG_DIR/ext
 rm -rf "$LOCAL_SHARE" "${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-pro"
 
 # 5. Remove hypr overrides and guarded require/source lines from hyprland.lua / hyprland.conf.
-rm -f "$HYPR_DIR/opro.lua" "$HYPR_DIR/opro-effects.lua" "$HYPR_DIR/opro-effects.json" "$HYPR_DIR/opro-nightlight.lua" \
+rm -f "$HYPR_DIR/opro.lua" "$HYPR_DIR/opro-colors.lua" "$HYPR_DIR/opro-effects.lua" "$HYPR_DIR/opro-effects.json" "$HYPR_DIR/opro-nightlight.lua" \
       "$HYPR_DIR/opro.conf" "$HYPR_DIR/opro-colors.conf" "$HYPR_DIR/opro-effects.conf" \
       "$HYPR_DIR/omarchy-pro.lua" "$HYPR_DIR/omarchy-pro-effects.lua" "$HYPR_DIR/omarchy-pro-effects.json"
 if [[ -f "$HYPR_DIR/hyprland.lua" ]]; then
-  sed -i '/-- opro overrides/d;/pcall(require, "hypr\.opro")/d;/-- omarchy-pro overrides/d;/pcall(require, "hypr\.omarchy-pro")/d' "$HYPR_DIR/hyprland.lua"
+  sed -i '/-- opro overrides/d;/package\.loaded\["opro"\] = nil/d;/pcall(require, "opro")/d;/pcall(require, "hypr\.opro")/d;/-- omarchy-pro overrides/d;/pcall(require, "hypr\.omarchy-pro")/d' "$HYPR_DIR/hyprland.lua"
 fi
 if [[ -f "$HYPR_DIR/hyprland.conf" ]]; then
   sed -i '/# opro overrides/d;/source = ~\/\.config\/hypr\/opro\.conf/d' "$HYPR_DIR/hyprland.conf"

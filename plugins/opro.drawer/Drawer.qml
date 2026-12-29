@@ -41,6 +41,8 @@ Item {
   property bool audioMuted: false
 
   readonly property string stateBaseDir: {
+    var envDir = Quickshell.env("OPRO_STATE_DIR")
+    if (envDir && envDir.length > 0) return envDir
     var st = Quickshell.env("XDG_STATE_HOME")
     if (st && st.length > 0) return st + "/omarchy"
     return (Quickshell.env("HOME") || "") + "/.local/state/omarchy"

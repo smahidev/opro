@@ -1,55 +1,180 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
+import qs.Commons
 import qs.Commons as Commons
 
 PopupWindow {
   id: root
 
-  property Item anchorItem: null
-  property var bar: null
+  required property Item anchorItem
+  required property QtObject bar
   property var owner: null
+  property int margin: Style.gapsOut
+  property int padding: Style.spacing.popupPadding
+  property int contentWidth: Style.space(280)
+  property int contentHeight: Style.space(200)
+  property color borderColor: Commons.Color.popups.border
   property bool open: false
-  property real contentWidth: 320
-  property real contentHeight: 240
-  default property alias contentData: body.data
+  property bool centerOnBar: false
+  property string triggerMode: "click"
 
-  visible: open
+  readonly property var coordinatorKey: owner || root
+  readonly property var anchorWindow: anchorItem ? anchorItem.QsWindow.window : null
+  readonly property var popupScreen: anchorWindow ? anchorWindow.screen : null
+  readonly property bool containsMouse: cardHover.hovered
+  readonly property real screenW: popupScreen ? popupScreen.width : 0
+  readonly property real screenH: popupScreen ? popupScreen.height : 0
+  readonly property real barThickness: !bar ? 0
+    : (typeof bar.barSizeFor === "function" && popupScreen ? bar.barSizeFor(popupScreen.name) : bar.barSize)
+  readonly property real availableCardWidth: screenW > 0
+    ? Math.max(120, screenW - ((bar && (bar.position === "left" || bar.position === "right")) ? barThickness : 0) - root.margin * 2)
+    : 0
+  readonly property real availableCardHeight: screenH > 0
+    ? Math.max(120, screenH - ((bar && (bar.position === "top" || bar.position === "bottom")) ? barThickness : 0) - root.margin * 2)
+    : 0
+  readonly property real verticalContentInset: padding * 2 + 2
+
+  function fittedContentWidth(width, cap) {
+    var desired = Math.max(1, Number(width) || 1)
+    var maxWidth = root.availableCardWidth > 0 ? root.availableCardWidth : desired
+    if (cap !== undefined && Number(cap) > 0) maxWidth = Math.min(maxWidth, Number(cap))
+    return Math.round(Math.min(desired, maxWidth))
+  }
+
+  function fittedContentHeight(implicitHeight, cap) {
+    var desired = Math.max(root.verticalContentInset, (Number(implicitHeight) || 0) + root.verticalContentInset)
+    var maxHeight = root.availableCardHeight > 0 ? root.availableCardHeight : desired
+    if (cap !== undefined && Number(cap) > 0) maxHeight = Math.min(maxHeight, Number(cap))
+    return Math.round(Math.min(desired, maxHeight))
+  }
+
+  function cappedContentHeight(height) {
+    var desired = Math.max(root.padding * 2, Number(height) || root.padding * 2)
+    var maxHeight = root.availableCardHeight > 0 ? root.availableCardHeight : desired
+    return Math.round(Math.min(desired, maxHeight))
+  }
+
+  function close() {
+    if (owner && "close" in owner) owner.close()
+    else root.open = false
+  }
+
+  default property alias contentItem: contentHolder.children
+
+  visible: open || card.opacity > 0
   color: "transparent"
-  implicitWidth: Math.max(40, contentWidth + 24)
-  implicitHeight: Math.max(40, contentHeight + 24)
+  mask: Region { item: root.open ? card : null }
+  implicitWidth: contentWidth
+  implicitHeight: contentHeight
+
+  onOpenChanged: {
+    if (!bar) return
+    if (open) bar.requestPopout(coordinatorKey)
+    else if (bar.activePopout === coordinatorKey) bar.releasePopout(coordinatorKey)
+  }
+
+  HyprlandFocusGrab {
+    active: root.open && root.triggerMode === "click"
+    windows: root.anchorWindow ? [root, root.anchorWindow] : [root]
+    onCleared: root.close()
+  }
 
   anchor {
-    item: root.anchorItem
-    edges: (root.bar && root.bar.position === "bottom") ? Edges.Top : Edges.Bottom
-    gravity: (root.bar && root.bar.position === "bottom") ? Edges.Top : Edges.Bottom
-  }
+    window: anchorItem ? anchorItem.QsWindow.window : null
+    adjustment: PopupAdjustment.Slide
+    edges: Edges.Top | Edges.Left
+    gravity: Edges.Bottom | Edges.Right
+    rect.width: 1
+    rect.height: 1
 
-  function fittedContentWidth(w) {
-    const maxW = (anchorItem && anchorItem.QsWindow && anchorItem.QsWindow.screen)
-      ? Math.max(240, anchorItem.QsWindow.screen.width - 32)
-      : 1200
-    return Math.min(Number(w || 320), maxW)
-  }
+    onAnchoring: {
+      if (!root.anchorItem || !root.bar) return
 
-  function fittedContentHeight(h) {
-    const maxH = (anchorItem && anchorItem.QsWindow && anchorItem.QsWindow.screen)
-      ? Math.max(200, anchorItem.QsWindow.screen.height - 96)
-      : 720
-    return Math.min(Number(h || 240), maxH)
+      var target = root.anchorItem
+      var popupWidth = root.implicitWidth
+      var popupHeight = root.implicitHeight
+      var localX = target.width / 2 - popupWidth / 2
+      var localY = target.height + root.margin
+
+      if (root.bar.position === "bottom") {
+        localY = -popupHeight - root.margin
+      } else if (root.bar.position === "left") {
+        localX = target.width + root.margin
+        localY = target.height / 2 - popupHeight / 2
+      } else if (root.bar.position === "right") {
+        localX = -popupWidth - root.margin
+        localY = target.height / 2 - popupHeight / 2
+      }
+
+      var window = target.QsWindow.window
+      if (!window) return
+
+      if (root.centerOnBar) {
+        var cx = 0
+        var cy = 0
+        if (root.bar.position === "top" || root.bar.position === "bottom") {
+          cx = window.width / 2 - popupWidth / 2
+          cy = root.bar.position === "bottom"
+            ? window.height - root.barThickness - popupHeight - root.margin
+            : root.barThickness + root.margin
+          cx = Math.max(root.margin, Math.min(cx, window.width - popupWidth - root.margin))
+        } else {
+          cx = root.bar.position === "left"
+            ? root.barThickness + root.margin
+            : window.width - root.barThickness - popupWidth - root.margin
+          cy = window.height / 2 - popupHeight / 2
+          cy = Math.max(root.margin, Math.min(cy, window.height - popupHeight - root.margin))
+        }
+        root.anchor.rect.x = Math.round(cx)
+        root.anchor.rect.y = Math.round(cy)
+        return
+      }
+
+      var point = window.contentItem.mapFromItem(target, localX, localY)
+      if (root.bar.position === "top" || root.bar.position === "bottom") {
+        point.x = Math.max(root.margin, Math.min(point.x, window.width - popupWidth - root.margin))
+      } else {
+        point.y = Math.max(root.margin, Math.min(point.y, window.height - popupHeight - root.margin))
+      }
+      root.anchor.rect.x = Math.round(point.x)
+      root.anchor.rect.y = Math.round(point.y)
+    }
   }
 
   Rectangle {
+    id: card
     anchors.fill: parent
-    anchors.margins: 4
-    radius: Commons.Style.cornerRadius + 2
     color: Commons.Color.popups.background
     border.width: 1
-    border.color: Commons.Color.popups.border
+    border.color: root.borderColor
+    radius: Style.cornerRadius
+
+    property real shown: root.open ? 1 : 0
+    Behavior on shown {
+      id: showing
+      NumberAnimation {
+        duration: Style.duration(showing.targetValue > 0 ? 180 : 120)
+        easing.type: Easing.Bezier
+        easing.bezierCurve: Style.easeOut
+      }
+    }
+    opacity: shown
+    scale: 0.97 + 0.03 * shown
+    transformOrigin: !root.bar || root.bar.position === "top" ? Item.Top
+      : root.bar.position === "bottom" ? Item.Bottom
+      : root.bar.position === "left" ? Item.Left : Item.Right
 
     Item {
-      id: body
+      id: contentHolder
       anchors.fill: parent
-      anchors.margins: 10
+      anchors.margins: root.padding
+      LayoutMirroring.enabled: Commons.I18n.rightToLeft
+      LayoutMirroring.childrenInherit: true
+    }
+
+    HoverHandler {
+      id: cardHover
     }
   }
 }

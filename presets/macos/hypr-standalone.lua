@@ -1,0 +1,122 @@
+-- opro: macOS preset for Vanilla Hyprland 0.57+ (pure hl.* Lua API, no Omarchy helpers)
+-- Loaded safely via pcall(require, "opro") from ~/.config/hypr/hyprland.lua.
+
+local home = os.getenv("HOME") or ""
+local local_bin = home .. "/.local/bin"
+local cur_path = os.getenv("PATH") or "/usr/local/bin:/usr/bin:/bin"
+if not cur_path:find(local_bin, 1, true) then
+  hl.env("PATH", local_bin .. ":" .. cur_path)
+end
+
+hl.config({
+  general = {
+    gaps_in = 10,
+    gaps_out = 14,
+    border_size = 1,
+    resize_on_border = true,
+    extend_border_grab_area = 10,
+    hover_icon_on_border = true,
+  },
+
+  decoration = {
+    rounding = 16,
+    active_opacity = 0.97,
+    inactive_opacity = 0.93,
+
+    shadow = {
+      enabled = true,
+      range = 28,
+      render_power = 3,
+    },
+
+    blur = {
+      enabled = true,
+      size = 7,
+      passes = 3,
+      new_optimizations = true,
+      xray = false,
+      contrast = 1.0,
+      brightness = 0.85,
+      noise = 0.015,
+      vibrancy = 0.35,
+      vibrancy_darkness = 0.30,
+      popups = true,
+    },
+  },
+
+  animations = {
+    enabled = true,
+  },
+
+  input = {
+    touchpad = {
+      natural_scroll = true,
+    },
+  },
+
+  misc = {
+    disable_hyprland_logo = true,
+    force_default_wallpaper = 0,
+  },
+})
+
+-- Fluid macOS-inspired motion curves
+hl.curve("proSpring", { type = "bezier", points = { { 0.16, 1 }, { 0.3, 1 } } })
+hl.curve("proSmooth", { type = "bezier", points = { { 0.22, 1 }, { 0.36, 1 } } })
+hl.curve("proExit", { type = "bezier", points = { { 0.4, 0 }, { 1, 1 } } })
+
+hl.animation({ leaf = "global", enabled = true, speed = 5.5, bezier = "proSmooth" })
+hl.animation({ leaf = "border", enabled = true, speed = 3.5, bezier = "proSmooth" })
+hl.animation({ leaf = "windows", enabled = true, speed = 3.4, bezier = "proSpring" })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 3.2, bezier = "proSpring", style = "popin 88%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 2.0, bezier = "proExit", style = "popin 92%" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 3.4, bezier = "proSpring" })
+hl.animation({ leaf = "fadeIn", enabled = true, speed = 2.2, bezier = "proSmooth" })
+hl.animation({ leaf = "fadeOut", enabled = true, speed = 1.6, bezier = "proExit" })
+hl.animation({ leaf = "fadeSwitch", enabled = true, speed = 2.4, bezier = "proSmooth" })
+hl.animation({ leaf = "layers", enabled = true, speed = 3.0, bezier = "proSpring" })
+hl.animation({ leaf = "layersIn", enabled = true, speed = 2.8, bezier = "proSpring", style = "fade" })
+hl.animation({ leaf = "layersOut", enabled = true, speed = 1.8, bezier = "proExit", style = "fade" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 3.2, bezier = "proSmooth", style = "slide" })
+
+-- Frosted glass blur behind Opro & shell surfaces
+hl.layer_rule({
+  match = { namespace = "^(omarchy-bar|omarchy-dock|omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-launcher|omarchy-switcher|omarchy-overview|omarchy-drawer|omarchy-snap|omarchy-power|omarchy-polkit|omarchy-reminders|omarchy-clipboard|omarchy-emojis|omarchy-capture|omarchy-shortcuts|omarchy-desktop-menu|omarchy-image-selector|omarchy-keyboard-panel|omarchy-network-qr|opro-.*)$" },
+  blur = true,
+  ignore_alpha = 0.25,
+})
+
+-- Autostart standalone Opro Quickshell host & active wallpaper
+hl.on("hyprland.start", function()
+  hl.exec_cmd(local_bin .. "/opro-shell start")
+  hl.exec_cmd(local_bin .. "/opro-theme apply-current")
+end)
+
+-- macOS-inspired shortcuts
+hl.bind("SUPER + Return", hl.dsp.exec_cmd(local_bin .. "/opro-exec terminal"))
+hl.bind("SUPER + SPACE", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.launcher"))
+hl.bind("ALT + TAB", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc switcher next"))
+hl.bind("ALT + SHIFT + TAB", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc switcher prev"))
+hl.bind("SUPER + TAB", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.overview"))
+hl.bind("SUPER + N", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.drawer"))
+hl.bind("SUPER + Z", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.snap"))
+hl.bind("SUPER + ESCAPE", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.power"))
+hl.bind("SUPER + CTRL + V", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.clipboard"))
+hl.bind("SUPER + SHIFT + V", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.clipboard"))
+hl.bind("SUPER + COMMA", hl.dsp.exec_cmd(local_bin .. "/opro-settings"))
+hl.bind("SUPER + I", hl.dsp.exec_cmd(local_bin .. "/opro-settings"))
+hl.bind("SUPER + E", hl.dsp.exec_cmd(local_bin .. "/opro-exec files"))
+hl.bind("SUPER + L", hl.dsp.exec_cmd(local_bin .. "/opro-exec lock"))
+hl.bind("SUPER + ALT + L", hl.dsp.exec_cmd(local_bin .. "/opro-exec layout-toggle"))
+hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.capture"))
+hl.bind("SUPER + SHIFT + 5", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.capture"))
+hl.bind("SUPER + SLASH", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.shortcuts"))
+hl.bind("SUPER + K", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.shortcuts"))
+hl.bind("SUPER + PERIOD", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.emojis"))
+hl.bind("CTRL + SHIFT + ESCAPE", hl.dsp.exec_cmd(local_bin .. "/opro-monitor"))
+
+-- Generated theme accent colors, effects, and night light overrides
+for _, mod in ipairs({ "opro-colors", "opro-effects", "opro-nightlight" }) do
+  package.loaded[mod] = nil
+  pcall(require, mod)
+end

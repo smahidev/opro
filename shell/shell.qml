@@ -17,14 +17,32 @@ ShellRoot {
   property var loadedOverlays: ({})
   property int pluginRevision: 0
 
+  readonly property var pluginAliases: ({
+    "omarchy.image-picker": "opro.image-picker",
+    "omarchy.emojis": "opro.emojis",
+    "omarchy.dock": "opro.dock",
+    "omarchy.osd": "opro.osd",
+    "omarchy.lock": "opro.lock",
+    "omarchy.clipboard": "opro.clipboard"
+  })
+
+  function resolvePluginId(id) {
+    const raw = String(id || "")
+    return pluginAliases[raw] || raw
+  }
+
   QtObject {
     id: shellApi
     property bool sessionLocked: false
     property var json: root.shellConfig
     property var services: ({})
 
-    function toggle(pluginId) {
-      root.togglePlugin(String(pluginId || ""))
+    function toggle(pluginId, payload) {
+      return root.togglePlugin(String(pluginId || ""), payload) === "ok"
+    }
+
+    function summon(pluginId, payload) {
+      return root.summonPlugin(String(pluginId || ""), payload) === "ok"
     }
 
     function serviceFor(name) {
@@ -65,16 +83,36 @@ ShellRoot {
     Commons.Color.reload()
   }
 
-  function togglePlugin(id) {
-    if (!id) return "missing"
-    const inst = loadedOverlays[id]
+  function togglePlugin(id, payload) {
+    const resolved = resolvePluginId(id)
+    if (!resolved) return "missing"
+    const inst = loadedOverlays[resolved]
     if (inst && typeof inst.toggle === "function") {
-      inst.toggle()
+      if (payload !== undefined && payload !== null && String(payload).length > 0 && inst.toggle.length >= 1) {
+        inst.toggle(String(payload))
+      } else {
+        inst.toggle()
+      }
       return "ok"
     }
     if (inst && typeof inst.open === "function" && inst.opened !== undefined) {
       if (inst.opened) inst.close()
-      else inst.open("{}")
+      else inst.open(payload !== undefined && payload !== null ? String(payload) : "{}")
+      return "ok"
+    }
+    return "not-found"
+  }
+
+  function summonPlugin(id, payload) {
+    const resolved = resolvePluginId(id)
+    if (!resolved) return "missing"
+    const inst = loadedOverlays[resolved]
+    if (inst && typeof inst.open === "function") {
+      inst.open(payload !== undefined && payload !== null ? String(payload) : "{}")
+      return "ok"
+    }
+    if (inst && typeof inst.toggle === "function") {
+      inst.toggle()
       return "ok"
     }
     return "not-found"
@@ -83,6 +121,7 @@ ShellRoot {
   IpcHandler {
     target: "shell"
     function toggle(pluginId: string): string { return root.togglePlugin(pluginId) }
+    function summon(pluginId: string, payload: string): string { return root.summonPlugin(pluginId, payload) }
     function rescanPlugins(): string { root.rescanPlugins(); return "ok" }
     function reloadPlugins(): string { root.reloadPlugins(); return "ok" }
     function reloadTheme(): string { root.reloadTheme(); return "ok" }
@@ -93,6 +132,7 @@ ShellRoot {
     id: configFile
     path: root.shellJsonPath
     watchChanges: true
+    printErrors: false
     onFileChanged: reload()
     onLoaded: root.parseShellConfig(text())
   }
@@ -127,7 +167,19 @@ ShellRoot {
             if (!m || !m.id) continue
             manifests[m.id] = m
             if (m.entryPoints && m.entryPoints.barWidget) {
-              widgets[m.id] = Commons.Util.fileUrl(m._dir + "/" + m.entryPoints.barWidget)
+              const url = Commons.Util.fileUrl(m._dir + "/" + m.entryPoints.barWidget)
+              const prev = barWidgetRegistry.widgets ? barWidgetRegistry.widgets[m.id] : null
+              let comp = (prev && prev.url === url && prev.component) ? prev.component : null
+              if (!comp) {
+                comp = Qt.createComponent(url)
+                if (comp.status === Component.Error) {
+                  console.warn("opro-shell: failed to compile bar widget", m.id + ":", comp.errorString())
+                  comp = null
+                }
+              }
+              if (comp) {
+                widgets[m.id] = { component: comp, url: url, manifest: m }
+              }
             }
           }
           root.pluginManifests = manifests
@@ -156,7 +208,10 @@ ShellRoot {
       if ("barWidgetRegistry" in item) item.barWidgetRegistry = barWidgetRegistry
       if ("shell" in item) item.shell = shellApi
       if ("manifest" in item) item.manifest = root.barManifest
-      if ("omarchyConfigDir" in item) item.omarchyConfigDir = root.configDir
+      try {
+        if ("omarchyConfigDir" in item) item.omarchyConfigDir = root.configDir
+      } catch (e) {
+      }
     }
   }
 
@@ -173,7 +228,7 @@ ShellRoot {
       required property string modelData
       readonly property var manifest: root.pluginManifests[modelData] || null
       readonly property string entryRel: (manifest && manifest.entryPoints)
-        ? (manifest.entryPoints.dock || manifest.entryPoints.overlay || manifest.entryPoints.surface || manifest.entryPoints.main || "")
+        ? (manifest.entryPoints.dock || manifest.entryPoints.service || manifest.entryPoints.panel || manifest.entryPoints.overlay || manifest.entryPoints.surface || manifest.entryPoints.main || "")
         : ""
       active: manifest !== null && entryRel !== ""
       source: active ? Commons.Util.fileUrl(manifest._dir + "/" + entryRel) : ""
@@ -181,8 +236,6 @@ ShellRoot {
         if (!item) return
         if ("shell" in item) item.shell = shellApi
         if ("manifest" in item) item.manifest = manifest
-        if ("configDir" in item) item.configDir = root.configDir
-        if ("omarchyConfigDir" in item) item.omarchyConfigDir = root.configDir
         if ("dockConfig" in item) item.dockConfig = Qt.binding(() => (root.shellConfig && root.shellConfig.dock) ? root.shellConfig.dock : ({}))
         const next = Object.assign({}, root.loadedOverlays)
         next[modelData] = item
