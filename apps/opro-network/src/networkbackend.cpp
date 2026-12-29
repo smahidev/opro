@@ -1,4 +1,5 @@
 #include "networkbackend.h"
+#include "humanerrors.h"
 
 #include <QDir>
 #include <QEventLoopLocker>
@@ -18,13 +19,7 @@
 
 namespace {
 QString formatRunnerError(const NetworkBackend::CommandResult &res) {
-    if (!res.stdErr.trimmed().isEmpty())
-        return res.stdErr.trimmed();
-    if (!res.stdOut.trimmed().isEmpty() && res.exitCode != 0)
-        return res.stdOut.trimmed();
-    if (!res.errorString.trimmed().isEmpty())
-        return res.errorString.trimmed();
-    return QStringLiteral("Exit code %1").arg(res.exitCode);
+    return OproErrors::humanizeCommandError(res.exitCode, res.stdErr, res.stdOut, res.errorString, false);
 }
 
 QString normalizeConnectivityWord(const QString &raw) {
@@ -778,7 +773,7 @@ void NetworkBackend::refreshAll() {
     else {
         m_firewallLocked = false;
         m_firewallActive = false;
-        m_firewallNotice = tr("ufw is not installed on this system.");
+        m_firewallNotice = tr("UFW firewall is not installed. Install ufw from Opro Store to manage firewall rules.");
         emit firewallChanged();
     }
 }
@@ -1466,7 +1461,7 @@ void NetworkBackend::openOproStoreForTailscale() {
 
 void NetworkBackend::unlockFirewall() {
     if (!m_ufwAvailable) {
-        setBanner(tr("ufw is not installed on this system."), true);
+        setBanner(tr("UFW firewall is not installed. Install ufw from Opro Store to manage firewall rules."), true);
         return;
     }
     queryFirewall(true);
@@ -1474,7 +1469,7 @@ void NetworkBackend::unlockFirewall() {
 
 void NetworkBackend::setFirewallEnabled(bool enabled) {
     if (!m_ufwAvailable) {
-        setBanner(tr("ufw is not installed on this system."), true);
+        setBanner(tr("UFW firewall is not installed. Install ufw from Opro Store to manage firewall rules."), true);
         return;
     }
     setBusy(true);
@@ -1495,7 +1490,7 @@ void NetworkBackend::setFirewallEnabled(bool enabled) {
 
 void NetworkBackend::applyFirewallPreset(const QString &preset) {
     if (!m_ufwAvailable) {
-        setBanner(tr("ufw is not installed on this system."), true);
+        setBanner(tr("UFW firewall is not installed. Install ufw from Opro Store to manage firewall rules."), true);
         return;
     }
 

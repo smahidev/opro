@@ -356,35 +356,54 @@ ApplicationWindow {
                                 surfaceColor: Qt.alpha(win.okColor, 0.08)
                                 borderColor: Qt.alpha(win.okColor, 0.35)
 
-                                RowLayout {
+                                ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: 12
+                                    spacing: 10
 
-                                    ColumnLayout {
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        spacing: 2
+                                        spacing: 8
                                         Text {
                                             text: qsTr("Opro v%1 is already installed").arg(backend.installedVersion || backend.suiteVersion)
                                             color: theme.foreground
                                             font.pixelSize: 14
                                             font.weight: Font.DemiBold
                                         }
-                                        Text {
-                                            text: qsTr("Update your installation, switch desktop mode, or uninstall cleanly with backup restore.")
-                                            color: win.mutedColor
-                                            font.pixelSize: 12
-                                            wrapMode: Text.WordWrap
-                                            Layout.fillWidth: true
+                                        OproPillBadge {
+                                            visible: backend.onlineUpdateAvailable
+                                            labelText: qsTr("v%1 available").arg(backend.onlineLatestVersion)
+                                            badgeColor: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.22)
+                                            textColor: theme.accent
                                         }
+                                        Item { Layout.fillWidth: true }
                                     }
-                                    OproOutlineButton {
-                                        text: qsTr("Update")
-                                        onClicked: backend.enterUpdateFlow()
+
+                                    Text {
+                                        text: qsTr("Update your installation, switch desktop mode, or uninstall cleanly with backup restore.")
+                                        color: win.mutedColor
+                                        font.pixelSize: 12
+                                        wrapMode: Text.WordWrap
+                                        Layout.fillWidth: true
                                     }
-                                    OproOutlineButton {
-                                        destructive: true
-                                        text: qsTr("Uninstall")
-                                        onClicked: backend.enterUninstallFlow()
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        OproAccentButton {
+                                            visible: backend.onlineUpdateAvailable
+                                            text: qsTr("Download & Update")
+                                            onClicked: backend.startOnlineUpdate()
+                                        }
+                                        OproOutlineButton {
+                                            text: qsTr("Update")
+                                            onClicked: backend.enterUpdateFlow()
+                                        }
+                                        OproOutlineButton {
+                                            destructive: true
+                                            text: qsTr("Uninstall")
+                                            onClicked: backend.enterUninstallFlow()
+                                        }
+                                        Item { Layout.fillWidth: true }
                                     }
                                 }
                             }
@@ -932,6 +951,27 @@ ApplicationWindow {
                                 lineHeight: 1.35
                                 wrapMode: Text.WordWrap
                                 Layout.fillWidth: true
+                            }
+
+                            Rectangle {
+                                visible: backend.lastAction !== "uninstall" && backend.selectedMode === "standalone" && backend.session !== "hyprland"
+                                Layout.fillWidth: true
+                                implicitHeight: sessionTipText.implicitHeight + 24
+                                radius: 10
+                                color: Qt.alpha(theme.accent, 0.12)
+                                border.width: 1
+                                border.color: Qt.alpha(theme.accent, 0.35)
+
+                                Text {
+                                    id: sessionTipText
+                                    anchors.fill: parent
+                                    anchors.margins: 12
+                                    text: qsTr("Log out and choose Hyprland at your login screen, or run 'opro greeter enable --force' to switch to Opro's frosted login screen.")
+                                    color: theme.foreground
+                                    font.pixelSize: 12
+                                    lineHeight: 1.35
+                                    wrapMode: Text.WordWrap
+                                }
                             }
 
                             RowLayout {

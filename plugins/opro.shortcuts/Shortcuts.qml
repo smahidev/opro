@@ -17,7 +17,7 @@ Item {
   property string activeCategory: "all"
   property string queryText: ""
 
-  readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/omarchy"
+  readonly property string configDir: Quickshell.env("OPRO_CONFIG_DIR") || ((Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/omarchy")
 
   Translations {
     id: scStrings

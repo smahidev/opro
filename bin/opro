@@ -105,8 +105,8 @@ Commands:
                                 Adaptive Day/Night Dark/Light toggle for the current theme (--day-hour, --night-hour)
   nightlight <status|enable|disable|apply>
                                 Schedule automatic warm Night Light (--start, --end, --temp)
-  update [--no-build] [--no-pull] [--repo <dir>]
-                                Pull latest repo and update while preserving custom tweaks
+  update [--check [--json]] [--version <tag>] [--force] [--from-release] [--no-build] [--no-pull] [--repo <dir>]
+                                Check for and install Opro updates while preserving custom tweaks
   doctor                        Validate plugins, shell.json, binaries, and Hyprland config
   uninstall [--yes] [--restore-backup]
                                 Cleanly remove opro from anywhere
@@ -345,13 +345,103 @@ cmd_doctor() {
   [[ $fail -eq 0 ]]
 }
 
+_opro_fetch_release_json() {
+  local target_tag="${1:-}"
+  local repo_slug="${OPRO_REPO_SLUG:-smahidev/opro}"
+  local api_base="${OPRO_API_BASE:-https://api.github.com}"
+  api_base="${api_base%/}"
+  local url
+  if [[ -n "$target_tag" ]]; then
+    url="$api_base/repos/$repo_slug/releases/tags/$target_tag"
+  else
+    url="$api_base/repos/$repo_slug/releases/latest"
+  fi
+  if ! command -v curl >/dev/null 2>&1; then
+    echo "Could not check for Opro updates because curl is not installed." >&2
+    return 1
+  fi
+  local body=""
+  if ! body="$(curl -fsSL --connect-timeout 8 --max-time 15 -H "Accept: application/vnd.github+json" "$url" 2>/dev/null)"; then
+    echo "Could not check for Opro updates right now. Check your internet connection and try again." >&2
+    return 1
+  fi
+  printf '%s' "$body"
+}
+
+_opro_parse_release_json() {
+  local current_ver="$1"
+  local raw_json="$2"
+  local force_flag="${3:-false}"
+  python3 - "$current_ver" "$force_flag" <<'PY' "$raw_json"
+import json, re, sys
+
+current_raw = sys.argv[1].strip().lstrip("vV")
+force = sys.argv[2] == "true"
+raw_json = sys.argv[3]
+
+try:
+    data = json.loads(raw_json)
+except Exception:
+    sys.stderr.write("Could not read release information from GitHub.\n")
+    sys.exit(1)
+
+tag = str(data.get("tag_name") or "").strip()
+if not tag:
+    sys.stderr.write("Could not determine the latest Opro version.\n")
+    sys.exit(1)
+
+latest_ver = tag.lstrip("vV")
+
+def ver_tuple(v):
+    nums = re.findall(r"\d+", str(v))
+    out = [int(x) for x in nums[:3]]
+    while len(out) < 3:
+        out.append(0)
+    return tuple(out)
+
+cur_t = ver_tuple(current_raw)
+lat_t = ver_tuple(latest_ver)
+update_available = force or (lat_t > cur_t)
+
+release_url = str(data.get("html_url") or "")
+published_at = str(data.get("published_at") or "")
+body = str(data.get("body") or "")
+summary = ""
+for line in body.splitlines():
+    cleaned = line.strip().lstrip("#*- ").strip()
+    if cleaned and not cleaned.startswith("```"):
+        summary = cleaned[:180]
+        break
+
+print(json.dumps({
+    "currentVersion": current_raw,
+    "latestVersion": latest_ver,
+    "latestTag": tag,
+    "updateAvailable": update_available,
+    "releaseUrl": release_url,
+    "publishedAt": published_at,
+    "releaseNotes": summary,
+}))
+PY
+}
+
 cmd_update() {
   local no_build=false
   local no_pull=false
+  local check_only=false
+  local json_out=false
+  local force_update=false
+  local from_release=false
+  local target_tag=""
   local repo_override=""
 
   while [[ $# -gt 0 ]]; do
     case "$1" in
+      --check) check_only=true; shift ;;
+      --json) json_out=true; shift ;;
+      --force) force_update=true; shift ;;
+      --from-release) from_release=true; shift ;;
+      --version) target_tag="${2:?--version needs a tag}"; shift 2 ;;
       --no-build) no_build=true; shift ;;
       --no-pull) no_pull=true; shift ;;
       --yes|-y) shift ;;
@@ -360,25 +450,31 @@ cmd_update() {
     esac
   done
 
-  local repo="$repo_override"
-  if [[ -z "$repo" && -f "$LOCAL_SHARE/repo-dir" ]]; then
-    repo="$(head -n 1 "$LOCAL_SHARE/repo-dir" | tr -d '\r')"
-  fi
-  if [[ -z "$repo" || ! -f "$repo/install.sh" ]]; then
-    echo "opro update: could not locate repo directory (pass --repo <dir>)." >&2
-    exit 1
-  fi
-
-  if [[ "$no_pull" != true ]]; then
-    if git -C "$repo" rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
-      echo "Pulling latest changes in $repo..."
-      git -C "$repo" pull --ff-only
+  if [[ "$check_only" == true ]]; then
+    local raw_rel parsed_json
+    raw_rel="$(_opro_fetch_release_json "$target_tag")" || exit 1
+    parsed_json="$(_opro_parse_release_json "$OPRO_VERSION" "$raw_rel" "$force_update")" || exit 1
+    if [[ "$json_out" == true ]]; then
+      printf '%s\n' "$parsed_json"
     else
-      echo "[INFO] Local repo has no git upstream; updating from local working tree ($repo)"
+      local lat_ver upd_avail rel_url notes
+      lat_ver="$(printf '%s' "$parsed_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["latestVersion"])')"
+      upd_avail="$(printf '%s' "$parsed_json" | python3 -c 'import json,sys; print("true" if json.load(sys.stdin)["updateAvailable"] else "false")')"
+      rel_url="$(printf '%s' "$parsed_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["releaseUrl"])')"
+      notes="$(printf '%s' "$parsed_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["releaseNotes"])')"
+      if [[ "$upd_avail" == "true" ]]; then
+        echo "Update available: Opro v$lat_ver (installed: v$OPRO_VERSION)"
+        [[ -n "$notes" ]] && echo "  $notes"
+        [[ -n "$rel_url" ]] && echo "  $rel_url"
+        echo "Run 'opro update' to install it."
+      else
+        echo "Opro is already up to date (v$OPRO_VERSION)."
+      fi
     fi
+    return 0
   fi
 
-  local cur_preset="hybrid"
+  local cur_preset=""
   if [[ -f "$CONFIG_DIR/opro-preset" ]]; then
     local p
     p="$(head -n 1 "$CONFIG_DIR/opro-preset" | tr -d '[:space:]')"
@@ -387,19 +483,124 @@ cmd_update() {
     esac
   fi
 
-  local state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
-  local cur_theme="opro-glass-dark"
-  if [[ -f "$state_dir/current/theme.name" ]]; then
-    local t
-    t="$(head -n 1 "$state_dir/current/theme.name" | tr -d '[:space:]')"
-    [[ -n "$t" ]] && cur_theme="$t"
+  # Local git/repo path: explicit --repo, or saved repo-dir with a .git directory (unless --from-release).
+  local repo="$repo_override"
+  if [[ -z "$repo" && "$from_release" != true && -f "$LOCAL_SHARE/repo-dir" ]]; then
+    local saved_repo
+    saved_repo="$(head -n 1 "$LOCAL_SHARE/repo-dir" | tr -d '\r')"
+    if [[ -n "$saved_repo" && -d "$saved_repo/.git" && -f "$saved_repo/install.sh" ]]; then
+      repo="$saved_repo"
+    fi
   fi
 
-  local args=(--preset "$cur_preset" --yes)
-  [[ "$no_build" == true ]] && args+=(--no-build)
+  if [[ -n "$repo" ]]; then
+    if [[ ! -f "$repo/install.sh" ]]; then
+      echo "opro update: could not locate install.sh in $repo." >&2
+      exit 1
+    fi
+    if [[ "$no_pull" != true ]]; then
+      if git -C "$repo" rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+        echo "Pulling latest changes in $repo..."
+        git -C "$repo" pull --ff-only
+      else
+        echo "[INFO] Local repo has no git upstream; updating from local working tree ($repo)"
+      fi
+    fi
+    local args=(--preset "${cur_preset:-hybrid}" --yes)
+    [[ "$no_build" == true ]] && args+=(--no-build)
+    echo "Updating opro (preset=${cur_preset:-hybrid}, preserving custom effects and themes)..."
+    bash "$repo/install.sh" "${args[@]}"
+    return 0
+  fi
 
-  echo "Updating opro (preset=$cur_preset, preserving custom effects and themes)..."
-  bash "$repo/install.sh" "${args[@]}"
+  # GitHub Release self-update path (for get-opro.sh / prebuilt / tarball users).
+  local raw_rel parsed_json lat_tag lat_ver upd_avail
+  raw_rel="$(_opro_fetch_release_json "$target_tag")" || exit 1
+  parsed_json="$(_opro_parse_release_json "$OPRO_VERSION" "$raw_rel" "$force_update")" || exit 1
+  lat_tag="$(printf '%s' "$parsed_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["latestTag"])')"
+  lat_ver="$(printf '%s' "$parsed_json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["latestVersion"])')"
+  upd_avail="$(printf '%s' "$parsed_json" | python3 -c 'import json,sys; print("true" if json.load(sys.stdin)["updateAvailable"] else "false")')"
+
+  if [[ "$upd_avail" != "true" && "$force_update" != true ]]; then
+    echo "Opro is already up to date (v$OPRO_VERSION)."
+    return 0
+  fi
+
+  local repo_slug="${OPRO_REPO_SLUG:-smahidev/opro}"
+  local dl_base="${OPRO_DL_BASE:-https://github.com}"
+  dl_base="${dl_base%/}"
+  local arch distro mode use_prebuilt archive
+  arch="$(uname -m)"
+  distro="$(opro_detect_distro)"
+  mode="${OPRO_ACTIVE_MODE:-standalone}"
+  use_prebuilt=false
+  if [[ ( "$distro" == "arch" || "$distro" == "omarchy" ) && "$arch" == "x86_64" ]]; then
+    use_prebuilt=true
+    archive="opro-bin-${lat_ver}-${arch}.tar.gz"
+  else
+    archive="opro-${lat_ver}.tar.gz"
+  fi
+
+  local url="$dl_base/$repo_slug/releases/download/$lat_tag/$archive"
+  local sums_url="$dl_base/$repo_slug/releases/download/$lat_tag/SHA256SUMS"
+
+  _OPRO_UPDATE_TMP="$(mktemp -d)"
+  local work="$_OPRO_UPDATE_TMP"
+  trap 'rm -rf "${_OPRO_UPDATE_TMP:-}"' EXIT
+
+  echo "[1/4] Downloading Opro v${lat_ver}..."
+  if ! curl -fL --connect-timeout 10 --max-time 300 -o "$work/$archive" "$url"; then
+    echo "Could not download Opro v${lat_ver}. Check your internet connection and try again." >&2
+    exit 1
+  fi
+  if ! curl -fsSL --connect-timeout 10 --max-time 30 -o "$work/SHA256SUMS" "$sums_url"; then
+    echo "Could not download checksums for Opro v${lat_ver}." >&2
+    exit 1
+  fi
+
+  echo "[2/4] Verifying SHA-256 checksum..."
+  if ! (cd "$work" && grep " ${archive}\$" SHA256SUMS | sha256sum -c - >/dev/null 2>&1); then
+    echo "Security check failed: downloaded archive checksum did not match SHA256SUMS." >&2
+    exit 1
+  fi
+
+  echo "[3/4] Installing Opro v${lat_ver} (preserving your preset, theme, and settings)..."
+  local keep="${XDG_DATA_HOME:-$HOME/.local/share}/opro/bundle"
+  local -a install_args=(--mode "$mode" --yes)
+  if [[ "$mode" != "apps-only" && -n "$cur_preset" ]]; then
+    install_args+=(--preset "$cur_preset")
+  fi
+  [[ "$no_build" == true ]] && install_args+=(--no-build)
+
+  if [[ "$use_prebuilt" == true ]]; then
+    tar -C "$work" -xzf "$work/$archive"
+    local bundle="$work/opro-bin-${lat_ver}"
+    [[ -d "$bundle/usr" ]] || { echo "Unexpected release archive layout." >&2; exit 1; }
+    rm -rf "$keep"
+    mkdir -p "$(dirname "$keep")"
+    cp -a "$bundle" "$keep"
+    bash "$keep/usr/share/opro/install.sh" --prebuilt "$keep" "${install_args[@]}"
+  else
+    tar -C "$work" -xzf "$work/$archive"
+    local src="$work/opro-${lat_ver}"
+    [[ -f "$src/install.sh" ]] || { echo "Unexpected source archive layout." >&2; exit 1; }
+    rm -rf "$keep"
+    mkdir -p "$keep"
+    cp -a "$src" "$keep/src"
+    bash "$keep/src/install.sh" "${install_args[@]}"
+  fi
+
+  echo "[4/4] Refreshing Opro shell..."
+  if [[ "$mode" == "standalone" ]] && command -v pgrep >/dev/null 2>&1 && pgrep -f 'quickshell.*opro/shell' >/dev/null 2>&1; then
+    if [[ -x "$LOCAL_BIN/opro-shell" ]]; then
+      "$LOCAL_BIN/opro-shell" restart >/dev/null 2>&1 || true
+    fi
+  fi
+
+  if [[ -x "$LOCAL_BIN/opro-exec" ]]; then
+    "$LOCAL_BIN/opro-exec" notify "Opro updated" "Updated to Opro v${lat_ver}" >/dev/null 2>&1 || true
+  fi
+  echo "Opro updated cleanly to v${lat_ver}!"
 }
 
 cmd_theme_mode() {

@@ -99,7 +99,10 @@ int runHeadlessCli(int argc, char *argv[]) {
     deps.homeDir = QDir::homePath();
     const QString xdgConfig = qEnvironmentVariable("XDG_CONFIG_HOME", deps.homeDir + QStringLiteral("/.config"));
     const QString xdgData = qEnvironmentVariable("XDG_DATA_HOME", deps.homeDir + QStringLiteral("/.local/share"));
-    deps.configDir = xdgConfig + QStringLiteral("/omarchy");
+    const QString envCfg = qEnvironmentVariable("OPRO_CONFIG_DIR");
+    const bool hasOmarchy = QFileInfo::exists(QStringLiteral("/usr/share/omarchy"))
+        && qEnvironmentVariable("OPRO_FORCE_NO_OMARCHY") != QLatin1String("1");
+    deps.configDir = !envCfg.isEmpty() ? envCfg : (xdgConfig + (hasOmarchy ? QStringLiteral("/omarchy") : QStringLiteral("/opro")));
     deps.hyprDir = xdgConfig + QStringLiteral("/hypr");
     deps.backupDir = xdgData + QStringLiteral("/opro/backups");
     deps.systemdUserDir = xdgConfig + QStringLiteral("/systemd/user");

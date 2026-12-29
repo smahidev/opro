@@ -37,6 +37,23 @@ run_ipc() {
     return 0
   fi
 
+  local exec_bin="${OPRO_LOCAL_BIN:-$HOME/.local/bin}/opro-exec"
+  [[ -x "$exec_bin" ]] || exec_bin="$SCRIPT_DIR/opro-exec"
+  if [[ "${1:-}" == "notifications" && -x "$exec_bin" ]]; then
+    case "${2:-}" in
+      toggleDnd)
+        "$exec_bin" dnd toggle >/dev/null 2>&1 || true
+        [[ "$QUIET" == true ]] || echo "ok"
+        return 0
+        ;;
+      dismissAll)
+        "$exec_bin" dnd dismiss-all >/dev/null 2>&1 || true
+        [[ "$QUIET" == true ]] || echo "ok"
+        return 0
+        ;;
+    esac
+  fi
+
   local qs_bin=""
   if command -v qs >/dev/null 2>&1; then
     qs_bin="qs"

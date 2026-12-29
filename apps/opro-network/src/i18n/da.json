@@ -123,6 +123,7 @@
   "Inactive": "Inaktiv",
   "Inactive (Locked)": "Inaktiv (Låst)",
   "Incoming: %1 · Outgoing: %2": "Indgående: %1 · Udgående: %2",
+  "Install NetworkManager": "Installer NetworkManager",
   "Interfaces & DNS": "Grænseflader & DNS",
   "Interfaces, DNS & Static IP": "Grænseflader, DNS & Statisk IP",
   "Invalid DNS server list.": "Ugyldig DNS-serverliste.",
@@ -198,6 +199,8 @@
   "Toggle live output log drawer": "Skift live-logpanel",
   "Tunnel active": "Tunnel aktiv",
   "UFW Firewall": "UFW-firewall",
+  "UFW firewall is not installed. Install ufw from Opro Store to manage firewall rules.": "UFW-firewall er ikke installeret. Installer ufw fra Opro Store for at administrere regler.",
+  "Unavailable": "Utilgængelig",
   "Unknown firewall preset: %1": "Ukendt firewallprofil: %1",
   "Unlock Firewall": "Lås firewall op",
   "Use Static IPv4 address (Manual)": "Brug statisk IPv4-adresse (Manuel)",
@@ -216,6 +219,5 @@
   "Wi-Fi radio enabled": "Wi-Fi-radio slået til",
   "Wi-Fi radio is turned off.": "Wi-Fi er slået fra.",
   "Wi-Fi scan failed: %1": "Wi-Fi-skanning fejlede: %1",
-  "Working…": "Arbejder…",
-  "ufw is not installed on this system.": "ufw er ikke installeret på dette system."
+  "Working…": "Arbejder…"
 }

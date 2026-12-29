@@ -1,4 +1,5 @@
 #include "devicesbackend.h"
+#include "humanerrors.h"
 
 #include <QDir>
 #include <QFile>
@@ -222,6 +223,11 @@ void DevicesBackend::init() {
     m_setfaclBin = m_deps.findExecutable("setfacl");
     m_omarchyShellBin = m_deps.findExecutable("omarchy-shell");
     m_launchFilesBin = m_deps.findExecutable("omarchy-launch-files");
+    if (m_launchFilesBin.isEmpty()) {
+        const QString localExec = QDir::homePath() + QStringLiteral("/.local/bin/opro-exec");
+        if (QFileInfo::exists(localExec))
+            m_launchFilesBin = localExec;
+    }
     m_xdgOpenBin = m_deps.findExecutable("xdg-open");
 
     m_fwupdAvailable = !m_fwupdmgrBin.isEmpty();
@@ -1416,7 +1422,7 @@ void DevicesBackend::grantUucpGroup() {
             refreshSerialPorts();
             setStatus("ok", "uucpAdded", m_deps.currentUser);
         } else {
-            setStatus("error", "actionFailed", res.stderrText.trimmed());
+            setStatus("error", "actionFailed", OproErrors::humanizeCommandError(res.exitCode, res.stderrText, res.stdoutText, res.errorText, false, m_pkexecBin));
         }
     });
 }
@@ -1441,7 +1447,7 @@ void DevicesBackend::unlockSerialPort(const QString &portName) {
             refreshSerialPorts();
             setStatus("ok", "portUnlocked", devPath);
         } else {
-            setStatus("error", "actionFailed", res.stderrText.trimmed());
+            setStatus("error", "actionFailed", OproErrors::humanizeCommandError(res.exitCode, res.stderrText, res.stdoutText, res.errorText, false, m_pkexecBin));
         }
     });
 }
@@ -1479,7 +1485,7 @@ void DevicesBackend::reauthorizeUsbDevice(const QString &busId) {
             refreshSerialPorts();
             setStatus("ok", "usbReset", busId);
         } else {
-            setStatus("error", "actionFailed", res.stderrText.trimmed());
+            setStatus("error", "actionFailed", OproErrors::humanizeCommandError(res.exitCode, res.stderrText, res.stdoutText, res.errorText, false, m_pkexecBin));
         }
     });
 }
@@ -1496,7 +1502,7 @@ void DevicesBackend::mountPartition(const QString &devPath) {
             refreshStorage();
             setStatus("ok", "mounted", devPath);
         } else {
-            setStatus("error", "actionFailed", res.stderrText.trimmed());
+            setStatus("error", "actionFailed", OproErrors::humanizeCommandError(res.exitCode, res.stderrText, res.stdoutText, res.errorText, false, m_udisksctlBin));
         }
     });
 }
@@ -1513,7 +1519,7 @@ void DevicesBackend::unmountPartition(const QString &devPath) {
             refreshStorage();
             setStatus("ok", "unmounted", devPath);
         } else {
-            setStatus("error", "actionFailed", res.stderrText.trimmed());
+            setStatus("error", "actionFailed", OproErrors::humanizeCommandError(res.exitCode, res.stderrText, res.stdoutText, res.errorText, false, m_udisksctlBin));
         }
     });
 }
@@ -1530,7 +1536,7 @@ void DevicesBackend::ejectDrive(const QString &devPath) {
             refreshStorage();
             setStatus("ok", "ejected", devPath);
         } else {
-            setStatus("error", "actionFailed", res.stderrText.trimmed());
+            setStatus("error", "actionFailed", OproErrors::humanizeCommandError(res.exitCode, res.stderrText, res.stdoutText, res.errorText, false, m_udisksctlBin));
         }
     });
 }
@@ -1538,10 +1544,14 @@ void DevicesBackend::ejectDrive(const QString &devPath) {
 void DevicesBackend::openMountPoint(const QString &mountPath) {
     if (mountPath.isEmpty() || !QFileInfo::exists(mountPath))
         return;
-    if (!m_launchFilesBin.isEmpty())
-        QProcess::startDetached(m_launchFilesBin, {mountPath});
-    else if (!m_xdgOpenBin.isEmpty())
+    if (!m_launchFilesBin.isEmpty()) {
+        if (m_launchFilesBin.endsWith(QLatin1String("opro-exec")))
+            QProcess::startDetached(m_launchFilesBin, {QStringLiteral("files"), mountPath});
+        else
+            QProcess::startDetached(m_launchFilesBin, {mountPath});
+    } else if (!m_xdgOpenBin.isEmpty()) {
         QProcess::startDetached(m_xdgOpenBin, {mountPath});
+    }
 }
 
 void DevicesBackend::setDefaultAudioNode(int nodeId) {
@@ -1554,18 +1564,13 @@ void DevicesBackend::setDefaultAudioNode(int nodeId) {
             refreshMultimedia();
             setStatus("ok", "audioDefaultSet");
         } else {
-            setStatus("error", "actionFailed", res.stderrText.trimmed());
+            setStatus("error", "actionFailed", OproErrors::humanizeCommandError(res.exitCode, res.stderrText, res.stdoutText, res.errorText, false, m_wpctlBin));
         }
     });
 }
 
 static QString btResultError(const DevicesBackend::CommandResult &res) {
-    QString err = res.stderrText.trimmed();
-    if (err.isEmpty())
-        err = res.stdoutText.trimmed();
-    if (err.isEmpty())
-        err = res.errorText.trimmed();
-    return err;
+    return OproErrors::humanizeCommandError(res.exitCode, res.stderrText, res.stdoutText, res.errorText, false, QStringLiteral("bluetoothctl"));
 }
 
 void DevicesBackend::cleanupBluetoothScan(bool emitChange) {
@@ -1854,7 +1859,7 @@ void DevicesBackend::toggleRfkill(int rfkillId, bool currentlyBlocked) {
         if (res.exitCode == 0)
             setStatus("ok", "rfkillToggled");
         else
-            setStatus("error", "actionFailed", res.stderrText.trimmed());
+            setStatus("error", "actionFailed", OproErrors::humanizeCommandError(res.exitCode, res.stderrText, res.stdoutText, res.errorText, false, m_rfkillBin));
     });
 }
 
@@ -1870,7 +1875,7 @@ void DevicesBackend::refreshFirmwareMetadata() {
         if (res.exitCode == 0 || res.exitCode == 2)
             setStatus("ok", "fwRefreshed");
         else
-            setStatus("error", "actionFailed", res.stderrText.trimmed());
+            setStatus("error", "actionFailed", OproErrors::humanizeCommandError(res.exitCode, res.stderrText, res.stdoutText, res.errorText, false, m_fwupdmgrBin));
     });
 }
 

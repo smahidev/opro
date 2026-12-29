@@ -224,7 +224,7 @@ Item {
         opened = false
         Util.execArgv([
           "bash", "-c",
-          "helper=\"$HOME/.local/bin/opro-theme-helper\"; [ -x \"$helper\" ] || helper=opro-theme-helper; slug=\"$(\"$helper\" ensure-mode \"$1\" \"$2\")\" && [ -n \"$slug\" ] && exec omarchy-theme-set \"$slug\"",
+          "helper=\"$HOME/.local/bin/opro-theme-helper\"; [ -x \"$helper\" ] || helper=opro-theme-helper; slug=\"$(\"$helper\" ensure-mode \"$1\" \"$2\")\" && [ -n \"$slug\" ] && { if command -v omarchy-theme-set >/dev/null 2>&1; then exec omarchy-theme-set \"$slug\"; else exec \"$HOME/.local/bin/opro-theme\" set \"$slug\" --standalone; fi; }",
           "bash", sourceSlug, targetMode
         ])
         return
@@ -278,7 +278,11 @@ Item {
     pendingDeleteName = ""
     if (!slug || deleteThemeProc.running) return
     awaitingDeleteRefresh = true
-    deleteThemeProc.command = ["omarchy-theme-remove", slug]
+    deleteThemeProc.command = [
+      "bash", "-c",
+      "if command -v omarchy-theme-remove >/dev/null 2>&1; then exec omarchy-theme-remove \"$1\"; fi; slug=\"$1\"; case \"$slug\" in \"\"|*/*|*..*) exit 1 ;; esac; rm -rf \"${OPRO_CONFIG_DIR:-$HOME/.config/opro}/themes/$slug\"",
+      "bash", slug
+    ]
     deleteThemeProc.running = true
   }
 
@@ -317,7 +321,7 @@ Item {
           : String(pickerCard.selectedItem.sourceSlug || pickerCard.selectedItem.slug || "")
         if (slug) {
           introPrepareProc.theme = slug
-          introPrepareProc.command = ["omarchy-theme-bg-boot-intro", "--prepare-theme", slug]
+          introPrepareProc.command = ["bash", "-c", "command -v omarchy-theme-bg-boot-intro >/dev/null 2>&1 && exec omarchy-theme-bg-boot-intro --prepare-theme \"$1\" || exit 0", "bash", slug]
           introPrepareProc.running = true
         }
       }

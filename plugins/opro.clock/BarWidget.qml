@@ -76,7 +76,7 @@ BarWidget {
 
   FileView {
     id: featuresFile
-    path: (Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")) + "/omarchy/opro-features.json"
+    path: (Quickshell.env("OPRO_CONFIG_DIR") || ((Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")) + "/omarchy")) + "/opro-features.json"
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
@@ -203,7 +203,8 @@ BarWidget {
     command: [
       "bash", "-c",
       "rec=0; (pgrep -x gpu-screen-recorder >/dev/null 2>&1 || pgrep -x wf-recorder >/dev/null 2>&1) && rec=1; " +
-      "rem=$(omarchy reminder show --json 2>/dev/null | jq -r 'if .active and (.reminders|length)>0 then (.reminders[0].remainingSeconds | if . >= 3600 then ((./3600|floor|tostring)+\"h\") elif . >= 60 then (((./60|ceil))|tostring)+\"m\" else (tostring+\"s\") end) else \"\" end' 2>/dev/null || true); " +
+      "rem_raw=$(if command -v omarchy >/dev/null 2>&1; then omarchy reminder show --json 2>/dev/null; elif [ -x \"$HOME/.local/bin/opro-exec\" ]; then \"$HOME/.local/bin/opro-exec\" reminder show --json 2>/dev/null; fi); " +
+      "rem=$(printf '%s' \"$rem_raw\" | jq -r 'if .active and (.reminders|length)>0 then (.reminders[0].remainingSeconds | if . >= 3600 then ((./3600|floor|tostring)+\"h\") elif . >= 60 then (((./60|ceil))|tostring)+\"m\" else (tostring+\"s\") end) else \"\" end' 2>/dev/null || true); " +
       "printf 'rec=%s\\nrem=%s\\n' \"$rec\" \"$rem\""
     ]
     stdout: StdioCollector { id: actOut }

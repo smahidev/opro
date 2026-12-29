@@ -8,12 +8,46 @@ if [[ -z "$user" ]] || ! getent passwd "$user" >/dev/null 2>&1; then
   user="$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ { print $1; exit }')"
 fi
 export OPRO_GREETER_USER="${user:-user}"
+
+# Load configured keyboard layouts (always guaranteeing both QWERTY us and AZERTY fr).
+if [[ -f /usr/share/opro/greeter/keyboard.env ]]; then
+  # shellcheck source=/dev/null
+  source /usr/share/opro/greeter/keyboard.env
+fi
+if [[ -z "${OPRO_GREETER_KB_LAYOUTS:-}" ]]; then
+  vc_xkb=""
+  vc_km=""
+  if [[ -f /etc/vconsole.conf ]]; then
+    vc_xkb="$(awk -F= '/^XKBLAYOUT=/{gsub(/["'\'']/,"",$2); print $2; exit}' /etc/vconsole.conf 2>/dev/null || true)"
+    vc_km="$(awk -F= '/^KEYMAP=/{gsub(/["'\'']/,"",$2); print $2; exit}' /etc/vconsole.conf 2>/dev/null || true)"
+  fi
+  if [[ "$vc_xkb" == *fr* || "$vc_km" == fr* || "$vc_km" == azerty* ]]; then
+    OPRO_GREETER_KB_LAYOUTS="fr,us"
+  else
+    OPRO_GREETER_KB_LAYOUTS="us,fr"
+  fi
+fi
+export OPRO_GREETER_KB_LAYOUTS
+export OPRO_GREETER_KB_VARIANTS="${OPRO_GREETER_KB_VARIANTS:-}"
+
 export XDG_CACHE_HOME="${XDG_RUNTIME_DIR:-/tmp}/cache"
 export XDG_STATE_HOME="${XDG_RUNTIME_DIR:-/tmp}/state"
 export XDG_DATA_HOME="${XDG_RUNTIME_DIR:-/tmp}/data"
 mkdir -p "$XDG_CACHE_HOME" "$XDG_STATE_HOME" "$XDG_DATA_HOME"
 
-if command -v systemd-cat >/dev/null 2>&1; then
-  exec systemd-cat --identifier=opro-greeter Hyprland --config /usr/share/opro/greeter/greeter.lua
+GREETER_CFG="/usr/share/opro/greeter/greeter.lua"
+if [[ -f /usr/share/opro/greeter/greeter.conf ]] && command -v Hyprland >/dev/null 2>&1; then
+  hypr_ver="$(Hyprland --version 2>/dev/null | head -n1 | grep -oE '[0-9]+\.[0-9]+' | head -n1 || true)"
+  if [[ "$hypr_ver" =~ ^([0-9]+)\.([0-9]+)$ ]]; then
+    hypr_maj="${BASH_REMATCH[1]}"
+    hypr_min="${BASH_REMATCH[2]}"
+    if (( hypr_maj == 0 && hypr_min < 57 )); then
+      GREETER_CFG="/usr/share/opro/greeter/greeter.conf"
+    fi
+  fi
 fi
-exec Hyprland --config /usr/share/opro/greeter/greeter.lua
+
+if command -v systemd-cat >/dev/null 2>&1; then
+  exec systemd-cat --identifier=opro-greeter Hyprland --config "$GREETER_CFG"
+fi
+exec Hyprland --config "$GREETER_CFG"

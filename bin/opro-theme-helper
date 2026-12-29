@@ -311,14 +311,18 @@ def main() -> int:
     xdg_config = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", home / ".config"))
     xdg_state = pathlib.Path(os.environ.get("XDG_STATE_HOME", home / ".local/state"))
     omarchy_path = os.environ.get("OMARCHY_PATH", "/usr/share/omarchy")
+    has_omarchy = pathlib.Path(omarchy_path).is_dir() and os.environ.get("OPRO_FORCE_NO_OMARCHY") != "1"
+    default_cfg = pathlib.Path(os.environ["OPRO_CONFIG_DIR"]) if os.environ.get("OPRO_CONFIG_DIR") else (xdg_config / ("omarchy" if has_omarchy else "opro"))
+    default_state = pathlib.Path(os.environ["OPRO_STATE_DIR"]) if os.environ.get("OPRO_STATE_DIR") else (xdg_state / ("omarchy" if has_omarchy else "opro"))
+    default_stock = (pathlib.Path(omarchy_path) / "themes") if has_omarchy else pathlib.Path("/usr/share/opro/themes")
 
     parser = argparse.ArgumentParser(description="Opro theme family & mode helper")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     def add_common(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--user-themes", default=str(xdg_config / "omarchy" / "themes"))
-        p.add_argument("--stock-themes", default=str(pathlib.Path(omarchy_path) / "themes"))
-        p.add_argument("--state-dir", default=str(xdg_state / "omarchy"))
+        p.add_argument("--user-themes", default=str(default_cfg / "themes"))
+        p.add_argument("--stock-themes", default=str(default_stock))
+        p.add_argument("--state-dir", default=str(default_state))
 
     p_fam = sub.add_parser("family")
     p_fam.add_argument("slug")
@@ -361,7 +365,13 @@ def main() -> int:
         target_slug = ensure_mode(active, target_mode, user_dir, stock_dir)
         print(target_slug)
         if not args.dry_run and target_slug != active:
-            subprocess.run(["omarchy", "theme", "set", target_slug], check=False)
+            import shutil as _shutil
+            if _shutil.which("omarchy"):
+                subprocess.run(["omarchy", "theme", "set", target_slug], check=False)
+            else:
+                local_bin = home / ".local" / "bin" / "opro-theme"
+                opro_theme_bin = str(local_bin) if local_bin.is_file() else (_shutil.which("opro-theme") or "opro-theme")
+                subprocess.run([opro_theme_bin, "set", target_slug, "--standalone"], check=False)
         return 0
 
     return 1

@@ -10,9 +10,21 @@
 #include <QLocale>
 #include <QRegularExpression>
 
+namespace {
+QString defaultLanguageFilePath() {
+    const QString envDir = qEnvironmentVariable("OPRO_CONFIG_DIR");
+    if (!envDir.isEmpty())
+        return envDir + QStringLiteral("/language");
+    const QString xdgConfig = qEnvironmentVariable("XDG_CONFIG_HOME", QDir::homePath() + QStringLiteral("/.config"));
+    const bool hasOmarchy = QFileInfo::exists(QStringLiteral("/usr/share/omarchy"))
+        && qEnvironmentVariable("OPRO_FORCE_NO_OMARCHY") != QLatin1String("1");
+    return xdgConfig + (hasOmarchy ? QStringLiteral("/omarchy/language") : QStringLiteral("/opro/language"));
+}
+} // namespace
+
 Translator::Translator(const QString &languageFile, const QString &catalogDirectory, QObject *parent)
     : QTranslator(parent),
-      m_languageFile(languageFile.isEmpty() ? QDir::homePath() + "/.config/omarchy/language" : languageFile),
+      m_languageFile(languageFile.isEmpty() ? defaultLanguageFilePath() : languageFile),
       m_catalogDirectory(catalogDirectory) {
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
@@ -88,12 +100,15 @@ QString Translator::pluralCategory(const QString &language, long long count) {
 // app's numbers and dates match the desktop's (Arabic there uses Western
 // digits); without Omarchy, Qt's own locale for the code.
 QLocale Translator::formatLocale(const QString &language) {
-    QFile registry(qEnvironmentVariable("OMARCHY_PATH") + "/default/i18n/locales.json");
-    if (registry.open(QIODevice::ReadOnly)) {
-        const QString name = QJsonDocument::fromJson(registry.readAll()).object()
-                                 .value(language).toObject().value("formatLocale").toString();
-        if (!name.isEmpty())
-            return QLocale(name);
+    const QString omarchyPath = qEnvironmentVariable("OMARCHY_PATH");
+    if (!omarchyPath.isEmpty()) {
+        QFile registry(omarchyPath + "/default/i18n/locales.json");
+        if (registry.open(QIODevice::ReadOnly)) {
+            const QString name = QJsonDocument::fromJson(registry.readAll()).object()
+                                     .value(language).toObject().value("formatLocale").toString();
+            if (!name.isEmpty())
+                return QLocale(name);
+        }
     }
     return QLocale(language);
 }

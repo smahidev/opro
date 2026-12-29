@@ -50,6 +50,9 @@ class InstallerBackend : public QObject {
     Q_PROPERTY(QString lastAction READ lastAction NOTIFY operationChanged)
     Q_PROPERTY(QString statusBanner READ statusBanner NOTIFY operationChanged)
     Q_PROPERTY(bool statusBannerError READ statusBannerError NOTIFY operationChanged)
+    Q_PROPERTY(bool onlineUpdateAvailable READ onlineUpdateAvailable NOTIFY stateChanged)
+    Q_PROPERTY(QString onlineLatestVersion READ onlineLatestVersion NOTIFY stateChanged)
+    Q_PROPERTY(bool checkingOnlineUpdate READ checkingOnlineUpdate NOTIFY stateChanged)
 
 public:
     struct CommandResult {
@@ -146,12 +149,17 @@ public:
     QString lastAction() const { return m_lastAction; }
     QString statusBanner() const { return m_statusBanner; }
     bool statusBannerError() const { return m_statusBannerError; }
+    bool onlineUpdateAvailable() const { return m_onlineUpdateAvailable; }
+    QString onlineLatestVersion() const { return m_onlineLatestVersion; }
+    bool checkingOnlineUpdate() const { return m_checkingOnlineUpdate; }
 
     Q_INVOKABLE void probeSystem();
     Q_INVOKABLE void nextStep();
     Q_INVOKABLE void prevStep();
     Q_INVOKABLE void enterUninstallFlow();
     Q_INVOKABLE void enterUpdateFlow();
+    Q_INVOKABLE void checkOnlineUpdate();
+    Q_INVOKABLE void startOnlineUpdate();
     Q_INVOKABLE QStringList buildInstallCommand() const;
     Q_INVOKABLE QStringList buildUninstallCommand() const;
     Q_INVOKABLE QString installCommandPreview() const;
@@ -216,4 +224,8 @@ private:
     bool m_statusBannerError = false;
     QPointer<QProcess> m_activeProcess;
     bool m_cancelled = false;
+    bool m_onlineUpdateAvailable = false;
+    QString m_onlineLatestVersion;
+    bool m_checkingOnlineUpdate = false;
+    bool m_onlineUpdateCheckedOnce = false;
 };

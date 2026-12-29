@@ -123,6 +123,7 @@
   "Inactive": "Inactif",
   "Inactive (Locked)": "Inactif (Verrouillé)",
   "Incoming: %1 · Outgoing: %2": "Entrant : %1 · Sortant : %2",
+  "Install NetworkManager": "Installez NetworkManager",
   "Interfaces & DNS": "Interfaces & DNS",
   "Interfaces, DNS & Static IP": "Interfaces, DNS & IP statique",
   "Invalid DNS server list.": "Liste DNS invalide.",
@@ -198,6 +199,8 @@
   "Toggle live output log drawer": "Afficher/masquer le journal",
   "Tunnel active": "Tunnel actif",
   "UFW Firewall": "Pare-feu UFW",
+  "UFW firewall is not installed. Install ufw from Opro Store to manage firewall rules.": "Le pare-feu UFW n'est pas installé. Installez ufw depuis Opro Store pour gérer les règles.",
+  "Unavailable": "Indisponible",
   "Unknown firewall preset: %1": "Profil pare-feu inconnu : %1",
   "Unlock Firewall": "Déverrouiller",
   "Use Static IPv4 address (Manual)": "Utiliser une adresse IPv4 statique",
@@ -216,6 +219,5 @@
   "Wi-Fi radio enabled": "Wi-Fi activé",
   "Wi-Fi radio is turned off.": "Le Wi-Fi est désactivé.",
   "Wi-Fi scan failed: %1": "Analyse Wi-Fi échouée : %1",
-  "Working…": "En cours…",
-  "ufw is not installed on this system.": "ufw n'est pas installé sur ce système."
+  "Working…": "En cours…"
 }

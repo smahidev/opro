@@ -65,6 +65,7 @@ cmd_browser() {
       exec "$cand" "$@"
     fi
   done
+  cmd_notify "No web browser found" "Install Firefox or Chromium from Opro Store to open links." || true
   echo "opro-exec: no web browser found" >&2
   exit 1
 }
@@ -157,7 +158,11 @@ cmd_capture() {
         cmd_notify "Recording stopped" || true
         return 0
       fi
-      command -v wf-recorder >/dev/null 2>&1 || { echo "opro-exec: wf-recorder not installed" >&2; exit 1; }
+      if ! command -v wf-recorder >/dev/null 2>&1; then
+        cmd_notify "Screen recording unavailable" "Install wf-recorder from Opro Store to record your screen." || true
+        echo "opro-exec: wf-recorder not installed" >&2
+        exit 1
+      fi
       local vid_dir="${XDG_VIDEOS_DIR:-$HOME/Videos}"
       mkdir -p "$vid_dir"
       exec wf-recorder -f "$vid_dir/opro-$(date +%Y%m%d-%H%M%S).mp4" "$@"
@@ -166,10 +171,11 @@ cmd_capture() {
       if command -v omarchy-capture-text >/dev/null 2>&1; then
         exec omarchy-capture-text
       fi
-      command -v grim >/dev/null 2>&1 && command -v slurp >/dev/null 2>&1 && command -v tesseract >/dev/null 2>&1 || {
+      if ! { command -v grim >/dev/null 2>&1 && command -v slurp >/dev/null 2>&1 && command -v tesseract >/dev/null 2>&1; }; then
+        cmd_notify "Text capture unavailable" "Install tesseract from Opro Store to extract text from screen." || true
         echo "opro-exec: ocr requires grim, slurp, and tesseract" >&2
         exit 1
-      }
+      fi
       local tmp_img
       tmp_img="$(mktemp --suffix=.png)"
       trap 'rm -f "$tmp_img"' EXIT
@@ -185,10 +191,11 @@ cmd_capture() {
       if command -v omarchy-capture-qr >/dev/null 2>&1; then
         exec omarchy-capture-qr
       fi
-      command -v grim >/dev/null 2>&1 && command -v slurp >/dev/null 2>&1 && command -v zbarimg >/dev/null 2>&1 || {
+      if ! { command -v grim >/dev/null 2>&1 && command -v slurp >/dev/null 2>&1 && command -v zbarimg >/dev/null 2>&1; }; then
+        cmd_notify "QR scanner unavailable" "Install zbar from Opro Store to scan QR codes." || true
         echo "opro-exec: qr requires grim, slurp, and zbarimg" >&2
         exit 1
-      }
+      fi
       local tmp_qr
       tmp_qr="$(mktemp --suffix=.png)"
       trap 'rm -f "$tmp_qr"' EXIT
@@ -239,6 +246,270 @@ cmd_layout_current() {
   printf '%s\n' "tile"
 }
 
+cmd_system() {
+  local sub="${1:-}"
+  if command -v omarchy-system >/dev/null 2>&1; then
+    exec omarchy-system "$@"
+  fi
+  case "$sub" in
+    logout)
+      command -v hyprctl >/dev/null 2>&1 && exec hyprctl dispatch exit
+      command -v loginctl >/dev/null 2>&1 && exec loginctl terminate-user "${USER:-$(id -un)}"
+      ;;
+    reboot)
+      exec systemctl reboot
+      ;;
+    shutdown|poweroff)
+      exec systemctl poweroff
+      ;;
+    suspend)
+      exec systemctl suspend
+      ;;
+    *)
+      echo "Usage: opro-exec system <logout|reboot|shutdown|poweroff|suspend>" >&2
+      exit 1
+      ;;
+  esac
+}
+
+cmd_minimize() {
+  if command -v omarchy-hyprland-window-minimize >/dev/null 2>&1; then
+    exec omarchy-hyprland-window-minimize "$@"
+  fi
+  command -v hyprctl >/dev/null 2>&1 || exit 0
+  local addr="${1:-}"
+  if [[ -n "$addr" ]]; then
+    exec hyprctl dispatch movetoworkspacesilent "special:minimized,address:$addr"
+  else
+    exec hyprctl dispatch movetoworkspacesilent "special:minimized"
+  fi
+}
+
+cmd_about() {
+  if command -v omarchy-launch-about >/dev/null 2>&1; then
+    exec omarchy-launch-about
+  fi
+  if command -v fastfetch >/dev/null 2>&1; then
+    cmd_terminal bash -lc 'fastfetch; echo; read -n1 -r -p "Press any key to close..."'
+  elif [[ -x "${OPRO_LOCAL_BIN:-$HOME/.local/bin}/opro-settings" ]]; then
+    exec "${OPRO_LOCAL_BIN:-$HOME/.local/bin}/opro-settings"
+  elif command -v opro-settings >/dev/null 2>&1; then
+    exec opro-settings
+  fi
+}
+
+cmd_nightlight() {
+  local sub="${1:-status}"
+  local cfg_dir="${OPRO_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opro}"
+  local temp="4000"
+  if [[ -f "$cfg_dir/opro-nightlight.json" ]] && command -v jq >/dev/null 2>&1; then
+    local parsed
+    parsed="$(jq -r '.temperature // 4000' "$cfg_dir/opro-nightlight.json" 2>/dev/null || echo 4000)"
+    [[ "$parsed" =~ ^[0-9]+$ ]] && temp="$parsed"
+  fi
+  case "$sub" in
+    status|--status)
+      if pgrep -x hyprsunset >/dev/null 2>&1; then
+        printf '{"enabled":true,"temperature":%s}\n' "$temp"
+      else
+        printf '{"enabled":false,"temperature":%s}\n' "$temp"
+      fi
+      ;;
+    on)
+      if ! command -v hyprsunset >/dev/null 2>&1; then
+        cmd_notify "Night Light requires hyprsunset" "Install hyprsunset from Opro Store to warm your display." || true
+        exit 0
+      fi
+      pkill -x hyprsunset >/dev/null 2>&1 || true
+      setsid -f hyprsunset -t "$temp" >/dev/null 2>&1
+      cmd_notify "Night Light enabled" "${temp}K warm tint active" || true
+      ;;
+    off)
+      pkill -x hyprsunset >/dev/null 2>&1 || true
+      cmd_notify "Night Light disabled" || true
+      ;;
+    toggle)
+      if pgrep -x hyprsunset >/dev/null 2>&1; then
+        cmd_nightlight off
+      else
+        cmd_nightlight on
+      fi
+      ;;
+    *)
+      echo "Usage: opro-exec nightlight <status|on|off|toggle>" >&2
+      exit 1
+      ;;
+  esac
+}
+
+cmd_idle() {
+  local sub="${1:-status}"
+  case "$sub" in
+    status|--status)
+      if pgrep -x hypridle >/dev/null 2>&1; then
+        printf '%s\n' "allow-idle"
+      else
+        printf '%s\n' "stay-awake"
+      fi
+      ;;
+    toggle)
+      if pgrep -x hypridle >/dev/null 2>&1; then
+        pkill -x hypridle >/dev/null 2>&1 || true
+        cmd_notify "Stay Awake enabled" "Screen lock and sleep are paused." || true
+      else
+        if command -v hypridle >/dev/null 2>&1; then
+          setsid -f hypridle >/dev/null 2>&1
+          cmd_notify "Stay Awake disabled" "Automatic idle lock resumed." || true
+        else
+          cmd_notify "Idle manager unavailable" "Install hypridle from Opro Store for automatic sleep." || true
+        fi
+      fi
+      ;;
+    *)
+      echo "Usage: opro-exec idle <status|toggle>" >&2
+      exit 1
+      ;;
+  esac
+}
+
+cmd_dnd() {
+  local sub="${1:-status}"
+  case "$sub" in
+    status|--status)
+      if command -v makoctl >/dev/null 2>&1 && makoctl mode 2>/dev/null | grep -qx "do-not-disturb"; then
+        printf '%s\n' "on"
+      else
+        printf '%s\n' "off"
+      fi
+      ;;
+    toggle)
+      if command -v makoctl >/dev/null 2>&1; then
+        makoctl mode -t do-not-disturb >/dev/null 2>&1 || true
+      else
+        cmd_notify "Do Not Disturb unavailable" "Install mako to toggle notification silencing." || true
+      fi
+      ;;
+    dismiss-all)
+      if command -v makoctl >/dev/null 2>&1; then
+        makoctl dismiss -a >/dev/null 2>&1 || true
+      fi
+      ;;
+    *)
+      echo "Usage: opro-exec dnd <status|toggle|dismiss-all>" >&2
+      exit 1
+      ;;
+  esac
+}
+
+cmd_dock() {
+  if command -v omarchy-dock >/dev/null 2>&1; then
+    exec omarchy-dock "$@"
+  fi
+  local sub="${1:-}"
+  shift || true
+  local cfg_dir="${OPRO_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opro}"
+  local shell_json="$cfg_dir/shell.json"
+  [[ -f "$shell_json" ]] && command -v jq >/dev/null 2>&1 || exit 0
+  local tmp
+  tmp="$(mktemp "${shell_json}.XXXXXX")"
+  case "$sub" in
+    unpin)
+      local id="${1:-}"
+      [[ -n "$id" ]] || { rm -f "$tmp"; exit 1; }
+      jq --arg id "$id" '.dock.pinned = ((.dock.pinned // []) | map(select(. != $id)))' "$shell_json" > "$tmp"
+      ;;
+    pinned)
+      local pins_json="[]"
+      if [[ $# -gt 0 ]]; then
+        pins_json="$(printf '%s\n' "$@" | jq -R . | jq -s .)"
+      fi
+      jq --argjson pins "$pins_json" '.dock.pinned = $pins' "$shell_json" > "$tmp"
+      ;;
+    *)
+      rm -f "$tmp"
+      echo "Usage: opro-exec dock <unpin <id>|pinned [ids...]>" >&2
+      exit 1
+      ;;
+  esac
+  chmod 0644 "$tmp"
+  mv "$tmp" "$shell_json"
+  local ipc=""
+  if ipc="$(find_shell_ipc)"; then
+    "$ipc" -q shell reloadPlugins || true
+  fi
+}
+
+cmd_reminder() {
+  local sub="${1:-show}"
+  shift || true
+  local st_dir="${OPRO_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/opro}"
+  local rem_file="$st_dir/opro-reminders.json"
+  mkdir -p "$st_dir"
+  case "$sub" in
+    show)
+      if [[ ! -f "$rem_file" ]]; then
+        printf '%s\n' '{"active":false,"reminders":[]}'
+        return 0
+      fi
+      python3 - "$rem_file" <<'PY'
+import json, pathlib, sys, time
+p = pathlib.Path(sys.argv[1])
+now = int(time.time())
+try:
+    items = json.loads(p.read_text(encoding="utf-8"))
+    if not isinstance(items, list):
+        items = []
+except Exception:
+    items = []
+active = []
+for it in items:
+    fire = int(it.get("fireAt", 0))
+    rem = fire - now
+    if rem > 0:
+        active.append({
+            "id": str(it.get("id", "")),
+            "title": str(it.get("title", "Reminder")),
+            "fireAt": fire,
+            "remainingSeconds": rem,
+        })
+if len(active) != len(items):
+    p.write_text(json.dumps(active), encoding="utf-8")
+print(json.dumps({"active": len(active) > 0, "reminders": active}))
+PY
+      ;;
+    clear)
+      rm -f "$rem_file"
+      pkill -f 'opro-reminder-timer' >/dev/null 2>&1 || true
+      cmd_notify "Reminders cleared" || true
+      ;;
+    *)
+      if ! [[ "$sub" =~ ^[0-9]+$ ]] || (( sub <= 0 )); then
+        echo "Usage: opro-exec reminder <show [--json]|clear|<minutes> [title...]>" >&2
+        exit 1
+      fi
+      local mins="$sub"
+      local title="${*:-Reminder}"
+      local secs=$(( mins * 60 ))
+      local fire_at=$(( $(date +%s) + secs ))
+      local rid="rem-${fire_at}-$$"
+      python3 - "$rem_file" "$rid" "$title" "$fire_at" <<'PY'
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+try:
+    items = json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
+    if not isinstance(items, list):
+        items = []
+except Exception:
+    items = []
+items.append({"id": sys.argv[2], "title": sys.argv[3], "fireAt": int(sys.argv[4])})
+p.write_text(json.dumps(items), encoding="utf-8")
+PY
+      setsid -f bash -c 'exec -a opro-reminder-timer sleep "$1" && command -v notify-send >/dev/null 2>&1 && notify-send "Reminder" "$2"' _ "$secs" "$title" >/dev/null 2>&1
+      cmd_notify "Reminder set" "In ${mins} min: ${title}" || true
+      ;;
+  esac
+}
+
 ACTION="${1:-}"
 shift || true
 case "$ACTION" in
@@ -250,8 +521,16 @@ case "$ACTION" in
   capture) cmd_capture "$@" ;;
   layout-toggle) cmd_layout_toggle "$@" ;;
   layout-current) cmd_layout_current "$@" ;;
+  system) cmd_system "$@" ;;
+  minimize) cmd_minimize "$@" ;;
+  about) cmd_about "$@" ;;
+  nightlight) cmd_nightlight "$@" ;;
+  idle) cmd_idle "$@" ;;
+  dnd) cmd_dnd "$@" ;;
+  dock) cmd_dock "$@" ;;
+  reminder) cmd_reminder "$@" ;;
   -h|--help|"")
-    echo "Usage: opro-exec <terminal|browser|files|lock|notify|capture|layout-toggle|layout-current> [args...]"
+    echo "Usage: opro-exec <terminal|browser|files|lock|notify|capture|layout-toggle|layout-current|system|minimize|about|nightlight|idle|dnd|dock|reminder> [args...]"
     exit 0
     ;;
   *)

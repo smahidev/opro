@@ -152,8 +152,8 @@ ApplicationWindow {
         if (code === "reportSaved") return qsTr("Hardware report saved to %1").arg(arg)
         if (code === "exportFailed") return qsTr("Failed to save report to %1").arg(arg)
         if (code === "invalidDevice") return qsTr("Invalid device identifier: %1").arg(arg)
-        if (code === "toolMissing") return qsTr("Required tool not installed: %1").arg(arg)
-        if (code === "actionFailed") return qsTr("Action failed: %1").arg(arg)
+        if (code === "toolMissing") return qsTr("%1 is required for this action — install it from Opro Store").arg(arg)
+        if (code === "actionFailed") return qsTr("Couldn't complete action: %1").arg(arg)
         return ""
     }
 

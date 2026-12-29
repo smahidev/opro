@@ -507,13 +507,17 @@ def main() -> int:
     home = pathlib.Path.home()
     xdg_config = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", home / ".config"))
     xdg_state = pathlib.Path(os.environ.get("XDG_STATE_HOME", home / ".local/state"))
+    has_omarchy = pathlib.Path(omarchy_path).is_dir() and os.environ.get("OPRO_FORCE_NO_OMARCHY") != "1"
+    default_cfg = pathlib.Path(os.environ["OPRO_CONFIG_DIR"]) if os.environ.get("OPRO_CONFIG_DIR") else (xdg_config / ("omarchy" if has_omarchy else "opro"))
+    default_state = pathlib.Path(os.environ["OPRO_STATE_DIR"]) if os.environ.get("OPRO_STATE_DIR") else (xdg_state / ("omarchy" if has_omarchy else "opro"))
+    default_stock = (pathlib.Path(omarchy_path) / "themes") if has_omarchy else pathlib.Path("/usr/share/opro/themes")
 
     parser = argparse.ArgumentParser(description="Scan Opro themes and wallpapers")
     parser.add_argument("--mode", choices=["themes", "wallpapers"], required=True)
-    parser.add_argument("--user-themes", default=str(xdg_config / "omarchy" / "themes"))
-    parser.add_argument("--stock-themes", default=str(pathlib.Path(omarchy_path) / "themes"))
-    parser.add_argument("--state-dir", default=str(xdg_state / "omarchy"))
-    parser.add_argument("--user-bg-dir", default=str(xdg_config / "omarchy" / "backgrounds"))
+    parser.add_argument("--user-themes", default=str(default_cfg / "themes"))
+    parser.add_argument("--stock-themes", default=str(default_stock))
+    parser.add_argument("--state-dir", default=str(default_state))
+    parser.add_argument("--user-bg-dir", default=str(default_cfg / "backgrounds"))
     parser.add_argument("--no-thumbs", action="store_true")
     args = parser.parse_args()
 

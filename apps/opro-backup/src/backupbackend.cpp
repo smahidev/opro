@@ -1,4 +1,5 @@
 #include "backupbackend.h"
+#include "humanerrors.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -61,12 +62,8 @@ bool removeDirectoryRecursive(const QString &path) {
     return dir.removeRecursively();
 }
 
-QString formatRunnerError(const BackupBackend::CommandResult &res) {
-    if (!res.stdErr.trimmed().isEmpty())
-        return res.stdErr.trimmed();
-    if (!res.errorString.trimmed().isEmpty())
-        return res.errorString.trimmed();
-    return QStringLiteral("Exit code %1").arg(res.exitCode);
+QString formatRunnerError(const BackupBackend::CommandResult &res, const QString &programHint = {}) {
+    return OproErrors::humanizeCommandError(res.exitCode, res.stdErr, res.stdOut, res.errorString, false, programHint);
 }
 
 QStringList tarCompressFlag(const QString &archivePath) {
@@ -81,7 +78,10 @@ BackupBackend::Dependencies BackupBackend::defaultDependencies() {
     const QString home = QDir::homePath();
     const QString xdgConfig = qEnvironmentVariable("XDG_CONFIG_HOME", home + QStringLiteral("/.config"));
     const QString xdgData = qEnvironmentVariable("XDG_DATA_HOME", home + QStringLiteral("/.local/share"));
-    d.configDir = xdgConfig + QStringLiteral("/omarchy");
+    const QString envCfg = qEnvironmentVariable("OPRO_CONFIG_DIR");
+    const bool hasOmarchy = QFileInfo::exists(QStringLiteral("/usr/share/omarchy"))
+        && qEnvironmentVariable("OPRO_FORCE_NO_OMARCHY") != QLatin1String("1");
+    d.configDir = !envCfg.isEmpty() ? envCfg : (xdgConfig + (hasOmarchy ? QStringLiteral("/omarchy") : QStringLiteral("/opro")));
     d.hyprDir = xdgConfig + QStringLiteral("/hypr");
     d.homeDir = home;
     d.backupDir = xdgData + QStringLiteral("/opro/backups");
@@ -616,7 +616,8 @@ void BackupBackend::createSystemSnapshot(const QString &description) {
                        return;
                    }
                    const QString num = res.stdOut.trimmed();
-                   if (m_bootBackend == QLatin1String("systemd-boot")) {
+                   if (m_bootBackend == QLatin1String("systemd-boot")
+                       && !QStandardPaths::findExecutable(QStringLiteral("omarchy-boot-sync")).isEmpty()) {
                        appendLog(QStringLiteral("$ pkexec omarchy-boot-sync sync\n"));
                        runCommand(QStringLiteral("pkexec"),
                                   {QStringLiteral("omarchy-boot-sync"), QStringLiteral("sync")},
@@ -695,6 +696,10 @@ void BackupBackend::stageSystemRestore(int number) {
         return;
     }
     if (m_bootBackend == QLatin1String("systemd-boot")) {
+        if (QStandardPaths::findExecutable(QStringLiteral("omarchy-boot-sync")).isEmpty()) {
+            setBanner(tr("To roll back to snapshot #%1, run sudo snapper rollback %1 from a terminal.").arg(number), false);
+            return;
+        }
         setBusy(true);
         appendLog(QStringLiteral("$ pkexec omarchy-boot-sync restore-stage %1\n").arg(number));
         runCommand(QStringLiteral("pkexec"),

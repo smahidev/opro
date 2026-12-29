@@ -1,5 +1,6 @@
 {
   "%1 audio · %2 input": "%1 audio · %2 input",
+  "%1 is required for this action — install it from Opro Store": "%1 is required for this action — install it from Opro Store",
   "%Ln PCI devices": {
     "one": "%Ln PCI device",
     "other": "%Ln PCI devices"
@@ -20,7 +21,6 @@
     "one": "%Ln serial port",
     "other": "%Ln serial ports"
   },
-  "Action failed: %1": "Action failed: %1",
   "Added %1 to uucp group (re-login to apply permanently)": "Added %1 to uucp group (re-login to apply permanently)",
   "All": "All",
   "Audio": "Audio",
@@ -45,6 +45,7 @@
   "Connect to a serial port before sending data": "Connect to a serial port before sending data",
   "Connected": "Connected",
   "Connected Bluetooth device %1": "Connected Bluetooth device %1",
+  "Couldn't complete action: %1": "Couldn't complete action: %1",
   "Default": "Default",
   "Default audio device updated": "Default audio device updated",
   "Details": "Details",
@@ -128,7 +129,6 @@
   "Refresh Metadata": "Refresh Metadata",
   "Refresh all devices": "Refresh all devices",
   "Removable": "Removable",
-  "Required tool not installed: %1": "Required tool not installed: %1",
   "Reset Port": "Reset Port",
   "Reset Pulse": "Reset Pulse",
   "Reset USB device %1": "Reset USB device %1",

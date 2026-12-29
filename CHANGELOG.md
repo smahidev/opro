@@ -2,6 +2,38 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.1.5] - 2026-12-29
+
+### Added
+- **Built-In Self-Updater (`bin/opro`, `apps/opro-settings`, `apps/opro-installer`, `scripts/test-opro-update.sh`)**:
+  - Upgraded `opro update` with `--check [--json]`, `--version <tag>`, `--force`, and `--from-release`, GitHub Releases semver detection, SHA-256 checksum verification, preset/theme/mode preservation, standalone `opro-shell` restart, and desktop notification.
+  - Added **Opro Updates** card in Opro Settings (`System & Reset`) with auto-check, live progress log, Release Notes link, one-click upgrade, and **Restart Opro Settings** button (and hid the Omarchy-only rollback card on standalone Linux).
+  - Added online release check and **Download & Update** button on Step 0 of Opro Setup (`opro-installer`).
+- **Standalone Visual Clipboard, Emoji Picker & Desktop Shims (`plugins/opro.clipboard/*`, `plugins/opro.emojis/*`, `bin/opro-exec`, `bin/opro-shell-ipc`, `shell/*`)**:
+  - Bundled standalone `capture.sh`/`persist.sh`/`sweep.sh`/`paste.sh` for `opro.clipboard` and a 260+ curated `emojis.json` fallback + `wl-copy`/`wtype` insert for `opro.emojis`.
+  - Added `system`, `minimize`, `about`, `nightlight`, `idle`, `dnd`, `dock`, and `reminder` standalone actions to `bin/opro-exec`, plus `notifications` IPC routing in `bin/opro-shell-ipc` and complete shims in `shell/Commons/Util.qml` and `shell/shell.qml`.
+  - Suppressed Hyprland's first-run update/donation popup (`ecosystem.no_update_news` / `no_donation_nag`) in standalone configs (`install.sh`).
+- **First-Boot & Runtime QWERTY / AZERTY Keyboard Layout Switching (`bin/opro-greeter`, `greeter/*`, `install.sh`, `plugins/opro.lock/LockView.qml`)**:
+  - Added `--layout <csv>` and automatic `resolve_kb_layouts()` detection (explicit `--layout` → `~/.config/hypr/opro-effects.json` → `/etc/vconsole.conf`) that always guarantees both **`us` (QWERTY)** and **`fr` (AZERTY)** are available on first boot (putting `us` first when a non-Latin primary layout is detected so passwords remain typeable).
+  - Writes `/usr/share/opro/greeter/keyboard.env`, reports `kb-layouts:` in `opro greeter status`, and enables `grp:alt_shift_toggle` in `greeter/greeter.lua`, `greeter/greeter.conf`, and fresh standalone `hyprland.lua` / `hyprland.conf`.
+  - Added a frosted-glass bottom-left segmented **`⌨ US · QWERTY | FR · AZERTY`** switcher on the `greetd` login screen (`Shift+Tab`, `Alt+Shift`, or click) synced live with `hyprctl -j devices`.
+  - Added a clickable frosted-glass keyboard layout chip in the top-right corner of `opro.lock` (plus `Shift+Tab` support inside the password box).
+- **Hyprland `< 0.57` Compatibility Fallback for Manjaro Stable (`greeter/greeter.conf`, `greeter/launch-greeter`, `install.sh`)**:
+  - Added `greeter/greeter.conf` Hyprlang fallback and automatic `Hyprland --version` `< 0.57` detection in `greeter/launch-greeter` and `install.sh`, generating minimal `hyprland.conf` when needed while keeping `hyprland.lua` for Hyprland 0.57+.
+- **Post-Install Session Tip in `opro-installer` (`apps/opro-installer`)**:
+  - Added a localized (`en`, `da`, `fr`, `es`, `ar`) Step 4 notice for desktop users on KDE/GNOME/XFCE (Manjaro, CachyOS, EndeavourOS) explaining how to switch to the Hyprland session or enable `opro-greeter --force`.
+
+### Fixed
+- **Shared Human-Friendly Errors, Standalone App Paths & Version Hygiene (`apps/common/*`, all 9 Qt 6 apps)**:
+  - Added shared `OproErrors::humanizeCommandError()` / `friendlyToolHint()` across all apps (replacing raw exit codes, `pkexec` dumps, and raw `org.bluez` tokens with clear plain-English guidance, synced across `en`/`da`/`fr`/`es`/`ar`).
+  - Fixed standalone `OPRO_CONFIG_DIR` / `OPRO_STATE_DIR` resolution in `apps/common/translator.cpp`, `opro-backup`, `opro-audio`, `opro-store`, `opro-devices`, `opro-settings` (`Platform: Arch Linux` instead of hardcoded `Omarchy 4.6`), `opro-network` (`Unavailable / Install NetworkManager`), `opro-monitor` (past-tense service confirmations), and `apps/common/CMakeLists.txt` (`CMAKE_CONFIGURE_DEPENDS` on `VERSION`).
+- **Standalone Theme & Wallpaper Picker GUIs + Opro Settings Routing (`plugins/opro.image-picker/*`, `bin/opro-theme-helper`, `shell/Commons/Util.qml`, `apps/opro-settings/src/backend.cpp`)**:
+  - Updated `scan-themes.py` and `bin/opro-theme-helper` to resolve `OPRO_CONFIG_DIR` / `OPRO_STATE_DIR` and `~/.config/opro` automatically on standalone Arch (restoring all 8 flagship themes, 4 Dark/Light families, and 24 wallpapers in the frosted Theme & Wallpaper Picker GUIs), and added `opro-theme` fallback in `switch-mode`, `ImagePicker.qml`, and `shell/Commons/Util.qml` (`omarchy-theme-set`, `omarchy-theme-bg-set`).
+  - Added standalone command translation in `opro-settings` (`Backend::runCommand()`) so theme/wallpaper switching, visual picker summoning, shell reload, bar/dock `shell.json` updates, brightness, nightlight, and power profile actions work natively without Omarchy binaries.
+- **Arch Derivatives & GUI Installer Hardening (`apps/opro-installer`, `bin/opro-greeter`)**:
+  - Synced `InstallerBackend::requiredPackagesFor("arch", "standalone")` 1-to-1 with all 32 standalone packages in `lib/opro-platform.sh` (fixing skipped dependency installs on CachyOS/EndeavourOS Hyprland systems) and added Manjaro/EndeavourOS/Garuda assertions in `opro_installer_tests`.
+  - Switched `bin/opro-greeter` to single-prompt self-elevation (`pkexec` in GUI mode without TTY, `sudo` in TTY mode) while preserving `target_user`, `--layout`, and `--force`.
+
 ## [2.1.4] - 2026-12-29
 
 ### Added

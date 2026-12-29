@@ -13,14 +13,15 @@ Item {
   property var shell: null
   property var manifest: null
   property string omarchyPath: Quickshell.env("OMARCHY_PATH") || "/usr/share/omarchy"
-  readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/omarchy"
+  readonly property string stateDir: Quickshell.env("OPRO_STATE_DIR") || ((Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/omarchy")
   readonly property string recentsPath: stateDir + "/opro-emoji-recents.json"
 
   property bool opened: false
   property string activeCategory: "all"
   property string queryText: ""
   property int selectedIndex: 0
-  property var allEmojis: []
+  property var allEmojis: Model.parseEmojis("[]")
+  property bool loadedFromSystem: false
   property var recentEmojis: []
   property bool copiedNotice: false
 
@@ -37,7 +38,27 @@ Item {
   FileView {
     path: root.omarchyPath + "/shell/plugins/emojis/emojis.json"
     printErrors: false
-    onLoaded: root.allEmojis = Model.parseEmojis(text())
+    onLoaded: {
+      const parsed = Model.parseEmojis(text())
+      if (parsed.length > root.allEmojis.length) {
+        root.allEmojis = parsed
+        root.loadedFromSystem = true
+      }
+    }
+  }
+
+  FileView {
+    id: bundledEmojisFile
+    path: Qt.resolvedUrl("emojis.json")
+    printErrors: false
+    onLoaded: {
+      if (!root.loadedFromSystem) {
+        const parsed = Model.parseEmojis(text())
+        if (parsed.length > root.allEmojis.length) {
+          root.allEmojis = parsed
+        }
+      }
+    }
   }
 
   FileView {
@@ -127,7 +148,14 @@ Item {
     const ch = String(selectedEntry.e)
     recordEmoji(ch)
     close()
-    Util.execArgv([root.omarchyPath + "/bin/omarchy-menu-emoji-insert", ch])
+    Util.execArgv([
+      "bash", "-c",
+      "if [ -x \"$1\" ]; then exec \"$1\" \"$2\"; fi; " +
+      "command -v wl-copy >/dev/null 2>&1 && printf '%s' \"$2\" | wl-copy; " +
+      "if command -v wtype >/dev/null 2>&1; then exec wtype \"$2\"; fi; " +
+      "command -v notify-send >/dev/null 2>&1 && notify-send -t 1500 'Emoji copied' \"$2\"",
+      "bash", root.omarchyPath + "/bin/omarchy-menu-emoji-insert", ch
+    ])
   }
 
   function copySelected() {

@@ -24,7 +24,9 @@ ShellRoot {
     "omarchy.dock": "opro.dock",
     "omarchy.osd": "opro.osd",
     "omarchy.lock": "opro.lock",
-    "omarchy.clipboard": "opro.clipboard"
+    "omarchy.clipboard": "opro.clipboard",
+    "omarchy.power": "opro.power",
+    "omarchy.menu": "opro.launcher"
   })
 
   function resolvePluginId(id) {

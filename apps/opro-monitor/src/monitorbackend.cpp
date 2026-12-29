@@ -1,4 +1,5 @@
 #include "monitorbackend.h"
+#include "humanerrors.h"
 
 #include <QCollator>
 #include <QDateTime>
@@ -41,12 +42,7 @@ QString vendorLabelFromHex(const QString &vendorHex) {
 }
 
 QString formatErrorText(const MonitorBackend::CommandResult &res) {
-    const QString err = res.stdErr.trimmed();
-    if (!err.isEmpty())
-        return err;
-    if (!res.errorString.trimmed().isEmpty())
-        return res.errorString.trimmed();
-    return QStringLiteral("Exit code %1").arg(res.exitCode);
+    return OproErrors::humanizeCommandError(res.exitCode, res.stdErr, QString(), res.errorString, false);
 }
 } // namespace
 
@@ -1361,7 +1357,16 @@ void MonitorBackend::controlService(const QString &unit, const QString &scope, c
         m_actionBusy = false;
         emit actionBusyChanged();
         if (res.exitCode == 0) {
-            setBanner(tr("Executed '%1' on %2").arg(action, unit), false);
+            if (action == QLatin1String("start"))
+                setBanner(tr("Started %1").arg(unit), false);
+            else if (action == QLatin1String("stop"))
+                setBanner(tr("Stopped %1").arg(unit), false);
+            else if (action == QLatin1String("restart"))
+                setBanner(tr("Restarted %1").arg(unit), false);
+            else if (action == QLatin1String("reload"))
+                setBanner(tr("Reloaded %1").arg(unit), false);
+            else
+                setBanner(tr("Updated %1").arg(unit), false);
             refreshServices();
             if (m_selectedServiceUnit == unit)
                 loadServiceJournal(unit, scope);

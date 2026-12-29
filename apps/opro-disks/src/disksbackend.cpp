@@ -1,4 +1,5 @@
 #include "disksbackend.h"
+#include "humanerrors.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
@@ -50,17 +51,7 @@ int parsePercentText(const QString &raw) {
 }
 
 QString formatRunnerError(const DisksBackend::CommandResult &res) {
-    if (!res.startError.isEmpty())
-        return res.startError;
-    if (res.timedOut)
-        return QStringLiteral("command timed out");
-    const QString err = res.stdErr.trimmed();
-    if (!err.isEmpty())
-        return err;
-    const QString out = res.stdOut.trimmed();
-    if (!out.isEmpty())
-        return out;
-    return QStringLiteral("exit code %1").arg(res.exitCode);
+    return OproErrors::humanizeCommandError(res.exitCode, res.stdErr, res.stdOut, res.startError, res.timedOut);
 }
 
 QString firstRealMountpoint(const QStringList &mps) {

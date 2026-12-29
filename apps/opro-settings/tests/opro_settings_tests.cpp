@@ -1567,6 +1567,27 @@ private slots:
         QCOMPARE(standaloneTheme.accent(), QColor("#0d9468"));
         QCOMPARE(standaloneTheme.light(), true);
     }
+
+    void parseUpdateCheckJsonHandlesAllStates() {
+        const QVariantMap avail = Backend::parseUpdateCheckJson(QStringLiteral(
+            "{\"currentVersion\":\"2.1.3\",\"latestVersion\":\"2.1.5\",\"latestTag\":\"v2.1.5\","
+            "\"updateAvailable\":true,\"releaseUrl\":\"https://github.com/smahidev/opro/releases/tag/v2.1.5\","
+            "\"releaseNotes\":\"Self-updater and polish\"}"));
+        QVERIFY(avail.value("ok").toBool());
+        QVERIFY(avail.value("updateAvailable").toBool());
+        QCOMPARE(avail.value("latestVersion").toString(), QString("2.1.5"));
+        QCOMPARE(avail.value("releaseNotes").toString(), QString("Self-updater and polish"));
+
+        const QVariantMap upToDate = Backend::parseUpdateCheckJson(QStringLiteral(
+            "{\"currentVersion\":\"2.1.5\",\"latestVersion\":\"2.1.5\",\"latestTag\":\"v2.1.5\",\"updateAvailable\":false}"));
+        QVERIFY(upToDate.value("ok").toBool());
+        QVERIFY(!upToDate.value("updateAvailable").toBool());
+
+        const QVariantMap bad = Backend::parseUpdateCheckJson("not json");
+        QVERIFY(!bad.value("ok").toBool());
+        const QVariantMap missingVer = Backend::parseUpdateCheckJson("{}");
+        QVERIFY(!missingVer.value("ok").toBool());
+    }
 };
 
 QTEST_MAIN(OproSettingsTests)

@@ -411,7 +411,9 @@ ApplicationWindow {
                                             }
                                             Label {
                                                 Layout.fillWidth: true
-                                                text: qsTr("%1 · %2").arg(backend.activeSnapperConfig).arg(backend.bootBackend)
+                                                text: backend.snapperAvailable
+                                                    ? qsTr("%1 · %2").arg(backend.activeSnapperConfig).arg(backend.bootBackend)
+                                                    : qsTr("Not configured")
                                                 textFormat: Text.PlainText
                                                 font.pixelSize: 11
                                                 color: win.mutedColor
@@ -669,6 +671,7 @@ ApplicationWindow {
                                             }
                                         }
                                         Label {
+                                            Layout.fillWidth: true
                                             visible: backend.configBackups.length === 0
                                             text: qsTr("No desktop backup archives yet. Click Backup Desktop Now to capture your Opro, Hyprland, and terminal configs.")
                                             textFormat: Text.PlainText

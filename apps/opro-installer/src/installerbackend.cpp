@@ -4,6 +4,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QStorageInfo>
@@ -181,12 +183,21 @@ QStringList InstallerBackend::requiredPackagesFor(const QString &distroId, const
         };
         if (mode == QLatin1String("standalone")) {
             pkgs << QStringLiteral("hyprland") << QStringLiteral("quickshell")
-                 << QStringLiteral("hyprpaper") << QStringLiteral("foot")
-                 << QStringLiteral("xdg-desktop-portal-hyprland")
+                 << QStringLiteral("hyprpaper") << QStringLiteral("swaybg")
+                 << QStringLiteral("foot") << QStringLiteral("ghostty")
+                 << QStringLiteral("starship") << QStringLiteral("fastfetch")
+                 << QStringLiteral("nautilus") << QStringLiteral("hypridle")
+                 << QStringLiteral("greetd") << QStringLiteral("brightnessctl")
+                 << QStringLiteral("wireplumber") << QStringLiteral("pipewire")
+                 << QStringLiteral("pipewire-pulse") << QStringLiteral("pipewire-alsa")
+                 << QStringLiteral("playerctl") << QStringLiteral("upower")
+                 << QStringLiteral("xdg-desktop-portal-hyprland") << QStringLiteral("xdg-desktop-portal-gtk")
                  << QStringLiteral("hyprpolkitagent") << QStringLiteral("grim")
                  << QStringLiteral("slurp") << QStringLiteral("wl-clipboard")
                  << QStringLiteral("hyprlock") << QStringLiteral("libnotify")
-                 << QStringLiteral("ttf-jetbrains-mono-nerd");
+                 << QStringLiteral("mako") << QStringLiteral("adwaita-icon-theme")
+                 << QStringLiteral("papirus-icon-theme") << QStringLiteral("noto-fonts")
+                 << QStringLiteral("noto-fonts-emoji") << QStringLiteral("ttf-jetbrains-mono-nerd");
         }
         return pkgs;
     }
@@ -357,6 +368,11 @@ void InstallerBackend::probeSystem() {
 
     refreshMissingPackages();
     emit stateChanged();
+
+    if (m_installed && !m_onlineUpdateCheckedOnce && !m_deps.runStreaming) {
+        m_onlineUpdateCheckedOnce = true;
+        checkOnlineUpdate();
+    }
 }
 
 void InstallerBackend::refreshMissingPackages() {
@@ -427,6 +443,11 @@ void InstallerBackend::setSelectedMode(const QString &mode) {
     m_selectedMode = effective;
     refreshMissingPackages();
     emit stateChanged();
+
+    if (m_installed && !m_onlineUpdateCheckedOnce && !m_deps.runStreaming) {
+        m_onlineUpdateCheckedOnce = true;
+        checkOnlineUpdate();
+    }
 }
 
 void InstallerBackend::setSelectedPreset(const QString &preset) {
@@ -500,6 +521,131 @@ void InstallerBackend::enterUpdateFlow() {
     m_maintenanceMode = false;
     m_step = 2;
     emit stateChanged();
+}
+
+void InstallerBackend::checkOnlineUpdate() {
+    if (m_checkingOnlineUpdate || m_deps.runStreaming)
+        return;
+
+    const QString localBin = m_deps.homeDir + QStringLiteral("/.local/bin/opro");
+    const QString oproBin = QFileInfo::exists(localBin) ? localBin : m_deps.findExecutable(QStringLiteral("opro"));
+    if (oproBin.isEmpty())
+        return;
+
+    m_checkingOnlineUpdate = true;
+    emit stateChanged();
+
+    auto *proc = new QProcess(this);
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+            [this, proc](int code, QProcess::ExitStatus status) {
+                const QString out = QString::fromUtf8(proc->readAllStandardOutput()).trimmed();
+                proc->deleteLater();
+                m_checkingOnlineUpdate = false;
+                if (status == QProcess::NormalExit && code == 0) {
+                    const QJsonDocument doc = QJsonDocument::fromJson(out.toUtf8());
+                    if (doc.isObject()) {
+                        const QJsonObject obj = doc.object();
+                        m_onlineUpdateAvailable = obj.value(QStringLiteral("updateAvailable")).toBool(false);
+                        m_onlineLatestVersion = obj.value(QStringLiteral("latestVersion")).toString().trimmed();
+                    }
+                }
+                emit stateChanged();
+            });
+    connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            proc->deleteLater();
+            m_checkingOnlineUpdate = false;
+            emit stateChanged();
+        }
+    });
+    proc->start(oproBin, {QStringLiteral("update"), QStringLiteral("--check"), QStringLiteral("--json")});
+}
+
+void InstallerBackend::startOnlineUpdate() {
+    if (m_busy)
+        return;
+
+    const QString localBin = m_deps.homeDir + QStringLiteral("/.local/bin/opro");
+    const QString oproBin = QFileInfo::exists(localBin) ? localBin : QStringLiteral("opro");
+    const QStringList args{QStringLiteral("update"), QStringLiteral("--from-release"), QStringLiteral("--yes")};
+
+    m_cancelled = false;
+    m_busy = true;
+    m_operationFinished = false;
+    m_operationSuccess = false;
+    m_lastAction = QStringLiteral("update");
+    m_progress = 0.08;
+    m_currentStepLabel = tr("Checking for latest Opro release…");
+    m_liveLogText.clear();
+    m_statusBanner.clear();
+    m_statusBannerError = false;
+    m_step = 3;
+    emit stateChanged();
+    emit operationChanged();
+
+    appendLogLine(QStringLiteral("$ ") + oproBin + QLatin1Char(' ') + args.join(QLatin1Char(' ')));
+
+    auto finish = [this](int exitCode) {
+        m_busy = false;
+        m_operationFinished = true;
+        if (m_cancelled) {
+            m_operationSuccess = false;
+            m_currentStepLabel = tr("Update cancelled");
+            setBanner(tr("Update was cancelled."), true);
+            return;
+        }
+        if (exitCode == 0) {
+            m_progress = 1.0;
+            m_operationSuccess = true;
+            m_onlineUpdateAvailable = false;
+            m_currentStepLabel = tr("Update complete");
+            setBanner(m_onlineLatestVersion.isEmpty()
+                          ? tr("Opro updated successfully.")
+                          : tr("Opro updated to v%1 successfully.").arg(m_onlineLatestVersion),
+                      false);
+            probeSystem();
+            setStep(4);
+        } else {
+            m_operationSuccess = false;
+            m_currentStepLabel = tr("Update failed");
+            if (exitCode == 126 || exitCode == 127)
+                setBanner(tr("Administrator permission was cancelled. No changes were completed."), true);
+            else
+                setBanner(tr("Update could not finish. Open the log below for details."), true);
+        }
+    };
+
+    if (m_deps.runStreaming) {
+        m_deps.runStreaming(oproBin, args, [this](const QString &line) { appendLogLine(line); }, finish);
+        return;
+    }
+
+    auto *proc = new QProcess(this);
+    m_activeProcess = proc;
+    proc->setProcessChannelMode(QProcess::MergedChannels);
+    connect(proc, &QProcess::readyReadStandardOutput, this, [this, proc] {
+        while (proc->canReadLine())
+            appendLogLine(QString::fromUtf8(proc->readLine()));
+    });
+    connect(proc, &QProcess::finished, this, [this, proc, finish](int exitCode, QProcess::ExitStatus) {
+        const QString tail = QString::fromUtf8(proc->readAllStandardOutput());
+        if (!tail.isEmpty()) {
+            for (const QString &line : tail.split('\n', Qt::SkipEmptyParts))
+                appendLogLine(line);
+        }
+        proc->deleteLater();
+        m_activeProcess = nullptr;
+        finish(exitCode);
+    });
+    connect(proc, &QProcess::errorOccurred, this, [this, proc, finish](QProcess::ProcessError) {
+        if (m_activeProcess != proc)
+            return;
+        appendLogLine(proc->errorString());
+        proc->deleteLater();
+        m_activeProcess = nullptr;
+        finish(-1);
+    });
+    proc->start(oproBin, args);
 }
 
 QString InstallerBackend::findUninstallScript() const {
@@ -614,7 +760,10 @@ void InstallerBackend::startInstall() {
         } else {
             m_operationSuccess = false;
             m_currentStepLabel = tr("Installation failed");
-            setBanner(tr("Installation exited with code %1. Check the log for details.").arg(exitCode), true);
+            if (exitCode == 126 || exitCode == 127)
+                setBanner(tr("Administrator permission was cancelled. No changes were completed."), true);
+            else
+                setBanner(tr("Installation could not finish. Open the log below for details."), true);
         }
     };
 
@@ -690,7 +839,10 @@ void InstallerBackend::startUninstall() {
         } else {
             m_operationSuccess = false;
             m_currentStepLabel = tr("Uninstall failed");
-            setBanner(tr("Uninstall exited with code %1. Check the log for details.").arg(exitCode), true);
+            if (exitCode == 126 || exitCode == 127)
+                setBanner(tr("Administrator permission was cancelled. No changes were completed."), true);
+            else
+                setBanner(tr("Uninstall could not finish. Open the log below for details."), true);
         }
     };
 
@@ -756,7 +908,7 @@ void InstallerBackend::loadDemoData() {
     m_selectedMode = QStringLiteral("standalone");
     m_selectedPreset = QStringLiteral("hybrid");
     m_selectedTheme = QStringLiteral("opro-glass-dark");
-    m_missingPackages = {QStringLiteral("quickshell"), QStringLiteral("swww"), QStringLiteral("hyprlock")};
+    m_missingPackages = {QStringLiteral("quickshell"), QStringLiteral("swaybg"), QStringLiteral("hyprlock")};
     m_installDeps = true;
     m_buildApps = true;
     m_launchWelcomeAfter = true;

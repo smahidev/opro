@@ -1,5 +1,6 @@
 {
   "%1 audio · %2 input": "%1 lyd · %2 input",
+  "%1 is required for this action — install it from Opro Store": "%1 kræves til denne handling — installer det fra Opro Store",
   "%Ln PCI devices": {
     "one": "%Ln PCI-enhed",
     "other": "%Ln PCI-enheder"
@@ -20,7 +21,6 @@
     "one": "%Ln seriel port",
     "other": "%Ln serielle porte"
   },
-  "Action failed: %1": "Handling mislykkedes: %1",
   "Added %1 to uucp group (re-login to apply permanently)": "Tilføjede %1 til uucp-gruppen (log ind igen for permanent effekt)",
   "All": "Alle",
   "Audio": "Lyd",
@@ -45,6 +45,7 @@
   "Connect to a serial port before sending data": "Forbind til en seriel port før du sender data",
   "Connected": "Forbundet",
   "Connected Bluetooth device %1": "Forbandt Bluetooth-enhed %1",
+  "Couldn't complete action: %1": "Kunne ikke fuldføre handlingen: %1",
   "Default": "Standard",
   "Default audio device updated": "Standard lydenhed opdateret",
   "Details": "Detaljer",
@@ -128,7 +129,6 @@
   "Refresh Metadata": "Opdater metadata",
   "Refresh all devices": "Opdater alle enheder",
   "Removable": "Flytbar",
-  "Required tool not installed: %1": "Nødvendigt værktøj ikke installeret: %1",
   "Reset Port": "Nulstil port",
   "Reset Pulse": "Nulstil-puls",
   "Reset USB device %1": "Nulstillede USB-enhed %1",

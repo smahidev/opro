@@ -63,6 +63,7 @@ private slots:
     void distroDetectionAndRecommendations();
     void commandBuildersReflectOptions();
     void streamingInstallParsesProgressAndCompletes();
+    void onlineUpdateDispatchesAndCompletes();
     void englishCatalogListsEveryString();
     void catalogsMatchTheEnglishOne();
     void windowLoadsAndNavigatesAllStepsWithoutWarnings();
@@ -80,9 +81,18 @@ void OproInstallerTests::distroDetectionAndRecommendations() {
     QVERIFY(writeFile(fedoraOs, QStringLiteral("ID=fedora\nPRETTY_NAME=\"Fedora Linux 42\"\n")));
     const QString ubuntuOs = tmp.filePath(QStringLiteral("ubuntu-os"));
     QVERIFY(writeFile(ubuntuOs, QStringLiteral("ID=ubuntu\nID_LIKE=debian\nPRETTY_NAME=\"Ubuntu 24.04\"\n")));
+    const QString manjaroOs = tmp.filePath(QStringLiteral("manjaro-os"));
+    QVERIFY(writeFile(manjaroOs, QStringLiteral("ID=manjaro\nID_LIKE=arch\nPRETTY_NAME=\"Manjaro Linux\"\n")));
+    const QString eosOs = tmp.filePath(QStringLiteral("eos-os"));
+    QVERIFY(writeFile(eosOs, QStringLiteral("ID=endeavouros\nID_LIKE=arch\nPRETTY_NAME=\"EndeavourOS\"\n")));
+    const QString garudaOs = tmp.filePath(QStringLiteral("garuda-os"));
+    QVERIFY(writeFile(garudaOs, QStringLiteral("ID=garuda\nID_LIKE=arch\nPRETTY_NAME=\"Garuda Linux\"\n")));
 
     QCOMPARE(InstallerBackend::detectDistroId(archOs, omarchyRoot), QStringLiteral("omarchy"));
     QCOMPARE(InstallerBackend::detectDistroId(archOs, tmp.filePath(QStringLiteral("none"))), QStringLiteral("arch"));
+    QCOMPARE(InstallerBackend::detectDistroId(manjaroOs, tmp.filePath(QStringLiteral("none"))), QStringLiteral("arch"));
+    QCOMPARE(InstallerBackend::detectDistroId(eosOs, tmp.filePath(QStringLiteral("none"))), QStringLiteral("arch"));
+    QCOMPARE(InstallerBackend::detectDistroId(garudaOs, tmp.filePath(QStringLiteral("none"))), QStringLiteral("arch"));
     QCOMPARE(InstallerBackend::detectDistroPretty(archOs, QStringLiteral("arch")), QStringLiteral("CachyOS Linux"));
     QCOMPARE(InstallerBackend::packageManagerForDistro(QStringLiteral("arch")), QStringLiteral("pacman"));
     QCOMPARE(InstallerBackend::detectDistroId(fedoraOs, tmp.filePath(QStringLiteral("none"))), QStringLiteral("fedora"));
@@ -99,6 +109,13 @@ void OproInstallerTests::distroDetectionAndRecommendations() {
     QStringList archStandalone = InstallerBackend::requiredPackagesFor(QStringLiteral("arch"), QStringLiteral("standalone"));
     QVERIFY(archStandalone.contains(QStringLiteral("quickshell")));
     QVERIFY(archStandalone.contains(QStringLiteral("qt6-imageformats")));
+    QVERIFY(archStandalone.contains(QStringLiteral("swaybg")));
+    QVERIFY(archStandalone.contains(QStringLiteral("ghostty")));
+    QVERIFY(archStandalone.contains(QStringLiteral("greetd")));
+    QVERIFY(archStandalone.contains(QStringLiteral("hypridle")));
+    QVERIFY(archStandalone.contains(QStringLiteral("mako")));
+    QVERIFY(archStandalone.contains(QStringLiteral("pipewire")));
+    QVERIFY(archStandalone.contains(QStringLiteral("papirus-icon-theme")));
     QStringList archAppsOnly = InstallerBackend::requiredPackagesFor(QStringLiteral("arch"), QStringLiteral("apps-only"));
     QVERIFY(!archAppsOnly.contains(QStringLiteral("hyprland")));
 
@@ -318,6 +335,37 @@ void OproInstallerTests::windowLoadsAndNavigatesAllStepsWithoutWarnings() {
     QVERIFY(triggerShortcut(root, QStringLiteral("Ctrl+1")));
     QCOMPARE(backend.step(), 0);
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QLatin1Char('\n'))));
+}
+
+void OproInstallerTests::onlineUpdateDispatchesAndCompletes() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    QString capturedProgram;
+    QStringList capturedArgs;
+
+    auto deps = InstallerBackend::defaultDependencies();
+    deps.homeDir = tmp.path();
+    deps.xdgConfigHome = tmp.filePath(QStringLiteral(".config"));
+    deps.xdgDataHome = tmp.filePath(QStringLiteral(".local/share"));
+    deps.autoProbe = false;
+    deps.runStreaming = [&](const QString &prog, const QStringList &args,
+                            std::function<void(const QString &)> onLine,
+                            std::function<void(int)> onDone) {
+        capturedProgram = prog;
+        capturedArgs = args;
+        onLine(QStringLiteral("[1/4] Downloading Opro v2.1.5..."));
+        onLine(QStringLiteral("[4/4] Refreshing Opro shell..."));
+        onDone(0);
+    };
+
+    InstallerBackend backend(deps, nullptr);
+    backend.startOnlineUpdate();
+    QVERIFY(capturedProgram.endsWith(QStringLiteral("opro")));
+    QCOMPARE(capturedArgs, (QStringList{QStringLiteral("update"), QStringLiteral("--from-release"), QStringLiteral("--yes")}));
+    QVERIFY(backend.operationFinished());
+    QVERIFY(backend.operationSuccess());
+    QCOMPARE(backend.lastAction(), QStringLiteral("update"));
+    QCOMPARE(backend.step(), 4);
 }
 
 QTEST_MAIN(OproInstallerTests)

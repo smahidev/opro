@@ -1,7 +1,10 @@
 #include "backend.h"
+#include "humanerrors.h"
 
 #include <QColor>
+#include <QCoreApplication>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -15,6 +18,7 @@
 #include <QSet>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QUrl>
 #include <algorithm>
 #include <cmath>
 #include <tuple>
@@ -304,6 +308,35 @@ QString Backend::oproVersion() const {
     return QStringLiteral(OPRO_SUITE_VERSION);
 }
 
+QVariantMap Backend::parseUpdateCheckJson(const QString &jsonText) {
+    QVariantMap out;
+    out[QStringLiteral("ok")] = false;
+    const QJsonDocument doc = QJsonDocument::fromJson(jsonText.trimmed().toUtf8());
+    if (!doc.isObject())
+        return out;
+    const QJsonObject obj = doc.object();
+    const QString latest = obj.value(QStringLiteral("latestVersion")).toString().trimmed();
+    if (latest.isEmpty())
+        return out;
+    out[QStringLiteral("ok")] = true;
+    out[QStringLiteral("currentVersion")] = obj.value(QStringLiteral("currentVersion")).toString().trimmed();
+    out[QStringLiteral("latestVersion")] = latest;
+    out[QStringLiteral("latestTag")] = obj.value(QStringLiteral("latestTag")).toString().trimmed();
+    out[QStringLiteral("updateAvailable")] = obj.value(QStringLiteral("updateAvailable")).toBool(false);
+    out[QStringLiteral("releaseUrl")] = obj.value(QStringLiteral("releaseUrl")).toString().trimmed();
+    out[QStringLiteral("publishedAt")] = obj.value(QStringLiteral("publishedAt")).toString().trimmed();
+    out[QStringLiteral("releaseNotes")] = obj.value(QStringLiteral("releaseNotes")).toString().trimmed();
+    return out;
+}
+
+QString Backend::platformLabel() const {
+    if (m_hasOmarchy)
+        return QStringLiteral("Omarchy %1").arg(m_omarchyVersion);
+    if (!m_distroPretty.isEmpty())
+        return m_distroPretty;
+    return QStringLiteral("Linux");
+}
+
 Backend::Backend(QObject *parent)
     : Backend(defaultPaths(), {}, parent) {}
 
@@ -312,6 +345,21 @@ Backend::Backend(Paths paths, CommandRunner runner, QObject *parent)
     , m_paths(std::move(paths))
     , m_runner(std::move(runner))
     , m_testMode(static_cast<bool>(m_runner)) {
+    m_hasOmarchy = QFileInfo::exists(QStringLiteral("/usr/share/omarchy"))
+        && qEnvironmentVariable("OPRO_FORCE_NO_OMARCHY") != QLatin1String("1");
+    QFile osr(QStringLiteral("/etc/os-release"));
+    if (osr.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        while (!osr.atEnd()) {
+            const QString line = QString::fromUtf8(osr.readLine()).trimmed();
+            if (line.startsWith(QLatin1String("PRETTY_NAME="))) {
+                QString val = line.mid(12).trimmed();
+                if (val.startsWith(QLatin1Char('"')) && val.endsWith(QLatin1Char('"')) && val.size() >= 2)
+                    val = val.mid(1, val.size() - 2);
+                m_distroPretty = val;
+                break;
+            }
+        }
+    }
     m_revertTimer.setInterval(1000);
     connect(&m_revertTimer, &QTimer::timeout, this, [this]() {
         if (m_revertSecondsRemaining <= 1) {
@@ -988,11 +1036,35 @@ void Backend::queryAsync(const QString &program, const QStringList &args,
     if (m_testMode)
         return;
 
+    QString effProgram = program;
+    QStringList effArgs = args;
+    bool parseBrightnessPct = false;
+    if (program == QLatin1String("omarchy") && !m_hasOmarchy && QStandardPaths::findExecutable(program).isEmpty()) {
+        const QString localExec = QDir::homePath() + QStringLiteral("/.local/bin/opro-exec");
+        if (args == QStringList{QStringLiteral("version")}) {
+            return;
+        } else if (args == QStringList{QStringLiteral("brightness"), QStringLiteral("display")}) {
+            effProgram = QStringLiteral("brightnessctl");
+            effArgs = {QStringLiteral("-m")};
+            parseBrightnessPct = true;
+        } else if (args.size() >= 2 && args.at(0) == QLatin1String("toggle") && args.at(1) == QLatin1String("nightlight")) {
+            effProgram = QFileInfo::exists(localExec) ? localExec : QStringLiteral("opro-exec");
+            effArgs = {QStringLiteral("nightlight"), QStringLiteral("status")};
+        } else {
+            return;
+        }
+    }
+
     auto *proc = new QProcess(this);
     connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
-            [proc, onDone = std::move(onDone)](int code, QProcess::ExitStatus status) {
+            [proc, parseBrightnessPct, onDone = std::move(onDone)](int code, QProcess::ExitStatus status) {
                 const bool ok = (status == QProcess::NormalExit && code == 0);
-                const QString out = QString::fromUtf8(proc->readAllStandardOutput()).trimmed();
+                QString out = QString::fromUtf8(proc->readAllStandardOutput()).trimmed();
+                if (ok && parseBrightnessPct) {
+                    const QStringList parts = out.section(QLatin1Char('\n'), 0, 0).split(QLatin1Char(','));
+                    if (parts.size() >= 4)
+                        out = parts.at(3).trimmed();
+                }
                 proc->deleteLater();
                 onDone(ok, out);
             });
@@ -1000,7 +1072,7 @@ void Backend::queryAsync(const QString &program, const QStringList &args,
         if (proc->state() == QProcess::NotRunning)
             proc->deleteLater();
     });
-    proc->start(program, args);
+    proc->start(effProgram, effArgs);
 }
 
 void Backend::runCommand(const QString &program, const QStringList &args, const QString &label,
@@ -1023,21 +1095,88 @@ void Backend::runCommand(const QString &program, const QStringList &args, const 
         return;
     }
 
+    QString effProgram = program;
+    QStringList effArgs = args;
+    if (QStandardPaths::findExecutable(program).isEmpty()) {
+        const QString localBin = QDir::homePath() + QStringLiteral("/.local/bin");
+        auto resolveLocal = [&localBin](const QString &name) -> QString {
+            const QString cand = localBin + QLatin1Char('/') + name;
+            return QFileInfo::exists(cand) ? cand : name;
+        };
+
+        if (program == QLatin1String("omarchy-shell")) {
+            effProgram = resolveLocal(QStringLiteral("opro-shell-ipc"));
+        } else if (program == QLatin1String("omarchy") && !args.isEmpty()) {
+            const QString a0 = args.at(0);
+            const QString a1 = args.size() > 1 ? args.at(1) : QString();
+            const QString a2 = args.size() > 2 ? args.at(2) : QString();
+            const QString a3 = args.size() > 3 ? args.at(3) : QString();
+            if (a0 == QLatin1String("theme") && a1 == QLatin1String("set") && !a2.isEmpty()) {
+                effProgram = resolveLocal(QStringLiteral("opro-theme"));
+                effArgs = {QStringLiteral("set"), a2, QStringLiteral("--standalone")};
+            } else if (a0 == QLatin1String("theme") && a1 == QLatin1String("bg") && a2 == QLatin1String("set") && !a3.isEmpty()) {
+                effProgram = resolveLocal(QStringLiteral("opro-theme"));
+                effArgs = {QStringLiteral("bg-set"), a3};
+            } else if (a0 == QLatin1String("theme") && a1 == QLatin1String("bg") && a2 == QLatin1String("next")) {
+                effProgram = resolveLocal(QStringLiteral("opro-theme"));
+                effArgs = {QStringLiteral("bg-next")};
+            } else if (a0 == QLatin1String("refresh") && a1 == QLatin1String("shell")) {
+                effProgram = resolveLocal(QStringLiteral("opro-shell-ipc"));
+                effArgs = {QStringLiteral("shell"), QStringLiteral("reloadPlugins")};
+            } else if (a0 == QLatin1String("bar") && (a1 == QLatin1String("position") || a1 == QLatin1String("background") || a1 == QLatin1String("use") || a1 == QLatin1String("reset"))) {
+                QString err;
+                const bool ok = updateShellJson([&a1, &a2](QJsonObject &root) {
+                    QJsonObject bar = root.value(QStringLiteral("bar")).toObject();
+                    if (a1 == QLatin1String("position") && !a2.isEmpty())
+                        bar[QStringLiteral("position")] = a2;
+                    else if (a1 == QLatin1String("background") && !a2.isEmpty())
+                        bar[QStringLiteral("background")] = a2;
+                    else if (a1 == QLatin1String("use") && !a2.isEmpty())
+                        bar[QStringLiteral("id")] = a2;
+                    else if (a1 == QLatin1String("reset"))
+                        bar[QStringLiteral("id")] = QStringLiteral("opro.bar");
+                    root[QStringLiteral("bar")] = bar;
+                }, &err);
+                finish(ok, err);
+                return;
+            } else if (a0 == QLatin1String("dock") && (a1 == QLatin1String("position") || a1 == QLatin1String("visibility") || a1 == QLatin1String("background")) && !a2.isEmpty()) {
+                QString err;
+                const bool ok = updateShellJson([&a1, &a2](QJsonObject &root) {
+                    QJsonObject dock = root.value(QStringLiteral("dock")).toObject();
+                    dock[a1] = a2;
+                    root[QStringLiteral("dock")] = dock;
+                }, &err);
+                finish(ok, err);
+                return;
+            } else if (a0 == QLatin1String("brightness") && a1 == QLatin1String("display") && args.size() >= 3) {
+                effProgram = QStringLiteral("brightnessctl");
+                effArgs = {QStringLiteral("set"), args.last()};
+            } else if (a0 == QLatin1String("toggle") && a1 == QLatin1String("nightlight")) {
+                effProgram = resolveLocal(QStringLiteral("opro"));
+                effArgs = {QStringLiteral("nightlight"), QStringLiteral("toggle")};
+            } else if (a0 == QLatin1String("powerprofiles") && a1 == QLatin1String("set") && a2 == QLatin1String("autodetect") && !a3.isEmpty()) {
+                effProgram = QStringLiteral("powerprofilesctl");
+                effArgs = {QStringLiteral("set"), a3};
+            }
+        }
+    }
+
     auto *proc = new QProcess(this);
     connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
-            [proc, finish](int code, QProcess::ExitStatus status) {
+            [proc, effProgram, finish](int code, QProcess::ExitStatus status) {
                 const bool ok = (status == QProcess::NormalExit && code == 0);
                 const QString err = QString::fromUtf8(proc->readAllStandardError()).trimmed();
+                const QString out = QString::fromUtf8(proc->readAllStandardOutput()).trimmed();
                 proc->deleteLater();
-                finish(ok, err);
+                finish(ok, ok ? QString() : OproErrors::humanizeCommandError(code, err, out, QString(), false, effProgram));
             });
-    connect(proc, &QProcess::errorOccurred, this, [proc, program, finish](QProcess::ProcessError error) {
+    connect(proc, &QProcess::errorOccurred, this, [proc, effProgram, finish](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
             proc->deleteLater();
-            finish(false, tr("Command not found: %1").arg(program));
+            finish(false, OproErrors::humanizeCommandError(-1, QString(), QString(), QStringLiteral("FailedToStart"), false, effProgram));
         }
     });
-    proc->start(program, args);
+    proc->start(effProgram, effArgs);
 }
 
 void Backend::scanApplications() {
@@ -3032,10 +3171,30 @@ void Backend::openPanel(const QString &panelId) {
     const QString clean = panelId.trimmed();
     if (clean.isEmpty())
         return;
+    if (!m_hasOmarchy && !m_testMode) {
+        if (clean == QLatin1String("omarchy.monitor")) {
+            launchSuiteApp(QStringLiteral("opro-monitor"));
+            return;
+        }
+        if (clean == QLatin1String("omarchy.bluetooth")) {
+            launchSuiteApp(QStringLiteral("opro-devices"), {QStringLiteral("--bluetooth")});
+            return;
+        }
+        if (clean == QLatin1String("omarchy.power")) {
+            runCommand(QStringLiteral("omarchy-shell"), {QStringLiteral("shell"), QStringLiteral("toggle"), QStringLiteral("opro.power")}, tr("power menu"));
+            return;
+        }
+    }
     runCommand("omarchy-shell", {"shell", "toggle", clean}, clean);
 }
 
 void Backend::runSystemUpdate() {
+    if (!m_testMode && QStandardPaths::findExecutable(QStringLiteral("omarchy-launch-floating-terminal-with-presentation")).isEmpty()) {
+        launchSuiteApp(QStringLiteral("opro-store"), {QStringLiteral("--updates")});
+        setStatus(tr("Opened Opro Store to check for updates"));
+        emit stateChanged();
+        return;
+    }
     runCommand("omarchy-launch-floating-terminal-with-presentation", {"omarchy", "update"},
                tr("system update"));
 }
@@ -3056,6 +3215,156 @@ void Backend::runDoctor() {
         m_doctorOutput = out.isEmpty() ? tr("Health check finished with no output.") : out;
         emit stateChanged();
     });
+}
+
+void Backend::checkForOproUpdates(bool silent) {
+    if (m_updateState == QLatin1String("checking") || m_updateState == QLatin1String("updating"))
+        return;
+
+    m_updateState = QStringLiteral("checking");
+    m_updateSummary.clear();
+    emit stateChanged();
+
+    if (m_testMode) {
+        m_updateState = QStringLiteral("up-to-date");
+        emit stateChanged();
+        return;
+    }
+
+    const QString localBin = QDir::homePath() + QStringLiteral("/.local/bin/opro");
+    const QString cmd = QFileInfo::exists(localBin) ? localBin : QStringLiteral("opro");
+    auto *proc = new QProcess(this);
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+            [this, proc, silent](int code, QProcess::ExitStatus status) {
+                const QString out = QString::fromUtf8(proc->readAllStandardOutput()).trimmed();
+                const QString err = QString::fromUtf8(proc->readAllStandardError()).trimmed();
+                proc->deleteLater();
+                if (status != QProcess::NormalExit || code != 0) {
+                    m_updateState = QStringLiteral("error");
+                    m_updateSummary = err.isEmpty()
+                        ? tr("Couldn't check for updates right now. Check your internet connection and try again.")
+                        : OproErrors::humanizeCommandError(code, err, out, QString(), false, QStringLiteral("opro"));
+                    if (!silent)
+                        setError(m_updateSummary);
+                    emit stateChanged();
+                    return;
+                }
+                const QVariantMap parsed = parseUpdateCheckJson(out);
+                if (!parsed.value(QStringLiteral("ok")).toBool()) {
+                    m_updateState = QStringLiteral("error");
+                    m_updateSummary = tr("Couldn't read update information from GitHub. Please try again later.");
+                    if (!silent)
+                        setError(m_updateSummary);
+                    emit stateChanged();
+                    return;
+                }
+                m_latestOproVersion = parsed.value(QStringLiteral("latestVersion")).toString();
+                m_updateReleaseUrl = parsed.value(QStringLiteral("releaseUrl")).toString();
+                const QString notes = parsed.value(QStringLiteral("releaseNotes")).toString();
+                if (parsed.value(QStringLiteral("updateAvailable")).toBool()) {
+                    m_updateState = QStringLiteral("available");
+                    m_updateSummary = notes;
+                    if (!silent)
+                        setStatus(tr("Opro v%1 is available to install.").arg(m_latestOproVersion));
+                } else {
+                    m_updateState = QStringLiteral("up-to-date");
+                    m_updateSummary.clear();
+                    if (!silent)
+                        setStatus(tr("You're running the latest version of Opro (v%1).").arg(oproVersion()));
+                }
+                emit stateChanged();
+            });
+    connect(proc, &QProcess::errorOccurred, this, [this, proc, silent](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            proc->deleteLater();
+            m_updateState = QStringLiteral("error");
+            m_updateSummary = tr("Couldn't find the Opro updater CLI on this system.");
+            if (!silent)
+                setError(m_updateSummary);
+            emit stateChanged();
+        }
+    });
+    proc->start(cmd, {QStringLiteral("update"), QStringLiteral("--check"), QStringLiteral("--json")});
+}
+
+void Backend::installOproUpdate() {
+    if (m_updateState == QLatin1String("updating"))
+        return;
+
+    m_updateState = QStringLiteral("updating");
+    m_updateLog.clear();
+    setBusy(true);
+    emit stateChanged();
+
+    if (m_testMode) {
+        m_updateState = QStringLiteral("updated");
+        m_updateLog = QStringLiteral("Test update complete");
+        setBusy(false);
+        emit stateChanged();
+        return;
+    }
+
+    const QString localBin = QDir::homePath() + QStringLiteral("/.local/bin/opro");
+    const QString cmd = QFileInfo::exists(localBin) ? localBin : QStringLiteral("opro");
+    auto *proc = new QProcess(this);
+    proc->setProcessChannelMode(QProcess::MergedChannels);
+    auto appendChunk = [this](const QString &chunk) {
+        if (chunk.isEmpty())
+            return;
+        m_updateLog += chunk;
+        if (m_updateLog.size() > 64000)
+            m_updateLog = m_updateLog.right(48000);
+        emit stateChanged();
+    };
+    connect(proc, &QProcess::readyReadStandardOutput, this, [proc, appendChunk]() {
+        appendChunk(QString::fromUtf8(proc->readAllStandardOutput()));
+    });
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+            [this, proc, appendChunk](int code, QProcess::ExitStatus status) {
+                appendChunk(QString::fromUtf8(proc->readAllStandardOutput()));
+                proc->deleteLater();
+                setBusy(false);
+                if (status == QProcess::NormalExit && code == 0) {
+                    m_updateState = QStringLiteral("updated");
+                    setStatus(tr("Opro updated to v%1 — restart Opro Settings to use the new version.")
+                                  .arg(m_latestOproVersion.isEmpty() ? oproVersion() : m_latestOproVersion));
+                } else {
+                    m_updateState = QStringLiteral("error");
+                    m_updateSummary = tr("Opro update could not finish. Check the update log for details.");
+                    setError(m_updateSummary);
+                }
+                emit stateChanged();
+            });
+    connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            proc->deleteLater();
+            setBusy(false);
+            m_updateState = QStringLiteral("error");
+            m_updateSummary = tr("Couldn't find the Opro updater CLI on this system.");
+            setError(m_updateSummary);
+            emit stateChanged();
+        }
+    });
+    proc->start(cmd, {QStringLiteral("update"), QStringLiteral("--from-release"), QStringLiteral("--yes")});
+}
+
+void Backend::openUpdateReleaseNotes() {
+    if (m_updateReleaseUrl.isEmpty())
+        return;
+    const QUrl url(m_updateReleaseUrl);
+    if (!url.isValid() || (url.scheme() != QLatin1String("https") && url.scheme() != QLatin1String("http")))
+        return;
+    if (!m_testMode)
+        QDesktopServices::openUrl(url);
+}
+
+void Backend::restartApp() {
+    if (m_testMode)
+        return;
+    const QString exe = QCoreApplication::applicationFilePath();
+    const QStringList args = QCoreApplication::arguments().mid(1);
+    if (QProcess::startDetached(exe, args))
+        QCoreApplication::quit();
 }
 
 void Backend::resetToOmarchyDefaults() {

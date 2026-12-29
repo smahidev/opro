@@ -106,8 +106,18 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList startupApps READ startupApps NOTIFY stateChanged)
     Q_PROPERTY(QVariantList fileAssociations READ fileAssociations NOTIFY stateChanged)
     Q_PROPERTY(QString oproVersion READ oproVersion CONSTANT)
+    Q_PROPERTY(bool hasOmarchy READ hasOmarchy NOTIFY stateChanged)
+    Q_PROPERTY(QString platformLabel READ platformLabel NOTIFY stateChanged)
     Q_PROPERTY(QString omarchyVersion READ omarchyVersion NOTIFY stateChanged)
     Q_PROPERTY(QString doctorOutput READ doctorOutput NOTIFY stateChanged)
+    Q_PROPERTY(QString updateState READ updateState NOTIFY stateChanged)
+    Q_PROPERTY(QString latestOproVersion READ latestOproVersion NOTIFY stateChanged)
+    Q_PROPERTY(QString updateReleaseUrl READ updateReleaseUrl NOTIFY stateChanged)
+    Q_PROPERTY(QString updateSummary READ updateSummary NOTIFY stateChanged)
+    Q_PROPERTY(QString updateLog READ updateLog NOTIFY stateChanged)
+    Q_PROPERTY(bool updateAvailable READ updateAvailable NOTIFY stateChanged)
+    Q_PROPERTY(bool updateChecking READ updateChecking NOTIFY stateChanged)
+    Q_PROPERTY(bool updateRunning READ updateRunning NOTIFY stateChanged)
     Q_PROPERTY(QString backupScheduleFrequency READ backupScheduleFrequency NOTIFY stateChanged)
     Q_PROPERTY(int backupScheduleKeepCount READ backupScheduleKeepCount NOTIFY stateChanged)
     Q_PROPERTY(QString firewallState READ firewallState NOTIFY stateChanged)
@@ -232,8 +242,18 @@ public:
     QVariantList startupApps() const { return m_startupApps; }
     QVariantList fileAssociations() const { return m_fileAssociations; }
     QString oproVersion() const;
+    bool hasOmarchy() const { return m_hasOmarchy; }
+    QString platformLabel() const;
     QString omarchyVersion() const { return m_omarchyVersion; }
     QString doctorOutput() const { return m_doctorOutput; }
+    QString updateState() const { return m_updateState; }
+    QString latestOproVersion() const { return m_latestOproVersion; }
+    QString updateReleaseUrl() const { return m_updateReleaseUrl; }
+    QString updateSummary() const { return m_updateSummary; }
+    QString updateLog() const { return m_updateLog; }
+    bool updateAvailable() const { return m_updateState == QLatin1String("available"); }
+    bool updateChecking() const { return m_updateState == QLatin1String("checking"); }
+    bool updateRunning() const { return m_updateState == QLatin1String("updating"); }
     QString backupScheduleFrequency() const { return m_backupScheduleFrequency; }
     int backupScheduleKeepCount() const { return m_backupScheduleKeepCount; }
     QString firewallState() const { return m_firewallState; }
@@ -333,6 +353,10 @@ public:
     Q_INVOKABLE void openPanel(const QString &panelId);
     Q_INVOKABLE void runSystemUpdate();
     Q_INVOKABLE void runDoctor();
+    Q_INVOKABLE void checkForOproUpdates(bool silent = false);
+    Q_INVOKABLE void installOproUpdate();
+    Q_INVOKABLE void openUpdateReleaseNotes();
+    Q_INVOKABLE void restartApp();
     Q_INVOKABLE void setBackupSchedule(const QString &frequency, int keepCount = 10);
     Q_INVOKABLE void applyFirewallSafetyProfile(const QString &profile);
     Q_INVOKABLE void launchSuiteApp(const QString &appName, const QStringList &args = {});
@@ -343,6 +367,7 @@ public:
     static Paths defaultPaths();
     static QString displayNameForSlug(const QString &slug);
     static QString familyIdForSlug(const QString &slug);
+    static QVariantMap parseUpdateCheckJson(const QString &jsonText);
     static QString computeAccentFromImage(const QImage &image, bool lightMode = false);
     static bool isValidMonitorName(const QString &name);
     static bool isValidModeString(const QString &mode);
@@ -486,7 +511,14 @@ private:
     QVariantList m_startupApps;
     QVariantList m_fileAssociations;
     QString m_omarchyVersion = "4.6";
+    bool m_hasOmarchy = false;
+    QString m_distroPretty;
     QString m_doctorOutput;
+    QString m_updateState = QStringLiteral("idle");
+    QString m_latestOproVersion;
+    QString m_updateReleaseUrl;
+    QString m_updateSummary;
+    QString m_updateLog;
     QString m_backupScheduleFrequency = QStringLiteral("off");
     int m_backupScheduleKeepCount = 10;
     QString m_firewallState = QStringLiteral("missing");

@@ -108,7 +108,11 @@ Item {
 
   Process {
     id: recStatusProc
-    command: ["omarchy-capture-screenrecording", "--status"]
+    command: [
+      "bash", "-c",
+      "if command -v omarchy-capture-screenrecording >/dev/null 2>&1; then exec omarchy-capture-screenrecording --status; fi; " +
+      "pgrep -x wf-recorder >/dev/null 2>&1 || pgrep -x gpu-screen-recorder >/dev/null 2>&1"
+    ]
     onExited: function(exitCode) {
       root.isRecording = (exitCode === 0)
     }

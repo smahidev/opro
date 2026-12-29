@@ -797,7 +797,8 @@ private slots:
         backend.pairBluetooth("AA:BB:CC:11:22:33");
         QCOMPARE(backend.statusKind(), QString("error"));
         QCOMPARE(backend.statusCode(), QString("actionFailed"));
-        QVERIFY(backend.statusArg().contains("AuthenticationCanceled"));
+        QVERIFY(backend.statusArg().contains("cancelled", Qt::CaseInsensitive));
+        QVERIFY(!backend.statusArg().contains("org.bluez", Qt::CaseInsensitive));
         failPairOnStdoutOnly = false;
 
         // Trust / untrust / remove.

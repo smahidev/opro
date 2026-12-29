@@ -12,6 +12,100 @@ ShellRoot {
   readonly property var sessionCmd: ["/usr/share/opro/greeter/session"]
   readonly property string bgPath: "/usr/share/opro/greeter/background.jpg"
 
+  readonly property var layoutCodes: {
+    const raw = String(Quickshell.env("OPRO_GREETER_KB_LAYOUTS") || "us,fr")
+    const parts = raw.split(",").map(s => s.trim().toLowerCase()).filter(s => s.length > 0)
+    return parts.length > 0 ? parts : ["us", "fr"]
+  }
+  property int activeLayoutIndex: 0
+
+  function layoutLabel(code) {
+    const c = String(code || "").toLowerCase()
+    const labels = {
+      "us": "US · QWERTY",
+      "fr": "FR · AZERTY",
+      "be": "BE · AZERTY",
+      "de": "DE · QWERTZ",
+      "gb": "GB · QWERTY",
+      "es": "ES · QWERTY",
+      "it": "IT · QWERTY",
+      "ch": "CH · QWERTZ",
+      "pt": "PT · QWERTY",
+      "ca": "CA · QWERTY",
+      "dk": "DK · QWERTY",
+      "se": "SE · QWERTY",
+      "no": "NO · QWERTY",
+      "fi": "FI · QWERTY",
+      "nl": "NL · QWERTY",
+      "pl": "PL · QWERTY",
+      "ara": "AR",
+      "ru": "RU",
+      "ua": "UA",
+      "gr": "GR",
+      "il": "IL"
+    }
+    return labels[c] || c.toUpperCase()
+  }
+
+  function switchLayout(idx) {
+    const n = root.layoutCodes.length
+    if (n === 0) return
+    const target = ((Number(idx) % n) + n) % n
+    root.activeLayoutIndex = target
+    kbSwitchProc.command = ["hyprctl", "switchxkblayout", "all", String(target)]
+    kbSwitchProc.running = false
+    kbSwitchProc.running = true
+  }
+
+  function nextLayout() {
+    root.switchLayout(root.activeLayoutIndex + 1)
+  }
+
+  Process {
+    id: kbSwitchProc
+    onExited: {
+      if (!kbSyncProc.running) kbSyncProc.running = true
+    }
+  }
+
+  Process {
+    id: kbSyncProc
+    command: ["hyprctl", "-j", "devices"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try {
+          const data = JSON.parse(String(text || "{}"))
+          const kbs = Array.isArray(data.keyboards) ? data.keyboards : []
+          let mainKb = null
+          for (let i = 0; i < kbs.length; i++) {
+            if (kbs[i] && kbs[i].main) {
+              mainKb = kbs[i]
+              break
+            }
+          }
+          if (!mainKb && kbs.length > 0) mainKb = kbs[0]
+          if (mainKb && typeof mainKb.active_layout_index === "number") {
+            const idx = Math.max(0, Math.min(root.layoutCodes.length - 1, mainKb.active_layout_index))
+            root.activeLayoutIndex = idx
+          }
+        } catch (e) {
+        }
+      }
+    }
+  }
+
+  Timer {
+    interval: 1200
+    repeat: true
+    running: root.layoutCodes.length > 1
+    onTriggered: if (!kbSyncProc.running) kbSyncProc.running = true
+  }
+
+  Component.onCompleted: {
+    if (!kbSyncProc.running) kbSyncProc.running = true
+  }
+
   property bool authenticating: false
   property bool showPassword: false
   property bool sawAuthFailure: false
@@ -303,6 +397,10 @@ ShellRoot {
                 text = ""
                 root.errorText = ""
               }
+              Keys.onBacktabPressed: function(event) {
+                event.accepted = true
+                root.nextLayout()
+              }
               Component.onCompleted: Qt.callLater(function() { pwInput.forceActiveFocus() })
 
               Text {
@@ -398,6 +496,84 @@ ShellRoot {
             font.family: "JetBrainsMono Nerd Font"
             font.pixelSize: 12
           }
+        }
+      }
+
+      // Bottom-left frosted-glass QWERTY / AZERTY keyboard layout switcher
+      Column {
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        anchors.margins: 24
+        spacing: 6
+
+        Rectangle {
+          height: 36
+          width: kbRow.implicitWidth + 12
+          radius: 18
+          color: "#1cffffff"
+          border.width: 1
+          border.color: "#2effffff"
+
+          Row {
+            id: kbRow
+            anchors.centerIn: parent
+            spacing: 4
+
+            Text {
+              text: "⌨"
+              color: "#c8d3e8"
+              font.pixelSize: 14
+              anchors.verticalCenter: parent.verticalCenter
+              leftPadding: 6
+              rightPadding: 2
+            }
+
+            Repeater {
+              model: root.layoutCodes
+
+              delegate: Rectangle {
+                required property string modelData
+                required property int index
+                readonly property bool active: index === root.activeLayoutIndex
+
+                height: 26
+                width: kbLbl.implicitWidth + 18
+                radius: 13
+                anchors.verticalCenter: parent.verticalCenter
+                color: active ? "#5e9eff" : (kbMouse.containsMouse ? "#28ffffff" : "transparent")
+
+                Text {
+                  id: kbLbl
+                  anchors.centerIn: parent
+                  text: root.layoutLabel(modelData)
+                  color: active ? "#09111f" : "#dce5f5"
+                  font.family: "JetBrainsMono Nerd Font"
+                  font.pixelSize: 11
+                  font.weight: active ? Font.Bold : Font.Medium
+                }
+
+                MouseArea {
+                  id: kbMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: {
+                    root.switchLayout(index)
+                    pwInput.forceActiveFocus()
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        Text {
+          visible: root.layoutCodes.length > 1
+          leftPadding: 8
+          text: "Shift+Tab or Alt+Shift to switch"
+          color: "#9aaac6"
+          font.family: "JetBrainsMono Nerd Font"
+          font.pixelSize: 10
         }
       }
 

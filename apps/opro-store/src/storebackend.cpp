@@ -1,4 +1,5 @@
 #include "storebackend.h"
+#include "humanerrors.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -166,8 +167,11 @@ StoreBackend::~StoreBackend() {
 
 StoreBackend::Dependencies StoreBackend::defaultDependencies() {
     Dependencies d;
+    const QString envState = qEnvironmentVariable("OPRO_STATE_DIR");
     const QString xdgState = qEnvironmentVariable("XDG_STATE_HOME", QDir::homePath() + "/.local/state");
-    d.stateDir = xdgState + "/omarchy";
+    const bool hasOmarchy = QFileInfo::exists(QStringLiteral("/usr/share/omarchy"))
+        && qEnvironmentVariable("OPRO_FORCE_NO_OMARCHY") != QLatin1String("1");
+    d.stateDir = !envState.isEmpty() ? envState : (xdgState + (hasOmarchy ? QStringLiteral("/omarchy") : QStringLiteral("/opro")));
     d.iconConfig = AppIconResolver::defaultConfig();
     d.findExecutable = [](const QString &name) { return QStandardPaths::findExecutable(name); };
 
@@ -2692,9 +2696,10 @@ void StoreBackend::runNextStep() {
     if (!step.polkitReason.isEmpty() && step.program == m_pkexecBin && m_deps.notifyPolkit)
         m_deps.notifyPolkit(step.args, step.polkitReason);
 
+    const QString stepProgram = step.program;
     m_deps.runStreaming(
         step.program, step.args, [this](const QString &line) { appendLogLine(line); },
-        [this](int code, const QString &err) {
+        [this, stepProgram](int code, const QString &err) {
             if (!err.isEmpty())
                 appendLogLine(err);
             m_operationExitCode = code;
@@ -2706,10 +2711,14 @@ void StoreBackend::runNextStep() {
             m_pendingSteps.clear();
             m_opLocker.reset();
             emit operationChanged();
-            if (m_operationCancelled)
+            const QString tail = m_operationLog.right(400);
+            const bool isPolkitCancel = (stepProgram == m_pkexecBin && (code == 126 || code == 127))
+                || tail.contains(QLatin1String("Not authorized"), Qt::CaseInsensitive)
+                || tail.contains(QLatin1String("Request dismissed"), Qt::CaseInsensitive);
+            if (m_operationCancelled || isPolkitCancel)
                 setStatus("info", "opCancelled");
             else
-                setStatus("error", "opFailed", QString::number(code));
+                setStatus("error", "opFailed", OproErrors::humanizeCommandError(code, err, tail, QString(), false, stepProgram));
             refreshAll();
         });
 }

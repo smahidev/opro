@@ -28,6 +28,13 @@ ApplicationWindow {
     readonly property int smallRadius: Math.min(4, theme.radius)
 
     property int currentSection: 0
+    property bool autoUpdateChecked: false
+    onCurrentSectionChanged: {
+        if (currentSection === 7 && !autoUpdateChecked && backend.updateState === "idle") {
+            autoUpdateChecked = true
+            backend.checkForOproUpdates(true)
+        }
+    }
     property int welcomeStep: 0
     property var displayDraft: []
     property bool displayLayoutDirty: false
@@ -113,6 +120,10 @@ ApplicationWindow {
         if (typeof startInWelcome !== "undefined" && startInWelcome) {
             welcomeStep = 0
             welcomeDialog.open()
+        }
+        if (win.currentSection === 7 && !win.autoUpdateChecked && backend.updateState === "idle") {
+            win.autoUpdateChecked = true
+            backend.checkForOproUpdates(true)
         }
     }
 
@@ -1399,7 +1410,7 @@ ApplicationWindow {
                                         Layout.fillWidth: true; spacing: 8
                                         Label { Layout.preferredWidth: 130; text: qsTr("Engine"); color: win.mutedText }
                                         ChoiceButton { text: qsTr("Opro Bar"); activeChoice: backend.activeBarId === "opro.bar"; onClicked: backend.setActiveBar("opro.bar") }
-                                        ChoiceButton { text: qsTr("Stock Omarchy"); activeChoice: backend.activeBarId === "omarchy.bar"; onClicked: backend.setActiveBar("omarchy.bar") }
+                                        ChoiceButton { visible: backend.hasOmarchy; text: qsTr("Stock Omarchy"); activeChoice: backend.activeBarId === "omarchy.bar"; onClicked: backend.setActiveBar("omarchy.bar") }
                                         Item { Layout.fillWidth: true }
                                     }
                                     RowLayout {
@@ -2845,7 +2856,7 @@ ApplicationWindow {
                                 SectionCard {
                                     Label { Layout.fillWidth: true; text: qsTr("About This System"); font.pixelSize: 15; font.bold: true }
                                     Label { Layout.fillWidth: true; text: qsTr("Opro version: %1").arg(backend.oproVersion); color: win.mutedText }
-                                    Label { Layout.fillWidth: true; text: qsTr("Platform base: Omarchy %1").arg(backend.omarchyVersion); color: win.mutedText }
+                                    Label { Layout.fillWidth: true; text: qsTr("Platform: %1").arg(backend.platformLabel); color: win.mutedText }
                                     Label { Layout.fillWidth: true; text: qsTr("Active preset: %1").arg(backend.activePreset); color: win.mutedText }
                                     Label { Layout.fillWidth: true; text: qsTr("Active theme: %1").arg(backend.activeTheme); color: win.mutedText }
 
@@ -2855,6 +2866,136 @@ ApplicationWindow {
                                         ChoiceButton { text: qsTr("Run Health Check"); onClicked: backend.runDoctor() }
                                         ChoiceButton { text: qsTr("Open Welcome Tour"); onClicked: { win.welcomeStep = 0; welcomeDialog.open() } }
                                         Item { Layout.fillWidth: true }
+                                    }
+                                }
+
+                                SectionCard {
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: qsTr("Opro Updates")
+                                            font.pixelSize: 15
+                                            font.bold: true
+                                        }
+                                        Rectangle {
+                                            radius: 999
+                                            implicitHeight: 24
+                                            implicitWidth: updBadgeLbl.implicitWidth + 18
+                                            color: backend.updateState === "available"
+                                                ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.20)
+                                                : (backend.updateState === "error"
+                                                    ? Qt.rgba(0.95, 0.35, 0.35, 0.18)
+                                                    : (backend.updateState === "up-to-date" || backend.updateState === "updated"
+                                                        ? Qt.rgba(0.30, 0.85, 0.56, 0.18)
+                                                        : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.10)))
+                                            Label {
+                                                id: updBadgeLbl
+                                                anchors.centerIn: parent
+                                                font.pixelSize: 11
+                                                font.weight: Font.DemiBold
+                                                color: backend.updateState === "available"
+                                                    ? theme.accent
+                                                    : (backend.updateState === "error" ? "#ff7b7b" : (backend.updateState === "up-to-date" || backend.updateState === "updated" ? "#4cd98e" : win.mutedText))
+                                                text: {
+                                                    if (backend.updateState === "checking") return qsTr("Checking…")
+                                                    if (backend.updateState === "updating") return qsTr("Updating…")
+                                                    if (backend.updateState === "available") return qsTr("v%1 available").arg(backend.latestOproVersion)
+                                                    if (backend.updateState === "updated") return qsTr("Updated")
+                                                    if (backend.updateState === "error") return qsTr("Check failed")
+                                                    if (backend.updateState === "up-to-date") return qsTr("Up to date")
+                                                    return qsTr("v%1").arg(backend.oproVersion)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.Wrap
+                                        color: win.mutedText
+                                        font.pixelSize: 12
+                                        text: {
+                                            if (backend.updateState === "checking") return qsTr("Checking GitHub releases for a newer version of Opro…")
+                                            if (backend.updateState === "updating") return qsTr("Downloading and installing Opro v%1. Your preset, themes, and custom settings will be preserved.").arg(backend.latestOproVersion)
+                                            if (backend.updateState === "available") return qsTr("Opro v%1 is available (you have v%2). Your preset, themes, and custom settings will be preserved.").arg(backend.latestOproVersion).arg(backend.oproVersion)
+                                            if (backend.updateState === "updated") return qsTr("Updated cleanly! Restart Opro Settings to load the new version.")
+                                            if (backend.updateState === "error") return backend.updateSummary !== "" ? backend.updateSummary : qsTr("Couldn't check for updates right now. Check your internet connection and try again.")
+                                            if (backend.updateState === "up-to-date") return qsTr("You're running the latest version of Opro (v%1).").arg(backend.oproVersion)
+                                            return qsTr("Check for and install new Opro releases directly without losing your customizations.")
+                                        }
+                                    }
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        visible: backend.updateState === "available" && backend.updateSummary !== ""
+                                        wrapMode: Text.Wrap
+                                        color: theme.foreground
+                                        font.pixelSize: 12
+                                        text: backend.updateSummary
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+                                        PrimaryButton {
+                                            visible: backend.updateAvailable || backend.updateRunning
+                                            enabled: !backend.updateRunning
+                                            text: backend.updateRunning
+                                                ? qsTr("Updating…")
+                                                : qsTr("Update to v%1").arg(backend.latestOproVersion)
+                                            onClicked: backend.installOproUpdate()
+                                        }
+                                        PrimaryButton {
+                                            visible: backend.updateState === "updated"
+                                            text: qsTr("Restart Opro Settings")
+                                            onClicked: backend.restartApp()
+                                        }
+                                        ChoiceButton {
+                                            enabled: !backend.updateChecking && !backend.updateRunning
+                                            text: backend.updateChecking ? qsTr("Checking…") : qsTr("Check for Updates")
+                                            onClicked: backend.checkForOproUpdates(false)
+                                        }
+                                        ChoiceButton {
+                                            visible: backend.updateReleaseUrl !== ""
+                                            text: qsTr("Release Notes")
+                                            onClicked: backend.openUpdateReleaseNotes()
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                    }
+
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 140
+                                        visible: backend.updateLog !== ""
+                                        radius: win.smallRadius + 4
+                                        color: Qt.rgba(0, 0, 0, theme.light ? 0.06 : 0.35)
+                                        border.width: 1
+                                        border.color: win.hairlineColor
+                                        clip: true
+                                        Flickable {
+                                            id: updLogFlick
+                                            anchors.fill: parent
+                                            anchors.margins: 10
+                                            contentWidth: width
+                                            contentHeight: updLogLbl.implicitHeight
+                                            boundsBehavior: Flickable.StopAtBounds
+                                            Label {
+                                                id: updLogLbl
+                                                width: updLogFlick.width
+                                                text: backend.updateLog
+                                                textFormat: Text.PlainText
+                                                wrapMode: Text.WrapAnywhere
+                                                font.family: "monospace"
+                                                font.pixelSize: 11
+                                                color: theme.foreground
+                                                onImplicitHeightChanged: {
+                                                    if (updLogFlick.contentHeight > updLogFlick.height)
+                                                        updLogFlick.contentY = updLogFlick.contentHeight - updLogFlick.height
+                                                }
+                                            }
+                                        }
                                     }
                                 }
 
@@ -2926,6 +3067,7 @@ ApplicationWindow {
                                 }
 
                                 SectionCard {
+                                    visible: backend.hasOmarchy
                                     Label { Layout.fillWidth: true; text: qsTr("Rollback to Stock Omarchy"); font.pixelSize: 15; font.bold: true }
                                     Label {
                                         Layout.fillWidth: true

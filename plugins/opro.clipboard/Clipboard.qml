@@ -27,13 +27,21 @@ Item {
   property bool imageWatcherEmpty: false
   property int historyLimit: 500
 
-  readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/omarchy"
+  readonly property string stateDir: Quickshell.env("OPRO_STATE_DIR") || ((Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/omarchy")
   readonly property string historyPath: stateDir + "/clipboard-history.json"
   readonly property string pinsPath: stateDir + "/opro-clipboard-pins.json"
   readonly property string imageDir: stateDir + "/clipboard-images"
-  readonly property string captureScript: root.omarchyPath + "/shell/plugins/clipboard/capture.sh"
-  readonly property string persistScript: root.omarchyPath + "/shell/plugins/clipboard/persist.sh"
-  readonly property string sweepScript: root.omarchyPath + "/shell/plugins/clipboard/sweep.sh"
+  readonly property string pluginDir: (manifest && manifest._dir)
+    ? String(manifest._dir)
+    : Qt.resolvedUrl(".").toString().replace(/^file:\/\//, "").replace(/\/$/, "")
+  readonly property string omarchyCaptureScript: root.omarchyPath + "/shell/plugins/clipboard/capture.sh"
+  readonly property string omarchyPersistScript: root.omarchyPath + "/shell/plugins/clipboard/persist.sh"
+  readonly property string omarchySweepScript: root.omarchyPath + "/shell/plugins/clipboard/sweep.sh"
+  property string captureScript: pluginDir + "/capture.sh"
+  property string persistScript: pluginDir + "/persist.sh"
+  property string sweepScript: pluginDir + "/sweep.sh"
+  readonly property string bundledPasteScript: pluginDir + "/paste.sh"
+  property bool usingOmarchyScripts: false
 
   function open(payloadJson) {
     clipCard.resetState()
@@ -209,20 +217,36 @@ Item {
   function pasteRow(row) {
     if (!row) return
     root.close()
+    if (root.usingOmarchyScripts) {
+      if (row.type === "image") {
+        Quickshell.execDetached([root.omarchyPath + "/bin/omarchy-clipboard-paste-file", row.mime, row.path])
+      } else if (row.fullText) {
+        Quickshell.execDetached([root.omarchyPath + "/bin/omarchy-clipboard-paste-text", "--shift-insert", "--history-index", String(row.historyIndex)])
+      }
+      return
+    }
     if (row.type === "image") {
-      Quickshell.execDetached([root.omarchyPath + "/bin/omarchy-clipboard-paste-file", row.mime, row.path])
+      Quickshell.execDetached([root.bundledPasteScript, "image", row.mime, row.path])
     } else if (row.fullText) {
-      Quickshell.execDetached([root.omarchyPath + "/bin/omarchy-clipboard-paste-text", "--shift-insert", "--history-index", String(row.historyIndex)])
+      Quickshell.execDetached([root.bundledPasteScript, "text", "--history-index", String(row.historyIndex)])
     }
   }
 
   function copyRow(row) {
     if (!row) return
     root.close()
+    if (root.usingOmarchyScripts) {
+      if (row.type === "image") {
+        Quickshell.execDetached([root.omarchyPath + "/bin/omarchy-clipboard-paste-file", "--copy-only", row.mime, row.path])
+      } else if (row.fullText) {
+        Quickshell.execDetached([root.omarchyPath + "/bin/omarchy-clipboard-paste-text", "--copy-only", "--history-index", String(row.historyIndex)])
+      }
+      return
+    }
     if (row.type === "image") {
-      Quickshell.execDetached([root.omarchyPath + "/bin/omarchy-clipboard-paste-file", "--copy-only", row.mime, row.path])
+      Quickshell.execDetached([root.bundledPasteScript, "--copy-only", "image", row.mime, row.path])
     } else if (row.fullText) {
-      Quickshell.execDetached([root.omarchyPath + "/bin/omarchy-clipboard-paste-text", "--copy-only", "--history-index", String(row.historyIndex)])
+      Quickshell.execDetached([root.bundledPasteScript, "--copy-only", "text", "--history-index", String(row.historyIndex)])
     }
   }
 
@@ -231,8 +255,12 @@ Item {
     root.close()
     if (row.kind === "link" && row.path) {
       Util.execArgv(["xdg-open", row.path])
-    } else {
+    } else if (root.usingOmarchyScripts) {
       Quickshell.execDetached([root.omarchyPath + "/bin/omarchy-clipboard-open", "--history-index", String(row.historyIndex)])
+    } else if (row.type === "image" && row.path) {
+      Util.execArgv(["xdg-open", row.path])
+    } else {
+      Quickshell.execDetached([root.bundledPasteScript, "--copy-only", "text", "--history-index", String(row.historyIndex)])
     }
   }
 
@@ -290,7 +318,7 @@ Item {
     id: initProc
     command: ["bash", "-c",
       "umask 077\n" +
-      "file=$1; dir=$2; sweep=$3; pins=$4\n" +
+      "file=$1; dir=$2; om_cap=$3; st_sweep=$4; pins=$5; om_sweep=$6\n" +
       "mkdir -p -- \"$(dirname -- \"$file\")\" || true\n" +
       "for target in \"$file\" \"$pins\"; do\n" +
       "  if [[ -L $target ]]; then rm -f -- \"$target\"; fi\n" +
@@ -298,10 +326,32 @@ Item {
       "had_history=0\n" +
       "if [[ -f $file ]]; then chmod 600 -- \"$file\"; had_history=1; elif [[ ! -e $file ]]; then printf '[]\\n' >\"$file\"; fi\n" +
       "if [[ -f $pins ]]; then chmod 600 -- \"$pins\"; elif [[ ! -e $pins ]]; then printf '{}\\n' >\"$pins\"; fi\n" +
-      "pkill -f 'wl-paste .*--watch .*/shell/plugins/clipboard/capture\\.sh' || true\n" +
-      "if (( had_history )) && [[ -d $dir ]]; then \"$sweep\" \"$file\" \"$dir\" || true; fi\n",
-      "omarchy-clipboard-init", root.historyPath, root.imageDir, root.sweepScript, root.pinsPath]
+      "pkill -f 'wl-paste .*--watch .*/(shell/plugins/clipboard|opro\\.clipboard)/capture\\.sh' || true\n" +
+      "if [[ -x $om_cap && -x $om_sweep ]]; then\n" +
+      "  sweep=$om_sweep; mode=omarchy\n" +
+      "else\n" +
+      "  sweep=$st_sweep; mode=standalone\n" +
+      "fi\n" +
+      "if (( had_history )) && [[ -d $dir && -x $sweep ]]; then \"$sweep\" \"$file\" \"$dir\" || true; fi\n" +
+      "printf '%s\\n' \"$mode\"\n",
+      "omarchy-clipboard-init", root.historyPath, root.imageDir, root.omarchyCaptureScript, root.pluginDir + "/sweep.sh", root.pinsPath, root.omarchySweepScript]
+    stdout: StdioCollector {
+      id: initOut
+      waitForEnd: true
+    }
     onExited: {
+      const mode = String(initOut.text || "").trim()
+      if (mode === "omarchy") {
+        root.usingOmarchyScripts = true
+        root.captureScript = root.omarchyCaptureScript
+        root.persistScript = root.omarchyPersistScript
+        root.sweepScript = root.omarchySweepScript
+      } else {
+        root.usingOmarchyScripts = false
+        root.captureScript = root.pluginDir + "/capture.sh"
+        root.persistScript = root.pluginDir + "/persist.sh"
+        root.sweepScript = root.pluginDir + "/sweep.sh"
+      }
       root.historyReady = true
       currentProc.running = true
       textWatchProc.running = true

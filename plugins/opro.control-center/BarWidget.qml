@@ -212,10 +212,12 @@ BarWidget {
     id: statusProc
     command: [
       "bash", "-c",
-      "printf 'nl=%s\\n' \"$(omarchy toggle nightlight --status 2>/dev/null || echo off)\"; " +
-      "printf 'sa=%s\\n' \"$(omarchy toggle idle status 2>/dev/null || echo allow-idle)\"; " +
+      "exec_bin=\"$HOME/.local/bin/opro-exec\"; " +
+      "printf 'nl=%s\\n' \"$(if command -v omarchy >/dev/null 2>&1; then omarchy toggle nightlight --status 2>/dev/null; elif [ -x \"$exec_bin\" ]; then \"$exec_bin\" nightlight status 2>/dev/null; fi || echo off)\"; " +
+      "printf 'sa=%s\\n' \"$(if command -v omarchy >/dev/null 2>&1; then omarchy toggle idle status 2>/dev/null; elif [ -x \"$exec_bin\" ]; then \"$exec_bin\" idle status 2>/dev/null; fi || echo allow-idle)\"; " +
+      "printf 'dnd=%s\\n' \"$(if [ -x \"$exec_bin\" ]; then \"$exec_bin\" dnd status 2>/dev/null; elif command -v makoctl >/dev/null 2>&1 && makoctl mode 2>/dev/null | grep -qx do-not-disturb; then echo on; else echo off; fi)\"; " +
       "printf 'vol=%s\\n' \"$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || echo 'Volume: 0.65')\"; " +
-      "printf 'bri=%s\\n' \"$(omarchy brightness display 2>/dev/null | tr -dc '0-9' | head -c 3 || true)\"; " +
+      "printf 'bri=%s\\n' \"$(if command -v omarchy >/dev/null 2>&1; then omarchy brightness display 2>/dev/null | tr -dc '0-9' | head -c 3; elif command -v brightnessctl >/dev/null 2>&1; then brightnessctl -m 2>/dev/null | awk -F, '{gsub(/%/,\"\",$4); print $4; exit}'; fi || true)\"; " +
       "printf 'prf=%s\\n' \"$(powerprofilesctl get 2>/dev/null || true)\"; " +
       "printf 'wifie=%s\\n' \"$(nmcli -t -f WIFI g 2>/dev/null | head -n1 || true)\"; " +
       "printf 'wifis=%s\\n' \"$(nmcli -t -f active,ssid dev wifi 2>/dev/null | awk -F: '$1==\"yes\"{print $2; exit}' || true)\"; " +
@@ -250,6 +252,8 @@ BarWidget {
           if (!parsedNl) root.nightLightOn = /^(on|active|true)$/i.test(nlRaw)
         } else if (line.indexOf("sa=") === 0) {
           root.stayAwakeOn = /stay|awake|on|disabled/i.test(line.slice(3))
+        } else if (line.indexOf("dnd=") === 0) {
+          root.dndOn = /^(on|true|yes)$/i.test(line.slice(4).trim())
         } else if (line.indexOf("vol=") === 0) {
           var vLine = line.slice(4)
           root.audioMuted = /MUTED/i.test(vLine)
@@ -1327,7 +1331,8 @@ BarWidget {
                   root.close()
                   root.runCmd("opro-network --vpn")
                 } else {
-                  root.openPanel("omarchy.bluetooth")
+                  root.close()
+                  root.runCmd("if command -v omarchy >/dev/null 2>&1; then omarchy-shell shell toggle omarchy.bluetooth; else exec opro-devices --bluetooth; fi")
                 }
               }
             }

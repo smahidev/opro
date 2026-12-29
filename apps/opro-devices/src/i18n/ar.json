@@ -1,5 +1,6 @@
 {
   "%1 audio · %2 input": "%1 صوت · %2 إدخال",
+  "%1 is required for this action — install it from Opro Store": "يتطلب هذا الإجراء %1 — ثبّته من متجر Opro",
   "%Ln PCI devices": {
     "zero": "%Ln جهاز PCI",
     "one": "جهاز PCI واحد (%Ln)",
@@ -40,7 +41,6 @@
     "many": "%Ln منفذاً تسلسلياً",
     "other": "%Ln منفذ تسلسلي"
   },
-  "Action failed: %1": "فشلت العملية: %1",
   "Added %1 to uucp group (re-login to apply permanently)": "تمت إضافة %1 إلى مجموعة uucp (أعد تسجيل الدخول لتطبيقها دائماً)",
   "All": "الكل",
   "Audio": "الصوت",
@@ -65,6 +65,7 @@
   "Connect to a serial port before sending data": "اتصل بمنفذ تسلسلي قبل إرسال البيانات",
   "Connected": "متصل",
   "Connected Bluetooth device %1": "تم توصيل جهاز البلوتوث %1",
+  "Couldn't complete action: %1": "تعذر إكمال الإجراء: %1",
   "Default": "الافتراضي",
   "Default audio device updated": "تم تحديث جهاز الصوت الافتراضي",
   "Details": "التفاصيل",
@@ -148,7 +149,6 @@
   "Refresh Metadata": "تحديث البيانات",
   "Refresh all devices": "تحديث كافة الأجهزة",
   "Removable": "قابل للإزالة",
-  "Required tool not installed: %1": "الأداة المطلوبة غير مثبتة: %1",
   "Reset Port": "إعادة ضبط المنفذ",
   "Reset Pulse": "نبضة Reset",
   "Reset USB device %1": "تمت إعادة ضبط جهاز USB %1",

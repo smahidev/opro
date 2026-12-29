@@ -148,9 +148,9 @@ Item {
       "head -n 1 /proc/stat 2>/dev/null || true; " +
       "echo '---MEM---'; grep -E '^(MemTotal|MemAvailable|MemFree):' /proc/meminfo 2>/dev/null || true; " +
       "echo '---DISK---'; df -P / 2>/dev/null | awk 'NR==2{gsub(/%/,\"\",$5); print $5}' || true; " +
-      "echo '---REM---'; omarchy reminder show --json 2>/dev/null || echo '{}'; " +
+      "echo '---REM---'; if command -v omarchy >/dev/null 2>&1; then omarchy reminder show --json 2>/dev/null; elif [ -x \"$HOME/.local/bin/opro-exec\" ]; then \"$HOME/.local/bin/opro-exec\" reminder show --json 2>/dev/null; else echo '{}'; fi; " +
       "echo '---SUITE---'; " +
-      "cat \"${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/opro-store-status.json\" 2>/dev/null | tr -d '\\n' || echo '{}'; echo; " +
+      "cat \"${OPRO_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/omarchy}/opro-store-status.json\" 2>/dev/null | tr -d '\\n' || echo '{}'; echo; " +
       "stat -c '%Y' \"${XDG_DATA_HOME:-$HOME/.local/share}/opro/backups\"/*.manifest.json 2>/dev/null | sort -rn | awk 'NR==1{m=$1} END{print (m+0)\" \"NR}'; " +
       "ls -1 /dev/ttyUSB* /dev/ttyACM* 2>/dev/null | wc -l; " +
       "echo '---VPN---'; " +

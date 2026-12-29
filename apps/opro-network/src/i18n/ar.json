@@ -139,6 +139,7 @@
   "Inactive": "غير نشط",
   "Inactive (Locked)": "غير نشط (مقفل)",
   "Incoming: %1 · Outgoing: %2": "الوارد: %1 · الصادر: %2",
+  "Install NetworkManager": "ثبّت NetworkManager",
   "Interfaces & DNS": "الواجهات و DNS",
   "Interfaces, DNS & Static IP": "الواجهات و DNS و IP الثابت",
   "Invalid DNS server list.": "قائمة DNS غير صالحة.",
@@ -214,6 +215,8 @@
   "Toggle live output log drawer": "إظهار/إخفاء السجل المباشر",
   "Tunnel active": "النفق نشط",
   "UFW Firewall": "جدار الحماية UFW",
+  "UFW firewall is not installed. Install ufw from Opro Store to manage firewall rules.": "جدار الحماية UFW غير مثبّت. ثبّت ufw من متجر Opro لإدارة القواعد.",
+  "Unavailable": "غير متاح",
   "Unknown firewall preset: %1": "وضع جدار حماية غير معروف: %1",
   "Unlock Firewall": "فك القفل",
   "Use Static IPv4 address (Manual)": "استخدام عنوان IPv4 ثابت (يدوي)",
@@ -232,6 +235,5 @@
   "Wi-Fi radio enabled": "تم تشغيل Wi-Fi",
   "Wi-Fi radio is turned off.": "شبكة Wi-Fi متوقفة.",
   "Wi-Fi scan failed: %1": "فشل مسح Wi-Fi: %1",
-  "Working…": "جارٍ العمل…",
-  "ufw is not installed on this system.": "ufw غير مثبّت على هذا النظام."
+  "Working…": "جارٍ العمل…"
 }

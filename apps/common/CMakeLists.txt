@@ -7,6 +7,8 @@ if(NOT TARGET opro_common)
     commonresources.cpp
     filepicker.h
     filepicker.cpp
+    humanerrors.h
+    humanerrors.cpp
     portalfilepicker.h
     portalfilepicker.cpp
     theme.h
@@ -20,6 +22,7 @@ if(NOT TARGET opro_common)
   target_compile_options(opro_common PUBLIC -Wall -Wextra)
   set(OPRO_VERSION_FILE "${CMAKE_CURRENT_LIST_DIR}/../../VERSION")
   if(EXISTS "${OPRO_VERSION_FILE}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${OPRO_VERSION_FILE}")
     file(STRINGS "${OPRO_VERSION_FILE}" OPRO_VERSION_LINES LIMIT_COUNT 1)
     list(GET OPRO_VERSION_LINES 0 OPRO_VERSION_STR)
     string(STRIP "${OPRO_VERSION_STR}" OPRO_VERSION_STR)

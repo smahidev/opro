@@ -62,7 +62,22 @@ assert_file "$H2/.local/share/opro/shell/Commons/qmldir"
 assert_file "$H2/.local/share/opro/shell/Ui/qmldir"
 assert_file "$H2/.local/share/opro/greeter/greeter.qml"
 assert_file "$H2/.local/share/opro/greeter/greeter.lua"
+assert_file "$H2/.local/share/opro/greeter/greeter.conf"
 assert_file "$H2/.local/bin/opro-greeter"
+grep -q 'OPRO_GREETER_KB_LAYOUTS' "$H2/.local/share/opro/greeter/greeter.qml" || { echo "FAIL: greeter.qml missing OPRO_GREETER_KB_LAYOUTS switcher" >&2; exit 1; }
+grep -q 'kb_layout' "$H2/.config/hypr/hyprland.lua" || { echo "FAIL: fresh hyprland.lua missing kb_layout" >&2; exit 1; }
+grep -q 'grp:alt_shift_toggle' "$H2/.config/hypr/hyprland.lua" || { echo "FAIL: fresh hyprland.lua missing grp:alt_shift_toggle" >&2; exit 1; }
+# Verify opro-greeter keyboard resolution maps fr -> fr,us and empty/default -> us,fr
+env HOME=/root bash -c '
+  source <(sed "/^case /,\$d" "$1")
+  [[ "$(resolve_kb_layouts fr "" /nonexistent)" == "fr,us|" ]]
+  [[ "$(resolve_kb_layouts "" "" /nonexistent)" == "us,fr|" ]]
+  [[ "$(resolve_kb_layouts ara "" /nonexistent)" == "us,ara,fr|" ]]
+  vc="$(mktemp)"
+  printf "KEYMAP=fr-latin9\n" > "$vc"
+  [[ "$(resolve_kb_layouts "" "" "$vc")" == "fr,us|" ]]
+  rm -f "$vc"
+' _ "$H2/.local/bin/opro-greeter" || { echo "FAIL: opro-greeter resolve_kb_layouts failed" >&2; exit 1; }
 # Verify standalone shell lockscreen parity (BackgroundMedia.ready, string I18n.formatLocale, opro-lock-password)
 grep -q 'readonly property bool ready:' "$H2/.local/share/opro/shell/Ui/BackgroundMedia.qml" || { echo "FAIL: BackgroundMedia.qml missing ready property" >&2; exit 1; }
 grep -q 'readonly property string formatLocale:' "$H2/.local/share/opro/shell/Commons/I18n.qml" || { echo "FAIL: I18n.qml formatLocale is not a string" >&2; exit 1; }
@@ -117,6 +132,16 @@ assert_file "$H2/.local/state/opro/current/foot.ini"
 assert_file "$H2/.local/state/opro/current/alacritty.toml"
 grep -q "2ee6a6" "$H2/.config/hypr/opro-colors.conf" || { echo "FAIL: opro-colors.conf missing aurora accent" >&2; exit 1; }
 grep -q "2ee6a6" "$H2/.config/hypr/opro-colors.lua" || { echo "FAIL: opro-colors.lua missing aurora accent" >&2; exit 1; }
+
+# Verify standalone theme & wallpaper scanner finds all 8 flagship themes, 4 families, and wallpapers
+themes_json="$(env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
+  OPRO_FORCE_NO_OMARCHY=1 python3 "$H2/.config/opro/plugins/opro.image-picker/scan-themes.py" --mode themes --no-thumbs)"
+assert_eq "$(printf '%s' "$themes_json" | jq -r '.themes | length')" "8" "scan-themes.py finds 8 standalone themes"
+assert_eq "$(printf '%s' "$themes_json" | jq -r '.themeFamilies | length')" "4" "scan-themes.py finds 4 standalone theme families"
+walls_json="$(env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
+  OPRO_FORCE_NO_OMARCHY=1 python3 "$H2/.config/opro/plugins/opro.image-picker/scan-themes.py" --mode wallpapers --no-thumbs)"
+wall_count="$(printf '%s' "$walls_json" | jq -r '.wallpapers | length')"
+(( wall_count >= 3 )) || { echo "FAIL: scan-themes.py found only $wall_count standalone wallpapers (want >= 3)" >&2; exit 1; }
 
 assert_file "$H2/.local/bin/opro-ai-quota"
 aq_json="$(env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
@@ -254,6 +279,15 @@ printf 'ID=ubuntu\nID_LIKE=debian\nPRETTY_NAME="Ubuntu 24.04 LTS"\n' > "$UBU_OS"
   assert_eq "$(opro_detect_distro)" "debian" "detects ubuntu as debian family"
   assert_eq "$(opro_detect_mode auto)" "apps-only" "ubuntu defaults to apps-only"
   opro_packages debian apps-only | grep -q "qt6-base-dev" || { echo "FAIL: missing qt6-base-dev for debian" >&2; exit 1; }
+
+  MANJARO_OS="$TMP_ROOT/manjaro-os-release"
+  CACHY_OS="$TMP_ROOT/cachy-os-release"
+  printf 'ID=manjaro\nID_LIKE=arch\nPRETTY_NAME="Manjaro Linux"\n' > "$MANJARO_OS"
+  printf 'ID=cachyos\nID_LIKE=arch\nPRETTY_NAME="CachyOS Linux"\n' > "$CACHY_OS"
+  export OPRO_OS_RELEASE="$MANJARO_OS"
+  assert_eq "$(opro_detect_distro)" "arch" "detects manjaro as arch family"
+  export OPRO_OS_RELEASE="$CACHY_OS"
+  assert_eq "$(opro_detect_distro)" "arch" "detects cachyos as arch family"
 
   # Minimal TTY Vanilla Arch auto-detects standalone; Arch KDE without Hyprland stays apps-only.
   NO_HYPR_BIN="$TMP_ROOT/no-hypr-bin"

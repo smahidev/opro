@@ -400,9 +400,11 @@ ApplicationWindow {
                                             }
                                             Label {
                                                 Layout.fillWidth: true
-                                                text: !backend.wifiEnabled
-                                                    ? qsTr("Off")
-                                                    : (backend.connectedSsid.length > 0 ? backend.connectedSsid : qsTr("Ready"))
+                                                text: !backend.nmcliAvailable
+                                                    ? qsTr("Unavailable")
+                                                    : (!backend.wifiEnabled
+                                                        ? qsTr("Off")
+                                                        : (backend.connectedSsid.length > 0 ? backend.connectedSsid : qsTr("Ready")))
                                                 textFormat: Text.PlainText
                                                 font.pixelSize: 18
                                                 font.weight: Font.Bold
@@ -412,9 +414,11 @@ ApplicationWindow {
                                             }
                                             Label {
                                                 Layout.fillWidth: true
-                                                text: backend.connectedSsid.length > 0
-                                                    ? qsTr("Signal %1%").arg(win.fmtInt(backend.connectedSignal, translator.language))
-                                                    : qsTr("%Ln networks", "", backend.totalWifiCount)
+                                                text: !backend.nmcliAvailable
+                                                    ? qsTr("Install NetworkManager")
+                                                    : (backend.connectedSsid.length > 0
+                                                        ? qsTr("Signal %1%").arg(win.fmtInt(backend.connectedSignal, translator.language))
+                                                        : qsTr("%Ln networks", "", backend.totalWifiCount))
                                                 textFormat: Text.PlainText
                                                 font.pixelSize: 11
                                                 color: win.mutedColor

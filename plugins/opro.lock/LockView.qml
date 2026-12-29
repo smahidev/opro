@@ -35,6 +35,95 @@ Item {
   property var previewBattery: null
   property var previewMedia: null
   property bool lockShowMedia: true
+  property string kbLayoutLabel: ""
+  property int kbLayoutCount: 1
+
+  function formatKbLabel(code, keymap) {
+    var c = String(code || "").trim().toLowerCase()
+    var map = {
+      "us": "US · QWERTY",
+      "fr": "FR · AZERTY",
+      "be": "BE · AZERTY",
+      "de": "DE · QWERTZ",
+      "gb": "GB · QWERTY",
+      "es": "ES · QWERTY",
+      "it": "IT · QWERTY",
+      "ch": "CH · QWERTZ",
+      "pt": "PT · QWERTY",
+      "ca": "CA · QWERTY",
+      "dk": "DK · QWERTY",
+      "se": "SE · QWERTY",
+      "no": "NO · QWERTY",
+      "fi": "FI · QWERTY",
+      "nl": "NL · QWERTY",
+      "pl": "PL · QWERTY",
+      "ara": "AR",
+      "ru": "RU",
+      "ua": "UA",
+      "gr": "GR",
+      "il": "IL"
+    }
+    if (map[c]) return map[c]
+    var km = String(keymap || "").toLowerCase()
+    if (km.indexOf("french") >= 0) return "FR · AZERTY"
+    if (km.indexOf("belgian") >= 0) return "BE · AZERTY"
+    if (km.indexOf("german") >= 0) return "DE · QWERTZ"
+    if (km.indexOf("english (us)") >= 0) return "US · QWERTY"
+    return c ? c.toUpperCase() : ""
+  }
+
+  function refreshKeyboardLayout() {
+    if (!kbSyncProc.running) kbSyncProc.running = true
+  }
+
+  function switchKeyboardLayout() {
+    if (root.kbLayoutCount < 2) return
+    kbSwitchProc.running = false
+    kbSwitchProc.running = true
+  }
+
+  Process {
+    id: kbSwitchProc
+    command: ["hyprctl", "switchxkblayout", "all", "next"]
+    onExited: root.refreshKeyboardLayout()
+  }
+
+  Process {
+    id: kbSyncProc
+    command: ["hyprctl", "-j", "devices"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try {
+          var data = JSON.parse(String(text || "{}"))
+          var kbs = Array.isArray(data.keyboards) ? data.keyboards : []
+          var mainKb = null
+          for (var i = 0; i < kbs.length; i++) {
+            if (kbs[i] && kbs[i].main) {
+              mainKb = kbs[i]
+              break
+            }
+          }
+          if (!mainKb && kbs.length > 0) mainKb = kbs[0]
+          if (mainKb && mainKb.layout) {
+            var parts = String(mainKb.layout).split(",").map(function(s) { return s.trim() }).filter(function(s) { return s.length > 0 })
+            root.kbLayoutCount = parts.length
+            var idx = typeof mainKb.active_layout_index === "number" ? mainKb.active_layout_index : 0
+            if (idx < 0 || idx >= parts.length) idx = 0
+            root.kbLayoutLabel = root.formatKbLabel(parts[idx] || "", mainKb.active_keymap || "")
+          }
+        } catch (e) {
+        }
+      }
+    }
+  }
+
+  Timer {
+    interval: 1200
+    repeat: true
+    running: root.inputEnabled
+    onTriggered: root.refreshKeyboardLayout()
+  }
 
   FileView {
     id: lockFeaturesFile
@@ -163,14 +252,20 @@ Item {
     }
   }
   onInputEnabledChanged: {
-    if (inputEnabled) Qt.callLater(forcePasswordFocus)
+    if (inputEnabled) {
+      root.refreshKeyboardLayout()
+      Qt.callLater(forcePasswordFocus)
+    }
   }
 
   Window.onActiveFocusItemChanged: Qt.callLater(restorePasswordFocus)
   Component.onCompleted: {
     viewReady = true
     syncPasswordText()
-    if (inputEnabled) Qt.callLater(forcePasswordFocus)
+    if (inputEnabled) {
+      root.refreshKeyboardLayout()
+      Qt.callLater(forcePasswordFocus)
+    }
   }
 
   // Only ticks while the lock view is actively displaying
@@ -255,6 +350,51 @@ Item {
       anchors.topMargin: Style.space(22)
       anchors.rightMargin: Style.space(24)
       spacing: Style.space(8)
+
+      Rectangle {
+        visible: root.kbLayoutLabel !== ""
+        width: Math.round(kbChipRow.implicitWidth) + Style.space(18)
+        height: Style.space(30)
+        radius: Math.round(height / 2)
+        color: kbChipMouse.containsMouse ? Util.alpha(Commons.Color.accent, 0.25) : Util.alpha(Commons.Color.popups.background, 0.72)
+        border.width: 1
+        border.color: kbChipMouse.containsMouse ? Commons.Color.accent : Util.alpha(Commons.Color.popups.border, 0.45)
+
+        Row {
+          id: kbChipRow
+          anchors.centerIn: parent
+          spacing: Style.space(6)
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: "⌨"
+            color: Commons.Color.accent
+            font.pixelSize: Style.font.bodySmall
+          }
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: root.kbLayoutLabel
+            color: Commons.Color.popups.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.bodySmall
+            font.bold: true
+          }
+        }
+
+        MouseArea {
+          id: kbChipMouse
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: root.kbLayoutCount > 1 ? Qt.PointingHandCursor : Qt.ArrowCursor
+          onClicked: {
+            root.switchKeyboardLayout()
+            root.forcePasswordFocus()
+          }
+        }
+      }
 
       Rectangle {
         visible: root.batteryPresent
@@ -505,6 +645,11 @@ Item {
                 var submitted = root.passwordText
                 root.passwordTextEdited("")
                 if (submitted.length > 0) root.submitPassword(submitted)
+              }
+
+              Keys.onBacktabPressed: function(event) {
+                event.accepted = true
+                root.switchKeyboardLayout()
               }
 
               Keys.onPressed: function(event) {
