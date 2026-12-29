@@ -174,7 +174,7 @@ opro_packages() {
       printf '%s\n' qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel qt6-qtimageformats qt6-qt5compat-devel jq python3 cmake ninja-build gcc-c++
       ;;
     debian)
-      printf '%s\n' qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-image-formats-plugins qt6-5compat-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window jq python3 cmake ninja-build g++
+      printf '%s\n' qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-image-formats-plugins qt6-5compat-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript jq python3 cmake ninja-build g++
       ;;
     opensuse)
       printf '%s\n' qt6-base-devel qt6-declarative-devel qt6-svg-devel qt6-imageformats qt6-qt5compat-devel jq python3 cmake ninja gcc-c++

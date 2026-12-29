@@ -623,7 +623,7 @@ jobs:
             expected_distro: fedora
           - label: Ubuntu 24.04
             image: ubuntu:24.04
-            install: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y g++ cmake ninja-build jq python3 qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-image-formats-plugins qt6-5compat-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window git
+            install: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y g++ cmake ninja-build jq python3 qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-image-formats-plugins qt6-5compat-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript git
             expected_distro: debian
     container:
       image: ${{ matrix.image }}

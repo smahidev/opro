@@ -202,7 +202,8 @@ QStringList InstallerBackend::requiredPackagesFor(const QString &distroId, const
             QStringLiteral("qt6-svg-dev"), QStringLiteral("qt6-image-formats-plugins"),
             QStringLiteral("qt6-5compat-dev"), QStringLiteral("qml6-module-qtquick-controls"),
             QStringLiteral("qml6-module-qtquick-layouts"), QStringLiteral("qml6-module-qtquick-templates"),
-            QStringLiteral("qml6-module-qtquick-window"), QStringLiteral("jq"),
+            QStringLiteral("qml6-module-qtquick-window"), QStringLiteral("qml6-module-qtqml-workerscript"),
+            QStringLiteral("jq"),
             QStringLiteral("python3"), QStringLiteral("cmake"),
             QStringLiteral("ninja-build"), QStringLiteral("g++")
         };

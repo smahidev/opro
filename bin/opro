@@ -221,7 +221,11 @@ cmd_doctor() {
 
   echo "=== opro doctor ==="
 
-  for bin in opro opro-preset opro-theme-helper; do
+  local -a req_bins=(opro opro-preset opro-theme-helper)
+  if [[ "${OPRO_ACTIVE_MODE:-omarchy}" == "apps-only" ]]; then
+    req_bins=(opro opro-theme opro-theme-helper)
+  fi
+  for bin in "${req_bins[@]}"; do
     if [[ -x "$LOCAL_BIN/$bin" ]] || command -v "$bin" >/dev/null 2>&1; then
       pass "binary $bin"
     else
