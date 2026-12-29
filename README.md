@@ -23,7 +23,7 @@ Refined bars, living dock, themes, studio overlays, and 8 native Qt 6 / C++ syst
   <a href="#desktop-presets">Desktop Presets</a> •
   <a href="#screenshots">Screenshots</a> •
   <a href="#themes-and-wallpapers">Themes</a> •
-  <a href="#23-quickshell-plugins">23 Plugins</a> •
+  <a href="#24-quickshell-plugins">24 Plugins</a> •
   <a href="#8-native-desktop-applications">8 Apps</a> •
   <a href="#keyboard-shortcuts">Shortcuts</a>
 </p>
@@ -54,7 +54,7 @@ Refined bars, living dock, themes, studio overlays, and 8 native Qt 6 / C++ syst
 ## Overview
 
 - **3 Instant Desktop Layouts:** Switch between **Hybrid** *(default)*, **macOS**, and **Windows 11** ergonomics without losing your pinned dock applications or idle timers.
-- **23 Validated Quickshell Plugins:** Unified frosted-glass bar, AI Quota monitor & 1-click installer, Dynamic Island clock, living magnification dock with live window previews, Spotlight-style launcher, Mission Control overview, Snap Layouts HUD, Capture Studio, Visual Clipboard, Frosted Lock Screen, and more.
+- **24 Validated Quickshell Plugins:** Unified frosted-glass bar, AI Quota monitor with real SVG logos & 1-click installer, merged cross-distro System & Opro Updates widget, Dynamic Island clock, living magnification dock with live window previews, Spotlight-style launcher, Mission Control overview, Snap Layouts HUD, Capture Studio, Visual Clipboard, Frosted Lock Screen, and more.
 - **8 Native Qt Quick / C++ Apps:** Visual Settings & Display Studio, Multi-Source Software Store (**Arch**, **AUR**, **Flatpak/Flathub**, **Snap**, **Mise**), Device Manager & COM/Serial Console, System Monitor, Backup & Snapshots, Network/VPN/Firewall, Disks & Storage Analyzer, and PipeWire Audio Studio.
 - **8 Flagship Themes + 23 Stock Omarchy Themes:** Bespoke frosted glass and minimal matte palettes with paired wallpapers, custom accent generation, wallpaper accent matching, and universal frosted glass templating (`themed/shell.toml.tpl`) for every built-in Omarchy theme.
 - **Shortcut-Aware Multilingual UI:** Built-in hover tooltips display Hyprland keybindings (`Super`, `Ctrl`, `Shift`, `Alt`), with localized `en`, `da`, `fr`, `es`, and RTL `ar` support across apps and plugins.
@@ -375,7 +375,7 @@ opro/
 ├── docs/screenshots/      # Curated application screenshots
 ├── extensions/            # Omarchy launcher menu entries (`omarchy-menu.jsonc`)
 ├── packaging/             # Arch Linux `PKGBUILD`
-├── plugins/               # 23 validated Quickshell plugins (`opro.*`) with `en/fr/es/ar` i18n
+├── plugins/               # 24 validated Quickshell plugins (`opro.*`) with `en/fr/es/ar` i18n
 ├── presets/               # `hybrid`, `macos`, and `windows` `shell.json` + Hyprland Lua configs
 ├── scripts/               # Regression checks (`test-preset-pins.sh`, `test-config-preservation.sh`) & release packager
 ├── themed/                # Universal frosted-glass template (`shell.toml.tpl`) for stock themes

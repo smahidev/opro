@@ -706,7 +706,7 @@ jobs:
           echo 'STOCK_SCREENSAVER' > "$FAKE/.config/omarchy/branding/screensaver.txt"
           HOME="$FAKE" XDG_CONFIG_HOME="$FAKE/.config" XDG_DATA_HOME="$FAKE/.local/share" XDG_STATE_HOME="$FAKE/.local/state" OPRO_OMARCHY_ROOT="$FAKE/omarchy-root" OPRO_MODE=omarchy OPRO_PRESET_NO_RELOAD=1 bash install.sh --mode omarchy --no-build --yes
           test "$(jq -r '.dock.pinned[0]' "$FAKE/.config/omarchy/shell.json")" = "my-app"
-          test "$(ls -1 "$FAKE/.config/omarchy/plugins" | wc -l)" -eq 23
+          test "$(ls -1 "$FAKE/.config/omarchy/plugins" | wc -l)" -eq 24
           HOME="$FAKE" XDG_CONFIG_HOME="$FAKE/.config" XDG_DATA_HOME="$FAKE/.local/share" XDG_STATE_HOME="$FAKE/.local/state" bash "$FAKE/.local/share/opro/uninstall.sh" --yes --restore-backup
           test -z "$(ls -A "$FAKE/.config/omarchy/plugins" 2>/dev/null || true)"
           test "$(cat "$FAKE/.config/omarchy/branding/about.txt")" = "STOCK_ABOUT"
