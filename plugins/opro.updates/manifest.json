@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "opro.updates",
+  "name": "Opro Updates",
+  "version": "1.0.0",
+  "author": "opro",
+  "description": "Unified System & Opro Suite updates across Linux distros",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Opro Updates",
+    "description": "Unified System & Opro Suite updates across Arch, Omarchy, Fedora, Debian/Ubuntu, and openSUSE",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "centerEnd"
+  }
+}

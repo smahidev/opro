@@ -224,7 +224,7 @@ cmd_apply() {
     local jq_args=()
     if [[ -n "$prev_bar" ]]; then
       jq_args+=(--argjson prevBar "$prev_bar")
-      jq_expr="$jq_expr | (.bar.id // \"opro.bar\") as \$targetBarId | .bar = (\$prevBar | .id = \$targetBarId)"
+      jq_expr="$jq_expr | ((.bar.layout.right // []) | any((type == \"object\") and (.id? == \"opro.ai-quota\"))) as \$presetHasAiQuota | ((.bar.layout.centerEnd // []) | any((type == \"object\") and (.id? == \"opro.updates\"))) as \$presetHasUpdates | (.bar.id // \"opro.bar\") as \$targetBarId | .bar = (\$prevBar | .id = \$targetBarId)"
     fi
     if [[ -n "$prev_dock" ]]; then
       jq_args+=(--argjson prevDock "$prev_dock")
@@ -253,6 +253,10 @@ cmd_apply() {
     if [[ -n "$prev_disabled_plugins" ]]; then
       jq_args+=(--argjson extraDisabled "$prev_disabled_plugins")
       jq_expr="$jq_expr | .disabledPlugins = (((.disabledPlugins // []) + \$extraDisabled) | unique)"
+    fi
+    if [[ -n "$prev_bar" ]]; then
+      jq_expr="$jq_expr | if \$presetHasAiQuota and (([.bar.layout[]? | select(type == \"array\") | .[]? | select((type == \"object\") and (.id? == \"opro.ai-quota\"))] | length) == 0) and (((.disabledPlugins // []) | if type == \"array\" then index(\"opro.ai-quota\") else null end) == null) then .bar = ((.bar // {}) | .layout = ((.layout // {}) | .right = ((.right // []) as \$r | (\$r | map((type == \"object\") and (.id? == \"opro.control-center\")) | index(true)) as \$cc | if \$cc != null then \$r[:\$cc] + [{\"id\": \"opro.ai-quota\"}] + \$r[\$cc:] else \$r + [{\"id\": \"opro.ai-quota\"}] end))) else . end"
+      jq_expr="$jq_expr | if \$presetHasUpdates and (((.disabledPlugins // []) | if type == \"array\" then index(\"opro.updates\") else null end) == null) then (.bar.layout |= (if type == \"object\" then with_entries(.value |= (if type == \"array\" then map(if (type == \"object\") and (.id? == \"omarchy.system-update\") then . + {\"id\": \"opro.updates\"} else . end) else . end)) else . end)) | if (([.bar.layout[]? | select(type == \"array\") | .[]? | select((type == \"object\") and (.id? == \"opro.updates\"))] | length) == 0) then .bar = ((.bar // {}) | .layout = ((.layout // {}) | .centerEnd = ((.centerEnd // []) + [{\"id\": \"opro.updates\"}]))) else . end else . end"
     fi
     if jq "${jq_args[@]}" "$jq_expr" "$src_dir/shell.json" > "$tmp_shell" 2>/dev/null && [[ -s "$tmp_shell" ]]; then
       chmod 0644 "$tmp_shell"

@@ -1,0 +1,33 @@
+{
+  "up.title": "Actualizaciones",
+  "up.oproShort": "Opro",
+  "up.tipUpToDate": "El sistema y Opro están al día",
+  "up.tipError": "No se pudieron comprobar las actualizaciones ahora",
+  "up.refresh": "Actualizar",
+  "up.checking": "Comprobando…",
+  "up.pendingTotal": {
+    "one": "%1 actualización disponible",
+    "many": "%1 actualizaciones disponibles",
+    "other": "%1 actualizaciones disponibles"
+  },
+  "up.updateAll": "Actualizar todo",
+  "up.oproTitle": "Suite Opro",
+  "up.systemTitle": "Paquetes del sistema",
+  "up.upToDate": "Al día",
+  "up.versionAvailable": "v%1 disponible",
+  "up.installedVersion": "Instalada: v%1",
+  "up.oproChecking": "Comprobando versión…",
+  "up.pendingCount": "%1 pendientes",
+  "up.srcRepo": "%1 repo",
+  "up.srcAur": "%1 AUR",
+  "up.srcFlatpak": "%1 Flatpak",
+  "up.srcSnap": "%1 Snap",
+  "up.omarchyPending": "Actualización de Omarchy lista",
+  "up.updateOpro": "Actualizar Opro",
+  "up.updateSystem": "Actualizar sistema",
+  "up.openStore": "Abrir tienda",
+  "up.launchedAll": "Terminal abierto para actualizar el sistema y Opro",
+  "up.launchedOpro": "Terminal abierto para actualizar Opro",
+  "up.launchedSystem": "Terminal abierto para actualizar paquetes del sistema",
+  "up.footerHint": "Comprueba cada 6h · Clic derecho para actualizar"
+}

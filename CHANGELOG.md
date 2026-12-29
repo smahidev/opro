@@ -2,6 +2,22 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.1.6] - 2026-12-29
+
+### Added
+- **Real AI Provider Vector Logos (`plugins/opro.ai-quota/assets/`, `AiQuotaModel.js`, `BarWidget.qml`)**:
+  - Bundled 14 self-contained SVG logo assets (dark and light variants, zero dependency on `/usr/share/omarchy`) for all 8 supported AI providers: **Antigravity**, **Claude**, **OpenAI Codex**, **Gemini**, **OpenCode**, **GitHub Copilot**, **Cursor**, and **Aider**.
+  - Added `ProviderLogo` component with automatic dark/light surface detection (`Util.luminance`) and glyph fallback in both the bar pill and every popup provider card.
+- **Unified Cross-Distro System + Opro Updates (`bin/opro-updates`, `plugins/opro.updates/`, `bin/opro`, `apps/opro-settings`)**:
+  - Added `bin/opro-updates` to detect and update system packages alongside Opro Suite releases across **Omarchy** (`omarchy-update-available` + `checkupdates`/`pacman` + `paru`/`yay` + `flatpak` + `snap`), **Arch** & derivatives, **Fedora** (`dnf` exit code `100` & `rpm-ostree`), **Debian/Ubuntu** (`apt`), **openSUSE** (`zypper dup`/`up`), plus `apk`/`xbps` fallback.
+  - Added the 24th Quickshell plugin `plugins/opro.updates` (`manifest.json`, `UpdatesModel.js`, `BarWidget.qml`, `i18n/{en,fr,es,ar}.json`) with a compact bar pill, **Update All** banner, **Opro Suite** card, scrollable **System Packages** list with source badges (`repo`/`aur`/`flatpak`/`snap`), and **Open Store** shortcut.
+  - Replaced `omarchy.system-update` with `opro.updates` (and added it to `disabledPlugins`) across all 3 presets (`hybrid`, `macos`, `windows`), added the standalone alias in `shell/shell.qml`, and added `opro updates`, `opro update --all`, `opro update --system`, and `opro.updates` doctor validation in `bin/opro`.
+  - Merged `Run System Update` and `Opro Updates` into one unified **`System & Opro Updates`** card in **Opro Settings** (`apps/opro-settings`) across all 5 language catalogs (`en`/`da`/`fr`/`es`/`ar`).
+
+### Fixed
+- **Upgrade Layout Preservation for New Bar Widgets (`bin/opro-preset`, `scripts/test-config-preservation.sh`)**:
+  - Updated `--keep-layout` so upgrades automatically restore missing `opro.ai-quota` right before `opro.control-center` and migrate `omarchy.system-update` → `opro.updates` in place (or restore it in `centerEnd`) while respecting `disabledPlugins` opt-outs.
+
 ## [2.1.5] - 2026-12-29
 
 ### Added

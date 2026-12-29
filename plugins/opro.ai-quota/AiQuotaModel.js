@@ -166,6 +166,24 @@ function parsePayload(raw) {
   }
 }
 
+var MONO_LOGO_IDS = {
+  antigravity: true,
+  codex: true,
+  opencode: true,
+  copilot: true,
+  cursor: true,
+  aider: true
+}
+
+function logoCandidatesFor(providerId, isLightSurface) {
+  var pid = String(providerId || "")
+  if (!/^[a-z0-9_-]{1,32}$/.test(pid)) return []
+  if (isLightSurface && MONO_LOGO_IDS[pid]) {
+    return ["assets/" + pid + "-light.svg", "assets/" + pid + ".svg"]
+  }
+  return ["assets/" + pid + ".svg"]
+}
+
 function buildBarSummary(payload, labels) {
   var data = (payload && payload.summary) ? payload : parsePayload(payload)
   var sum = data.summary
@@ -181,9 +199,11 @@ function buildBarSummary(payload, labels) {
   }
 
   var tipLines = []
+  var firstInstalledId = ""
   for (var i = 0; i < data.providers.length; i++) {
     var p = data.providers[i]
     if (!p.installed) continue
+    if (!firstInstalledId) firstInstalledId = p.id
     if (typeof p.remainingPct === "number") {
       var line = p.shortName + " " + p.remainingPct + "%"
       if (typeof p.secondaryMinPct === "number" && p.secondaryMinPct < p.remainingPct) {
@@ -202,6 +222,7 @@ function buildBarSummary(payload, labels) {
     totalCount: sum.totalCount,
     hasPct: hasPct,
     lowestPct: sum.lowestRemainingPct,
+    primaryProviderId: sum.lowestProviderId || firstInstalledId || "",
     tooltipSummary: sanitizeText(tipLines.join(" · "), 160)
   }
 }
@@ -226,6 +247,7 @@ if (typeof module !== "undefined") {
     formatTokens: formatTokens,
     formatResetCountdown: formatResetCountdown,
     parsePayload: parsePayload,
+    logoCandidatesFor: logoCandidatesFor,
     buildBarSummary: buildBarSummary,
     filterProviders: filterProviders
   }

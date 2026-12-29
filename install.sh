@@ -463,7 +463,7 @@ cp "$REPO_DIR/lib/opro-platform.sh" "$LOCAL_SHARE/lib/opro-platform.sh"
 chmod +x "$LOCAL_SHARE/lib/opro-platform.sh"
 
 # Always install helper CLI tools for every mode.
-for helper in opro opro-theme opro-exec opro-shell-ipc opro-theme-helper opro-ai-quota opro-greeter; do
+for helper in opro opro-theme opro-exec opro-shell-ipc opro-theme-helper opro-ai-quota opro-updates opro-greeter; do
   if [[ -f "$REPO_DIR/bin/$helper" ]]; then
     cp "$REPO_DIR/bin/$helper" "$LOCAL_BIN/$helper"
     chmod +x "$LOCAL_BIN/$helper"

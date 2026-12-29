@@ -31,7 +31,7 @@ package() {
   for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-installer; do
     DESTDIR="${pkgdir}" cmake --install "apps/${app_dir}/build"
   done
-  for tool in opro opro-preset opro-theme opro-theme-helper opro-exec opro-shell opro-shell-ipc opro-ai-quota opro-greeter; do
+  for tool in opro opro-preset opro-theme opro-theme-helper opro-exec opro-shell opro-shell-ipc opro-ai-quota opro-updates opro-greeter; do
     install -Dm755 "bin/${tool}" "${pkgdir}/usr/bin/${tool}"
   done
   install -Dm755 install.sh "${pkgdir}/usr/share/opro/install.sh"

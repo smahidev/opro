@@ -15,7 +15,7 @@ jobs:
       - name: Check shell script syntax
         run: |
           bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc bin/opro-greeter greeter/launch-greeter greeter/session plugins/opro.clipboard/*.sh scripts/package-release.sh scripts/package-binaries.sh scripts/get-opro.sh scripts/test-distros-docker.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh scripts/test-arch-standalone.sh scripts/test-opro-update.sh apps/*/bin/build packaging/PKGBUILD packaging/opro-bin/PKGBUILD packaging/opro-git/PKGBUILD
-          python3 -m py_compile bin/opro-theme-helper bin/opro-ai-quota plugins/opro.image-picker/scan-themes.py
+          python3 -m py_compile bin/opro-theme-helper bin/opro-ai-quota bin/opro-updates plugins/opro.image-picker/scan-themes.py
 
       - name: Validate JSON files & plugin i18n parity
         run: |
@@ -533,6 +533,30 @@ jobs:
             assert.strictEqual(aqSum.label, "42%");
             assert(aqSum.tooltipSummary.includes("(3P 0%)"));
             assert.strictEqual(AQMod.filterProviders(aqParsed.providers, "available").length, 1);
+            assert.strictEqual(aqSum.primaryProviderId, "codex");
+            assert.deepStrictEqual(AQMod.logoCandidatesFor("antigravity", true), ["assets/antigravity-light.svg", "assets/antigravity.svg"]);
+            assert.deepStrictEqual(AQMod.logoCandidatesFor("claude", true), ["assets/claude.svg"]);
+            assert.deepStrictEqual(AQMod.logoCandidatesFor("gemini", false), ["assets/gemini.svg"]);
+            assert.deepStrictEqual(AQMod.logoCandidatesFor("bad id!", false), []);
+
+            const UPMod = require("./plugins/opro.updates/UpdatesModel.js");
+            const upBoth = UPMod.parsePayload(JSON.stringify({
+              distro: "fedora",
+              distroPretty: "Fedora <b>41</b>",
+              packageManager: "dnf",
+              opro: { currentVersion: "2.1.5", latestVersion: "2.2.0", updateAvailable: true, releaseUrl: "https://github.com/smahidev/opro/releases/tag/v2.2.0", releaseNotes: "<b>New</b> notes" },
+              system: { available: true, count: 3, repoCount: 2, flatpakCount: 1, packages: [{ name: "curl", current: "8.1", next: "8.2", source: "repo" }] }
+            }));
+            assert.strictEqual(upBoth.totalUpdates, 4);
+            assert.strictEqual(upBoth.distroPretty, "Fedora b41/b");
+            assert.strictEqual(upBoth.opro.releaseNotes, "bNew/b notes");
+            const upSum = UPMod.buildBarSummary(upBoth, { oproShort: "Opro" });
+            assert.strictEqual(upSum.kind, "both");
+            assert.strictEqual(upSum.label, "Opro + 3");
+            const upBadUrl = UPMod.sanitizeUrl("javascript:alert(1)");
+            assert.strictEqual(upBadUrl, "");
+            const upOk = UPMod.parsePayload(JSON.stringify({ distro: "arch", packageManager: "pacman", opro: { currentVersion: "2.1.5", latestVersion: "2.1.5", updateAvailable: false }, system: { available: false, count: 0 } }));
+            assert.strictEqual(UPMod.buildBarSummary(upOk, {}).kind, "ok");
 
             console.log("All plugin JS model tests passed.");
           '
@@ -543,7 +567,7 @@ jobs:
           test -n "$VER"
           grep -q "^pkgver=${VER}$" packaging/PKGBUILD
           test "$(bash bin/opro version)" = "$VER"
-          grep -q "23 Quickshell plugins" packaging/PKGBUILD
+          grep -q "24 Quickshell plugins" packaging/PKGBUILD
           ! grep -rnE 'omarchy-shell["'"'"' ,]+ipc["'"'"' ,]+call' presets/ plugins/ apps/ bin/ scripts/ extensions/ --exclude-dir=build
           python3 - <<'PY'
           import json, os, pathlib, stat, subprocess, tempfile, time
@@ -617,6 +641,53 @@ jobs:
               bad = subprocess.run(["python3", "bin/opro-ai-quota", "--print-install", "bad;id"], env=env, capture_output=True)
               assert bad.returncode != 0
           print("Verified opro-ai-quota strict detection, agy live quota parsing, allowlist, and secret redaction.")
+          PY
+          python3 - <<'PY'
+          import json, os, pathlib, stat, subprocess, tempfile
+          def mk_tool(bdir, name, body):
+              p = bdir / name
+              p.write_text("#!/bin/sh\n" + body + "\n", encoding="utf-8")
+              p.chmod(p.stat().st_mode | stat.S_IEXEC)
+          with tempfile.TemporaryDirectory() as td:
+              root = pathlib.Path(td)
+              ver = root / "VERSION"
+              ver.write_text("2.1.5\n", encoding="utf-8")
+              # Arch with checkupdates + yay
+              ab = root / "arch-bin"; ab.mkdir()
+              mk_tool(ab, "pacman", 'exit 0')
+              mk_tool(ab, "checkupdates", 'printf "mesa 24.3.0-1 -> 24.3.1-1\\nlinux 6.12.1-1 -> 6.12.2-1\\n"; exit 0')
+              mk_tool(ab, "yay", 'printf "opro-bin 2.1.5-1 -> 2.1.6-1\\n"; exit 0')
+              aos = root / "arch.os"; aos.write_text("ID=arch\nPRETTY_NAME=\"Arch Linux\"\n", encoding="utf-8")
+              aenv = dict(os.environ, OPRO_UPDATES_PATH=str(ab), OPRO_OS_RELEASE=str(aos), OPRO_FORCE_NO_OMARCHY="1", OPRO_UPDATES_OFFLINE="1", OPRO_UPDATES_NO_CACHE="1", OPRO_VERSION_FILE=str(ver))
+              ad = json.loads(subprocess.check_output(["python3", "bin/opro-updates", "--json"], env=aenv, text=True))
+              assert ad["distro"] == "arch" and ad["system"]["repoCount"] == 2 and ad["system"]["aurCount"] == 1 and ad["totalUpdates"] == 3, ad
+              acmd = subprocess.check_output(["python3", "bin/opro-updates", "--print-command", "all"], env=aenv, text=True).strip()
+              assert "yay -Syu" in acmd and "update --yes" in acmd, acmd
+              # Fedora with dnf check-update exit code 100
+              fb = root / "fed-bin"; fb.mkdir()
+              mk_tool(fb, "dnf", 'printf "curl.x86_64 8.10.0-1.fc41 updates\\n"; exit 100')
+              fos = root / "fed.os"; fos.write_text("ID=fedora\nPRETTY_NAME=\"Fedora Linux 41\"\n", encoding="utf-8")
+              fenv = dict(os.environ, OPRO_UPDATES_PATH=str(fb), OPRO_OS_RELEASE=str(fos), OPRO_FORCE_NO_OMARCHY="1", OPRO_UPDATES_OFFLINE="1", OPRO_UPDATES_NO_CACHE="1", OPRO_VERSION_FILE=str(ver))
+              fd = json.loads(subprocess.check_output(["python3", "bin/opro-updates", "--json"], env=fenv, text=True))
+              assert fd["distro"] == "fedora" and fd["packageManager"] == "dnf" and fd["system"]["count"] == 1, fd
+              assert "dnf upgrade --refresh" in subprocess.check_output(["python3", "bin/opro-updates", "--print-command", "system"], env=fenv, text=True)
+              # Debian/Ubuntu with apt list --upgradable
+              db = root / "deb-bin"; db.mkdir()
+              mk_tool(db, "apt", 'printf "Listing...\\ncurl/noble-updates 8.5.0-2ubuntu10.6 amd64 [upgradable from: 8.5.0-2ubuntu10.5]\\n"; exit 0')
+              dos = root / "deb.os"; dos.write_text("ID=ubuntu\nPRETTY_NAME=\"Ubuntu 24.04\"\n", encoding="utf-8")
+              denv = dict(os.environ, OPRO_UPDATES_PATH=str(db), OPRO_OS_RELEASE=str(dos), OPRO_FORCE_NO_OMARCHY="1", OPRO_UPDATES_OFFLINE="1", OPRO_UPDATES_NO_CACHE="1", OPRO_VERSION_FILE=str(ver))
+              dd = json.loads(subprocess.check_output(["python3", "bin/opro-updates", "--json"], env=denv, text=True))
+              assert dd["distro"] == "debian" and dd["system"]["count"] == 1 and dd["system"]["packages"][0]["name"] == "curl", dd
+              assert "apt-get update && sudo apt-get upgrade" in subprocess.check_output(["python3", "bin/opro-updates", "--print-command", "system"], env=denv, text=True)
+              # openSUSE Tumbleweed with zypper list-updates
+              sb = root / "suse-bin"; sb.mkdir()
+              mk_tool(sb, "zypper", 'printf "S | Repository | Name | Current Version | Available Version | Arch\\nv | repo-oss | curl | 8.9.0 | 8.10.0 | x86_64\\n"; exit 0')
+              sos = root / "suse.os"; sos.write_text("ID=opensuse-tumbleweed\nPRETTY_NAME=\"openSUSE Tumbleweed\"\n", encoding="utf-8")
+              senv = dict(os.environ, OPRO_UPDATES_PATH=str(sb), OPRO_OS_RELEASE=str(sos), OPRO_FORCE_NO_OMARCHY="1", OPRO_UPDATES_OFFLINE="1", OPRO_UPDATES_NO_CACHE="1", OPRO_VERSION_FILE=str(ver))
+              sd = json.loads(subprocess.check_output(["python3", "bin/opro-updates", "--json"], env=senv, text=True))
+              assert sd["distro"] == "opensuse" and sd["system"]["count"] == 1 and sd["system"]["packages"][0]["next"] == "8.10.0", sd
+              assert "zypper dup" in subprocess.check_output(["python3", "bin/opro-updates", "--print-command", "system"], env=senv, text=True)
+          print("Verified opro-updates across Arch, Fedora, Debian/Ubuntu, and openSUSE.")
           PY
           python3 - <<'PY'
           import pathlib, re

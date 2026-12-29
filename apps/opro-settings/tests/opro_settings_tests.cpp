@@ -1588,6 +1588,34 @@ private slots:
         const QVariantMap missingVer = Backend::parseUpdateCheckJson("{}");
         QVERIFY(!missingVer.value("ok").toBool());
     }
+
+    void parseUnifiedUpdatesJsonHandlesCrossDistroStates() {
+        const QVariantMap both = Backend::parseUnifiedUpdatesJson(QStringLiteral(
+            "{\"distro\":\"fedora\",\"distroPretty\":\"Fedora Linux 41\",\"packageManager\":\"dnf\","
+            "\"opro\":{\"currentVersion\":\"2.1.5\",\"latestVersion\":\"2.2.0\",\"updateAvailable\":true,"
+            "\"releaseUrl\":\"https://github.com/smahidev/opro/releases/tag/v2.2.0\",\"releaseNotes\":\"Unified updates\"},"
+            "\"system\":{\"available\":true,\"count\":5,\"omarchyUpdate\":false,\"repoCount\":3,\"flatpakCount\":2}}"));
+        QVERIFY(both.value("ok").toBool());
+        QVERIFY(both.value("updateAvailable").toBool());
+        QCOMPARE(both.value("latestVersion").toString(), QString("2.2.0"));
+        QCOMPARE(both.value("systemCount").toInt(), 5);
+        QCOMPARE(both.value("packageManager").toString(), QString("dnf"));
+        QVERIFY(both.value("systemSummary").toString().contains("3 repo"));
+        QVERIFY(both.value("systemSummary").toString().contains("2 Flatpak"));
+
+        const QVariantMap okEmpty = Backend::parseUnifiedUpdatesJson(QStringLiteral(
+            "{\"distro\":\"debian\",\"distroPretty\":\"Ubuntu 24.04\",\"packageManager\":\"apt\","
+            "\"opro\":{\"currentVersion\":\"2.1.5\",\"latestVersion\":\"2.1.5\",\"updateAvailable\":false},"
+            "\"system\":{\"available\":false,\"count\":0,\"omarchyUpdate\":false}}"));
+        QVERIFY(okEmpty.value("ok").toBool());
+        QVERIFY(!okEmpty.value("updateAvailable").toBool());
+        QCOMPARE(okEmpty.value("systemCount").toInt(), 0);
+
+        const QVariantMap bad = Backend::parseUnifiedUpdatesJson("not json");
+        QVERIFY(!bad.value("ok").toBool());
+        const QVariantMap missing = Backend::parseUnifiedUpdatesJson("{}");
+        QVERIFY(!missing.value("ok").toBool());
+    }
 };
 
 QTEST_MAIN(OproSettingsTests)

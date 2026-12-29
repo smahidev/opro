@@ -41,6 +41,8 @@ BarWidget {
   readonly property color okColor: "#2ee6a6"
   readonly property color warnColor: "#f59e0b"
   readonly property color critColor: "#ef4444"
+  readonly property bool lightBarSurface: Util.luminance(root.bar ? root.bar.barForeground : Commons.Color.bar.text) < 0.5
+  readonly property bool lightPopupSurface: Util.luminance(Commons.Color.popups.text) < 0.5
 
   readonly property int fontSubtitle: Math.round((Style.font && Style.font.subtitle) ? Style.font.subtitle : 14)
   readonly property int fontBody: Math.round((Style.font && Style.font.body) ? Style.font.body : 13)
@@ -255,13 +257,24 @@ BarWidget {
         color: root.summary.hasPct ? root.colorForSeverity(root.summary.severity) : Commons.Color.accent
       }
 
+      ProviderLogo {
+        visible: root.summary.primaryProviderId.length > 0
+        anchors.verticalCenter: parent.verticalCenter
+        providerId: root.summary.primaryProviderId
+        fallbackGlyph: "\u{F0674}"
+        fallbackColor: root.summary.hasPct && root.summary.severity === "critical"
+          ? root.critColor
+          : (root.summary.hasPct && root.summary.severity === "warn" ? root.warnColor : Commons.Color.accent)
+        lightSurface: root.lightBarSurface
+        size: Style.space(13)
+      }
+
       Text {
+        visible: root.summary.primaryProviderId.length === 0
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
         text: "\u{F0674}"
-        color: root.summary.hasPct && root.summary.severity === "critical"
-          ? root.critColor
-          : (root.summary.hasPct && root.summary.severity === "warn" ? root.warnColor : Commons.Color.accent)
+        color: Commons.Color.accent
         font.family: Style.font.family
         font.pixelSize: root.fontBodySmall
       }
@@ -279,12 +292,22 @@ BarWidget {
       }
     }
 
+    ProviderLogo {
+      anchors.centerIn: parent
+      visible: root.vertical && root.summary.primaryProviderId.length > 0
+      providerId: root.summary.primaryProviderId
+      fallbackGlyph: "\u{F0674}"
+      fallbackColor: root.summary.hasPct && root.summary.severity === "critical" ? root.critColor : Commons.Color.accent
+      lightSurface: root.lightBarSurface
+      size: Style.space(15)
+    }
+
     Text {
       anchors.centerIn: parent
-      visible: root.vertical
+      visible: root.vertical && root.summary.primaryProviderId.length === 0
       textFormat: Text.PlainText
       text: "\u{F0674}"
-      color: root.summary.hasPct && root.summary.severity === "critical" ? root.critColor : Commons.Color.accent
+      color: Commons.Color.accent
       font.family: Style.font.family
       font.pixelSize: root.fontBody
     }
@@ -312,6 +335,52 @@ BarWidget {
           root.popupOpen = !root.popupOpen
         }
       }
+    }
+  }
+
+  component ProviderLogo: Item {
+    id: logo
+    property string providerId: ""
+    property string fallbackGlyph: "\u{F0674}"
+    property color fallbackColor: Commons.Color.popups.text
+    property bool lightSurface: false
+    property real size: Style.space(18)
+
+    readonly property var candidates: Model.logoCandidatesFor(logo.providerId, logo.lightSurface)
+    property int candidateIndex: 0
+    onProviderIdChanged: candidateIndex = 0
+    onLightSurfaceChanged: candidateIndex = 0
+
+    width: logo.size
+    height: logo.size
+    implicitWidth: logo.size
+    implicitHeight: logo.size
+
+    Image {
+      id: logoImg
+      anchors.fill: parent
+      source: logo.candidateIndex < logo.candidates.length ? Qt.resolvedUrl(logo.candidates[logo.candidateIndex]) : ""
+      sourceSize.width: Math.max(16, Math.ceil(logo.size * 2))
+      sourceSize.height: Math.max(16, Math.ceil(logo.size * 2))
+      fillMode: Image.PreserveAspectFit
+      smooth: true
+      mipmap: true
+      visible: status === Image.Ready
+      onStatusChanged: {
+        if (status === Image.Error && logo.candidateIndex < logo.candidates.length) {
+          logo.candidateIndex += 1
+        }
+      }
+    }
+
+    Text {
+      anchors.centerIn: parent
+      visible: logoImg.status !== Image.Ready
+      textFormat: Text.PlainText
+      text: logo.fallbackGlyph
+      color: logo.fallbackColor
+      font.family: Style.font.family
+      font.pixelSize: Math.max(10, Math.round(logo.size * 0.78))
     }
   }
 
@@ -637,13 +706,14 @@ BarWidget {
                       border.width: 1
                       border.color: Qt.rgba(card.provAccent.r, card.provAccent.g, card.provAccent.b, card.isInstalled ? 0.45 : 0.18)
 
-                      Text {
+                      ProviderLogo {
                         anchors.centerIn: parent
-                        textFormat: Text.PlainText
-                        text: card.modelData.glyph || "\u{F0674}"
-                        color: card.isInstalled ? card.provAccent : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.55)
-                        font.family: Style.font.family
-                        font.pixelSize: root.fontBody
+                        providerId: card.modelData.id
+                        fallbackGlyph: card.modelData.glyph || "\u{F0674}"
+                        fallbackColor: card.isInstalled ? card.provAccent : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.55)
+                        lightSurface: root.lightPopupSurface
+                        size: Style.space(18)
+                        opacity: card.isInstalled ? 1.0 : 0.75
                       }
                     }
 

@@ -41,7 +41,7 @@ fi
 
 # 1. Remove opro.* (and any leftover legacy pro.*) plugins from both omarchy and standalone dirs.
 for pdir in "$CONFIG_DIR/plugins" "$OPRO_CONFIG_DIR/plugins"; do
-  for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.ai-quota opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis \
+  for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.ai-quota opro.updates opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis \
             pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd pro.dock pro.lock pro.launcher pro.switcher pro.overview pro.drawer pro.snap pro.power pro.clipboard; do
     rm -rf "$pdir/$id"
   done
@@ -97,9 +97,9 @@ rm -f "$CONFIG_DIR/opro-preset" "$CONFIG_DIR/opro-auto-theme.json" "$CONFIG_DIR/
       "$STATE_DIR/pro-drawer-notes.txt" \
       "$STATE_DIR/pro-clipboard-pins.json"
 rm -f "$LOCAL_BIN/opro-preset" "$LOCAL_BIN/opro" "$LOCAL_BIN/opro-theme-helper" \
-      "$LOCAL_BIN/opro-theme" "$LOCAL_BIN/opro-exec" "$LOCAL_BIN/opro-shell" "$LOCAL_BIN/opro-shell-ipc" "$LOCAL_BIN/opro-ai-quota" "$LOCAL_BIN/opro-greeter" \
+      "$LOCAL_BIN/opro-theme" "$LOCAL_BIN/opro-exec" "$LOCAL_BIN/opro-shell" "$LOCAL_BIN/opro-shell-ipc" "$LOCAL_BIN/opro-ai-quota" "$LOCAL_BIN/opro-updates" "$LOCAL_BIN/opro-greeter" \
       "$LOCAL_BIN/omarchy-pro-preset" "$LOCAL_BIN/omarchy-pro"
-rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/opro/ai-quota.json"
+rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/opro/ai-quota.json" "${XDG_CACHE_HOME:-$HOME/.cache}/opro/updates.json"
 rm -f "$OPRO_CONFIG_DIR/shell.json" "$OPRO_CONFIG_DIR/opro-preset" "$OPRO_CONFIG_DIR/opro-auto-theme.json" \
       "$OPRO_CONFIG_DIR/opro-nightlight.json" "$OPRO_CONFIG_DIR/opro-features.json"
 rm -rf "$OPRO_CONFIG_DIR/themed" "$OPRO_STATE_DIR/current"

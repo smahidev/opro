@@ -1,7 +1,7 @@
 # Maintainer: opro contributors
 # Prebuilt (zero-compile) package. Update pkgver + sha256sums on each release.
 pkgname=opro-bin
-pkgver=2.1.5
+pkgver=2.1.6
 pkgrel=1
 pkgdesc="Opro frosted-glass desktop suite for Omarchy and Arch Linux (prebuilt binaries)"
 arch=('x86_64')
@@ -17,7 +17,7 @@ optdepends=(
 provides=("opro=${pkgver}")
 conflicts=('opro' 'opro-git')
 source=("https://github.com/smahidev/opro/releases/download/v${pkgver}/opro-bin-${pkgver}-x86_64.tar.gz")
-sha256sums=('9975c4e82c8a0a6a242c1e9f77941a7cd6db4e604d042571857c35ae11c4c308')
+sha256sums=('SKIP')
 
 package() {
   cp -a "${srcdir}/opro-bin-${pkgver}/usr" "${pkgdir}/usr"

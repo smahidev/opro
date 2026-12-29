@@ -21,7 +21,7 @@
         { "id": "opro.workspace-pills" }
       ],
       "centerEnd": [
-        { "id": "omarchy.system-update" }
+        { "id": "opro.updates" }
       ],
       "right": [
         { "id": "omarchy.tray" },
@@ -53,7 +53,8 @@
     "omarchy.lock",
     "omarchy.clipboard",
     "omarchy.image-picker",
-    "omarchy.emojis"
+    "omarchy.emojis",
+    "omarchy.system-update"
   ],
   "plugins": [
     { "id": "opro.osd" },

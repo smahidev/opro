@@ -1,0 +1,32 @@
+{
+  "up.title": "Updates",
+  "up.oproShort": "Opro",
+  "up.tipUpToDate": "System and Opro are up to date",
+  "up.tipError": "Could not check for updates right now",
+  "up.refresh": "Refresh",
+  "up.checking": "Checking…",
+  "up.pendingTotal": {
+    "one": "%1 update available",
+    "other": "%1 updates available"
+  },
+  "up.updateAll": "Update All",
+  "up.oproTitle": "Opro Suite",
+  "up.systemTitle": "System Packages",
+  "up.upToDate": "Up to date",
+  "up.versionAvailable": "v%1 available",
+  "up.installedVersion": "Installed: v%1",
+  "up.oproChecking": "Checking release info…",
+  "up.pendingCount": "%1 pending",
+  "up.srcRepo": "%1 repo",
+  "up.srcAur": "%1 AUR",
+  "up.srcFlatpak": "%1 Flatpak",
+  "up.srcSnap": "%1 Snap",
+  "up.omarchyPending": "Omarchy system update ready",
+  "up.updateOpro": "Update Opro",
+  "up.updateSystem": "Update System",
+  "up.openStore": "Open Store",
+  "up.launchedAll": "Opened terminal to update System & Opro Suite",
+  "up.launchedOpro": "Opened terminal to update Opro Suite",
+  "up.launchedSystem": "Opened terminal to update system packages",
+  "up.footerHint": "Checks every 6h · Right-click bar icon to refresh"
+}

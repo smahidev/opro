@@ -6,13 +6,13 @@
 Refined bars, living dock, themes, studio overlays, and 8 native Qt 6 / C++ system applications designed for a cohesive experience from <strong>Windows</strong> and <strong>macOS</strong>.</p>
 
 <p>
-  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.1.5-5e9eff?style=for-the-badge&logo=github" alt="Release v2.1.5" /></a>
+  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.1.6-5e9eff?style=for-the-badge&logo=github" alt="Release v2.1.6" /></a>
   <a href="https://github.com/smahidev/opro/actions/workflows/ci.yml"><img src="https://github.com/smahidev/opro/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
 </p>
 
 <p>
   <img src="https://img.shields.io/badge/Omarchy-Desktop%20Suite-5e9eff?style=for-the-badge" alt="Omarchy Desktop Suite" />
-  <img src="https://img.shields.io/badge/Hyprland%20%2B%20Quickshell-23%20Plugins-2ee6a6?style=for-the-badge" alt="23 Quickshell Plugins" />
+  <img src="https://img.shields.io/badge/Hyprland%20%2B%20Quickshell-24%20Plugins-2ee6a6?style=for-the-badge" alt="24 Quickshell Plugins" />
   <img src="https://img.shields.io/badge/Qt%206%20%2F%20C%2B%2B-8%20Native%20Apps-ff8c61?style=for-the-badge" alt="8 Native Apps" />
   <img src="https://img.shields.io/badge/Themes-8%20Flagship%20%2B%2023%20Stock-8b85ff?style=for-the-badge" alt="8 Flagship and 23 Stock Themes" />
   <img src="https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge" alt="MIT License" />
@@ -41,7 +41,7 @@ Refined bars, living dock, themes, studio overlays, and 8 native Qt 6 / C++ syst
 - [Desktop Presets](#desktop-presets)
 - [Screenshots](#screenshots)
 - [Themes and Wallpapers](#themes-and-wallpapers)
-- [23 Quickshell Plugins](#23-quickshell-plugins)
+- [24 Quickshell Plugins](#24-quickshell-plugins)
 - [8 Native Desktop Applications](#8-native-desktop-applications)
 - [Quick Install](#quick-install)
 - [Everyday CLI](#everyday-cli)
@@ -156,11 +156,11 @@ Opro also unifies desktop branding (`Opro 2.0.0`) in **About** (`fastfetch` via 
 
 ---
 
-## 23 Quickshell Plugins
+## 24 Quickshell Plugins
 
 All `opro.*` plugins pass `omarchy plugin validate` and replace overlapping stock surfaces via clean `~/.config/omarchy/shell.json` overrides:
 
-### Bar & Status Widgets (8)
+### Bar & Status Widgets (9)
 
 | Plugin | Role | Highlights |
 |---|---|---|
@@ -171,7 +171,8 @@ All `opro.*` plugins pass `omarchy plugin validate` and replace overlapping stoc
 | `opro.taskbar-apps` | Search & Running Windows | Preset-aware Windows 11 taskbar (`Search`, pinned apps, live windows with context menu) and macOS Spotlight pill |
 | `opro.clock` | Morphing Dynamic Island | Live recording / reminder / MPRIS equalizer capsule + frosted calendar popup, quick reminders (`+15m`/`+30m`/`+1h`), and DND |
 | `opro.control-center` | Unified Control Center | Live MPRIS Now Playing card, UPower battery, Wi-Fi / Bluetooth / VPN drawers, live UFW state, audio mixer shortcut & power profiles |
-| `opro.ai-quota` | AI Quota & Installer | Auto-detects 8 AI CLIs (Antigravity, Claude, Codex, Gemini, OpenCode, Copilot, Cursor, Aider), shows quota/usage windows, and 1-click installs missing tools |
+| `opro.ai-quota` | AI Quota & Installer | Auto-detects 8 AI CLIs (Antigravity, Claude, Codex, Gemini, OpenCode, Copilot, Cursor, Aider) with real vector brand logos, shows quota/usage windows, and 1-click installs missing tools |
+| `opro.updates` | Unified Updates | Merges System Packages (Omarchy, Arch/AUR, Fedora/dnf/rpm-ostree, Debian/Ubuntu/apt, openSUSE/zypper, Flatpak, Snap) with Opro Suite releases in one bar widget |
 
 ### Dock & Workspace Overlays (7)
 
@@ -310,8 +311,9 @@ opro audio [--apps|--devices|--profiles|--studio]
 opro capture | shortcuts | emojis | welcome
 
 # Maintenance
-opro update [--no-build] [--no-pull] [--repo dir] # Update repo & configs while preserving custom tweaks
-opro doctor                                       # Validate binaries, shell.json, 23 plugins & Hyprland
+opro updates [--json|--refresh|--print-command <target>] # Check unified System & Opro updates across distros
+opro update [--all|--system] [--no-build] [--no-pull] [--repo dir] # Update Opro (or System + Opro) while preserving custom tweaks
+opro doctor                                       # Validate binaries, shell.json, 24 plugins & Hyprland
 opro uninstall [--yes] [--restore-backup]         # Cleanly remove opro from anywhere
 ```
 

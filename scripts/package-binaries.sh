@@ -38,7 +38,7 @@ done
 find "$SHARE" -name '__pycache__' -prune -exec rm -rf {} + 2>/dev/null || true
 cp "$ROOT_DIR/VERSION" "$SHARE/VERSION"
 cp "$ROOT_DIR/install.sh" "$ROOT_DIR/uninstall.sh" "$SHARE/"
-for tool in opro opro-preset opro-theme opro-theme-helper opro-exec opro-shell opro-shell-ipc opro-ai-quota opro-greeter; do
+for tool in opro opro-preset opro-theme opro-theme-helper opro-exec opro-shell opro-shell-ipc opro-ai-quota opro-updates opro-greeter; do
   [[ -f "$ROOT_DIR/bin/$tool" ]] && install -m755 "$ROOT_DIR/bin/$tool" "$STAGE/usr/bin/$tool"
 done
 

@@ -69,6 +69,43 @@ assert_eq "bottom" "$(jq -r '.bar.position' "$SHELL_JSON")" "--keep-layout prese
 assert_eq "solid" "$(jq -r '.bar.background' "$SHELL_JSON")" "--keep-layout preserves custom bar.background"
 assert_eq "left" "$(jq -r '.dock.position' "$SHELL_JSON")" "--keep-layout preserves custom dock.position"
 
+# Regression: --keep-layout merges missing opro.ai-quota right before opro.control-center
+jq '.bar.layout.right |= map(select(.id? != "opro.ai-quota"))' "$SHELL_JSON" > "$SHELL_JSON.edit"
+mv "$SHELL_JSON.edit" "$SHELL_JSON"
+"$PRESET_CLI" apply macos --keep-layout >/dev/null
+assert_eq "bottom" "$(jq -r '.bar.position' "$SHELL_JSON")" "--keep-layout keeps bar.position when restoring opro.ai-quota"
+assert_eq "solid" "$(jq -r '.bar.background' "$SHELL_JSON")" "--keep-layout keeps bar.background when restoring opro.ai-quota"
+assert_true 'jq -e '\''(.bar.layout.right | map(.id?)) as $ids | ($ids | index("opro.ai-quota")) != null and ($ids | index("opro.control-center")) != null and ($ids | index("opro.ai-quota")) == (($ids | index("opro.control-center")) - 1)'\'' "$SHELL_JSON" >/dev/null' "--keep-layout restores opro.ai-quota immediately before opro.control-center"
+
+# Regression: --keep-layout respects disabledPlugins opt-out for opro.ai-quota
+jq '.bar.layout.right |= map(select(.id? != "opro.ai-quota")) | .disabledPlugins = ((.disabledPlugins // []) + ["opro.ai-quota"] | unique)' "$SHELL_JSON" > "$SHELL_JSON.edit"
+mv "$SHELL_JSON.edit" "$SHELL_JSON"
+"$PRESET_CLI" apply macos --keep-layout >/dev/null
+assert_eq "false" "$(jq -r '[.bar.layout[]? | select(type == "array") | .[]? | select(.id? == "opro.ai-quota")] | length > 0' "$SHELL_JSON")" "--keep-layout does not re-add opro.ai-quota when disabledPlugins opts out"
+jq '.disabledPlugins |= map(select(. != "opro.ai-quota"))' "$SHELL_JSON" > "$SHELL_JSON.edit"
+mv "$SHELL_JSON.edit" "$SHELL_JSON"
+
+# Regression: --keep-layout migrates omarchy.system-update -> opro.updates in place and disables stock widget
+jq '.bar.layout.centerEnd = [{"id": "omarchy.system-update"}] | .disabledPlugins |= map(select(. != "omarchy.system-update"))' "$SHELL_JSON" > "$SHELL_JSON.edit"
+mv "$SHELL_JSON.edit" "$SHELL_JSON"
+"$PRESET_CLI" apply macos --keep-layout >/dev/null
+assert_true 'jq -e '\''.bar.layout.centerEnd | any(.id? == "opro.updates")'\'' "$SHELL_JSON" >/dev/null' "--keep-layout migrates omarchy.system-update to opro.updates"
+assert_eq "false" "$(jq -r '[.bar.layout[]? | select(type == "array") | .[]? | select(.id? == "omarchy.system-update")] | length > 0' "$SHELL_JSON")" "--keep-layout removes duplicate omarchy.system-update"
+assert_eq "true" "$(jq -r '.disabledPlugins | index("omarchy.system-update") != null' "$SHELL_JSON")" "--keep-layout disables omarchy.system-update"
+
+# Regression: --keep-layout restores missing opro.updates and respects disabledPlugins opt-out
+jq '.bar.layout.centerEnd = []' "$SHELL_JSON" > "$SHELL_JSON.edit"
+mv "$SHELL_JSON.edit" "$SHELL_JSON"
+"$PRESET_CLI" apply macos --keep-layout >/dev/null
+assert_true 'jq -e '\''.bar.layout.centerEnd | any(.id? == "opro.updates")'\'' "$SHELL_JSON" >/dev/null' "--keep-layout restores missing opro.updates in centerEnd"
+
+jq '.bar.layout.centerEnd = [] | .disabledPlugins = ((.disabledPlugins // []) + ["opro.updates"] | unique)' "$SHELL_JSON" > "$SHELL_JSON.edit"
+mv "$SHELL_JSON.edit" "$SHELL_JSON"
+"$PRESET_CLI" apply macos --keep-layout >/dev/null
+assert_eq "false" "$(jq -r '[.bar.layout[]? | select(type == "array") | .[]? | select(.id? == "opro.updates")] | length > 0' "$SHELL_JSON")" "--keep-layout does not re-add opro.updates when disabledPlugins opts out"
+jq '.disabledPlugins |= map(select(. != "opro.updates"))' "$SHELL_JSON" > "$SHELL_JSON.edit"
+mv "$SHELL_JSON.edit" "$SHELL_JSON"
+
 # Trigger 7 sequential applies and verify backups are pruned to <= 5 while keeping .pre-opro intact
 for _ in 1 2 3 4 5 6 7; do
   "$PRESET_CLI" apply hybrid >/dev/null

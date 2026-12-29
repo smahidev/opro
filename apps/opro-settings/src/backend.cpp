@@ -329,6 +329,56 @@ QVariantMap Backend::parseUpdateCheckJson(const QString &jsonText) {
     return out;
 }
 
+QVariantMap Backend::parseUnifiedUpdatesJson(const QString &jsonText) {
+    QVariantMap out;
+    out[QStringLiteral("ok")] = false;
+    const QJsonDocument doc = QJsonDocument::fromJson(jsonText.trimmed().toUtf8());
+    if (!doc.isObject())
+        return out;
+    const QJsonObject obj = doc.object();
+    const QJsonObject oproObj = obj.value(QStringLiteral("opro")).toObject();
+    const QJsonObject sysObj = obj.value(QStringLiteral("system")).toObject();
+    if (oproObj.isEmpty() && sysObj.isEmpty())
+        return out;
+
+    const QString latest = oproObj.value(QStringLiteral("latestVersion")).toString().trimmed();
+    const bool oproAvail = oproObj.value(QStringLiteral("updateAvailable")).toBool(false);
+    const int sysCount = qMax(0, sysObj.value(QStringLiteral("count")).toInt(0));
+    const QString pm = obj.value(QStringLiteral("packageManager")).toString().trimmed();
+    const QString distroPretty = obj.value(QStringLiteral("distroPretty")).toString().trimmed();
+
+    QStringList parts;
+    const int repoCount = qMax(0, sysObj.value(QStringLiteral("repoCount")).toInt(0));
+    const int aurCount = qMax(0, sysObj.value(QStringLiteral("aurCount")).toInt(0));
+    const int flatpakCount = qMax(0, sysObj.value(QStringLiteral("flatpakCount")).toInt(0));
+    const int snapCount = qMax(0, sysObj.value(QStringLiteral("snapCount")).toInt(0));
+    if (repoCount > 0)
+        parts.append(tr("%1 repo").arg(repoCount));
+    if (aurCount > 0)
+        parts.append(tr("%1 AUR").arg(aurCount));
+    if (flatpakCount > 0)
+        parts.append(tr("%1 Flatpak").arg(flatpakCount));
+    if (snapCount > 0)
+        parts.append(tr("%1 Snap").arg(snapCount));
+    QString sysSummary = parts.join(QStringLiteral(" · "));
+    if (sysSummary.isEmpty() && sysObj.value(QStringLiteral("omarchyUpdate")).toBool(false))
+        sysSummary = tr("Omarchy system update ready");
+    if (sysSummary.isEmpty())
+        sysSummary = !distroPretty.isEmpty() ? distroPretty : tr("System packages");
+
+    out[QStringLiteral("ok")] = true;
+    out[QStringLiteral("latestVersion")] = latest;
+    out[QStringLiteral("updateAvailable")] = oproAvail;
+    out[QStringLiteral("releaseUrl")] = oproObj.value(QStringLiteral("releaseUrl")).toString().trimmed();
+    out[QStringLiteral("releaseNotes")] = oproObj.value(QStringLiteral("releaseNotes")).toString().trimmed();
+    out[QStringLiteral("oproError")] = oproObj.value(QStringLiteral("error")).toString().trimmed();
+    out[QStringLiteral("systemCount")] = sysObj.value(QStringLiteral("omarchyUpdate")).toBool(false) ? qMax(1, sysCount) : sysCount;
+    out[QStringLiteral("packageManager")] = pm;
+    out[QStringLiteral("systemSummary")] = sysSummary;
+    out[QStringLiteral("systemError")] = sysObj.value(QStringLiteral("error")).toString().trimmed();
+    return out;
+}
+
 QString Backend::platformLabel() const {
     if (m_hasOmarchy)
         return QStringLiteral("Omarchy %1").arg(m_omarchyVersion);
@@ -3189,6 +3239,12 @@ void Backend::openPanel(const QString &panelId) {
 }
 
 void Backend::runSystemUpdate() {
+    const QString localUp = QDir::homePath() + QStringLiteral("/.local/bin/opro-updates");
+    const QString upBin = QFileInfo::exists(localUp) ? localUp : QStandardPaths::findExecutable(QStringLiteral("opro-updates"));
+    if (!m_testMode && !upBin.isEmpty()) {
+        runCommand(upBin, {QStringLiteral("--run-system")}, tr("system update"));
+        return;
+    }
     if (!m_testMode && QStandardPaths::findExecutable(QStringLiteral("omarchy-launch-floating-terminal-with-presentation")).isEmpty()) {
         launchSuiteApp(QStringLiteral("opro-store"), {QStringLiteral("--updates")});
         setStatus(tr("Opened Opro Store to check for updates"));
@@ -3197,6 +3253,16 @@ void Backend::runSystemUpdate() {
     }
     runCommand("omarchy-launch-floating-terminal-with-presentation", {"omarchy", "update"},
                tr("system update"));
+}
+
+void Backend::runAllUpdates() {
+    const QString localUp = QDir::homePath() + QStringLiteral("/.local/bin/opro-updates");
+    const QString upBin = QFileInfo::exists(localUp) ? localUp : QStandardPaths::findExecutable(QStringLiteral("opro-updates"));
+    if (!upBin.isEmpty()) {
+        runCommand(upBin, {QStringLiteral("--run-all")}, tr("system & Opro update"));
+        return;
+    }
+    runSystemUpdate();
 }
 
 void Backend::runDoctor() {
@@ -3231,11 +3297,23 @@ void Backend::checkForOproUpdates(bool silent) {
         return;
     }
 
+    const QString localUpBin = QDir::homePath() + QStringLiteral("/.local/bin/opro-updates");
+    const QString upBin = QFileInfo::exists(localUpBin) ? localUpBin : QStandardPaths::findExecutable(QStringLiteral("opro-updates"));
+    const bool useUnified = !upBin.isEmpty();
     const QString localBin = QDir::homePath() + QStringLiteral("/.local/bin/opro");
-    const QString cmd = QFileInfo::exists(localBin) ? localBin : QStringLiteral("opro");
+    const QString cmd = useUnified ? upBin : (QFileInfo::exists(localBin) ? localBin : QStringLiteral("opro"));
+    QStringList args;
+    if (useUnified) {
+        args << QStringLiteral("--json");
+        if (!silent)
+            args << QStringLiteral("--refresh");
+    } else {
+        args << QStringLiteral("update") << QStringLiteral("--check") << QStringLiteral("--json");
+    }
+
     auto *proc = new QProcess(this);
     connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
-            [this, proc, silent](int code, QProcess::ExitStatus status) {
+            [this, proc, silent, useUnified](int code, QProcess::ExitStatus status) {
                 const QString out = QString::fromUtf8(proc->readAllStandardOutput()).trimmed();
                 const QString err = QString::fromUtf8(proc->readAllStandardError()).trimmed();
                 proc->deleteLater();
@@ -3243,13 +3321,13 @@ void Backend::checkForOproUpdates(bool silent) {
                     m_updateState = QStringLiteral("error");
                     m_updateSummary = err.isEmpty()
                         ? tr("Couldn't check for updates right now. Check your internet connection and try again.")
-                        : OproErrors::humanizeCommandError(code, err, out, QString(), false, QStringLiteral("opro"));
+                        : OproErrors::humanizeCommandError(code, err, out, QString(), false, useUnified ? QStringLiteral("opro-updates") : QStringLiteral("opro"));
                     if (!silent)
                         setError(m_updateSummary);
                     emit stateChanged();
                     return;
                 }
-                const QVariantMap parsed = parseUpdateCheckJson(out);
+                const QVariantMap parsed = useUnified ? parseUnifiedUpdatesJson(out) : parseUpdateCheckJson(out);
                 if (!parsed.value(QStringLiteral("ok")).toBool()) {
                     m_updateState = QStringLiteral("error");
                     m_updateSummary = tr("Couldn't read update information from GitHub. Please try again later.");
@@ -3258,19 +3336,32 @@ void Backend::checkForOproUpdates(bool silent) {
                     emit stateChanged();
                     return;
                 }
+                if (useUnified) {
+                    m_systemUpdatesCount = parsed.value(QStringLiteral("systemCount")).toInt();
+                    m_systemPackageManager = parsed.value(QStringLiteral("packageManager")).toString();
+                    m_systemUpdateSummary = parsed.value(QStringLiteral("systemSummary")).toString();
+                }
                 m_latestOproVersion = parsed.value(QStringLiteral("latestVersion")).toString();
                 m_updateReleaseUrl = parsed.value(QStringLiteral("releaseUrl")).toString();
                 const QString notes = parsed.value(QStringLiteral("releaseNotes")).toString();
+                const QString oproErr = parsed.value(QStringLiteral("oproError")).toString();
                 if (parsed.value(QStringLiteral("updateAvailable")).toBool()) {
                     m_updateState = QStringLiteral("available");
                     m_updateSummary = notes;
                     if (!silent)
                         setStatus(tr("Opro v%1 is available to install.").arg(m_latestOproVersion));
+                } else if (useUnified && !oproErr.isEmpty()) {
+                    m_updateState = QStringLiteral("error");
+                    m_updateSummary = oproErr;
+                    if (!silent)
+                        setError(m_updateSummary);
                 } else {
                     m_updateState = QStringLiteral("up-to-date");
                     m_updateSummary.clear();
                     if (!silent)
-                        setStatus(tr("You're running the latest version of Opro (v%1).").arg(oproVersion()));
+                        setStatus(m_systemUpdatesCount > 0
+                                      ? tr("%1 system update(s) available.").arg(m_systemUpdatesCount)
+                                      : tr("You're running the latest version of Opro (v%1).").arg(oproVersion()));
                 }
                 emit stateChanged();
             });
@@ -3284,7 +3375,7 @@ void Backend::checkForOproUpdates(bool silent) {
             emit stateChanged();
         }
     });
-    proc->start(cmd, {QStringLiteral("update"), QStringLiteral("--check"), QStringLiteral("--json")});
+    proc->start(cmd, args);
 }
 
 void Backend::installOproUpdate() {

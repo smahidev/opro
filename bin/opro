@@ -82,6 +82,8 @@ Commands:
   emojis                        Open Opro Emoji & Symbol Studio
   ai-quota [--json|--refresh|--install <id>]
                                 Detect AI CLIs, show quota/usage JSON, or install providers
+  updates [--json|--refresh|--print-command <target>|--run-all|--run-system|--run-opro]
+                                Check or install unified System & Opro Suite updates across distros
   settings [--displays|--startup|--defaults]
                                 Launch the standalone Opro Settings app
   displays                      Open Visual Multi-Monitor & Display Arrangement Studio
@@ -105,8 +107,8 @@ Commands:
                                 Adaptive Day/Night Dark/Light toggle for the current theme (--day-hour, --night-hour)
   nightlight <status|enable|disable|apply>
                                 Schedule automatic warm Night Light (--start, --end, --temp)
-  update [--check [--json]] [--version <tag>] [--force] [--from-release] [--no-build] [--no-pull] [--repo <dir>]
-                                Check for and install Opro updates while preserving custom tweaks
+  update [--all|--system] [--check [--json]] [--version <tag>] [--force] [--from-release] [--no-build] [--no-pull] [--repo <dir>]
+                                Check for and install Opro (or System + Opro) updates while preserving custom tweaks
   doctor                        Validate plugins, shell.json, binaries, and Hyprland config
   uninstall [--yes] [--restore-backup]
                                 Cleanly remove opro from anywhere
@@ -308,7 +310,7 @@ cmd_doctor() {
     fi
   fi
 
-  for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.ai-quota opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis; do
+  for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.ai-quota opro.updates opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis; do
     if [[ -d "$CONFIG_DIR/plugins/$id" ]]; then
       if [[ "${OPRO_ACTIVE_MODE:-omarchy}" == "omarchy" ]] && command -v omarchy >/dev/null 2>&1; then
         if omarchy plugin validate "$CONFIG_DIR/plugins/$id" >/dev/null 2>&1; then
@@ -432,11 +434,15 @@ cmd_update() {
   local json_out=false
   local force_update=false
   local from_release=false
+  local update_all=false
+  local update_system=false
   local target_tag=""
   local repo_override=""
 
   while [[ $# -gt 0 ]]; do
     case "$1" in
+      --all) update_all=true; shift ;;
+      --system) update_system=true; shift ;;
       --check) check_only=true; shift ;;
       --json) json_out=true; shift ;;
       --force) force_update=true; shift ;;
@@ -449,6 +455,20 @@ cmd_update() {
       *) echo "opro update: unknown option '$1'" >&2; exit 1 ;;
     esac
   done
+
+  if [[ "$update_all" == true || "$update_system" == true ]]; then
+    local up_bin
+    up_bin="$(resolve_bin opro-updates || printf '%s' "$LOCAL_BIN/opro-updates")"
+    if [[ ! -x "$up_bin" ]]; then
+      echo "opro update: opro-updates helper not found." >&2
+      exit 1
+    fi
+    if [[ "$update_all" == true ]]; then
+      exec "$up_bin" --run-all --inline
+    else
+      exec "$up_bin" --run-system --inline
+    fi
+  fi
 
   if [[ "$check_only" == true ]]; then
     local raw_rel parsed_json
@@ -983,6 +1003,11 @@ case "${1:-status}" in
     shift || true
     aq_bin="$(resolve_bin opro-ai-quota || printf '%s' "$LOCAL_BIN/opro-ai-quota")"
     exec "$aq_bin" "$@"
+    ;;
+  updates)
+    shift || true
+    up_bin="$(resolve_bin opro-updates || printf '%s' "$LOCAL_BIN/opro-updates")"
+    exec "$up_bin" "$@"
     ;;
   auto-theme) shift || true; cmd_auto_theme "$@" ;;
   nightlight) shift || true; cmd_nightlight "$@" ;;

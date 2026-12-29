@@ -1,0 +1,851 @@
+#!/usr/bin/env python3
+"""Unified cross-distro System + Opro Suite update checker and runner.
+
+Supports:
+  - Omarchy (omarchy-update-available, checkupdates/pacman, paru/yay, flatpak)
+  - Arch & derivatives (CachyOS, EndeavourOS, Manjaro, Garuda, ...)
+  - Fedora / Nobara / Bazzite / Silverblue (dnf & rpm-ostree, flatpak)
+  - Debian / Ubuntu / Pop!_OS / Mint / Zorin (apt, flatpak, snap)
+  - openSUSE Tumbleweed & Leap (zypper, flatpak)
+  - Fallback probing for apk / xbps / flatpak / snap
+
+Never executes shell strings built from untrusted package names or release notes.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+CACHE_TTL_SECONDS = 1800
+MAX_PACKAGES = 40
+SEMVER_RE = re.compile(r"\d+")
+CHECKUPDATES_RE = re.compile(r"^(\S+)\s+(\S+)\s+->\s+(\S+)")
+APT_LINE_RE = re.compile(r"^([^/\s]+)/\S+\s+(\S+)\s+\S+\s+\[upgradable from:\s*([^\]]+)\]")
+DNF_LINE_RE = re.compile(r"^([A-Za-z0-9._+:~-]+)\s+([A-Za-z0-9._+:~-]+)\s+(\S+)$")
+SNAP_LINE_RE = re.compile(r"^(\S+)\s+(\S+)\s+(\S+)\s+")
+
+
+def _env_path() -> str:
+    if "OPRO_UPDATES_PATH" in os.environ:
+        return os.environ["OPRO_UPDATES_PATH"]
+    return os.environ.get("PATH") or ""
+
+
+def _which(name: str) -> str | None:
+    path_val = _env_path()
+    if not path_val:
+        return None
+    for directory in path_val.split(os.pathsep):
+        if not directory:
+            continue
+        candidate = os.path.join(directory, name)
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+def _run(argv: list[str], timeout: float = 20.0) -> tuple[int, str, str]:
+    env = os.environ.copy()
+    if "OPRO_UPDATES_PATH" in os.environ:
+        env["PATH"] = os.environ["OPRO_UPDATES_PATH"]
+    env.setdefault("LC_ALL", "C")
+    env.setdefault("TERM", "dumb")
+    try:
+        res = subprocess.run(
+            argv,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=env,
+            check=False,
+        )
+        return res.returncode, res.stdout or "", res.stderr or ""
+    except (OSError, subprocess.SubprocessError):
+        return 127, "", ""
+
+
+def _parse_os_release() -> dict[str, str]:
+    path = Path(os.environ.get("OPRO_OS_RELEASE") or "/etc/os-release")
+    data: dict[str, str] = {}
+    try:
+        if not path.is_file():
+            return data
+        for raw in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            val = val.strip().strip('"').strip("'")
+            data[key.strip()] = val
+    except OSError:
+        pass
+    return data
+
+
+def _detect_distro() -> tuple[str, str, str]:
+    """Return (distro_id, pretty_name, raw_id)."""
+    os_rel = _parse_os_release()
+    raw_id = os_rel.get("ID", "").lower()
+    id_like = os_rel.get("ID_LIKE", "").lower()
+    pretty = os_rel.get("PRETTY_NAME", "").strip()
+
+    omarchy_root = Path(os.environ.get("OPRO_OMARCHY_ROOT") or "/usr/share/omarchy")
+    if os.environ.get("OPRO_FORCE_NO_OMARCHY") != "1" and omarchy_root.is_dir():
+        return "omarchy", (pretty or "Omarchy"), raw_id or "omarchy"
+
+    if raw_id in {
+        "arch",
+        "cachyos",
+        "endeavouros",
+        "garuda",
+        "manjaro",
+        "arcolinux",
+        "artix",
+        "rebornos",
+        "xerolinux",
+        "archcraft",
+    }:
+        return "arch", (pretty or "Arch Linux"), raw_id
+    if raw_id in {"fedora", "nobara", "bazzite", "silverblue", "kinoite"}:
+        return "fedora", (pretty or "Fedora Linux"), raw_id
+    if raw_id in {"ubuntu", "debian", "pop", "linuxmint", "elementary", "zorin", "kali", "neon"}:
+        return "debian", (pretty or raw_id.title()), raw_id
+    if raw_id.startswith("opensuse") or raw_id.startswith("suse"):
+        return "opensuse", (pretty or "openSUSE"), raw_id
+
+    like_tokens = set(id_like.split())
+    if "arch" in like_tokens:
+        return "arch", (pretty or "Arch Linux"), raw_id
+    if "fedora" in like_tokens or "rhel" in like_tokens:
+        return "fedora", (pretty or "Fedora Linux"), raw_id
+    if "debian" in like_tokens or "ubuntu" in like_tokens:
+        return "debian", (pretty or "Debian/Ubuntu"), raw_id
+    if "suse" in like_tokens or "opensuse" in like_tokens:
+        return "opensuse", (pretty or "openSUSE"), raw_id
+    return "unknown", (pretty or "Linux"), raw_id
+
+
+def _is_ostree() -> bool:
+    if os.environ.get("OPRO_UPDATES_OSTREE") == "1":
+        return True
+    return Path("/run/ostree-booted").exists() and _which("rpm-ostree") is not None
+
+
+def _detect_package_manager(distro: str) -> str:
+    if distro == "omarchy":
+        if _which("omarchy-update"):
+            return "omarchy"
+        return "pacman"
+    if distro == "arch":
+        if _which("paru"):
+            return "paru"
+        if _which("yay"):
+            return "yay"
+        if _which("pacman"):
+            return "pacman"
+    if distro == "fedora":
+        if _is_ostree():
+            return "rpm-ostree"
+        if _which("dnf"):
+            return "dnf"
+        if _which("dnf5"):
+            return "dnf5"
+    if distro == "debian":
+        if _which("apt") or _which("apt-get"):
+            return "apt"
+    if distro == "opensuse":
+        if _which("zypper"):
+            return "zypper"
+    for cand in ("pacman", "dnf", "apt", "zypper", "apk", "xbps-install", "flatpak", "snap"):
+        if _which(cand):
+            return cand
+    return "unknown"
+
+
+def _clean_text(val: Any, max_len: int = 120) -> str:
+    s = re.sub(r"[<>]", "", str(val or ""))
+    s = re.sub(r"[\r\n\t]+", " ", s).strip()
+    return s[:max_len]
+
+
+def _resolve_opro_version() -> str:
+    override = os.environ.get("OPRO_VERSION_FILE", "").strip()
+    candidates: list[Path] = []
+    if override:
+        candidates.append(Path(override))
+    data_home = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
+    script_root = Path(__file__).resolve().parent.parent
+    candidates.extend([
+        data_home / "opro" / "VERSION",
+        script_root / "VERSION",
+        Path("/usr/share/opro/VERSION"),
+    ])
+    for vf in candidates:
+        try:
+            if vf.is_file():
+                txt = vf.read_text(encoding="utf-8", errors="ignore").strip()
+                if txt:
+                    return txt.lstrip("vV")[:32]
+        except OSError:
+            continue
+    return "2.0.0"
+
+
+def _ver_tuple(ver: str) -> tuple[int, int, int]:
+    nums = [int(x) for x in SEMVER_RE.findall(str(ver or ""))[:3]]
+    while len(nums) < 3:
+        nums.append(0)
+    return (nums[0], nums[1], nums[2])
+
+
+def _is_loopback_url(url: str) -> bool:
+    try:
+        host = (urllib.parse.urlparse(url).hostname or "").lower()
+        return host in {"127.0.0.1", "localhost", "::1"}
+    except Exception:
+        return False
+
+
+def _check_opro_release() -> dict[str, Any]:
+    current_ver = _resolve_opro_version()
+    repo_slug = (os.environ.get("OPRO_REPO_SLUG") or "smahidev/opro").strip()
+    api_base = (os.environ.get("OPRO_API_BASE") or "https://api.github.com").strip().rstrip("/")
+    result: dict[str, Any] = {
+        "currentVersion": current_ver,
+        "latestVersion": current_ver,
+        "latestTag": f"v{current_ver}",
+        "updateAvailable": False,
+        "releaseUrl": "",
+        "releaseNotes": "",
+        "error": "",
+    }
+    if os.environ.get("OPRO_UPDATES_OFFLINE") == "1" and not _is_loopback_url(api_base):
+        return result
+
+    url = f"{api_base}/repos/{repo_slug}/releases/latest"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "opro-updates",
+        },
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8.0) as resp:
+            raw = resp.read(256 * 1024)
+        obj = json.loads(raw.decode("utf-8", errors="ignore"))
+        if not isinstance(obj, dict):
+            result["error"] = "Invalid release response."
+            return result
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, OSError):
+        result["error"] = "Could not check Opro releases right now."
+        return result
+
+    tag = _clean_text(obj.get("tag_name"), 40)
+    if not tag:
+        result["error"] = "Could not read latest Opro release tag."
+        return result
+    latest_ver = tag.lstrip("vV")
+    release_url = str(obj.get("html_url") or "").strip()
+    if not (release_url.startswith("https://") or release_url.startswith("http://")):
+        release_url = ""
+    notes = ""
+    body = str(obj.get("body") or "")
+    for line in body.splitlines():
+        cleaned = line.strip().lstrip("#*- ").strip()
+        if cleaned and not cleaned.startswith("```"):
+            notes = _clean_text(cleaned, 180)
+            break
+
+    result.update({
+        "latestVersion": latest_ver,
+        "latestTag": tag,
+        "updateAvailable": _ver_tuple(latest_ver) > _ver_tuple(current_ver),
+        "releaseUrl": release_url,
+        "releaseNotes": notes,
+    })
+    return result
+
+
+def _parse_checkupdates_lines(text: str, source: str) -> list[dict[str, str]]:
+    items: list[dict[str, str]] = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        m = CHECKUPDATES_RE.match(line)
+        if m:
+            items.append({
+                "name": _clean_text(m.group(1), 64),
+                "current": _clean_text(m.group(2), 40),
+                "next": _clean_text(m.group(3), 40),
+                "source": source,
+            })
+    return items
+
+
+def _check_flatpak() -> tuple[list[dict[str, str]], bool]:
+    bin_path = _which("flatpak")
+    if not bin_path:
+        return [], False
+    rc, out, _ = _run([bin_path, "remote-ls", "--updates", "--columns=application,version"], timeout=15.0)
+    if rc != 0:
+        return [], False
+    pkgs: list[dict[str, str]] = []
+    for raw in out.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        parts = line.split("\t")
+        if len(parts) == 1:
+            parts = line.split()
+        name = _clean_text(parts[0], 64)
+        ver = _clean_text(parts[1] if len(parts) > 1 else "", 40)
+        if not name or name.lower() in {"application", "ref"}:
+            continue
+        pkgs.append({"name": name, "current": "", "next": ver, "source": "flatpak"})
+    return pkgs, True
+
+
+def _check_snap() -> tuple[list[dict[str, str]], bool]:
+    bin_path = _which("snap")
+    if not bin_path:
+        return [], False
+    rc, out, _ = _run([bin_path, "refresh", "--list"], timeout=15.0)
+    if rc != 0:
+        return [], False
+    pkgs: list[dict[str, str]] = []
+    for raw in out.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("Name ") or "All snaps up to date" in line:
+            continue
+        m = SNAP_LINE_RE.match(line)
+        if m:
+            pkgs.append({
+                "name": _clean_text(m.group(1), 64),
+                "current": "",
+                "next": _clean_text(m.group(2), 40),
+                "source": "snap",
+            })
+    return pkgs, True
+
+
+def _check_arch_like(is_omarchy: bool) -> dict[str, Any]:
+    repo_map: dict[str, dict[str, str]] = {}
+    aur_map: dict[str, dict[str, str]] = {}
+    omarchy_update = False
+    error = ""
+    checked_any = False
+
+    if is_omarchy:
+        om_bin = _which("omarchy-update-available")
+        if om_bin:
+            checked_any = True
+            rc, out, _ = _run([om_bin], timeout=20.0)
+            if rc == 0:
+                omarchy_update = True
+                for item in _parse_checkupdates_lines(out, "omarchy"):
+                    repo_map[item["name"]] = item
+            elif rc == 2:
+                error = "Could not check Omarchy updates right now."
+
+    cu_bin = _which("checkupdates")
+    if cu_bin:
+        checked_any = True
+        rc, out, _ = _run([cu_bin, "--nocolor"], timeout=25.0)
+        if rc == 0:
+            for item in _parse_checkupdates_lines(out, "repo"):
+                repo_map.setdefault(item["name"], item)
+        elif rc not in (0, 2):
+            if not error:
+                error = "Could not check repository updates right now."
+    else:
+        pac_bin = _which("pacman")
+        if pac_bin:
+            checked_any = True
+            rc, out, _ = _run([pac_bin, "-Qu"], timeout=15.0)
+            if rc == 0:
+                for item in _parse_checkupdates_lines(out, "repo"):
+                    repo_map.setdefault(item["name"], item)
+
+    aur_bin = _which("paru") or _which("yay")
+    if aur_bin:
+        checked_any = True
+        rc, out, _ = _run([aur_bin, "-Qua"], timeout=20.0)
+        if rc == 0:
+            for item in _parse_checkupdates_lines(out, "aur"):
+                if item["name"] not in repo_map:
+                    aur_map[item["name"]] = item
+
+    flatpak_pkgs, fp_ok = _check_flatpak()
+    snap_pkgs, sn_ok = _check_snap()
+    checked_any = checked_any or fp_ok or sn_ok
+
+    all_pkgs = list(repo_map.values()) + list(aur_map.values()) + flatpak_pkgs + snap_pkgs
+    count = len(all_pkgs)
+    if omarchy_update and count == 0:
+        count = 1
+    return {
+        "available": count > 0 or omarchy_update,
+        "count": count,
+        "omarchyUpdate": omarchy_update,
+        "repoCount": len(repo_map),
+        "aurCount": len(aur_map),
+        "flatpakCount": len(flatpak_pkgs),
+        "snapCount": len(snap_pkgs),
+        "packages": all_pkgs[:MAX_PACKAGES],
+        "error": "" if (checked_any and not error) else error,
+    }
+
+
+def _check_fedora() -> dict[str, Any]:
+    repo_pkgs: list[dict[str, str]] = []
+    error = ""
+    if _is_ostree():
+        ostree_bin = _which("rpm-ostree")
+        if ostree_bin:
+            rc, out, _ = _run([ostree_bin, "upgrade", "--check"], timeout=30.0)
+            if rc == 0:
+                for raw in out.splitlines():
+                    line = raw.strip()
+                    if not line or line.startswith(("AvailableUpdate", "Version:", "Timestamp:", "Commit:")):
+                        continue
+                    if "No updates available" in line:
+                        break
+                    m = re.match(r"^([A-Za-z0-9._+-]+)\s+([^\s]+)\s*->\s*([^\s]+)", line)
+                    if m:
+                        repo_pkgs.append({
+                            "name": _clean_text(m.group(1), 64),
+                            "current": _clean_text(m.group(2), 40),
+                            "next": _clean_text(m.group(3), 40),
+                            "source": "rpm-ostree",
+                        })
+            elif rc == 77:
+                pass
+            else:
+                error = "Could not check rpm-ostree updates right now."
+    else:
+        dnf_bin = _which("dnf") or _which("dnf5")
+        if dnf_bin:
+            rc, out, _ = _run([dnf_bin, "check-update", "-q"], timeout=30.0)
+            if rc == 100:
+                for raw in out.splitlines():
+                    line = raw.strip()
+                    if not line or line.startswith(("Obsoleting", "Security:", "Last metadata")):
+                        continue
+                    m = DNF_LINE_RE.match(line)
+                    if m:
+                        name = m.group(1).split(".", 1)[0]
+                        repo_pkgs.append({
+                            "name": _clean_text(name, 64),
+                            "current": "",
+                            "next": _clean_text(m.group(2), 40),
+                            "source": "repo",
+                        })
+            elif rc != 0:
+                error = "Could not check Fedora updates right now."
+
+    flatpak_pkgs, _ = _check_flatpak()
+    all_pkgs = repo_pkgs + flatpak_pkgs
+    count = len(all_pkgs)
+    return {
+        "available": count > 0,
+        "count": count,
+        "omarchyUpdate": False,
+        "repoCount": len(repo_pkgs),
+        "aurCount": 0,
+        "flatpakCount": len(flatpak_pkgs),
+        "snapCount": 0,
+        "packages": all_pkgs[:MAX_PACKAGES],
+        "error": error,
+    }
+
+
+def _check_debian() -> dict[str, Any]:
+    repo_pkgs: list[dict[str, str]] = []
+    error = ""
+    apt_bin = _which("apt")
+    if apt_bin:
+        rc, out, _ = _run([apt_bin, "list", "--upgradable"], timeout=20.0)
+        if rc == 0:
+            for raw in out.splitlines():
+                line = raw.strip()
+                if not line or line.startswith("Listing"):
+                    continue
+                m = APT_LINE_RE.match(line)
+                if m:
+                    repo_pkgs.append({
+                        "name": _clean_text(m.group(1), 64),
+                        "current": _clean_text(m.group(3), 40),
+                        "next": _clean_text(m.group(2), 40),
+                        "source": "repo",
+                    })
+        else:
+            error = "Could not check APT updates right now."
+
+    flatpak_pkgs, _ = _check_flatpak()
+    snap_pkgs, _ = _check_snap()
+    all_pkgs = repo_pkgs + flatpak_pkgs + snap_pkgs
+    count = len(all_pkgs)
+    return {
+        "available": count > 0,
+        "count": count,
+        "omarchyUpdate": False,
+        "repoCount": len(repo_pkgs),
+        "aurCount": 0,
+        "flatpakCount": len(flatpak_pkgs),
+        "snapCount": len(snap_pkgs),
+        "packages": all_pkgs[:MAX_PACKAGES],
+        "error": error,
+    }
+
+
+def _check_opensuse() -> dict[str, Any]:
+    repo_pkgs: list[dict[str, str]] = []
+    error = ""
+    zyp_bin = _which("zypper")
+    if zyp_bin:
+        rc, out, _ = _run([zyp_bin, "--non-interactive", "list-updates"], timeout=30.0)
+        if rc == 0:
+            for raw in out.splitlines():
+                line = raw.strip()
+                if not line.startswith("v ") and not line.startswith("v|"):
+                    continue
+                parts = [p.strip() for p in line.split("|")]
+                if len(parts) >= 5:
+                    repo_pkgs.append({
+                        "name": _clean_text(parts[2], 64),
+                        "current": _clean_text(parts[3], 40),
+                        "next": _clean_text(parts[4], 40),
+                        "source": "repo",
+                    })
+        else:
+            error = "Could not check zypper updates right now."
+
+    flatpak_pkgs, _ = _check_flatpak()
+    all_pkgs = repo_pkgs + flatpak_pkgs
+    count = len(all_pkgs)
+    return {
+        "available": count > 0,
+        "count": count,
+        "omarchyUpdate": False,
+        "repoCount": len(repo_pkgs),
+        "aurCount": 0,
+        "flatpakCount": len(flatpak_pkgs),
+        "snapCount": 0,
+        "packages": all_pkgs[:MAX_PACKAGES],
+        "error": error,
+    }
+
+
+def _check_fallback() -> dict[str, Any]:
+    if _which("pacman") or _which("checkupdates"):
+        return _check_arch_like(False)
+    if _which("dnf") or _which("dnf5") or _is_ostree():
+        return _check_fedora()
+    if _which("apt"):
+        return _check_debian()
+    if _which("zypper"):
+        return _check_opensuse()
+
+    repo_pkgs: list[dict[str, str]] = []
+    apk_bin = _which("apk")
+    if apk_bin:
+        rc, out, _ = _run([apk_bin, "version", "-l", "<"], timeout=15.0)
+        if rc == 0:
+            for raw in out.splitlines():
+                parts = raw.split()
+                if len(parts) >= 3 and parts[1] == "<":
+                    repo_pkgs.append({
+                        "name": _clean_text(parts[0], 64),
+                        "current": "",
+                        "next": _clean_text(parts[2], 40),
+                        "source": "repo",
+                    })
+    flatpak_pkgs, _ = _check_flatpak()
+    snap_pkgs, _ = _check_snap()
+    all_pkgs = repo_pkgs + flatpak_pkgs + snap_pkgs
+    count = len(all_pkgs)
+    return {
+        "available": count > 0,
+        "count": count,
+        "omarchyUpdate": False,
+        "repoCount": len(repo_pkgs),
+        "aurCount": 0,
+        "flatpakCount": len(flatpak_pkgs),
+        "snapCount": len(snap_pkgs),
+        "packages": all_pkgs[:MAX_PACKAGES],
+        "error": "",
+    }
+
+
+def _check_system(distro: str) -> dict[str, Any]:
+    if distro == "omarchy":
+        return _check_arch_like(True)
+    if distro == "arch":
+        return _check_arch_like(False)
+    if distro == "fedora":
+        return _check_fedora()
+    if distro == "debian":
+        return _check_debian()
+    if distro == "opensuse":
+        return _check_opensuse()
+    return _check_fallback()
+
+
+def _cache_path() -> Path:
+    base = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
+    return base / "opro" / "updates.json"
+
+
+def _load_cache() -> dict[str, Any] | None:
+    if os.environ.get("OPRO_UPDATES_NO_CACHE") == "1" or "OPRO_UPDATES_PATH" in os.environ:
+        return None
+    cp = _cache_path()
+    try:
+        if not cp.is_file():
+            return None
+        if (time.time() - cp.stat().st_mtime) > CACHE_TTL_SECONDS:
+            return None
+        obj = json.loads(cp.read_text(encoding="utf-8"))
+        if isinstance(obj, dict) and obj.get("schemaVersion") == 1 and isinstance(obj.get("opro"), dict) and isinstance(obj.get("system"), dict):
+            return obj
+    except Exception:
+        return None
+    return None
+
+
+def _save_cache(payload: dict[str, Any]) -> None:
+    if os.environ.get("OPRO_UPDATES_NO_CACHE") == "1" or "OPRO_UPDATES_PATH" in os.environ:
+        return
+    cp = _cache_path()
+    try:
+        cp.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=".updates.", suffix=".tmp", dir=str(cp.parent))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False)
+                f.write("\n")
+            os.replace(tmp, cp)
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+    except Exception:
+        pass
+
+
+def _build_payload() -> dict[str, Any]:
+    distro, pretty, _raw_id = _detect_distro()
+    pm = _detect_package_manager(distro)
+    opro = _check_opro_release()
+    system = _check_system(distro)
+    sys_count = int(system.get("count") or 0)
+    if system.get("omarchyUpdate") and sys_count == 0:
+        sys_count = 1
+        system["count"] = 1
+    total = sys_count + (1 if opro.get("updateAvailable") else 0)
+    return {
+        "schemaVersion": 1,
+        "updatedAt": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+        "distro": distro,
+        "distroPretty": _clean_text(pretty, 60),
+        "packageManager": _clean_text(pm, 24),
+        "totalUpdates": total,
+        "hasUpdates": total > 0,
+        "opro": opro,
+        "system": system,
+    }
+
+
+def _resolve_opro_bin() -> str:
+    local_bin = Path.home() / ".local" / "bin" / "opro"
+    if local_bin.is_file() and os.access(local_bin, os.X_OK):
+        return str(local_bin)
+    sibling = Path(__file__).resolve().parent / "opro"
+    if sibling.is_file() and os.access(sibling, os.X_OK):
+        return str(sibling)
+    found = _which("opro")
+    return found or "opro"
+
+
+def _resolve_opro_exec() -> str:
+    local_bin = Path.home() / ".local" / "bin" / "opro-exec"
+    if local_bin.is_file() and os.access(local_bin, os.X_OK):
+        return str(local_bin)
+    sibling = Path(__file__).resolve().parent / "opro-exec"
+    if sibling.is_file() and os.access(sibling, os.X_OK):
+        return str(sibling)
+    found = _which("opro-exec")
+    return found or "opro-exec"
+
+
+def _system_update_command(distro: str, raw_id: str, include_flatpak: bool = True, include_snap: bool = True) -> str:
+    cmds: list[str] = []
+    if distro == "omarchy" and _which("omarchy-update"):
+        cmds.append("omarchy-update")
+    elif distro in ("arch", "omarchy"):
+        if _which("paru"):
+            cmds.append("paru -Syu")
+        elif _which("yay"):
+            cmds.append("yay -Syu")
+        else:
+            cmds.append("sudo pacman -Syu")
+    elif distro == "fedora":
+        if _is_ostree():
+            cmds.append("rpm-ostree upgrade")
+        elif _which("dnf5") and not _which("dnf"):
+            cmds.append("sudo dnf5 upgrade --refresh")
+        else:
+            cmds.append("sudo dnf upgrade --refresh")
+    elif distro == "debian":
+        cmds.append("sudo apt-get update && sudo apt-get upgrade")
+    elif distro == "opensuse":
+        if "tumbleweed" in raw_id or "tumbleweed" in _parse_os_release().get("PRETTY_NAME", "").lower():
+            cmds.append("sudo zypper dup")
+        else:
+            cmds.append("sudo zypper up")
+    elif _which("apk"):
+        cmds.append("sudo apk upgrade")
+    elif _which("xbps-install"):
+        cmds.append("sudo xbps-install -Su")
+    elif _which("pacman"):
+        cmds.append("sudo pacman -Syu")
+    elif _which("dnf"):
+        cmds.append("sudo dnf upgrade --refresh")
+    elif _which("apt-get"):
+        cmds.append("sudo apt-get update && sudo apt-get upgrade")
+    elif _which("zypper"):
+        cmds.append("sudo zypper up")
+
+    if include_flatpak and _which("flatpak"):
+        cmds.append("flatpak update -y")
+    if include_snap and _which("snap"):
+        cmds.append("sudo snap refresh")
+    return " && ".join(cmds) if cmds else "echo 'No supported system package manager detected.'"
+
+
+def _opro_update_command() -> str:
+    opro_bin = _resolve_opro_bin()
+    return f"{shlex.quote(opro_bin)} update --yes"
+
+
+def _command_for_target(target: str) -> str:
+    distro, _pretty, raw_id = _detect_distro()
+    if target == "opro":
+        return _opro_update_command()
+    if target == "system":
+        fp_pending = False
+        sn_pending = False
+        cached = _load_cache()
+        if cached and isinstance(cached.get("system"), dict):
+            fp_pending = int(cached["system"].get("flatpakCount") or 0) > 0
+            sn_pending = int(cached["system"].get("snapCount") or 0) > 0
+        else:
+            fp_pending = bool(_check_flatpak()[0])
+            sn_pending = bool(_check_snap()[0])
+        return _system_update_command(distro, raw_id, include_flatpak=fp_pending, include_snap=sn_pending)
+    # "all": run system update first, then Opro update
+    sys_cmd = _command_for_target("system")
+    opro_cmd = _opro_update_command()
+    return f"{sys_cmd} && {opro_cmd}"
+
+
+def _build_runner_script(target: str, pause_at_end: bool) -> str:
+    title_map = {
+        "all": "Updating System & Opro Suite",
+        "system": "Updating System Packages",
+        "opro": "Updating Opro Suite",
+    }
+    title = title_map.get(target, "Updating")
+    cmd = _command_for_target(target)
+    cache_q = shlex.quote(str(_cache_path()))
+    exec_q = shlex.quote(_resolve_opro_exec())
+    notify_title = shlex.quote(title)
+
+    lines = [
+        f'printf "=== %s ===\\n\\n" {notify_title}',
+        f'status=0',
+        f'if {cmd}; then',
+        f'  printf "\\nDone: %s.\\n" {notify_title}',
+        f'  {exec_q} notify {notify_title} "Completed cleanly." >/dev/null 2>&1 || true',
+        f'else',
+        f'  status=$?',
+        f'  printf "\\n%s exited with status %s.\\n" {notify_title} "$status"',
+        f'fi',
+        f'rm -f {cache_q}',
+    ]
+    if _which("omarchy-shell"):
+        lines.append('omarchy-shell -q shell reloadPlugins >/dev/null 2>&1 || true')
+    if pause_at_end:
+        lines.append('read -r -p "Press Enter to close..." _')
+    lines.append('exit "$status"')
+    return "\n".join(lines) + "\n"
+
+
+def _run_target(target: str, inline: bool) -> int:
+    if inline:
+        script = _build_runner_script(target, pause_at_end=False)
+        res = subprocess.run(["bash", "-lc", script], check=False)
+        return res.returncode
+
+    distro, _, _ = _detect_distro()
+    omarchy_term = _which("omarchy-launch-floating-terminal-with-presentation")
+    if distro == "omarchy" and omarchy_term:
+        script = _build_runner_script(target, pause_at_end=False)
+        os.execv(omarchy_term, [omarchy_term, "bash", "-lc", script])
+        return 0
+
+    opro_exec = _resolve_opro_exec()
+    script = _build_runner_script(target, pause_at_end=True)
+    os.execv(opro_exec, [opro_exec, "terminal", "bash", "-lc", script])
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description="Unified cross-distro System & Opro updater")
+    parser.add_argument("--json", action="store_true", help="Output unified update status as JSON (default)")
+    parser.add_argument("--refresh", action="store_true", help="Bypass cache and re-check system + Opro updates")
+    parser.add_argument("--print-command", choices=("all", "system", "opro"), help="Print update command without executing")
+    parser.add_argument("--run-all", action="store_true", help="Update system packages and Opro Suite")
+    parser.add_argument("--run-system", action="store_true", help="Update system packages only")
+    parser.add_argument("--run-opro", action="store_true", help="Update Opro Suite only")
+    parser.add_argument("--inline", action="store_true", help="Run directly in the current terminal")
+    args = parser.parse_args(argv)
+
+    if args.print_command:
+        print(_command_for_target(args.print_command))
+        return 0
+    if args.run_all:
+        return _run_target("all", args.inline)
+    if args.run_system:
+        return _run_target("system", args.inline)
+    if args.run_opro:
+        return _run_target("opro", args.inline)
+
+    payload = None if args.refresh else _load_cache()
+    if payload is None:
+        payload = _build_payload()
+        _save_cache(payload)
+    print(json.dumps(payload, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

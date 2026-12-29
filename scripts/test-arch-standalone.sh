@@ -35,7 +35,7 @@ echo 'STOCK_ABOUT' > "$H1/.config/omarchy/branding/about.txt"
 env HOME="$H1" XDG_CONFIG_HOME="$H1/.config" XDG_DATA_HOME="$H1/.local/share" XDG_STATE_HOME="$H1/.local/state" \
   OPRO_OMARCHY_ROOT="$H1/omarchy-root" OPRO_MODE=omarchy OPRO_PRESET_NO_RELOAD=1 bash "$REPO_DIR/install.sh" --mode omarchy --no-build --yes >/dev/null
 assert_eq "$(jq -r '.dock.pinned[0]' "$H1/.config/omarchy/shell.json")" "my-app" "omarchy mode preserves pinned app"
-assert_eq "$(ls -1 "$H1/.config/omarchy/plugins" | wc -l)" "23" "omarchy mode installs 23 plugins"
+assert_eq "$(ls -1 "$H1/.config/omarchy/plugins" | wc -l)" "24" "omarchy mode installs 24 plugins"
 assert_eq "$(cat "$H1/.local/share/opro/mode")" "omarchy" "omarchy mode persisted"
 env HOME="$H1" XDG_CONFIG_HOME="$H1/.config" XDG_DATA_HOME="$H1/.local/share" XDG_STATE_HOME="$H1/.local/state" \
   bash "$H1/.local/share/opro/uninstall.sh" --yes --restore-backup >/dev/null
@@ -55,7 +55,7 @@ env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XD
 
 assert_eq "$(cat "$H2/.local/share/opro/mode")" "standalone" "standalone mode persisted"
 assert_file "$H2/.config/opro/shell.json"
-assert_eq "$(ls -1 "$H2/.config/opro/plugins" | wc -l)" "23" "standalone installs 23 plugins"
+assert_eq "$(ls -1 "$H2/.config/opro/plugins" | wc -l)" "24" "standalone installs 24 plugins"
 assert_eq "$(ls -1 "$H2/.config/opro/themes" | wc -l)" "8" "standalone installs 8 flagship themes"
 assert_file "$H2/.local/share/opro/shell/shell.qml"
 assert_file "$H2/.local/share/opro/shell/Commons/qmldir"
@@ -147,6 +147,11 @@ assert_file "$H2/.local/bin/opro-ai-quota"
 aq_json="$(env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
   OPRO_AI_QUOTA_PATH="" OPRO_AI_QUOTA_FAST=1 "$H2/.local/bin/opro-ai-quota" --json)"
 assert_eq "$(printf '%s' "$aq_json" | jq -r '.providers | length')" "8" "opro-ai-quota reports 8 providers"
+
+assert_file "$H2/.local/bin/opro-updates"
+up_json="$(env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
+  OPRO_UPDATES_PATH="" OPRO_UPDATES_OFFLINE=1 OPRO_UPDATES_NO_CACHE=1 "$H2/.local/bin/opro-updates" --json)"
+assert_eq "$(printf '%s' "$up_json" | jq -r '.schemaVersion')" "1" "opro-updates returns valid schema v1 JSON"
 
 # Verify platform --json, status, and doctor pass in standalone mode
 plat_json="$(env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \

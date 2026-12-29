@@ -2862,7 +2862,6 @@ ApplicationWindow {
 
                                     RowLayout {
                                         Layout.fillWidth: true; spacing: 10
-                                        PrimaryButton { text: qsTr("Run System Update"); onClicked: backend.runSystemUpdate() }
                                         ChoiceButton { text: qsTr("Run Health Check"); onClicked: backend.runDoctor() }
                                         ChoiceButton { text: qsTr("Open Welcome Tour"); onClicked: { win.welcomeStep = 0; welcomeDialog.open() } }
                                         Item { Layout.fillWidth: true }
@@ -2875,7 +2874,7 @@ ApplicationWindow {
                                         spacing: 10
                                         Label {
                                             Layout.fillWidth: true
-                                            text: qsTr("Opro Updates")
+                                            text: qsTr("System & Opro Updates")
                                             font.pixelSize: 15
                                             font.bold: true
                                         }
@@ -2883,7 +2882,7 @@ ApplicationWindow {
                                             radius: 999
                                             implicitHeight: 24
                                             implicitWidth: updBadgeLbl.implicitWidth + 18
-                                            color: backend.updateState === "available"
+                                            color: backend.hasAnyUpdates
                                                 ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.20)
                                                 : (backend.updateState === "error"
                                                     ? Qt.rgba(0.95, 0.35, 0.35, 0.18)
@@ -2895,13 +2894,13 @@ ApplicationWindow {
                                                 anchors.centerIn: parent
                                                 font.pixelSize: 11
                                                 font.weight: Font.DemiBold
-                                                color: backend.updateState === "available"
+                                                color: backend.hasAnyUpdates
                                                     ? theme.accent
                                                     : (backend.updateState === "error" ? "#ff7b7b" : (backend.updateState === "up-to-date" || backend.updateState === "updated" ? "#4cd98e" : win.mutedText))
                                                 text: {
                                                     if (backend.updateState === "checking") return qsTr("Checking…")
                                                     if (backend.updateState === "updating") return qsTr("Updating…")
-                                                    if (backend.updateState === "available") return qsTr("v%1 available").arg(backend.latestOproVersion)
+                                                    if (backend.hasAnyUpdates) return qsTr("%1 pending").arg(backend.totalUpdatesCount)
                                                     if (backend.updateState === "updated") return qsTr("Updated")
                                                     if (backend.updateState === "error") return qsTr("Check failed")
                                                     if (backend.updateState === "up-to-date") return qsTr("Up to date")
@@ -2911,19 +2910,56 @@ ApplicationWindow {
                                         }
                                     }
 
-                                    Label {
+                                    // Opro Suite sub-row
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        wrapMode: Text.Wrap
-                                        color: win.mutedText
-                                        font.pixelSize: 12
-                                        text: {
-                                            if (backend.updateState === "checking") return qsTr("Checking GitHub releases for a newer version of Opro…")
-                                            if (backend.updateState === "updating") return qsTr("Downloading and installing Opro v%1. Your preset, themes, and custom settings will be preserved.").arg(backend.latestOproVersion)
-                                            if (backend.updateState === "available") return qsTr("Opro v%1 is available (you have v%2). Your preset, themes, and custom settings will be preserved.").arg(backend.latestOproVersion).arg(backend.oproVersion)
-                                            if (backend.updateState === "updated") return qsTr("Updated cleanly! Restart Opro Settings to load the new version.")
-                                            if (backend.updateState === "error") return backend.updateSummary !== "" ? backend.updateSummary : qsTr("Couldn't check for updates right now. Check your internet connection and try again.")
-                                            if (backend.updateState === "up-to-date") return qsTr("You're running the latest version of Opro (v%1).").arg(backend.oproVersion)
-                                            return qsTr("Check for and install new Opro releases directly without losing your customizations.")
+                                        spacing: 8
+                                        Label {
+                                            text: qsTr("Opro Suite")
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            wrapMode: Text.Wrap
+                                            color: win.mutedText
+                                            font.pixelSize: 12
+                                            text: {
+                                                if (backend.updateState === "checking") return qsTr("Checking GitHub releases for a newer version of Opro…")
+                                                if (backend.updateState === "updating") return qsTr("Downloading and installing Opro v%1. Your preset, themes, and custom settings will be preserved.").arg(backend.latestOproVersion)
+                                                if (backend.updateState === "available") return qsTr("Opro v%1 is available (you have v%2).").arg(backend.latestOproVersion).arg(backend.oproVersion)
+                                                if (backend.updateState === "updated") return qsTr("Updated cleanly! Restart Opro Settings to load the new version.")
+                                                if (backend.updateState === "error") return backend.updateSummary !== "" ? backend.updateSummary : qsTr("Couldn't check for updates right now. Check your internet connection and try again.")
+                                                if (backend.updateState === "up-to-date") return qsTr("You're running the latest version of Opro (v%1).").arg(backend.oproVersion)
+                                                return qsTr("Installed: v%1").arg(backend.oproVersion)
+                                            }
+                                        }
+                                    }
+
+                                    // System Packages sub-row
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        Label {
+                                            text: qsTr("System Packages")
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            wrapMode: Text.Wrap
+                                            color: backend.systemUpdatesCount > 0 ? theme.foreground : win.mutedText
+                                            font.pixelSize: 12
+                                            text: {
+                                                if (backend.systemUpdatesCount > 0) {
+                                                    var pmTxt = backend.systemPackageManager !== "" ? (" (" + backend.systemPackageManager + ")") : ""
+                                                    var brkTxt = backend.systemUpdateSummary !== "" ? (" · " + backend.systemUpdateSummary) : ""
+                                                    return qsTr("%1 update(s) available").arg(backend.systemUpdatesCount) + pmTxt + brkTxt
+                                                }
+                                                if (backend.updateState === "up-to-date" || backend.updateState === "available")
+                                                    return qsTr("System packages are up to date")
+                                                return qsTr("Works across Arch, Omarchy, Fedora, Debian/Ubuntu, and openSUSE.")
+                                            }
                                         }
                                     }
 
@@ -2940,12 +2976,22 @@ ApplicationWindow {
                                         Layout.fillWidth: true
                                         spacing: 10
                                         PrimaryButton {
+                                            visible: backend.hasAnyUpdates && !backend.updateRunning
+                                            text: qsTr("Update All")
+                                            onClicked: backend.runAllUpdates()
+                                        }
+                                        ChoiceButton {
                                             visible: backend.updateAvailable || backend.updateRunning
                                             enabled: !backend.updateRunning
                                             text: backend.updateRunning
                                                 ? qsTr("Updating…")
                                                 : qsTr("Update to v%1").arg(backend.latestOproVersion)
                                             onClicked: backend.installOproUpdate()
+                                        }
+                                        ChoiceButton {
+                                            visible: !backend.updateRunning
+                                            text: qsTr("Update System")
+                                            onClicked: backend.runSystemUpdate()
                                         }
                                         PrimaryButton {
                                             visible: backend.updateState === "updated"
