@@ -2,6 +2,24 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.1.1] - 2026-12-29
+
+### Added
+- **AI Quota Bar Widget (`plugins/opro.ai-quota`, `bin/opro-ai-quota`, 23rd plugin)**:
+  - Enabled by default in `bar.layout.right` across `hybrid`, `macos`, and `windows` presets with 4-language i18n (`en`, `fr`, `es`, `ar`) and `AiQuotaModel.js` unit tests.
+  - Strict real-binary detection for 8 AI CLIs (**Antigravity**, **Claude Code**, **OpenAI Codex**, **Gemini CLI**, **OpenCode**, **GitHub Copilot**, **Cursor**, **Aider**), skipping `mise` lazy shims and bare precreated config directories.
+  - Live remaining quota % & reset countdown tracking (`agy usage --json`, Anthropic OAuth usage, Codex `rate_limits`, GitHub Copilot monthly allowance, and Omarchy usage collectors), with zero token/secret logging.
+  - Visible-terminal 1-click installer preferring `omarchy install ai cli` on Omarchy and falling back to `npm`/`curl`/AUR elsewhere.
+
+### Fixed
+- **Multi-Distro Installer & Clean Container Compatibility (`scripts/get-opro.sh`, `install.sh`, `lib/opro-platform.sh`, `apps/*/bin/build`, `scripts/test-distros-docker.sh`)**:
+  - Split official Arch repository packages from AUR packages (such as `quickshell`) so `pacman -S` no longer aborts on Vanilla Arch.
+  - Replaced `swww` with `hyprpaper` (available in Arch `extra`), added `make` alongside `ninja`, and added `awww` wallpaper support in `bin/opro-theme`.
+  - Auto-selected `-G Ninja` in all 9 `apps/*/bin/build` scripts when `ninja` is present.
+  - Fixed non-TTY privilege escalation (`pkexec` on GUI / `sudo </dev/tty`) and added `apt-get update` + `DEBIAN_FRONTEND=noninteractive` on Debian/Ubuntu.
+  - Updated `scripts/get-opro.sh` to download source tarballs on non-Arch distros, install minimal Qt 6 GUI runtime on fresh Arch when a display is present, and launch **Opro Setup** cleanly.
+  - Added `scripts/test-distros-docker.sh` and real 4-distro E2E installer CI (`Vanilla Arch`, `Fedora`, `Ubuntu 24.04`, `openSUSE Tumbleweed`).
+
 ## [2.1.0] - 2026-12-28
 
 ### Added

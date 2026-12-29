@@ -14,7 +14,7 @@ jobs:
 
       - name: Check shell script syntax
         run: |
-          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc scripts/package-release.sh scripts/package-binaries.sh scripts/get-opro.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh scripts/test-arch-standalone.sh packaging/PKGBUILD packaging/opro-bin/PKGBUILD packaging/opro-git/PKGBUILD
+          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc scripts/package-release.sh scripts/package-binaries.sh scripts/get-opro.sh scripts/test-distros-docker.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh scripts/test-arch-standalone.sh apps/*/bin/build packaging/PKGBUILD packaging/opro-bin/PKGBUILD packaging/opro-git/PKGBUILD
           python3 -m py_compile bin/opro-theme-helper bin/opro-ai-quota plugins/opro.image-picker/scan-themes.py
 
       - name: Validate JSON files & plugin i18n parity
@@ -720,38 +720,74 @@ jobs:
           ./bin/build
           ./bin/test -V
 
-  apps-multi-distro:
-    name: Multi-distro Apps-Only (${{ matrix.label }})
+  distro-installer-e2e:
+    name: Real Distro Installer E2E (${{ matrix.label }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
+          - label: Vanilla Arch
+            image: archlinux:latest
+            bootstrap: pacman -Sy --noconfirm --needed git curl tar
+            expected_distro: arch
+            mode: standalone
           - label: Fedora
             image: fedora:latest
-            install: dnf install -y gcc-c++ cmake ninja-build jq python3 qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel qt6-qtimageformats qt6-qt5compat-devel git
+            bootstrap: dnf install -y git curl tar
             expected_distro: fedora
+            mode: apps-only
           - label: Ubuntu 24.04
             image: ubuntu:24.04
-            install: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y g++ cmake ninja-build jq python3 qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-image-formats-plugins qt6-5compat-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript git
+            bootstrap: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates curl tar
             expected_distro: debian
+            mode: apps-only
+          - label: openSUSE Tumbleweed
+            image: opensuse/tumbleweed:latest
+            bootstrap: zypper --non-interactive install git curl tar
+            expected_distro: opensuse
+            mode: apps-only
     container:
       image: ${{ matrix.image }}
     steps:
-      - name: Install build dependencies
-        run: ${{ matrix.install }}
+      - name: Bootstrap git for checkout
+        run: ${{ matrix.bootstrap }}
 
       - uses: actions/checkout@v4
 
-      - name: Verify distro detection
+      - name: Run real install.sh --install-deps
+        shell: bash
+        env:
+          OPRO_PRESET_NO_RELOAD: "1"
+          OPRO_THEME_NO_APPLY: "1"
+        run: |
+          bash install.sh --mode "${{ matrix.mode }}" --install-deps --no-build --yes
+
+      - name: Verify opro platform, status, doctor, ai-quota & get-opro.sh
         shell: bash
         run: |
-          source lib/opro-platform.sh
-          test "$(opro_detect_distro)" = "${{ matrix.expected_distro }}"
-          test "$(opro_detect_mode auto)" = "apps-only"
+          PLAT_JSON="$("$HOME/.local/bin/opro" platform --json)"
+          echo "$PLAT_JSON"
+          test "$(printf '%s' "$PLAT_JSON" | jq -r '.distro')" = "${{ matrix.expected_distro }}"
+          test "$(printf '%s' "$PLAT_JSON" | jq -r '.installedMode')" = "${{ matrix.mode }}"
+          "$HOME/.local/bin/opro" status
+          "$HOME/.local/bin/opro" doctor
+          test "$("$HOME/.local/bin/opro-ai-quota" --json | jq -r '.providers | length')" -eq 8
+          DRY_OUT="$(bash scripts/get-opro.sh --version v2.1.0 --dry-run)"
+          echo "$DRY_OUT"
+          if [[ "${{ matrix.expected_distro }}" == "arch" ]]; then
+            printf '%s\n' "$DRY_OUT" | grep -q "opro-bin-2.1.0-x86_64.tar.gz"
+          else
+            printf '%s\n' "$DRY_OUT" | grep -q "opro-2.1.0.tar.gz"
+          fi
 
       - name: Build and run Opro Installer QtTest suite
         run: |
           cd apps/opro-installer
           ./bin/build
           ./bin/test -V
+
+      - name: Verify clean uninstall
+        shell: bash
+        run: |
+          bash "$HOME/.local/share/opro/uninstall.sh" --yes

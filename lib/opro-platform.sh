@@ -165,9 +165,9 @@ opro_packages() {
   local distro="${1:-arch}" mode="${2:-standalone}"
   case "$distro" in
     arch|omarchy)
-      printf '%s\n' qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-5compat jq python cmake ninja gcc
+      printf '%s\n' qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-5compat jq python cmake ninja make gcc
       if [[ "$mode" == "standalone" ]]; then
-        printf '%s\n' hyprland quickshell swww grim slurp wl-clipboard hyprlock libnotify ttf-jetbrains-mono-nerd
+        printf '%s\n' hyprland quickshell hyprpaper grim slurp wl-clipboard hyprlock libnotify ttf-jetbrains-mono-nerd
       fi
       ;;
     fedora)

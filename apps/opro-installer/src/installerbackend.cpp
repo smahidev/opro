@@ -180,7 +180,7 @@ QStringList InstallerBackend::requiredPackagesFor(const QString &distroId, const
         };
         if (mode == QLatin1String("standalone")) {
             pkgs << QStringLiteral("hyprland") << QStringLiteral("quickshell")
-                 << QStringLiteral("swww") << QStringLiteral("grim")
+                 << QStringLiteral("hyprpaper") << QStringLiteral("grim")
                  << QStringLiteral("slurp") << QStringLiteral("wl-clipboard")
                  << QStringLiteral("hyprlock") << QStringLiteral("libnotify")
                  << QStringLiteral("ttf-jetbrains-mono-nerd");

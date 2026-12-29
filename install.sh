@@ -358,6 +358,27 @@ if [[ "$INSTALL_MODE" != "apps-only" && "$distro" != "arch" && "$distro" != "oma
   STATE_DIR="$OPRO_STATE_DIR"
 fi
 
+run_privileged() {
+  if [[ $EUID -eq 0 ]]; then
+    "$@"
+  elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+    sudo -n "$@"
+  elif [[ ! -t 0 && ( -n "${WAYLAND_DISPLAY:-}" || -n "${DISPLAY:-}" ) ]] && command -v pkexec >/dev/null 2>&1; then
+    pkexec "$@"
+  elif command -v sudo >/dev/null 2>&1; then
+    if [[ ! -t 0 && -r /dev/tty ]]; then
+      sudo "$@" </dev/tty
+    else
+      sudo "$@"
+    fi
+  elif command -v pkexec >/dev/null 2>&1; then
+    pkexec "$@"
+  else
+    echo "install.sh: need root, sudo, or pkexec to install packages" >&2
+    return 1
+  fi
+}
+
 if [[ "$INSTALL_DEPS" == true ]]; then
   pm="$(opro_pkg_manager "$distro")"
   if [[ -z "$pm" ]]; then
@@ -365,21 +386,44 @@ if [[ "$INSTALL_DEPS" == true ]]; then
   else
     mapfile -t missing_pkgs < <(opro_missing_packages "$distro" "$INSTALL_MODE")
     if (( ${#missing_pkgs[@]} > 0 )); then
-      mapfile -t pkg_argv < <(opro_pkg_install_argv "$distro")
       echo "Installing missing packages with $pm: ${missing_pkgs[*]}"
-      if [[ "$pm" == "pacman" ]]; then
-        pkg_argv=(pacman -Syu --needed --noconfirm)
-      fi
-      if [[ $EUID -eq 0 ]]; then
-        "${pkg_argv[@]}" "${missing_pkgs[@]}"
-      elif command -v sudo >/dev/null 2>&1; then
-        sudo "${pkg_argv[@]}" "${missing_pkgs[@]}"
-      elif command -v pkexec >/dev/null 2>&1; then
-        pkexec "${pkg_argv[@]}" "${missing_pkgs[@]}"
-      else
-        echo "install.sh: need root, sudo, or pkexec to install packages" >&2
-        exit 1
-      fi
+      case "$pm" in
+        pacman)
+          run_privileged pacman -Sy --noconfirm >/dev/null
+          repo_pkgs=()
+          aur_pkgs=()
+          for pkg in "${missing_pkgs[@]}"; do
+            if pacman -Si "$pkg" >/dev/null 2>&1; then
+              repo_pkgs+=("$pkg")
+            else
+              aur_pkgs+=("$pkg")
+            fi
+          done
+          if (( ${#repo_pkgs[@]} > 0 )); then
+            echo "Installing official repository packages: ${repo_pkgs[*]}"
+            run_privileged pacman -Syu --needed --noconfirm "${repo_pkgs[@]}"
+          fi
+          if (( ${#aur_pkgs[@]} > 0 )); then
+            if [[ $EUID -ne 0 ]] && command -v yay >/dev/null 2>&1; then
+              echo "Installing AUR packages with yay: ${aur_pkgs[*]}"
+              yay -S --needed --noconfirm "${aur_pkgs[@]}" || echo "Note: failed to install AUR package(s): ${aur_pkgs[*]}. Install manually to enable opro-shell."
+            elif [[ $EUID -ne 0 ]] && command -v paru >/dev/null 2>&1; then
+              echo "Installing AUR packages with paru: ${aur_pkgs[*]}"
+              paru -S --needed --noconfirm "${aur_pkgs[@]}" || echo "Note: failed to install AUR package(s): ${aur_pkgs[*]}. Install manually to enable opro-shell."
+            else
+              echo "Note: install AUR package(s) manually to run opro-shell: yay -S ${aur_pkgs[*]}"
+            fi
+          fi
+          ;;
+        apt)
+          run_privileged apt-get update -qq
+          run_privileged env DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing_pkgs[@]}"
+          ;;
+        *)
+          mapfile -t pkg_argv < <(opro_pkg_install_argv "$distro")
+          run_privileged "${pkg_argv[@]}" "${missing_pkgs[@]}"
+          ;;
+      esac
     fi
   fi
 fi
