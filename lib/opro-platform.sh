@@ -198,7 +198,7 @@ opro_pkg_install_argv() {
     arch|omarchy) printf '%s\n' pacman -S --needed --noconfirm ;;
     fedora) printf '%s\n' dnf install -y ;;
     debian) printf '%s\n' apt-get install -y ;;
-    opensuse) printf '%s\n' zypper --non-interactive install ;;
+    opensuse) printf '%s\n' zypper --non-interactive install --force-resolution ;;
   esac
 }
 
