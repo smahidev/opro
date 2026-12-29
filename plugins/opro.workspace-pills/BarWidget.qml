@@ -182,7 +182,7 @@ BarWidget {
     if (id === -1) return
     root.modeProcWorkspace = id
     root.modeProcGeneration = root.modeGeneration
-    modeProc.command = ["omarchy-hyprland-workspace-layout-current", String(id)]
+    modeProc.command = ["bash", "-lc", "if command -v omarchy-hyprland-workspace-layout-current >/dev/null 2>&1; then exec omarchy-hyprland-workspace-layout-current \"$1\"; elif [ -x \"$HOME/.local/bin/opro-exec\" ]; then exec \"$HOME/.local/bin/opro-exec\" layout-current \"$1\"; else echo tile; fi", "_", String(id)]
     modeProc.running = true
   }
 

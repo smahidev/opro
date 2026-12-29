@@ -90,9 +90,10 @@ cmd_lock() {
   if command -v omarchy-system-lock >/dev/null 2>&1; then
     exec omarchy-system-lock
   fi
-  local ipc=""
+  local ipc="" out=""
   if ipc="$(find_shell_ipc)"; then
-    if "$ipc" -q lock open 2>/dev/null; then
+    out="$("$ipc" lock lock 2>/dev/null | tail -n1 | tr -d '\r' || true)"
+    if [[ "$out" == "ok" ]]; then
       return 0
     fi
   fi
@@ -222,6 +223,22 @@ cmd_layout_toggle() {
   fi
 }
 
+cmd_layout_current() {
+  if command -v omarchy-hyprland-workspace-layout-current >/dev/null 2>&1; then
+    exec omarchy-hyprland-workspace-layout-current "$@"
+  fi
+  if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+    local cur
+    cur="$(hyprctl -j getoption general:layout 2>/dev/null | jq -r '.str // "dwindle"' || echo "dwindle")"
+    case "$cur" in
+      scrolling|scroll) printf '%s\n' "scroll" ;;
+      *) printf '%s\n' "tile" ;;
+    esac
+    return 0
+  fi
+  printf '%s\n' "tile"
+}
+
 ACTION="${1:-}"
 shift || true
 case "$ACTION" in
@@ -232,8 +249,9 @@ case "$ACTION" in
   notify) cmd_notify "$@" ;;
   capture) cmd_capture "$@" ;;
   layout-toggle) cmd_layout_toggle "$@" ;;
+  layout-current) cmd_layout_current "$@" ;;
   -h|--help|"")
-    echo "Usage: opro-exec <terminal|browser|files|lock|notify|capture|layout-toggle> [args...]"
+    echo "Usage: opro-exec <terminal|browser|files|lock|notify|capture|layout-toggle|layout-current> [args...]"
     exit 0
     ;;
   *)

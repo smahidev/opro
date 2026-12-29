@@ -97,7 +97,7 @@ rm -f "$CONFIG_DIR/opro-preset" "$CONFIG_DIR/opro-auto-theme.json" "$CONFIG_DIR/
       "$STATE_DIR/pro-drawer-notes.txt" \
       "$STATE_DIR/pro-clipboard-pins.json"
 rm -f "$LOCAL_BIN/opro-preset" "$LOCAL_BIN/opro" "$LOCAL_BIN/opro-theme-helper" \
-      "$LOCAL_BIN/opro-theme" "$LOCAL_BIN/opro-exec" "$LOCAL_BIN/opro-shell" "$LOCAL_BIN/opro-shell-ipc" "$LOCAL_BIN/opro-ai-quota" \
+      "$LOCAL_BIN/opro-theme" "$LOCAL_BIN/opro-exec" "$LOCAL_BIN/opro-shell" "$LOCAL_BIN/opro-shell-ipc" "$LOCAL_BIN/opro-ai-quota" "$LOCAL_BIN/opro-greeter" \
       "$LOCAL_BIN/omarchy-pro-preset" "$LOCAL_BIN/omarchy-pro"
 rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/opro/ai-quota.json"
 rm -f "$OPRO_CONFIG_DIR/shell.json" "$OPRO_CONFIG_DIR/opro-preset" "$OPRO_CONFIG_DIR/opro-auto-theme.json" \
@@ -115,6 +115,18 @@ if [[ -f "$HYPR_DIR/hyprland.lua" ]]; then
 fi
 if [[ -f "$HYPR_DIR/hyprland.conf" ]]; then
   sed -i '/# opro overrides/d;/source = ~\/\.config\/hypr\/opro\.conf/d' "$HYPR_DIR/hyprland.conf"
+fi
+for mcfg in "$XDG_CFG/ghostty/config" "$XDG_CFG/foot/foot.ini" "$XDG_CFG/starship.toml" "$HYPR_DIR/hypridle.conf"; do
+  if [[ -f "$mcfg" ]] && grep -q "Managed by Opro" "$mcfg" 2>/dev/null; then
+    if [[ "$RESTORE_BACKUP" == true && -f "${mcfg}.pre-opro" ]]; then
+      cp "${mcfg}.pre-opro" "$mcfg"
+    else
+      rm -f "$mcfg"
+    fi
+  fi
+done
+if [[ -f "${HOME}/.bashrc" ]]; then
+  sed -i '/# >>> opro >>>/,/# <<< opro <<</d' "${HOME}/.bashrc"
 fi
 
 # 6. Restore pre-install backups (falling back to latest *.bak.*) when requested.

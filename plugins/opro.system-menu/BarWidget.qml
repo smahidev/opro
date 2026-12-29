@@ -373,7 +373,10 @@ BarWidget {
       NumberAnimation { duration: Style.duration(100); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
     }
 
+    readonly property bool hasOmarchyFont: Qt.fontFamilies().indexOf("omarchy") !== -1
+
     Text {
+      visible: emblemTrigger.hasOmarchyFont
       anchors.centerIn: parent
       textFormat: Text.PlainText
       text: "\ue900"
@@ -382,6 +385,28 @@ BarWidget {
         : (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
       font.family: "omarchy"
       font.pixelSize: Style.space(14)
+    }
+
+    // Crisp vector Opro emblem fallback for Vanilla Arch / systems without the Omarchy icon font.
+    Rectangle {
+      visible: !emblemTrigger.hasOmarchyFont
+      anchors.centerIn: parent
+      width: Style.space(14)
+      height: Style.space(14)
+      radius: width / 2
+      color: "transparent"
+      border.width: Math.max(1.5, Style.space(2))
+      border.color: root.popupOpen
+        ? Commons.Color.accent
+        : (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
+
+      Rectangle {
+        anchors.centerIn: parent
+        width: Style.space(5)
+        height: Style.space(5)
+        radius: width / 2
+        color: Commons.Color.accent
+      }
     }
 
     MouseArea {

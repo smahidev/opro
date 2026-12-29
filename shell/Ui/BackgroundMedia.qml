@@ -10,6 +10,7 @@ Image {
   property bool cached: true
   property bool constrainDecode: true
   property size decodeSize: Qt.size(0, 0)
+  readonly property bool ready: status === Image.Ready
 
   fillMode: Image.PreserveAspectCrop
   asynchronous: true

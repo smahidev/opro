@@ -1,0 +1,237 @@
+#!/usr/bin/env bash
+# Manage the Opro frosted-glass GUI login screen (greetd + Hyprland + Quickshell).
+# Usage: opro-greeter <enable [user] [--force]|disable|status>
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OPRO_REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+LOCAL_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/opro"
+GREETER_DEST="/usr/share/opro/greeter"
+GREETD_CONF="/etc/greetd/config.toml"
+PAM_LOGIN="/etc/pam.d/opro-login"
+PAM_LOCK="/etc/pam.d/opro-lock-password"
+
+find_greeter_src() {
+  local target_home="${1:-}"
+  local cand
+  for cand in \
+    "$SCRIPT_DIR/../share/opro/greeter" \
+    "${target_home:+$target_home/.local/share/opro/greeter}" \
+    "$LOCAL_SHARE/greeter" \
+    "$OPRO_REPO_DIR/greeter" \
+    "/usr/share/opro/greeter"; do
+    [[ -n "$cand" ]] || continue
+    if [[ -f "$cand/greeter.qml" && -f "$cand/greeter.lua" ]]; then
+      printf '%s\n' "$cand"
+      return 0
+    fi
+  done
+  return 1
+}
+
+other_dm_enabled() {
+  local dm
+  for dm in sddm gdm lightdm lxdm ly; do
+    if systemctl is-enabled "${dm}.service" >/dev/null 2>&1; then
+      printf '%s\n' "$dm"
+      return 0
+    fi
+  done
+  return 1
+}
+
+run_root() {
+  if [[ $EUID -eq 0 ]]; then
+    "$@"
+  elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+    sudo -n "$@"
+  elif command -v sudo >/dev/null 2>&1; then
+    if [[ ! -t 0 && -r /dev/tty ]]; then
+      sudo "$@" </dev/tty
+    else
+      sudo "$@"
+    fi
+  elif command -v pkexec >/dev/null 2>&1; then
+    pkexec "$@"
+  else
+    echo "opro-greeter: root, sudo, or pkexec is required" >&2
+    return 1
+  fi
+}
+
+cmd_status() {
+  local enabled="no"
+  if command -v systemctl >/dev/null 2>&1 && systemctl is-enabled greetd.service >/dev/null 2>&1; then
+    enabled="yes"
+  fi
+  echo "greetd-enabled: $enabled"
+  if [[ -f "$GREETD_CONF" ]] && grep -q "/usr/share/opro/greeter/launch-greeter" "$GREETD_CONF" 2>/dev/null; then
+    echo "opro-greeter: configured ($GREETD_CONF)"
+  else
+    echo "opro-greeter: not configured"
+  fi
+  [[ -f "$GREETER_DEST/greeter.qml" ]] && echo "assets: installed ($GREETER_DEST)" || echo "assets: missing"
+  [[ -f "$PAM_LOGIN" ]] && echo "pam-login: installed ($PAM_LOGIN)" || echo "pam-login: missing"
+  [[ -f "$PAM_LOCK" ]] && echo "pam-lock: installed ($PAM_LOCK)" || echo "pam-lock: missing"
+}
+
+cmd_enable() {
+  local force=false
+  local target_user=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --force) force=true; shift ;;
+      -h|--help) echo "Usage: opro-greeter enable [user] [--force]"; return 0 ;;
+      *) target_user="$1"; shift ;;
+    esac
+  done
+
+  if ! command -v greetd >/dev/null 2>&1; then
+    echo "opro-greeter: 'greetd' is not installed. Run: sudo pacman -S --needed greetd" >&2
+    exit 1
+  fi
+
+  local existing_dm=""
+  if existing_dm="$(other_dm_enabled)" && [[ "$force" != true ]]; then
+    echo "opro-greeter: skipping because display manager '${existing_dm}.service' is already enabled (pass --force to replace)."
+    return 0
+  fi
+
+  # Resolve target_user and target_home BEFORE asset lookup so `sudo ~/.local/bin/opro-greeter enable <user>`
+  # still finds assets and theme wallpapers under the user's home directory even when $HOME=/root.
+  if [[ -z "$target_user" ]]; then
+    if [[ -n "${SUDO_USER:-}" && "$SUDO_USER" != "root" ]]; then
+      target_user="$SUDO_USER"
+    elif [[ $EUID -ne 0 ]]; then
+      target_user="$USER"
+    else
+      target_user="$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ { print $1; exit }')"
+    fi
+  fi
+  target_user="${target_user:-user}"
+
+  local target_home=""
+  target_home="$(getent passwd "$target_user" 2>/dev/null | cut -d: -f6 || true)"
+  if [[ -z "$target_home" && -n "${SUDO_USER:-}" && "$SUDO_USER" != "root" ]]; then
+    target_home="$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6 || true)"
+  fi
+  target_home="${target_home:-$HOME}"
+
+  local src
+  src="$(find_greeter_src "$target_home")" || { echo "opro-greeter: greeter assets not found" >&2; exit 1; }
+
+  local bg_src="" cand
+  for cand in \
+    "$target_home/.local/state/opro/current/background" \
+    "$target_home/.config/opro/themes/opro-glass-dark/backgrounds/1-opro-glass-night.jpg" \
+    "$target_home/.config/omarchy/themes/opro-glass-dark/backgrounds/1-opro-glass-night.jpg" \
+    "$OPRO_REPO_DIR/themes/opro-glass-dark/backgrounds/1-opro-glass-night.jpg" \
+    "$SCRIPT_DIR/../share/opro/themes/opro-glass-dark/backgrounds/1-opro-glass-night.jpg"; do
+    if [[ -n "$cand" && -f "$cand" ]]; then
+      bg_src="$(realpath "$cand" 2>/dev/null || printf '%s' "$cand")"
+      break
+    fi
+  done
+
+  if ! getent passwd greeter >/dev/null 2>&1; then
+    echo "Creating 'greeter' system user via systemd-sysusers..."
+    run_root systemd-sysusers
+  fi
+
+  echo "Installing Opro frosted-glass login greeter for user '${target_user}'..."
+  run_root install -d -m 755 "$GREETER_DEST" /etc/greetd /etc/pam.d
+  if [[ "$src" != "$GREETER_DEST" ]]; then
+    run_root install -m 644 "$src/greeter.lua" "$GREETER_DEST/greeter.lua"
+    run_root install -m 644 "$src/greeter.qml" "$GREETER_DEST/greeter.qml"
+    run_root install -m 755 "$src/launch-greeter" "$GREETER_DEST/launch-greeter"
+    run_root install -m 755 "$src/session" "$GREETER_DEST/session"
+  fi
+  if [[ -n "$bg_src" && -f "$bg_src" ]]; then
+    run_root install -m 644 "$bg_src" "$GREETER_DEST/background.jpg"
+  fi
+
+  local tmp_env tmp_pam_login tmp_pam_lock tmp_conf
+  tmp_env="$(mktemp)"
+  cat > "$tmp_env" <<'ENVEOF'
+XDG_SESSION_TYPE DEFAULT=wayland
+XDG_SESSION_DESKTOP DEFAULT=Hyprland
+ENVEOF
+  run_root install -m 644 "$tmp_env" "$GREETER_DEST/login-session.env"
+  rm -f "$tmp_env"
+
+  tmp_pam_login="$(mktemp)"
+  cat > "$tmp_pam_login" <<'PAMEOF'
+#%PAM-1.0
+# Managed by opro-greeter
+auth       include   greetd
+account    include   greetd
+session    required  pam_env.so conffile=/usr/share/opro/greeter/login-session.env readenv=0
+session    include   greetd
+PAMEOF
+  run_root install -m 644 "$tmp_pam_login" "$PAM_LOGIN"
+  rm -f "$tmp_pam_login"
+
+  tmp_pam_lock="$(mktemp)"
+  cat > "$tmp_pam_lock" <<'PAMEOF'
+#%PAM-1.0
+# Managed by opro-greeter
+auth       include   system-auth
+account    include   system-local-login
+PAMEOF
+  run_root install -m 644 "$tmp_pam_lock" "$PAM_LOCK"
+  rm -f "$tmp_pam_lock"
+
+  if [[ -f "$GREETD_CONF" && ! -f "${GREETD_CONF}.pre-opro" ]]; then
+    run_root cp "$GREETD_CONF" "${GREETD_CONF}.pre-opro"
+  fi
+
+  tmp_conf="$(mktemp)"
+  cat > "$tmp_conf" <<TOML
+# Managed by opro-greeter. Run 'opro greeter disable' to revert.
+[terminal]
+vt = 1
+text_mode = false
+
+[general]
+service = "opro-login"
+
+[default_session]
+command = "/usr/share/opro/greeter/launch-greeter ${target_user}"
+user = "greeter"
+TOML
+  run_root install -m 644 "$tmp_conf" "$GREETD_CONF"
+  rm -f "$tmp_conf"
+
+  if [[ -n "$existing_dm" && "$force" == true ]]; then
+    run_root systemctl disable "${existing_dm}.service" || true
+  fi
+  run_root systemctl enable greetd.service
+  echo "Opro GUI login screen enabled! Reboot (or run 'sudo systemctl start greetd') to see it."
+}
+
+cmd_disable() {
+  if command -v systemctl >/dev/null 2>&1; then
+    run_root systemctl disable greetd.service || true
+  fi
+  if [[ -f "${GREETD_CONF}.pre-opro" ]]; then
+    run_root cp "${GREETD_CONF}.pre-opro" "$GREETD_CONF"
+    echo "Restored ${GREETD_CONF}.pre-opro"
+  fi
+  local pam_file
+  for pam_file in "$PAM_LOGIN" "$PAM_LOCK"; do
+    if [[ -f "$pam_file" ]] && grep -q "# Managed by opro-greeter" "$pam_file" 2>/dev/null; then
+      run_root rm -f "$pam_file"
+      echo "Removed $pam_file"
+    fi
+  done
+  echo "Opro greeter disabled."
+}
+
+case "${1:-status}" in
+  enable) shift; cmd_enable "$@" ;;
+  disable) shift; cmd_disable "$@" ;;
+  status) cmd_status ;;
+  -h|--help) echo "Usage: opro-greeter <enable [user] [--force]|disable|status>" ;;
+  *) echo "opro-greeter: unknown command '$1'" >&2; exit 1 ;;
+esac

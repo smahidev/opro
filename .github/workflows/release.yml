@@ -42,7 +42,7 @@ jobs:
 
       - name: Validate scripts, JSON, manifests & i18n parity
         run: |
-          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc scripts/package-release.sh scripts/package-binaries.sh scripts/get-opro.sh packaging/PKGBUILD
+          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc bin/opro-greeter greeter/launch-greeter greeter/session scripts/package-release.sh scripts/package-binaries.sh scripts/get-opro.sh packaging/PKGBUILD
           jq empty presets/*/shell.json plugins/*/manifest.json plugins/*/i18n/*.json apps/*/src/i18n/*.json
           python3 - <<'PY'
           import json, pathlib, re

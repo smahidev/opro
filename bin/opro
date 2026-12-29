@@ -68,6 +68,8 @@ Commands:
   platform [--json]             Show detected distro, session, mode, and dependencies
   shell [start|stop|restart|status]
                                 Control the standalone opro-shell Quickshell host
+  greeter [enable|disable|status]
+                                Manage the Opro frosted-glass GUI login screen (greetd)
   status                        Show active preset, theme, bar, dock, and app status
   preset <hybrid|macos|windows> Switch desktop layout preset (preserves pinned dock apps & idle)
   theme <slug>                  Switch theme (e.g. opro-glass-dark, opro-aurora, opro-sunset, opro-glass-light)
@@ -730,6 +732,11 @@ case "${1:-status}" in
     shift || true
     shell_bin="$(resolve_bin opro-shell || printf '%s' "$LOCAL_BIN/opro-shell")"
     exec "$shell_bin" "$@"
+    ;;
+  greeter)
+    shift || true
+    greeter_bin="$(resolve_bin opro-greeter || printf '%s' "$LOCAL_BIN/opro-greeter")"
+    exec "$greeter_bin" "$@"
     ;;
   status) shift || true; cmd_status "$@" ;;
   preset)

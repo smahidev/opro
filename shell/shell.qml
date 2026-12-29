@@ -15,6 +15,7 @@ ShellRoot {
   property var shellConfig: ({})
   property var pluginManifests: ({})
   property var loadedOverlays: ({})
+  property var _loadedOverlayUrls: ({})
   property int pluginRevision: 0
 
   readonly property var pluginAliases: ({
@@ -29,6 +30,13 @@ ShellRoot {
   function resolvePluginId(id) {
     const raw = String(id || "")
     return pluginAliases[raw] || raw
+  }
+
+  // Hidden visual host so dynamic service/overlay/dock components can be instantiated
+  // reliably (Repeater inside non-visual ShellRoot never instantiates delegates).
+  Item {
+    id: pluginHost
+    visible: false
   }
 
   QtObject {
@@ -83,11 +91,76 @@ ShellRoot {
     Commons.Color.reload()
   }
 
+  function syncOverlays() {
+    const nextLoaded = Object.assign({}, root.loadedOverlays)
+    const nextUrls = Object.assign({}, root._loadedOverlayUrls)
+
+    for (let i = 0; i < overlayIds.length; i++) {
+      const id = overlayIds[i]
+      const manifest = root.pluginManifests[id] || null
+      const entryRel = (manifest && manifest.entryPoints)
+        ? (manifest.entryPoints.dock || manifest.entryPoints.service || manifest.entryPoints.panel || manifest.entryPoints.overlay || manifest.entryPoints.surface || manifest.entryPoints.main || "")
+        : ""
+      const url = (manifest && entryRel) ? Commons.Util.fileUrl(manifest._dir + "/" + entryRel) : ""
+
+      if (!url) {
+        if (nextLoaded[id]) {
+          try { nextLoaded[id].destroy() } catch (e) {}
+          delete nextLoaded[id]
+          delete nextUrls[id]
+        }
+        continue
+      }
+
+      if (nextLoaded[id] && nextUrls[id] === url) {
+        continue
+      }
+
+      if (nextLoaded[id]) {
+        try { nextLoaded[id].destroy() } catch (e) {}
+        delete nextLoaded[id]
+        delete nextUrls[id]
+      }
+
+      const comp = Qt.createComponent(url)
+      if (comp.status === Component.Error) {
+        console.warn("opro-shell: failed to compile plugin", id + ":", comp.errorString())
+        continue
+      }
+      if (comp.status !== Component.Ready) {
+        console.warn("opro-shell: plugin not ready", id, url)
+        continue
+      }
+      const inst = comp.createObject(pluginHost)
+      if (!inst) {
+        console.warn("opro-shell: createObject returned null for", id)
+        continue
+      }
+      if ("shell" in inst) inst.shell = shellApi
+      if ("manifest" in inst) inst.manifest = manifest
+      if ("dockConfig" in inst) {
+        inst.dockConfig = Qt.binding(() => (root.shellConfig && root.shellConfig.dock) ? root.shellConfig.dock : ({}))
+      }
+      if ("publishSessionLocked" in inst) {
+        inst.publishSessionLocked = function(locked) { shellApi.sessionLocked = !!locked }
+      }
+      nextLoaded[id] = inst
+      nextUrls[id] = url
+    }
+
+    root.loadedOverlays = nextLoaded
+    root._loadedOverlayUrls = nextUrls
+  }
+
   function togglePlugin(id, payload) {
     const resolved = resolvePluginId(id)
     if (!resolved) return "missing"
     const inst = loadedOverlays[resolved]
-    if (inst && typeof inst.toggle === "function") {
+    if (!inst) return "not-found"
+    if (resolved === "opro.lock" && typeof inst.beginLock === "function") {
+      return inst.beginLock() ? "ok" : "failed"
+    }
+    if (typeof inst.toggle === "function") {
       if (payload !== undefined && payload !== null && String(payload).length > 0 && inst.toggle.length >= 1) {
         inst.toggle(String(payload))
       } else {
@@ -95,7 +168,7 @@ ShellRoot {
       }
       return "ok"
     }
-    if (inst && typeof inst.open === "function" && inst.opened !== undefined) {
+    if (typeof inst.open === "function" && inst.opened !== undefined) {
       if (inst.opened) inst.close()
       else inst.open(payload !== undefined && payload !== null ? String(payload) : "{}")
       return "ok"
@@ -107,11 +180,15 @@ ShellRoot {
     const resolved = resolvePluginId(id)
     if (!resolved) return "missing"
     const inst = loadedOverlays[resolved]
-    if (inst && typeof inst.open === "function") {
+    if (!inst) return "not-found"
+    if (resolved === "opro.lock" && typeof inst.beginLock === "function") {
+      return inst.beginLock() ? "ok" : "failed"
+    }
+    if (typeof inst.open === "function") {
       inst.open(payload !== undefined && payload !== null ? String(payload) : "{}")
       return "ok"
     }
-    if (inst && typeof inst.toggle === "function") {
+    if (typeof inst.toggle === "function") {
       inst.toggle()
       return "ok"
     }
@@ -185,6 +262,7 @@ ShellRoot {
           root.pluginManifests = manifests
           barWidgetRegistry.widgets = widgets
           root.pluginRevision += 1
+          root.syncOverlays()
         } catch (e) {
           console.warn("opro-shell: manifest scan failed:", e)
         }
@@ -221,28 +299,6 @@ ShellRoot {
     "opro.image-picker", "opro.capture", "opro.desktop-menu",
     "opro.shortcuts", "opro.emojis", "opro.osd", "opro.lock"
   ]
-
-  Repeater {
-    model: root.overlayIds
-    Loader {
-      required property string modelData
-      readonly property var manifest: root.pluginManifests[modelData] || null
-      readonly property string entryRel: (manifest && manifest.entryPoints)
-        ? (manifest.entryPoints.dock || manifest.entryPoints.service || manifest.entryPoints.panel || manifest.entryPoints.overlay || manifest.entryPoints.surface || manifest.entryPoints.main || "")
-        : ""
-      active: manifest !== null && entryRel !== ""
-      source: active ? Commons.Util.fileUrl(manifest._dir + "/" + entryRel) : ""
-      onLoaded: {
-        if (!item) return
-        if ("shell" in item) item.shell = shellApi
-        if ("manifest" in item) item.manifest = manifest
-        if ("dockConfig" in item) item.dockConfig = Qt.binding(() => (root.shellConfig && root.shellConfig.dock) ? root.shellConfig.dock : ({}))
-        const next = Object.assign({}, root.loadedOverlays)
-        next[modelData] = item
-        root.loadedOverlays = next
-      }
-    }
-  }
 
   Component.onCompleted: rescanPlugins()
 }

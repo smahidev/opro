@@ -23,7 +23,10 @@ Item {
   property bool pendingSessionLock: false
   property bool authenticatingPassword: false
   property bool fingerprintAuthenticating: false
-  property bool passwordPamConfigured: false
+  property bool omarchyPamAvailable: false
+  property bool oproPamAvailable: false
+  property bool loginPamAvailable: false
+  readonly property bool passwordPamConfigured: omarchyPamAvailable || oproPamAvailable || loginPamAvailable
   property bool fingerprintConfigured: false
   property int fingerprintUnreachedStreak: 0
   property bool fingerprintAttemptReachedDevice: false
@@ -598,7 +601,7 @@ Item {
 
   PamContext {
     id: passwordPam
-    config: "omarchy-lock-password"
+    config: root.omarchyPamAvailable ? "omarchy-lock-password" : (root.oproPamAvailable ? "opro-lock-password" : "login")
     user: root.userName
 
     onResponseRequiredChanged: root.respondToPasswordPrompt()
@@ -828,7 +831,7 @@ Item {
   Process {
     id: strandedLockCheckProc
     // $PPID is this shell: a crash re-execs in place, so its pid is the one to skip.
-    command: ["bash", "-c", "omarchy-hyprland-session-lock-stranded \"$PPID\""]
+    command: ["bash", "-c", "command -v omarchy-hyprland-session-lock-stranded >/dev/null 2>&1 && omarchy-hyprland-session-lock-stranded \"$PPID\" || exit 1"]
     onExited: function(exitCode) {
       // No output to read the lock off yet.
       if (exitCode === 2) return
@@ -843,12 +846,12 @@ Item {
 
   Process {
     id: wakeProcess
-    command: ["bash", "-c", "omarchy-system-wake"]
+    command: ["bash", "-c", "if command -v omarchy-system-wake >/dev/null 2>&1; then omarchy-system-wake; elif command -v hyprctl >/dev/null 2>&1; then hyprctl dispatch dpms on >/dev/null 2>&1 || true; fi"]
   }
 
   Process {
     id: blankProcess
-    command: ["bash", "-c", "omarchy-brightness-keyboard off; omarchy-brightness-display off"]
+    command: ["bash", "-c", "if command -v omarchy-brightness-display >/dev/null 2>&1; then omarchy-brightness-keyboard off; omarchy-brightness-display off; elif command -v hyprctl >/dev/null 2>&1; then hyprctl dispatch dpms off >/dev/null 2>&1 || true; fi"]
   }
 
   Timer {
@@ -961,8 +964,26 @@ Item {
     path: "/etc/pam.d/omarchy-lock-password"
     watchChanges: true
     printErrors: false
-    onLoaded: root.passwordPamConfigured = true
-    onLoadFailed: root.passwordPamConfigured = false
+    onLoaded: root.omarchyPamAvailable = true
+    onLoadFailed: root.omarchyPamAvailable = false
+    onFileChanged: reload()
+  }
+
+  FileView {
+    path: "/etc/pam.d/opro-lock-password"
+    watchChanges: true
+    printErrors: false
+    onLoaded: root.oproPamAvailable = true
+    onLoadFailed: root.oproPamAvailable = false
+    onFileChanged: reload()
+  }
+
+  FileView {
+    path: "/etc/pam.d/login"
+    watchChanges: true
+    printErrors: false
+    onLoaded: root.loginPamAvailable = true
+    onLoadFailed: root.loginPamAvailable = false
     onFileChanged: reload()
   }
 

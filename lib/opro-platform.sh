@@ -167,7 +167,7 @@ opro_packages() {
     arch|omarchy)
       printf '%s\n' qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-5compat qt6-wayland jq python cmake ninja make gcc
       if [[ "$mode" == "standalone" ]]; then
-        printf '%s\n' hyprland quickshell hyprpaper swaybg foot xdg-desktop-portal-hyprland hyprpolkitagent grim slurp wl-clipboard hyprlock libnotify ttf-jetbrains-mono-nerd
+        printf '%s\n' hyprland quickshell hyprpaper swaybg foot ghostty starship fastfetch nautilus hypridle greetd brightnessctl wireplumber pipewire pipewire-pulse pipewire-alsa playerctl upower xdg-desktop-portal-hyprland xdg-desktop-portal-gtk hyprpolkitagent grim slurp wl-clipboard hyprlock libnotify mako adwaita-icon-theme papirus-icon-theme noto-fonts noto-fonts-emoji ttf-jetbrains-mono-nerd
       fi
       ;;
     fedora)

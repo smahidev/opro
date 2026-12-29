@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Launched by greetd as user 'greeter'. Runs Hyprland + Opro frosted-glass Quickshell login screen.
+
+set -euo pipefail
+
+user="${1:-}"
+if [[ -z "$user" ]] || ! getent passwd "$user" >/dev/null 2>&1; then
+  user="$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ { print $1; exit }')"
+fi
+export OPRO_GREETER_USER="${user:-user}"
+export XDG_CACHE_HOME="${XDG_RUNTIME_DIR:-/tmp}/cache"
+export XDG_STATE_HOME="${XDG_RUNTIME_DIR:-/tmp}/state"
+export XDG_DATA_HOME="${XDG_RUNTIME_DIR:-/tmp}/data"
+mkdir -p "$XDG_CACHE_HOME" "$XDG_STATE_HOME" "$XDG_DATA_HOME"
+
+if command -v systemd-cat >/dev/null 2>&1; then
+  exec systemd-cat --identifier=opro-greeter Hyprland --config /usr/share/opro/greeter/greeter.lua
+fi
+exec Hyprland --config /usr/share/opro/greeter/greeter.lua

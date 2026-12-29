@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Desktop session launched by greetd after successful login.
+
+export XDG_SESSION_CLASS=user
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=Hyprland
+export PATH="$HOME/.local/bin:$PATH"
+
+if command -v start-hyprland >/dev/null 2>&1; then
+  if command -v systemd-cat >/dev/null 2>&1; then
+    exec systemd-cat --identifier=opro-session start-hyprland
+  fi
+  exec start-hyprland
+fi
+if command -v systemd-cat >/dev/null 2>&1; then
+  exec systemd-cat --identifier=opro-session Hyprland
+fi
+exec Hyprland

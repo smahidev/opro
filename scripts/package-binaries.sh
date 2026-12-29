@@ -32,13 +32,13 @@ done
 
 SHARE="$STAGE/usr/share/opro"
 mkdir -p "$SHARE" "$STAGE/usr/bin"
-for item in bin lib shell presets themes themed plugins extensions branding; do
+for item in bin lib shell greeter presets themes themed plugins extensions branding; do
   [[ -d "$ROOT_DIR/$item" ]] && cp -a "$ROOT_DIR/$item" "$SHARE/$item"
 done
 find "$SHARE" -name '__pycache__' -prune -exec rm -rf {} + 2>/dev/null || true
 cp "$ROOT_DIR/VERSION" "$SHARE/VERSION"
 cp "$ROOT_DIR/install.sh" "$ROOT_DIR/uninstall.sh" "$SHARE/"
-for tool in opro opro-preset opro-theme opro-theme-helper opro-exec opro-shell opro-shell-ipc opro-ai-quota; do
+for tool in opro opro-preset opro-theme opro-theme-helper opro-exec opro-shell opro-shell-ipc opro-ai-quota opro-greeter; do
   [[ -f "$ROOT_DIR/bin/$tool" ]] && install -m755 "$ROOT_DIR/bin/$tool" "$STAGE/usr/bin/$tool"
 done
 

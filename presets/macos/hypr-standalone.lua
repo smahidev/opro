@@ -86,14 +86,27 @@ hl.layer_rule({
   ignore_alpha = 0.25,
 })
 
--- Autostart standalone Opro Quickshell host & active wallpaper
+-- Autostart standalone Opro Quickshell host, active wallpaper, idle locker & notifications
 hl.on("hyprland.start", function()
   hl.exec_cmd(local_bin .. "/opro-shell start")
   hl.exec_cmd(local_bin .. "/opro-theme apply-current")
+  hl.exec_cmd("command -v hypridle >/dev/null 2>&1 && (pgrep -x hypridle >/dev/null || hypridle)")
+  hl.exec_cmd("command -v mako >/dev/null 2>&1 && (pgrep -x mako >/dev/null || mako)")
 end)
 
--- macOS-inspired shortcuts
+-- macOS & Omarchy-parity shortcuts
 hl.bind("SUPER + Return", hl.dsp.exec_cmd(local_bin .. "/opro-exec terminal"))
+hl.bind("SUPER + W", hl.dsp.window.close())
+hl.bind("SUPER + Q", hl.dsp.window.close())
+hl.bind("SUPER + F", hl.dsp.window.fullscreen())
+hl.bind("SUPER + T", hl.dsp.window.float({ action = "toggle" }))
+hl.bind("SUPER + J", hl.dsp.layout("togglesplit"))
+hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd(local_bin .. "/opro-exec files"))
+hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd(local_bin .. "/opro-exec browser"))
+hl.bind("SUPER + SHIFT + left", hl.dsp.window.swap({ direction = "l" }))
+hl.bind("SUPER + SHIFT + right", hl.dsp.window.swap({ direction = "r" }))
+hl.bind("SUPER + SHIFT + up", hl.dsp.window.swap({ direction = "u" }))
+hl.bind("SUPER + SHIFT + down", hl.dsp.window.swap({ direction = "d" }))
 hl.bind("SUPER + SPACE", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.launcher"))
 hl.bind("ALT + TAB", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc switcher next"))
 hl.bind("ALT + SHIFT + TAB", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc switcher prev"))
