@@ -16,6 +16,11 @@ BarWidget {
   property string actionNotice: ""
   property real lastRefreshMs: 0
   property var updateData: Model.parsePayload("")
+  property var progressData: Model.parseProgressPayload("")
+  readonly property bool isUpdating: Boolean(progressData && progressData.running)
+  readonly property string mergedUpdateLabel: root.updateData.distro === "omarchy"
+    ? strings.t("up.updateOmarchyAll")
+    : strings.t("up.updateSystemAll")
 
   readonly property string styleMode: root.bar && root.bar.presetStyle ? root.bar.presetStyle : "hybrid"
   readonly property bool isMacos: styleMode === "macos"
@@ -64,18 +69,24 @@ BarWidget {
   }
 
   function runUpdateAction(flag, noticeText) {
-    if (flag !== "--run-all" && flag !== "--run-system" && flag !== "--run-opro") return
+    if (flag !== "--run-all") return
     if (noticeText) {
       root.actionNotice = noticeText
       noticeTimer.restart()
     }
+    root.progressData = Model.parseProgressPayload({
+      running: true,
+      phase: "prepare",
+      percent: 6,
+      label: strings.t("up.starting")
+    })
+    progressTimer.restart()
     var cmd = "BIN=\"\"; for c in " + Util.shellQuote(root.helperBin) + " /usr/bin/opro-updates; do [ -x \"$c\" ] && BIN=\"$c\" && break; done; "
       + "[ -z \"$BIN\" ] && command -v opro-updates >/dev/null 2>&1 && BIN=\"$(command -v opro-updates)\"; "
-      + "[ -n \"$BIN\" ] && exec \"$BIN\" " + flag
+      + "[ -n \"$BIN\" ] && exec \"$BIN\" --run-all"
     if (root.bar && typeof root.bar.run === "function") {
       root.bar.run(cmd)
     }
-    root.popupOpen = false
   }
 
   function openStoreUpdates() {
@@ -109,6 +120,8 @@ BarWidget {
   onPopupOpenChanged: {
     if (popupOpen) {
       refreshUpdates(false)
+      if (!progressProc.running && !(root.previewJson && root.previewJson.length > 0))
+        progressProc.running = true
     } else {
       noticeTimer.stop()
       actionNotice = ""
@@ -144,6 +157,37 @@ BarWidget {
     onTriggered: root.actionNotice = ""
   }
 
+  Timer {
+    id: progressTimer
+    interval: 1500
+    repeat: true
+    running: root.isUpdating && !(root.previewJson && root.previewJson.length > 0)
+    onTriggered: {
+      if (!progressProc.running)
+        progressProc.running = true
+    }
+  }
+
+  Process {
+    id: progressProc
+    command: [
+      "bash", "-c",
+      "BIN=\"\"; for c in " + Util.shellQuote(root.helperBin) + " /usr/bin/opro-updates; do [ -x \"$c\" ] && BIN=\"$c\" && break; done; "
+      + "[ -z \"$BIN\" ] && command -v opro-updates >/dev/null 2>&1 && BIN=\"$(command -v opro-updates)\"; "
+      + "[ -n \"$BIN\" ] && exec \"$BIN\" --progress-json"
+    ]
+    stdout: StdioCollector { id: progOut }
+    onExited: {
+      var raw = String(progOut.text || "").trim()
+      if (raw.length === 0) return
+      var wasRunning = root.isUpdating
+      root.progressData = Model.parseProgressPayload(raw)
+      if (wasRunning && !root.isUpdating) {
+        root.refreshUpdates(true)
+      }
+    }
+  }
+
   Process {
     id: checkProc
     property bool forceRefresh: false
@@ -174,7 +218,7 @@ BarWidget {
   Rectangle {
     id: triggerPill
     anchors.centerIn: parent
-    readonly property bool hasPending: root.summary.hasUpdates
+    readonly property bool hasPending: root.summary.hasUpdates || root.isUpdating
     implicitWidth: root.vertical
       ? (root.barSize || Style.space(30))
       : (hasPending ? pillRow.implicitWidth + (root.isMacos ? Style.space(12) : Style.space(14)) : Math.max(Style.space(26), (root.barSize || Style.space(34)) - Style.space(8)))
@@ -231,7 +275,9 @@ BarWidget {
         visible: triggerPill.hasPending && root.summary.label.length > 0
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
-        text: root.summary.label
+        text: root.isUpdating
+          ? strings.t("up.updatingPct").arg(root.fmtInt(root.progressData.percent))
+          : root.summary.label
         color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
         font.family: Style.font.family
         font.pixelSize: root.fontCaption
@@ -443,59 +489,90 @@ BarWidget {
         }
       }
 
-      // Primary Update All banner when updates are available
+      // Unified one-click update banner
       Rectangle {
-        visible: root.summary.hasUpdates
         width: parent.width
-        implicitHeight: updateAllRow.implicitHeight + Style.space(16)
+        implicitHeight: updateAllCol.implicitHeight + Style.space(16)
         height: implicitHeight
         radius: Style.space(10)
-        color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.12)
+        color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, root.summary.hasUpdates || root.isUpdating ? 0.12 : 0.06)
         border.width: 1
-        border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.35)
+        border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, root.summary.hasUpdates || root.isUpdating ? 0.35 : 0.16)
 
-        Row {
-          id: updateAllRow
+        Column {
+          id: updateAllCol
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
           anchors.leftMargin: Style.space(10)
           anchors.rightMargin: Style.space(10)
-          spacing: Style.space(8)
+          spacing: Style.space(7)
 
-          Column {
-            width: parent.width - updateAllBtn.width - Style.space(8)
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Style.space(2)
+          Row {
+            width: parent.width
+            spacing: Style.space(8)
 
-            Text {
-              width: parent.width
-              textFormat: Text.PlainText
-              text: strings.tn("up.pendingTotal", root.summary.totalUpdates).arg(root.fmtInt(root.summary.totalUpdates))
-              color: Commons.Color.popups.text
-              font.family: Style.font.family
-              font.pixelSize: root.fontBodySmall
-              font.bold: true
+            Column {
+              width: parent.width - updateAllBtn.width - Style.space(8)
+              anchors.verticalCenter: parent.verticalCenter
+              spacing: Style.space(2)
+
+              Text {
+                width: parent.width
+                textFormat: Text.PlainText
+                text: root.isUpdating
+                  ? (root.progressData.label.length > 0 ? root.progressData.label : strings.t("up.starting"))
+                  : (root.summary.hasUpdates
+                    ? strings.tn("up.pendingTotal", root.summary.totalUpdates).arg(root.fmtInt(root.summary.totalUpdates))
+                    : strings.t("up.tipUpToDate"))
+                color: Commons.Color.popups.text
+                font.family: Style.font.family
+                font.pixelSize: root.fontBodySmall
+                font.bold: true
+                elide: Text.ElideRight
+              }
+
+              Text {
+                width: parent.width
+                textFormat: Text.PlainText
+                text: root.isUpdating
+                  ? (root.fmtInt(root.progressData.percent) + "%")
+                  : root.updateData.distroPretty
+                color: root.isUpdating
+                  ? Commons.Color.accent
+                  : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.65)
+                font.family: Style.font.family
+                font.pixelSize: root.fontMicro
+                elide: Text.ElideRight
+              }
             }
 
-            Text {
-              width: parent.width
-              textFormat: Text.PlainText
-              text: root.updateData.distroPretty
-              color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.65)
-              font.family: Style.font.family
-              font.pixelSize: root.fontMicro
-              elide: Text.ElideRight
+            ActionBtn {
+              id: updateAllBtn
+              visible: !root.isUpdating
+              anchors.verticalCenter: parent.verticalCenter
+              primary: true
+              glyph: "\u{F06B0}"
+              labelText: root.mergedUpdateLabel
+              onClicked: root.runUpdateAction("--run-all", strings.t("up.launchedAll"))
             }
           }
 
-          ActionBtn {
-            id: updateAllBtn
-            anchors.verticalCenter: parent.verticalCenter
-            primary: true
-            glyph: "\u{F06B0}"
-            labelText: strings.t("up.updateAll")
-            onClicked: root.runUpdateAction("--run-all", strings.t("up.launchedAll"))
+          Rectangle {
+            visible: root.isUpdating
+            width: parent.width
+            height: Style.space(6)
+            radius: height / 2
+            color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14)
+            clip: true
+
+            Rectangle {
+              height: parent.height
+              radius: height / 2
+              width: Math.max(Style.space(14), parent.width * Math.max(0, Math.min(1, Number(root.progressData.percent || 0) / 100)))
+              color: Commons.Color.accent
+              Behavior on width { NumberAnimation { duration: Style.duration(260); easing.type: Easing.OutCubic } }
+            }
           }
         }
       }
@@ -580,15 +657,6 @@ BarWidget {
             color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.85)
             font.family: Style.font.family
             font.pixelSize: root.fontMicro
-          }
-
-          ActionBtn {
-            visible: root.updateData.opro.updateAvailable
-            primary: true
-            btnHeight: Style.space(24)
-            glyph: "\u{F01DA}"
-            labelText: strings.t("up.updateOpro")
-            onClicked: root.runUpdateAction("--run-opro", strings.t("up.launchedOpro"))
           }
         }
       }
@@ -749,14 +817,6 @@ BarWidget {
           Row {
             width: parent.width
             spacing: Style.space(6)
-
-            ActionBtn {
-              visible: root.updateData.system.count > 0
-              btnHeight: Style.space(24)
-              glyph: "\u{F06B0}"
-              labelText: strings.t("up.updateSystem")
-              onClicked: root.runUpdateAction("--run-system", strings.t("up.launchedSystem"))
-            }
 
             ActionBtn {
               btnHeight: Style.space(24)

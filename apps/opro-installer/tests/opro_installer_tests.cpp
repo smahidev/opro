@@ -64,6 +64,7 @@ private slots:
     void commandBuildersReflectOptions();
     void streamingInstallParsesProgressAndCompletes();
     void onlineUpdateDispatchesAndCompletes();
+    void smartUpdateAndFreshVsInstalledFlows();
     void englishCatalogListsEveryString();
     void catalogsMatchTheEnglishOne();
     void windowLoadsAndNavigatesAllStepsWithoutWarnings();
@@ -103,7 +104,7 @@ void OproInstallerTests::distroDetectionAndRecommendations() {
     QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("omarchy"), QStringLiteral("hyprland"), true), QStringLiteral("omarchy"));
     QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("arch"), QStringLiteral("hyprland"), true), QStringLiteral("standalone"));
     QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("arch"), QStringLiteral("tty"), false), QStringLiteral("standalone"));
-    QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("arch"), QStringLiteral("kde"), false), QStringLiteral("apps-only"));
+    QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("arch"), QStringLiteral("kde"), false), QStringLiteral("standalone"));
     QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("fedora"), QStringLiteral("gnome"), false), QStringLiteral("apps-only"));
 
     QStringList archStandalone = InstallerBackend::requiredPackagesFor(QStringLiteral("arch"), QStringLiteral("standalone"));
@@ -204,7 +205,7 @@ void OproInstallerTests::commandBuildersReflectOptions() {
     backend.setBuildApps(false);
     backend.setInstallDeps(true);
     const QStringList cmd = backend.buildInstallCommand();
-    QVERIFY(cmd.contains(QStringLiteral("--mode")) && cmd.contains(QStringLiteral("standalone")));
+    QVERIFY(!cmd.contains(QStringLiteral("--mode")));
     QVERIFY(cmd.contains(QStringLiteral("--preset")) && cmd.contains(QStringLiteral("macos")));
     QVERIFY(cmd.contains(QStringLiteral("--theme")) && cmd.contains(QStringLiteral("opro-aurora")));
     QVERIFY(cmd.contains(QStringLiteral("--install-deps")));
@@ -225,14 +226,23 @@ void OproInstallerTests::streamingInstallParsesProgressAndCompletes() {
     QVERIFY(qAbs(InstallerBackend::parseInstallProgressLine(QStringLiteral("[3/6] Installing shell plugins..."), &label) - 0.5) < 0.01);
     QCOMPARE(label, QStringLiteral("Installing shell plugins..."));
 
+    double evProg = -1.0;
+    QString evPhase, evLabel;
+    QVERIFY(InstallerBackend::parseProgressEventLine(QStringLiteral("@@OPRO_PROGRESS 72 apps Installing opro-settings (1/9)..."), &evProg, &evPhase, &evLabel));
+    QVERIFY(qAbs(evProg - 0.72) < 0.01);
+    QCOMPARE(evPhase, QStringLiteral("apps"));
+    QCOMPARE(evLabel, QStringLiteral("Installing opro-settings (1/9)..."));
+
     InstallerBackend::Dependencies deps;
     deps.autoProbe = false;
     deps.repoDir = QStringLiteral("/tmp/opro");
     deps.runStreaming = [](const QString &, const QStringList &,
                            std::function<void(const QString &)> onLine,
                            std::function<void(int)> onDone) {
+        onLine(QStringLiteral("@@OPRO_PROGRESS 15 backup Backing up existing user configs..."));
         onLine(QStringLiteral("[1/6] Backing up existing user configs..."));
         onLine(QStringLiteral("[3/6] Installing shell plugins..."));
+        onLine(QStringLiteral("@@OPRO_PROGRESS 78 apps Building opro-settings (1/9)..."));
         onLine(QStringLiteral("[6/6] Applying preset 'hybrid'..."));
         onDone(0);
     };
@@ -242,9 +252,12 @@ void OproInstallerTests::streamingInstallParsesProgressAndCompletes() {
     QVERIFY(!backend.busy());
     QVERIFY(backend.operationFinished());
     QVERIFY(backend.operationSuccess());
-    QCOMPARE(backend.step(), 4);
+    QCOMPARE(backend.step(), 3);
     QCOMPARE(backend.progress(), 1.0);
     QVERIFY(backend.liveLogText().contains(QStringLiteral("Installing shell plugins...")));
+    QVERIFY(!backend.liveLogText().contains(QStringLiteral("@@OPRO_PROGRESS")));
+    QVERIFY(!backend.progressPhases().isEmpty());
+    QCOMPARE(backend.progressPhases().last().toMap().value(QStringLiteral("state")).toString(), QStringLiteral("done"));
 }
 
 void OproInstallerTests::englishCatalogListsEveryString() {
@@ -330,8 +343,6 @@ void OproInstallerTests::windowLoadsAndNavigatesAllStepsWithoutWarnings() {
     QCOMPARE(backend.step(), 2);
     QVERIFY(triggerShortcut(root, QStringLiteral("Ctrl+4")));
     QCOMPARE(backend.step(), 3);
-    QVERIFY(triggerShortcut(root, QStringLiteral("Ctrl+5")));
-    QCOMPARE(backend.step(), 4);
     QVERIFY(triggerShortcut(root, QStringLiteral("Ctrl+1")));
     QCOMPARE(backend.step(), 0);
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QLatin1Char('\n'))));
@@ -365,7 +376,90 @@ void OproInstallerTests::onlineUpdateDispatchesAndCompletes() {
     QVERIFY(backend.operationFinished());
     QVERIFY(backend.operationSuccess());
     QCOMPARE(backend.lastAction(), QStringLiteral("update"));
-    QCOMPARE(backend.step(), 4);
+    QCOMPARE(backend.step(), 3);
+}
+
+void OproInstallerTests::smartUpdateAndFreshVsInstalledFlows() {
+    QVERIFY(InstallerBackend::isVersionNewer(QStringLiteral("2.1.8"), QStringLiteral("2.1.7")));
+    QVERIFY(!InstallerBackend::isVersionNewer(QStringLiteral("2.1.7"), QStringLiteral("2.1.7")));
+    QVERIFY(!InstallerBackend::isVersionNewer(QStringLiteral("2.0.0"), QStringLiteral("2.1.7")));
+
+    // Fresh install demo must NOT be in update flow
+    InstallerBackend::Dependencies freshDeps;
+    freshDeps.autoProbe = false;
+    InstallerBackend fresh(freshDeps, nullptr);
+    fresh.loadDemoData();
+    QVERIFY(!fresh.installed());
+    QVERIFY(!fresh.isUpdateFlow());
+    QVERIFY(!fresh.hasUpdateAvailable());
+    fresh.nextStep();
+    QCOMPARE(fresh.step(), 1);
+
+    // Installed update demo MUST skip step 1 (Layout & Theme)
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const QString fakeInstall = tmp.filePath(QStringLiteral("install.sh"));
+    QVERIFY(writeFile(fakeInstall, QStringLiteral("#!/bin/sh\nexit 0\n")));
+
+    QString capturedProg;
+    QStringList capturedArgs;
+    InstallerBackend::Dependencies updDeps;
+    updDeps.autoProbe = false;
+    updDeps.repoDir = tmp.path();
+    updDeps.homeDir = tmp.filePath(QStringLiteral("home"));
+    updDeps.xdgConfigHome = updDeps.homeDir + QStringLiteral("/.config");
+    updDeps.xdgDataHome = updDeps.homeDir + QStringLiteral("/.local/share");
+    updDeps.runStreaming = [&](const QString &prog, const QStringList &args,
+                               std::function<void(const QString &)> onLine,
+                               std::function<void(int)> onDone) {
+        capturedProg = prog;
+        capturedArgs = args;
+        onLine(QStringLiteral("@@OPRO_PROGRESS 50 shell Installing shell plugins..."));
+        onDone(0);
+    };
+
+    InstallerBackend upd(updDeps, nullptr);
+    upd.loadDemoUpdateData();
+    upd.setRepoDir(tmp.path());
+    QVERIFY(upd.installed());
+    QVERIFY(upd.isUpdateFlow());
+    QVERIFY(upd.hasUpdateAvailable());
+    QCOMPARE(upd.updateTargetVersion(), upd.suiteVersion());
+    upd.nextStep();
+    QCOMPARE(upd.step(), 2);
+    upd.prevStep();
+    QCOMPARE(upd.step(), 0);
+
+    // Local update omits --preset and --theme so user choices are preserved
+    upd.startSmartUpdate();
+    QCOMPARE(capturedProg, QStringLiteral("bash"));
+    QVERIFY(capturedArgs.contains(fakeInstall));
+    QVERIFY(!capturedArgs.contains(QStringLiteral("--preset")));
+    QVERIFY(!capturedArgs.contains(QStringLiteral("--theme")));
+    QVERIFY(capturedArgs.contains(QStringLiteral("--yes")));
+    QCOMPARE(upd.lastAction(), QStringLiteral("update"));
+    QVERIFY(upd.operationSuccess());
+    QCOMPARE(upd.step(), 3);
+
+    // Verify update QML loads cleanly with zero warnings
+    QQuickStyle::setStyle(QStringLiteral("Material"));
+    Translator translator;
+    Theme theme;
+    QStringList warnings;
+    QQmlApplicationEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
+    connect(&engine, &QQmlEngine::warnings, &engine, [&](const QList<QQmlError> &errs) {
+        for (const QQmlError &e : errs)
+            warnings << e.toString();
+    });
+    engine.rootContext()->setContextProperty(QStringLiteral("translator"), &translator);
+    engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);
+    engine.rootContext()->setContextProperty(QStringLiteral("backend"), &upd);
+    upd.setStep(0);
+    engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
+    QVERIFY(!engine.rootObjects().isEmpty());
+    QTest::qWait(40);
+    QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QLatin1Char('\n'))));
 }
 
 QTEST_MAIN(OproInstallerTests)

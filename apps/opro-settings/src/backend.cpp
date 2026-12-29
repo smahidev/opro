@@ -13,6 +13,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPoint>
+#include <QProcessEnvironment>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
@@ -374,9 +375,46 @@ QVariantMap Backend::parseUnifiedUpdatesJson(const QString &jsonText) {
     out[QStringLiteral("oproError")] = oproObj.value(QStringLiteral("error")).toString().trimmed();
     out[QStringLiteral("systemCount")] = sysObj.value(QStringLiteral("omarchyUpdate")).toBool(false) ? qMax(1, sysCount) : sysCount;
     out[QStringLiteral("packageManager")] = pm;
+    out[QStringLiteral("distroPretty")] = distroPretty;
     out[QStringLiteral("systemSummary")] = sysSummary;
     out[QStringLiteral("systemError")] = sysObj.value(QStringLiteral("error")).toString().trimmed();
     return out;
+}
+
+QVariantMap Backend::parseUpdateProgressJson(const QString &jsonText) {
+    QVariantMap out;
+    out[QStringLiteral("ok")] = false;
+    const QJsonDocument doc = QJsonDocument::fromJson(jsonText.trimmed().toUtf8());
+    if (!doc.isObject())
+        return out;
+    const QJsonObject obj = doc.object();
+    const int pct = qBound(0, obj.value(QStringLiteral("percent")).toInt(0), 100);
+    out[QStringLiteral("ok")] = true;
+    out[QStringLiteral("running")] = obj.value(QStringLiteral("running")).toBool(false);
+    out[QStringLiteral("phase")] = obj.value(QStringLiteral("phase")).toString(QStringLiteral("idle"));
+    out[QStringLiteral("percent")] = pct;
+    out[QStringLiteral("label")] = obj.value(QStringLiteral("label")).toString();
+    out[QStringLiteral("exitCode")] = obj.value(QStringLiteral("exitCode")).toInt(0);
+    out[QStringLiteral("error")] = obj.value(QStringLiteral("error")).toString();
+    out[QStringLiteral("startedAt")] = static_cast<qint64>(obj.value(QStringLiteral("startedAt")).toDouble(0));
+    out[QStringLiteral("finishedAt")] = static_cast<qint64>(obj.value(QStringLiteral("finishedAt")).toDouble(0));
+    return out;
+}
+
+QString Backend::updateDistroName() const {
+    if (m_hasOmarchy)
+        return QStringLiteral("Omarchy");
+    if (!m_updateDistroName.isEmpty())
+        return m_updateDistroName;
+    if (!m_distroPretty.isEmpty())
+        return m_distroPretty;
+    return QStringLiteral("System");
+}
+
+QString Backend::updateButtonLabel() const {
+    if (m_hasOmarchy)
+        return tr("Update Omarchy & Opro");
+    return tr("Update System & Opro");
 }
 
 QString Backend::platformLabel() const {
@@ -418,6 +456,15 @@ Backend::Backend(Paths paths, CommandRunner runner, QObject *parent)
         }
         m_revertSecondsRemaining -= 1;
         emit stateChanged();
+    });
+    m_updateProgressTimer.setInterval(500);
+    connect(&m_updateProgressTimer, &QTimer::timeout, this, &Backend::pollUpdateProgress);
+    m_updateElapsedTimer.setInterval(1000);
+    connect(&m_updateElapsedTimer, &QTimer::timeout, this, [this]() {
+        if (m_updateState == QLatin1String("updating")) {
+            m_updateElapsedSeconds += 1;
+            emit stateChanged();
+        }
     });
     refresh();
 }
@@ -3255,9 +3302,145 @@ void Backend::runSystemUpdate() {
                tr("system update"));
 }
 
+void Backend::initUpdatePhases(bool includeSystem) {
+    m_updatePhases.clear();
+    auto mk = [](const QString &id, const QString &label, const QString &state) {
+        return QVariantMap{
+            {QStringLiteral("id"), id},
+            {QStringLiteral("label"), label},
+            {QStringLiteral("state"), state},
+        };
+    };
+    if (includeSystem) {
+        m_updatePhases << mk(QStringLiteral("system"), m_hasOmarchy ? tr("Omarchy & system") : tr("System packages"), QStringLiteral("active"))
+                       << mk(QStringLiteral("opro"), tr("Opro Suite"), QStringLiteral("pending"))
+                       << mk(QStringLiteral("refresh"), tr("Refresh shell"), QStringLiteral("pending"));
+    } else {
+        m_updatePhases << mk(QStringLiteral("download"), tr("Download"), QStringLiteral("active"))
+                       << mk(QStringLiteral("verify"), tr("Verify"), QStringLiteral("pending"))
+                       << mk(QStringLiteral("install"), tr("Install"), QStringLiteral("pending"))
+                       << mk(QStringLiteral("refresh"), tr("Refresh"), QStringLiteral("pending"));
+    }
+}
+
+void Backend::setActiveUpdatePhase(const QString &phaseId) {
+    int targetIdx = -1;
+    for (int i = 0; i < m_updatePhases.size(); ++i) {
+        if (m_updatePhases[i].toMap().value(QStringLiteral("id")).toString() == phaseId) {
+            targetIdx = i;
+            break;
+        }
+    }
+    if (targetIdx < 0)
+        return;
+    for (int i = 0; i < m_updatePhases.size(); ++i) {
+        QVariantMap m = m_updatePhases[i].toMap();
+        m[QStringLiteral("state")] = (i < targetIdx) ? QStringLiteral("done")
+            : (i == targetIdx ? QStringLiteral("active") : QStringLiteral("pending"));
+        m_updatePhases[i] = m;
+    }
+}
+
+void Backend::finishUpdatePhases(bool success) {
+    for (int i = 0; i < m_updatePhases.size(); ++i) {
+        QVariantMap m = m_updatePhases[i].toMap();
+        if (success)
+            m[QStringLiteral("state")] = QStringLiteral("done");
+        else if (m.value(QStringLiteral("state")).toString() == QLatin1String("active"))
+            m[QStringLiteral("state")] = QStringLiteral("error");
+        m_updatePhases[i] = m;
+    }
+}
+
+void Backend::pollUpdateProgress() {
+    if (m_testMode)
+        return;
+    const QString cacheHome = qEnvironmentVariable("XDG_CACHE_HOME", QDir::homePath() + QStringLiteral("/.cache"));
+    const QString progPath = cacheHome + QStringLiteral("/opro/update-progress.json");
+    QFile f(progPath);
+    if (!f.open(QIODevice::ReadOnly))
+        return;
+    const QVariantMap parsed = parseUpdateProgressJson(QString::fromUtf8(f.readAll()));
+    if (!parsed.value(QStringLiteral("ok")).toBool())
+        return;
+
+    const bool running = parsed.value(QStringLiteral("running")).toBool();
+    const QString phase = parsed.value(QStringLiteral("phase")).toString();
+    const int pct = parsed.value(QStringLiteral("percent")).toInt();
+    const QString label = parsed.value(QStringLiteral("label")).toString();
+    const qint64 startedAt = parsed.value(QStringLiteral("startedAt")).toLongLong();
+
+    if (running) {
+        m_updatePollSawRunning = true;
+        m_updateState = QStringLiteral("updating");
+        m_updateProgress = qMax(m_updateProgress, static_cast<double>(pct) / 100.0);
+        if (phase == QLatin1String("prepare") || phase == QLatin1String("system"))
+            setActiveUpdatePhase(QStringLiteral("system"));
+        else if (phase == QLatin1String("opro"))
+            setActiveUpdatePhase(QStringLiteral("opro"));
+        else if (phase == QLatin1String("refresh"))
+            setActiveUpdatePhase(QStringLiteral("refresh"));
+        if (!label.isEmpty())
+            m_updateStepLabel = label;
+        if (startedAt > 0) {
+            const qint64 nowSec = QDateTime::currentSecsSinceEpoch();
+            m_updateElapsedSeconds = static_cast<int>(qMax<qint64>(0, nowSec - startedAt));
+        }
+        emit stateChanged();
+        return;
+    }
+
+    if (m_updatePollSawRunning && (phase == QLatin1String("done") || phase == QLatin1String("error"))) {
+        m_updatePollSawRunning = false;
+        m_updateProgressTimer.stop();
+        m_updateElapsedTimer.stop();
+        m_updateProgress = 1.0;
+        const bool ok = (phase == QLatin1String("done") && parsed.value(QStringLiteral("exitCode")).toInt() == 0);
+        finishUpdatePhases(ok);
+        if (ok) {
+            m_updateState = QStringLiteral("updated");
+            m_updateStepLabel = label.isEmpty() ? tr("All updates complete") : label;
+            setStatus(tr("System and Opro updated cleanly."));
+            checkForOproUpdates(true);
+        } else {
+            m_updateState = QStringLiteral("error");
+            m_updateStepLabel = tr("Update failed");
+            m_updateSummary = parsed.value(QStringLiteral("error")).toString();
+            setError(m_updateSummary.isEmpty() ? tr("Update could not finish.") : m_updateSummary);
+        }
+        emit stateChanged();
+    }
+}
+
 void Backend::runAllUpdates() {
+    runUnifiedUpdate();
+}
+
+void Backend::runUnifiedUpdate() {
+    if (m_updateState == QLatin1String("updating"))
+        return;
+
+    if (!m_hasOmarchy && m_systemUpdatesCount == 0 && updateAvailable()) {
+        installOproUpdate();
+        return;
+    }
+
+    m_updateState = QStringLiteral("updating");
+    m_updateProgress = 0.06;
+    m_updateElapsedSeconds = 0;
+    m_updateStepLabel = m_hasOmarchy ? tr("Launching Omarchy & Opro update…") : tr("Launching system & Opro update…");
+    m_updateSummary.clear();
+    m_updateLog.clear();
+    m_updatePollSawRunning = false;
+    initUpdatePhases(true);
+    emit stateChanged();
+
     const QString localUp = QDir::homePath() + QStringLiteral("/.local/bin/opro-updates");
     const QString upBin = QFileInfo::exists(localUp) ? localUp : QStandardPaths::findExecutable(QStringLiteral("opro-updates"));
+    if (!m_testMode) {
+        m_updateProgressTimer.start();
+        m_updateElapsedTimer.start();
+    }
     if (!upBin.isEmpty()) {
         runCommand(upBin, {QStringLiteral("--run-all")}, tr("system & Opro update"));
         return;
@@ -3340,6 +3523,9 @@ void Backend::checkForOproUpdates(bool silent) {
                     m_systemUpdatesCount = parsed.value(QStringLiteral("systemCount")).toInt();
                     m_systemPackageManager = parsed.value(QStringLiteral("packageManager")).toString();
                     m_systemUpdateSummary = parsed.value(QStringLiteral("systemSummary")).toString();
+                    const QString dp = parsed.value(QStringLiteral("distroPretty")).toString();
+                    if (!dp.isEmpty())
+                        m_updateDistroName = dp;
                 }
                 m_latestOproVersion = parsed.value(QStringLiteral("latestVersion")).toString();
                 m_updateReleaseUrl = parsed.value(QStringLiteral("releaseUrl")).toString();
@@ -3383,11 +3569,17 @@ void Backend::installOproUpdate() {
         return;
 
     m_updateState = QStringLiteral("updating");
+    m_updateProgress = 0.06;
+    m_updateElapsedSeconds = 0;
+    m_updateStepLabel = tr("Downloading latest Opro release…");
     m_updateLog.clear();
+    initUpdatePhases(false);
     setBusy(true);
     emit stateChanged();
 
     if (m_testMode) {
+        m_updateProgress = 1.0;
+        finishUpdatePhases(true);
         m_updateState = QStringLiteral("updated");
         m_updateLog = QStringLiteral("Test update complete");
         setBusy(false);
@@ -3395,14 +3587,35 @@ void Backend::installOproUpdate() {
         return;
     }
 
+    m_updateElapsedTimer.start();
     const QString localBin = QDir::homePath() + QStringLiteral("/.local/bin/opro");
     const QString cmd = QFileInfo::exists(localBin) ? localBin : QStringLiteral("opro");
     auto *proc = new QProcess(this);
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("OPRO_PROGRESS_EVENTS"), QStringLiteral("1"));
+    proc->setProcessEnvironment(env);
     proc->setProcessChannelMode(QProcess::MergedChannels);
     auto appendChunk = [this](const QString &chunk) {
         if (chunk.isEmpty())
             return;
-        m_updateLog += chunk;
+        static const QRegularExpression evRe(QStringLiteral("^\\s*@@OPRO_PROGRESS\\s+(\\d{1,3})\\s+(\\S+)\\s+(.+)$"));
+        const QStringList lines = chunk.split(QLatin1Char('\n'));
+        for (const QString &rawLine : lines) {
+            const QString trimmed = rawLine.trimmed();
+            if (trimmed.isEmpty())
+                continue;
+            const auto m = evRe.match(trimmed);
+            if (m.hasMatch()) {
+                const int pct = qBound(0, m.captured(1).toInt(), 100);
+                m_updateProgress = qMax(m_updateProgress, static_cast<double>(pct) / 100.0);
+                setActiveUpdatePhase(m.captured(2).trimmed());
+                m_updateStepLabel = m.captured(3).trimmed();
+                continue;
+            }
+            if (!m_updateLog.isEmpty())
+                m_updateLog.append(QLatin1Char('\n'));
+            m_updateLog.append(trimmed);
+        }
         if (m_updateLog.size() > 64000)
             m_updateLog = m_updateLog.right(48000);
         emit stateChanged();
@@ -3414,12 +3627,18 @@ void Backend::installOproUpdate() {
             [this, proc, appendChunk](int code, QProcess::ExitStatus status) {
                 appendChunk(QString::fromUtf8(proc->readAllStandardOutput()));
                 proc->deleteLater();
+                m_updateElapsedTimer.stop();
                 setBusy(false);
                 if (status == QProcess::NormalExit && code == 0) {
+                    m_updateProgress = 1.0;
+                    m_updateStepLabel = tr("All updates complete");
+                    finishUpdatePhases(true);
                     m_updateState = QStringLiteral("updated");
                     setStatus(tr("Opro updated to v%1 — restart Opro Settings to use the new version.")
                                   .arg(m_latestOproVersion.isEmpty() ? oproVersion() : m_latestOproVersion));
                 } else {
+                    finishUpdatePhases(false);
+                    m_updateStepLabel = tr("Update failed");
                     m_updateState = QStringLiteral("error");
                     m_updateSummary = tr("Opro update could not finish. Check the update log for details.");
                     setError(m_updateSummary);
@@ -3429,6 +3648,8 @@ void Backend::installOproUpdate() {
     connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
             proc->deleteLater();
+            m_updateElapsedTimer.stop();
+            finishUpdatePhases(false);
             setBusy(false);
             m_updateState = QStringLiteral("error");
             m_updateSummary = tr("Couldn't find the Opro updater CLI on this system.");

@@ -613,6 +613,107 @@ def _cache_path() -> Path:
     return base / "opro" / "updates.json"
 
 
+def _progress_path() -> Path:
+    base = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
+    return base / "opro" / "update-progress.json"
+
+
+def _pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def _default_progress(distro: str, pretty: str) -> dict[str, Any]:
+    return {
+        "running": False,
+        "phase": "idle",
+        "step": 0,
+        "totalSteps": 4,
+        "percent": 0,
+        "label": "",
+        "distro": distro,
+        "distroPretty": _clean_text(pretty, 60),
+        "startedAt": 0,
+        "finishedAt": 0,
+        "exitCode": 0,
+        "error": "",
+        "pid": 0,
+    }
+
+
+def _read_progress() -> dict[str, Any]:
+    distro, pretty, _raw = _detect_distro()
+    cp = _progress_path()
+    try:
+        if cp.is_file():
+            obj = json.loads(cp.read_text(encoding="utf-8"))
+            if isinstance(obj, dict):
+                if obj.get("running") and int(obj.get("pid") or 0) > 0 and not _pid_alive(int(obj["pid"])):
+                    obj["running"] = False
+                    if obj.get("phase") not in ("done", "error"):
+                        obj["phase"] = "idle"
+                        obj["percent"] = 0
+                return obj
+    except Exception:
+        pass
+    return _default_progress(distro, pretty)
+
+
+def _write_progress(
+    *,
+    running: bool,
+    phase: str,
+    step: int,
+    total_steps: int,
+    percent: int,
+    label: str,
+    started_at: int = 0,
+    finished_at: int = 0,
+    exit_code: int = 0,
+    error: str = "",
+    pid: int = 0,
+) -> None:
+    distro, pretty, _raw = _detect_distro()
+    payload = {
+        "running": bool(running),
+        "phase": phase,
+        "step": int(step),
+        "totalSteps": int(total_steps),
+        "percent": max(0, min(100, int(percent))),
+        "label": _clean_text(label, 140),
+        "distro": distro,
+        "distroPretty": _clean_text(pretty, 60),
+        "startedAt": int(started_at),
+        "finishedAt": int(finished_at),
+        "exitCode": int(exit_code),
+        "error": _clean_text(error, 200),
+        "pid": int(pid),
+    }
+    cp = _progress_path()
+    try:
+        cp.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=".update-progress.", suffix=".tmp", dir=str(cp.parent))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False)
+                f.write("\n")
+            os.replace(tmp, cp)
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+    except Exception:
+        pass
+
+
 def _load_cache() -> dict[str, Any] | None:
     if os.environ.get("OPRO_UPDATES_NO_CACHE") == "1" or "OPRO_UPDATES_PATH" in os.environ:
         return None
@@ -696,10 +797,16 @@ def _resolve_opro_exec() -> str:
     return found or "opro-exec"
 
 
-def _system_update_command(distro: str, raw_id: str, include_flatpak: bool = True, include_snap: bool = True) -> str:
+def _system_update_command(
+    distro: str,
+    raw_id: str,
+    include_flatpak: bool = True,
+    include_snap: bool = True,
+    omarchy_unattended: bool = False,
+) -> str:
     cmds: list[str] = []
     if distro == "omarchy" and _which("omarchy-update"):
-        cmds.append("omarchy-update")
+        cmds.append("omarchy-update -y" if omarchy_unattended else "omarchy-update")
     elif distro in ("arch", "omarchy"):
         if _which("paru"):
             cmds.append("paru -Syu")
@@ -746,55 +853,162 @@ def _opro_update_command() -> str:
     return f"{shlex.quote(opro_bin)} update --yes"
 
 
+def _pending_extra_sources() -> tuple[bool, bool]:
+    cached = _load_cache()
+    if cached and isinstance(cached.get("system"), dict):
+        return (
+            int(cached["system"].get("flatpakCount") or 0) > 0,
+            int(cached["system"].get("snapCount") or 0) > 0,
+        )
+    return bool(_check_flatpak()[0]), bool(_check_snap()[0])
+
+
 def _command_for_target(target: str) -> str:
     distro, _pretty, raw_id = _detect_distro()
     if target == "opro":
         return _opro_update_command()
     if target == "system":
-        fp_pending = False
-        sn_pending = False
-        cached = _load_cache()
-        if cached and isinstance(cached.get("system"), dict):
-            fp_pending = int(cached["system"].get("flatpakCount") or 0) > 0
-            sn_pending = int(cached["system"].get("snapCount") or 0) > 0
-        else:
-            fp_pending = bool(_check_flatpak()[0])
-            sn_pending = bool(_check_snap()[0])
+        fp_pending, sn_pending = _pending_extra_sources()
         return _system_update_command(distro, raw_id, include_flatpak=fp_pending, include_snap=sn_pending)
-    # "all": run system update first, then Opro update
-    sys_cmd = _command_for_target("system")
+    # "all": run distro system update first (merged with Omarchy hook when available), then Opro update
+    fp_pending, sn_pending = _pending_extra_sources()
+    sys_cmd = _system_update_command(
+        distro,
+        raw_id,
+        include_flatpak=fp_pending,
+        include_snap=sn_pending,
+        omarchy_unattended=True,
+    )
     opro_cmd = _opro_update_command()
     return f"{sys_cmd} && {opro_cmd}"
 
 
 def _build_runner_script(target: str, pause_at_end: bool) -> str:
+    distro, pretty, raw_id = _detect_distro()
+    is_omarchy_merged = (distro == "omarchy" and bool(_which("omarchy-update")))
     title_map = {
-        "all": "Updating System & Opro Suite",
-        "system": "Updating System Packages",
+        "all": f"Updating {'Omarchy' if is_omarchy_merged else pretty} & Opro Suite",
+        "system": f"Updating {'Omarchy' if is_omarchy_merged else 'System'} Packages",
         "opro": "Updating Opro Suite",
     }
     title = title_map.get(target, "Updating")
-    cmd = _command_for_target(target)
+    self_q = shlex.quote(_resolve_self_path())
     cache_q = shlex.quote(str(_cache_path()))
     exec_q = shlex.quote(_resolve_opro_exec())
     notify_title = shlex.quote(title)
+    opro_cmd = _opro_update_command()
 
+    fp_pending, sn_pending = _pending_extra_sources()
+    sys_cmd = _system_update_command(
+        distro,
+        raw_id,
+        include_flatpak=fp_pending,
+        include_snap=sn_pending,
+        omarchy_unattended=True,
+    )
+    extra_cmds: list[str] = []
+    if fp_pending and _which("flatpak"):
+        extra_cmds.append("flatpak update -y")
+    if sn_pending and _which("snap"):
+        extra_cmds.append("sudo snap refresh")
+    extra_cmd = " && ".join(extra_cmds)
+
+    total_steps = 4 if target == "all" else 3
     lines = [
-        f'printf "=== %s ===\\n\\n" {notify_title}',
-        f'status=0',
-        f'if {cmd}; then',
-        f'  printf "\\nDone: %s.\\n" {notify_title}',
-        f'  {exec_q} notify {notify_title} "Completed cleanly." >/dev/null 2>&1 || true',
-        f'else',
-        f'  status=$?',
-        f'  printf "\\n%s exited with status %s.\\n" {notify_title} "$status"',
-        f'fi',
-        f'rm -f {cache_q}',
+        'C_ACC=""; C_OK=""; C_ERR=""; C_RST=""',
+        'if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then C_ACC="\\033[1;36m"; C_OK="\\033[1;32m"; C_ERR="\\033[1;31m"; C_RST="\\033[0m"; fi',
+        'START_TS=$(date +%s)',
+        'set_prog() { '
+        f'{self_q} --_write-progress --running "$1" --phase "$2" --step "$3" --total "$4" --percent "$5" --label "$6" --started "$START_TS" --exit "$7" --error "$8" --pid "$$" >/dev/null 2>&1 || true; }}',
+        f'printf "%b=== %s ===%b\\n\\n" "$C_ACC" {notify_title} "$C_RST"',
+        f'set_prog 1 prepare 1 {total_steps} 8 "Preparing update..." 0 ""',
+        'status=0',
+        'err_msg=""',
+        'hook_marker=""',
+        'if [ "$status" -eq 0 ]; then',
     ]
+
+    if target == "all":
+        if is_omarchy_merged:
+            lines.extend([
+                '  hook_marker="$(mktemp)"',
+                '  trap \'[ -n "$hook_marker" ] && rm -f "$hook_marker"\' EXIT',
+                f'  printf "%b[1/4]%b Updating Omarchy & Opro Suite...\\n" "$C_ACC" "$C_RST"',
+                '  set_prog 1 system 1 4 22 "Updating Omarchy & system packages..." 0 ""',
+                '  if ! OPRO_UPDATE_HOOK_MARKER="$hook_marker" omarchy-update -y; then',
+                '    status=$?',
+                '    err_msg="Omarchy system update exited with status $status."',
+                '  fi',
+            ])
+            if extra_cmd:
+                lines.extend([
+                    '  if [ "$status" -eq 0 ]; then',
+                    f'    printf "\\n%b[2/4]%b Updating Flatpak / Snap packages...\\n" "$C_ACC" "$C_RST"',
+                    '    set_prog 1 system 2 4 58 "Updating Flatpak / Snap packages..." 0 ""',
+                    f'    if ! ( {extra_cmd} ); then status=$?; err_msg="Flatpak/Snap update exited with status $status."; fi',
+                    '  fi',
+                ])
+            lines.extend([
+                '  if [ "$status" -eq 0 ]; then',
+                '    if [ -f "$hook_marker" ]; then',
+                f'      printf "\\n%b[3/4]%b Opro Suite already updated via Omarchy hook.\\n" "$C_OK" "$C_RST"',
+                '      set_prog 1 opro 3 4 82 "Opro Suite updated with Omarchy" 0 ""',
+                '    else',
+                f'      printf "\\n%b[3/4]%b Updating Opro Suite...\\n" "$C_ACC" "$C_RST"',
+                '      set_prog 1 opro 3 4 72 "Updating Opro Suite..." 0 ""',
+                f'      if ! ( {opro_cmd} ); then status=$?; err_msg="Opro Suite update exited with status $status."; fi',
+                '    fi',
+                '  fi',
+            ])
+        else:
+            lines.extend([
+                f'  printf "%b[1/4]%b Checking & updating system packages...\\n" "$C_ACC" "$C_RST"',
+                '  set_prog 1 system 2 4 30 "Updating system packages..." 0 ""',
+                f'  if ! ( {sys_cmd} ); then status=$?; err_msg="System update exited with status $status."; fi',
+                '  if [ "$status" -eq 0 ]; then',
+                f'    printf "\\n%b[3/4]%b Updating Opro Suite...\\n" "$C_ACC" "$C_RST"',
+                '    set_prog 1 opro 3 4 72 "Updating Opro Suite..." 0 ""',
+                f'    if ! ( {opro_cmd} ); then status=$?; err_msg="Opro Suite update exited with status $status."; fi',
+                '  fi',
+            ])
+        refresh_step = 4
+    elif target == "system":
+        lines.extend([
+            f'  printf "%b[1/3]%b Updating system packages...\\n" "$C_ACC" "$C_RST"',
+            '  set_prog 1 system 2 3 40 "Updating system packages..." 0 ""',
+            f'  if ! ( {sys_cmd} ); then status=$?; err_msg="System update exited with status $status."; fi',
+        ])
+        refresh_step = 3
+    else:
+        lines.extend([
+            f'  printf "%b[1/3]%b Updating Opro Suite...\\n" "$C_ACC" "$C_RST"',
+            '  set_prog 1 opro 2 3 45 "Updating Opro Suite..." 0 ""',
+            f'  if ! ( {opro_cmd} ); then status=$?; err_msg="Opro Suite update exited with status $status."; fi',
+        ])
+        refresh_step = 3
+
+    lines.extend([
+        'fi',
+        f'rm -f {cache_q}',
+        f'printf "\\n%b[%s/%s]%b Refreshing desktop shell...\\n" "$C_ACC" {refresh_step} {total_steps} "$C_RST"',
+        f'set_prog 1 refresh {refresh_step} {total_steps} 92 "Refreshing desktop shell..." "$status" "$err_msg"',
+    ])
     if target in ("all", "opro") and _which("omarchy-restart-shell"):
         lines.append('omarchy-restart-shell >/dev/null 2>&1 || true')
     elif _which("omarchy-shell"):
         lines.append('omarchy-shell -q shell reloadPlugins >/dev/null 2>&1 || true')
+
+    lines.extend([
+        'ELAPSED=$(( $(date +%s) - START_TS ))',
+        'if [ "$status" -eq 0 ]; then',
+        f'  set_prog 0 done {total_steps} {total_steps} 100 "All updates complete (${{ELAPSED}}s)" 0 ""',
+        f'  printf "\\n%bDone: %s in %ss.%b\\n" "$C_OK" {notify_title} "$ELAPSED" "$C_RST"',
+        f'  {exec_q} notify {notify_title} "Completed cleanly in ${{ELAPSED}}s." >/dev/null 2>&1 || true',
+        'else',
+        f'  set_prog 0 error {refresh_step} {total_steps} 100 "Update failed" "$status" "$err_msg"',
+        f'  printf "\\n%b%s exited with status %s.%b\\n" "$C_ERR" {notify_title} "$status" "$C_RST"',
+        'fi',
+    ])
     if pause_at_end:
         lines.append('read -r -p "Press Enter to close..." _')
     lines.append('exit "$status"')
@@ -834,6 +1048,7 @@ def _run_target(target: str, inline: bool) -> int:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Unified cross-distro System & Opro updater")
     parser.add_argument("--json", action="store_true", help="Output unified update status as JSON (default)")
+    parser.add_argument("--progress-json", action="store_true", help="Output live update progress JSON")
     parser.add_argument("--refresh", action="store_true", help="Bypass cache and re-check system + Opro updates")
     parser.add_argument("--print-command", choices=("all", "system", "opro"), help="Print update command without executing")
     parser.add_argument("--print-launch", choices=("all", "system", "opro"), help="Print single-line terminal launch command")
@@ -841,7 +1056,39 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--run-system", action="store_true", help="Update system packages only")
     parser.add_argument("--run-opro", action="store_true", help="Update Opro Suite only")
     parser.add_argument("--inline", action="store_true", help="Run directly in the current terminal")
+    parser.add_argument("--_write-progress", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--running", default="0", help=argparse.SUPPRESS)
+    parser.add_argument("--phase", default="idle", help=argparse.SUPPRESS)
+    parser.add_argument("--step", type=int, default=0, help=argparse.SUPPRESS)
+    parser.add_argument("--total", type=int, default=4, help=argparse.SUPPRESS)
+    parser.add_argument("--percent", type=int, default=0, help=argparse.SUPPRESS)
+    parser.add_argument("--label", default="", help=argparse.SUPPRESS)
+    parser.add_argument("--started", type=int, default=0, help=argparse.SUPPRESS)
+    parser.add_argument("--exit", dest="exit_code", type=int, default=0, help=argparse.SUPPRESS)
+    parser.add_argument("--error", default="", help=argparse.SUPPRESS)
+    parser.add_argument("--pid", type=int, default=0, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+
+    if args._write_progress:
+        is_running = args.running in ("1", "true", "yes")
+        now_ts = int(time.time())
+        _write_progress(
+            running=is_running,
+            phase=args.phase,
+            step=args.step,
+            total_steps=args.total,
+            percent=args.percent,
+            label=args.label,
+            started_at=args.started or now_ts,
+            finished_at=0 if is_running else now_ts,
+            exit_code=args.exit_code,
+            error=args.error,
+            pid=args.pid,
+        )
+        return 0
+    if args.progress_json:
+        print(json.dumps(_read_progress(), ensure_ascii=False))
+        return 0
 
     if args.print_command:
         print(_command_for_target(args.print_command))

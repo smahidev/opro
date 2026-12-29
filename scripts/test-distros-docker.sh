@@ -53,9 +53,9 @@ run_distro() {
       cd /tmp/opro-src
       rm -rf apps/*/build
 
-      echo "[1/5] Running real install.sh --mode $TEST_MODE --install-deps --no-build --yes..."
+      echo "[1/5] Running real install.sh --install-deps --no-build --yes..."
       export OPRO_PRESET_NO_RELOAD=1 OPRO_THEME_NO_APPLY=1
-      bash install.sh --mode "$TEST_MODE" --install-deps --no-build --yes
+      bash install.sh --install-deps --no-build --yes
 
       echo "[2/5] Checking opro platform, status, doctor, and opro-ai-quota..."
       PLAT_JSON="$("$HOME/.local/bin/opro" platform --json)"

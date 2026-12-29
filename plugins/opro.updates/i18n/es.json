@@ -10,7 +10,10 @@
     "many": "%1 actualizaciones disponibles",
     "other": "%1 actualizaciones disponibles"
   },
-  "up.updateAll": "Actualizar todo",
+  "up.updateOmarchyAll": "Actualizar Omarchy y Opro",
+  "up.updateSystemAll": "Actualizar sistema y Opro",
+  "up.starting": "Iniciando actualización…",
+  "up.updatingPct": "Actualizando %1%",
   "up.oproTitle": "Suite Opro",
   "up.systemTitle": "Paquetes del sistema",
   "up.upToDate": "Al día",
@@ -23,11 +26,7 @@
   "up.srcFlatpak": "%1 Flatpak",
   "up.srcSnap": "%1 Snap",
   "up.omarchyPending": "Actualización de Omarchy lista",
-  "up.updateOpro": "Actualizar Opro",
-  "up.updateSystem": "Actualizar sistema",
   "up.openStore": "Abrir tienda",
   "up.launchedAll": "Terminal abierto para actualizar el sistema y Opro",
-  "up.launchedOpro": "Terminal abierto para actualizar Opro",
-  "up.launchedSystem": "Terminal abierto para actualizar paquetes del sistema",
   "up.footerHint": "Comprueba cada 6h · Clic derecho para actualizar"
 }

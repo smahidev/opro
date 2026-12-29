@@ -1615,6 +1615,14 @@ private slots:
         QVERIFY(!bad.value("ok").toBool());
         const QVariantMap missing = Backend::parseUnifiedUpdatesJson("{}");
         QVERIFY(!missing.value("ok").toBool());
+
+        const QVariantMap prog = Backend::parseUpdateProgressJson(QStringLiteral(
+            "{\"running\":true,\"phase\":\"opro\",\"percent\":72,\"label\":\"Updating Opro Suite...\",\"startedAt\":100}"));
+        QVERIFY(prog.value("ok").toBool());
+        QVERIFY(prog.value("running").toBool());
+        QCOMPARE(prog.value("phase").toString(), QString("opro"));
+        QCOMPARE(prog.value("percent").toInt(), 72);
+        QVERIFY(!Backend::parseUpdateProgressJson("bad").value("ok").toBool());
     }
 };
 

@@ -42,10 +42,10 @@ int main(int argc, char *argv[]) {
             std::puts(
                 "Usage: opro-installer [options]\n\n"
                 "Options:\n"
-                "  --mode <omarchy|standalone|apps-only>  Pre-select installation mode\n"
                 "  --repo <dir>                           Override Opro source repository directory\n"
                 "  --uninstall                            Open directly on Uninstall / Maintenance\n"
-                "  --demo                                 Load sample system state for preview\n"
+                "  --demo                                 Load sample fresh-install state for preview\n"
+                "  --demo-update                          Load sample installed-update state for preview\n"
                 "  -v, --version                          Print version and exit\n"
                 "  -h, --help                             Show this help and exit");
             return 0;
@@ -70,21 +70,20 @@ int main(int argc, char *argv[]) {
     Theme theme;
     const QStringList args = app.arguments();
     const bool demoMode = args.contains(QStringLiteral("--demo"));
+    const bool demoUpdateMode = args.contains(QStringLiteral("--demo-update"));
 
     InstallerBackend::Dependencies deps = InstallerBackend::defaultDependencies();
-    deps.autoProbe = !demoMode;
+    deps.autoProbe = !demoMode && !demoUpdateMode;
     for (int i = 1; i < args.size(); ++i) {
         if (args[i] == QLatin1String("--repo") && i + 1 < args.size())
             deps.repoDir = args[++i];
     }
 
     InstallerBackend backend(deps, nullptr);
-    if (demoMode)
+    if (demoUpdateMode)
+        backend.loadDemoUpdateData();
+    else if (demoMode)
         backend.loadDemoData();
-    for (int i = 1; i < args.size(); ++i) {
-        if (args[i] == QLatin1String("--mode") && i + 1 < args.size())
-            backend.setSelectedMode(args[++i]);
-    }
     if (args.contains(QStringLiteral("--uninstall")))
         backend.enterUninstallFlow();
 

@@ -162,11 +162,48 @@ function buildBarSummary(payload, labels) {
   }
 }
 
+function parseProgressPayload(raw) {
+  var empty = {
+    running: false,
+    phase: "idle",
+    step: 0,
+    totalSteps: 4,
+    percent: 0,
+    label: "",
+    exitCode: 0,
+    error: ""
+  }
+  if (!raw) return empty
+  var obj = raw
+  if (typeof raw === "string") {
+    try {
+      obj = JSON.parse(raw)
+    } catch (e) {
+      return empty
+    }
+  }
+  if (!obj || typeof obj !== "object") return empty
+  var pct = Math.floor(Number(obj.percent || 0))
+  if (isNaN(pct) || pct < 0) pct = 0
+  if (pct > 100) pct = 100
+  return {
+    running: Boolean(obj.running),
+    phase: sanitizeText(obj.phase || "idle", 24),
+    step: clampCount(obj.step),
+    totalSteps: Math.max(1, clampCount(obj.totalSteps || 4)),
+    percent: pct,
+    label: sanitizeText(obj.label || "", 120),
+    exitCode: Math.floor(Number(obj.exitCode || 0)),
+    error: sanitizeText(obj.error || "", 160)
+  }
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     sanitizeText: sanitizeText,
     sanitizeUrl: sanitizeUrl,
     parsePayload: parsePayload,
+    parseProgressPayload: parseProgressPayload,
     buildBarSummary: buildBarSummary
   }
 }

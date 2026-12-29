@@ -1,6 +1,6 @@
 pkgbase = opro
 	pkgdesc = Opro — premium frosted-glass desktop override suite (24 Quickshell plugins, themes, presets, Opro Settings, Opro Store, Opro Devices, Opro Monitor, Opro Backup, Opro Network, Opro Disks, Opro Audio, and the Opro Setup installer) for Omarchy and Arch Linux
-	pkgver = 2.1.7
+	pkgver = 2.1.8
 	pkgrel = 1
 	url = https://github.com/smahidev/opro
 	arch = x86_64
@@ -17,7 +17,7 @@ pkgbase = opro
 	depends = python
 	depends = hyprland
 	depends = quickshell
-	source = https://github.com/smahidev/opro/releases/download/v2.1.7/opro-2.1.7.tar.gz
+	source = https://github.com/smahidev/opro/releases/download/v2.1.8/opro-2.1.8.tar.gz
 	sha256sums = 8ae19f5ab7e4941cb2bea82bcbbe754157b389177ccec654f39548aeaf2d8990
 
 pkgname = opro

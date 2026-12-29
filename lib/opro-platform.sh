@@ -113,12 +113,11 @@ opro_detect_mode() {
     return 0
   fi
 
-  local distro session
+  local distro
   distro="$(opro_detect_distro)"
-  session="$(opro_detect_session)"
   if [[ "$distro" == "omarchy" ]]; then
     printf '%s\n' "omarchy"
-  elif [[ "$distro" == "arch" ]] && { [[ "$session" == "hyprland" || "$session" == "tty" ]] || command -v hyprctl >/dev/null 2>&1 || command -v Hyprland >/dev/null 2>&1; }; then
+  elif [[ "$distro" == "arch" ]]; then
     printf '%s\n' "standalone"
   else
     printf '%s\n' "apps-only"

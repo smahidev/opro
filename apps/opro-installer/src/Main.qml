@@ -29,6 +29,7 @@ ApplicationWindow {
     readonly property color dangerColor: theme.colors.red ? theme.colors.red : "#f7768e"
 
     property bool logExpanded: false
+    property bool copiedNotice: false
 
     function fmtGiB(bytes) {
         const gib = Number(bytes) / (1024 * 1024 * 1024)
@@ -37,10 +38,11 @@ ApplicationWindow {
         return qsTr("%1 GiB").arg(gib.toFixed(1))
     }
 
-    function modeTitle(mode) {
-        if (mode === "omarchy") return qsTr("Opro Omarchy Overlay")
-        if (mode === "apps-only") return qsTr("Opro Apps Suite Only")
-        return qsTr("Full Opro Desktop")
+    function fmtElapsed(sec) {
+        const s = Math.max(0, Math.floor(Number(sec) || 0))
+        const m = Math.floor(s / 60)
+        const r = s % 60
+        return (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r
     }
 
     function presetTitle(id) {
@@ -57,13 +59,26 @@ ApplicationWindow {
         return id
     }
 
+    Connections {
+        target: backend
+        function onOperationChanged() {
+            if (backend.operationFinished && !backend.operationSuccess && backend.liveLogText.length > 0)
+                win.logExpanded = true
+        }
+    }
+
+    Timer {
+        id: copiedResetTimer
+        interval: 2200
+        onTriggered: win.copiedNotice = false
+    }
+
     Shortcut { sequence: "Ctrl+1"; enabled: !backend.busy; onActivated: backend.step = 0 }
     Shortcut { sequence: "Ctrl+2"; enabled: !backend.busy; onActivated: backend.step = 1 }
     Shortcut { sequence: "Ctrl+3"; enabled: !backend.busy; onActivated: backend.step = 2 }
     Shortcut { sequence: "Ctrl+4"; enabled: !backend.busy; onActivated: backend.step = 3 }
-    Shortcut { sequence: "Ctrl+5"; enabled: !backend.busy; onActivated: backend.step = 4 }
     Shortcut { sequence: "Alt+Left"; enabled: !backend.busy && backend.step > 0; onActivated: backend.prevStep() }
-    Shortcut { sequence: "Alt+Right"; enabled: !backend.busy && backend.step < 3; onActivated: backend.nextStep() }
+    Shortcut { sequence: "Alt+Right"; enabled: !backend.busy && backend.step < 2; onActivated: backend.nextStep() }
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
 
     RowLayout {
@@ -134,13 +149,23 @@ ApplicationWindow {
                 }
 
                 Repeater {
-                    model: [
-                        { idx: 0, title: qsTr("Welcome & Check") },
-                        { idx: 1, title: qsTr("Install Mode") },
-                        { idx: 2, title: qsTr("Layout & Theme") },
-                        { idx: 3, title: backend.maintenanceMode ? qsTr("Uninstall") : qsTr("Review & Install") },
-                        { idx: 4, title: qsTr("Complete") }
-                    ]
+                    model: backend.maintenanceMode
+                        ? [
+                            { idx: 2, num: 1, title: qsTr("Uninstall") },
+                            { idx: 3, num: 2, title: qsTr("Complete") }
+                          ]
+                        : (backend.isUpdateFlow
+                            ? [
+                                { idx: 0, num: 1, title: qsTr("Update Check") },
+                                { idx: 2, num: 2, title: qsTr("Update") },
+                                { idx: 3, num: 3, title: qsTr("Complete") }
+                              ]
+                            : [
+                                { idx: 0, num: 1, title: qsTr("Welcome & Check") },
+                                { idx: 1, num: 2, title: qsTr("Layout & Theme") },
+                                { idx: 2, num: 3, title: qsTr("Install") },
+                                { idx: 3, num: 4, title: qsTr("Complete") }
+                              ])
 
                     delegate: Rectangle {
                         required property var modelData
@@ -167,7 +192,7 @@ ApplicationWindow {
 
                                 Text {
                                     anchors.centerIn: parent
-                                    text: done ? "✓" : String(modelData.idx + 1)
+                                    text: done ? "✓" : String(modelData.num)
                                     color: active ? theme.accentForeground : (done ? win.okColor : win.mutedColor)
                                     font.pixelSize: 11
                                     font.weight: Font.Bold
@@ -191,7 +216,7 @@ ApplicationWindow {
                             cursorShape: backend.busy ? Qt.ArrowCursor : Qt.PointingHandCursor
                             enabled: !backend.busy
                             onClicked: {
-                                if (modelData.idx < 3)
+                                if (modelData.idx < 2)
                                     backend.maintenanceMode = false
                                 backend.step = modelData.idx
                             }
@@ -222,21 +247,13 @@ ApplicationWindow {
                     }
                     Text {
                         text: backend.installed
-                            ? qsTr("Installed: v%1 (%2)").arg(backend.installedVersion || backend.suiteVersion).arg(backend.installedMode || "auto")
+                            ? qsTr("Installed: v%1").arg(backend.installedVersion || backend.suiteVersion)
                             : qsTr("Not yet installed")
                         color: backend.installed ? win.okColor : win.mutedColor
                         font.pixelSize: 11
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
-                }
-
-                OproOutlineButton {
-                    Layout.fillWidth: true
-                    visible: backend.installed && !backend.busy
-                    destructive: true
-                    text: qsTr("Uninstall Opro…")
-                    onClicked: backend.enterUninstallFlow()
                 }
             }
         }
@@ -262,30 +279,99 @@ ApplicationWindow {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.top: parent.top
-                        anchors.margins: 22
-                        spacing: 12
+                        anchors.margins: 24
+                        spacing: 14
 
-                        // STEP 0 — Welcome & System Check
+                        // STEP 0 — Fresh Install Welcome OR Installed Update Check
                         ColumnLayout {
                             visible: backend.step === 0
                             Layout.fillWidth: true
-                            spacing: 16
+                            spacing: 14
 
-                            Text {
-                                text: qsTr("Welcome to Opro")
-                                color: theme.foreground
-                                font.pixelSize: 26
-                                font.weight: Font.Bold
+                            // Fresh-install header
+                            ColumnLayout {
+                                visible: !backend.installed
                                 Layout.fillWidth: true
-                                wrapMode: Text.WordWrap
+                                spacing: 6
+                                Text {
+                                    text: qsTr("Welcome to Opro")
+                                    color: theme.foreground
+                                    font.pixelSize: 26
+                                    font.weight: Font.Bold
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                }
+                                Text {
+                                    text: qsTr("Opro automatically detects your system and configures everything cleanly without touching OS files. Existing configs are backed up automatically.")
+                                    color: win.mutedColor
+                                    font.pixelSize: 13
+                                    lineHeight: 1.35
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                }
                             }
-                            Text {
-                                text: qsTr("Install the frosted-glass desktop shell, 8 flagship themes, and 8 native Qt 6 apps without touching system files. Existing configs are backed up automatically.")
-                                color: win.mutedColor
-                                font.pixelSize: 13
-                                lineHeight: 1.35
+
+                            // Installed-update hero header & version card
+                            ColumnLayout {
+                                visible: backend.installed
                                 Layout.fillWidth: true
-                                wrapMode: Text.WordWrap
+                                spacing: 12
+
+                                Text {
+                                    text: backend.hasUpdateAvailable ? qsTr("Update Opro") : qsTr("Opro is up to date")
+                                    color: theme.foreground
+                                    font.pixelSize: 26
+                                    font.weight: Font.Bold
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                }
+                                Text {
+                                    text: qsTr("Your layout preset, active theme, dock pins, and settings are preserved automatically.")
+                                    color: win.mutedColor
+                                    font.pixelSize: 13
+                                    lineHeight: 1.35
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                }
+
+                                OproCard {
+                                    cardPadding: 16
+                                    cardSpacing: 8
+                                    surfaceColor: Qt.alpha(backend.hasUpdateAvailable ? theme.accent : win.okColor, 0.09)
+                                    borderColor: Qt.alpha(backend.hasUpdateAvailable ? theme.accent : win.okColor, 0.36)
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+                                        Text {
+                                            text: backend.hasUpdateAvailable
+                                                ? qsTr("v%1 → v%2").arg(backend.installedVersion || backend.suiteVersion).arg(backend.updateTargetVersion)
+                                                : qsTr("v%1").arg(backend.installedVersion || backend.suiteVersion)
+                                            color: theme.foreground
+                                            font.pixelSize: 20
+                                            font.weight: Font.Bold
+                                        }
+                                        OproPillBadge {
+                                            labelText: backend.checkingOnlineUpdate
+                                                ? qsTr("Checking…")
+                                                : (backend.hasUpdateAvailable ? qsTr("Update ready") : qsTr("Up to date"))
+                                            badgeColor: Qt.alpha(backend.hasUpdateAvailable ? theme.accent : win.okColor, 0.22)
+                                            textColor: backend.hasUpdateAvailable ? theme.accent : win.okColor
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                    }
+
+                                    Text {
+                                        text: backend.hasUpdateAvailable
+                                            ? qsTr("Click below to download and apply the latest Opro components in one step.")
+                                            : qsTr("You already have the latest installed release. You can still check again or refresh your installation.")
+                                        color: win.mutedColor
+                                        font.pixelSize: 12
+                                        lineHeight: 1.35
+                                        wrapMode: Text.WordWrap
+                                        Layout.fillWidth: true
+                                    }
+                                }
                             }
 
                             OproCard {
@@ -331,7 +417,7 @@ ApplicationWindow {
                                     spacing: 8
 
                                     OproPillBadge {
-                                        labelText: backend.hasOmarchy ? qsTr("Omarchy detected") : qsTr("Standalone Linux")
+                                        labelText: backend.hasOmarchy ? qsTr("Omarchy detected") : qsTr("Auto-detected")
                                         badgeColor: Qt.alpha(backend.hasOmarchy ? win.okColor : theme.accent, 0.2)
                                         textColor: backend.hasOmarchy ? win.okColor : theme.accent
                                     }
@@ -349,62 +435,37 @@ ApplicationWindow {
                                 }
                             }
 
+                            // Auto-detected setup summary card (fresh installs only)
                             OproCard {
-                                visible: backend.installed
+                                visible: !backend.installed
                                 cardPadding: 14
-                                cardSpacing: 8
-                                surfaceColor: Qt.alpha(win.okColor, 0.08)
-                                borderColor: Qt.alpha(win.okColor, 0.35)
+                                cardSpacing: 6
+                                surfaceColor: Qt.alpha(theme.accent, 0.08)
+                                borderColor: Qt.alpha(theme.accent, 0.34)
 
-                                ColumnLayout {
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 10
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        Text {
-                                            text: qsTr("Opro v%1 is already installed").arg(backend.installedVersion || backend.suiteVersion)
-                                            color: theme.foreground
-                                            font.pixelSize: 14
-                                            font.weight: Font.DemiBold
-                                        }
-                                        OproPillBadge {
-                                            visible: backend.onlineUpdateAvailable
-                                            labelText: qsTr("v%1 available").arg(backend.onlineLatestVersion)
-                                            badgeColor: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.22)
-                                            textColor: theme.accent
-                                        }
-                                        Item { Layout.fillWidth: true }
-                                    }
-
+                                    spacing: 8
                                     Text {
-                                        text: qsTr("Update your installation, switch desktop mode, or uninstall cleanly with backup restore.")
-                                        color: win.mutedColor
-                                        font.pixelSize: 12
-                                        wrapMode: Text.WordWrap
-                                        Layout.fillWidth: true
+                                        text: backend.setupTitle
+                                        color: theme.foreground
+                                        font.pixelSize: 14
+                                        font.weight: Font.DemiBold
                                     }
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        OproAccentButton {
-                                            visible: backend.onlineUpdateAvailable
-                                            text: qsTr("Download & Update")
-                                            onClicked: backend.startOnlineUpdate()
-                                        }
-                                        OproOutlineButton {
-                                            text: qsTr("Update")
-                                            onClicked: backend.enterUpdateFlow()
-                                        }
-                                        OproOutlineButton {
-                                            destructive: true
-                                            text: qsTr("Uninstall")
-                                            onClicked: backend.enterUninstallFlow()
-                                        }
-                                        Item { Layout.fillWidth: true }
+                                    OproPillBadge {
+                                        labelText: qsTr("Automatic")
+                                        badgeColor: Qt.alpha(theme.accent, 0.22)
+                                        textColor: theme.accent
                                     }
+                                    Item { Layout.fillWidth: true }
+                                }
+                                Text {
+                                    text: backend.setupSummary
+                                    color: win.mutedColor
+                                    font.pixelSize: 12
+                                    lineHeight: 1.35
+                                    wrapMode: Text.WordWrap
+                                    Layout.fillWidth: true
                                 }
                             }
 
@@ -416,7 +477,7 @@ ApplicationWindow {
                                 borderColor: Qt.alpha(win.warnColor, 0.38)
 
                                 Text {
-                                    text: qsTr("%1 missing package(s) can be installed automatically").arg(backend.missingPackages.length)
+                                    text: qsTr("%1 missing package(s) will be installed automatically").arg(backend.missingPackages.length)
                                     color: theme.foreground
                                     font.pixelSize: 13
                                     font.weight: Font.DemiBold
@@ -431,142 +492,11 @@ ApplicationWindow {
                             }
                         }
 
-                        // STEP 1 — Install Mode
+                        // STEP 1 — Layout & Theme
                         ColumnLayout {
                             visible: backend.step === 1
                             Layout.fillWidth: true
-                            spacing: 14
-
-                            Text {
-                                text: qsTr("Choose Install Mode")
-                                color: theme.foreground
-                                font.pixelSize: 24
-                                font.weight: Font.Bold
-                            }
-                            Text {
-                                text: qsTr("Pick how Opro integrates with your system. You can change modes later without losing your personal configs.")
-                                color: win.mutedColor
-                                font.pixelSize: 13
-                                wrapMode: Text.WordWrap
-                                Layout.fillWidth: true
-                            }
-
-                            Repeater {
-                                model: [
-                                    {
-                                        id: "standalone",
-                                        title: qsTr("Full Opro Desktop"),
-                                        subtitle: qsTr("Standalone Arch + Hyprland + opro-shell host, 23 Quickshell plugins, 8 themes, and 8 native Qt 6 apps. Safely hooks into hyprland.lua."),
-                                        target: qsTr("~/.config/opro + ~/.config/hypr/opro.lua")
-                                    },
-                                    {
-                                        id: "omarchy",
-                                        title: qsTr("Opro Omarchy Overlay"),
-                                        subtitle: qsTr("Installs all 22 plugins, 8 flagship themes, presets, and 8 native apps cleanly on top of an existing Omarchy setup."),
-                                        target: qsTr("~/.config/omarchy + ~/.config/hypr/opro.lua")
-                                    },
-                                    {
-                                        id: "apps-only",
-                                        title: qsTr("Opro Apps Suite Only"),
-                                        subtitle: qsTr("Installs the 8 native Qt 6 apps and Opro themes for KDE, GNOME, XFCE, Sway, or Niri. Leaves your current bar, dock, and window manager untouched."),
-                                        target: qsTr("~/.local/bin + ~/.config/opro/themes")
-                                    }
-                                ]
-
-                                delegate: Rectangle {
-                                    required property var modelData
-                                    readonly property bool isArchFamily: backend.distroId === "arch" || backend.distroId === "omarchy"
-                                    readonly property bool canUse: isArchFamily || modelData.id === "apps-only"
-                                    readonly property bool selected: backend.selectedMode === modelData.id
-                                    readonly property bool recommended: backend.recommendedMode === modelData.id
-                                    Layout.fillWidth: true
-                                    implicitHeight: modeInner.implicitHeight + 28
-                                    radius: Math.min(10, theme.radius > 0 ? theme.radius : 10)
-                                    opacity: canUse ? 1.0 : 0.48
-                                    color: selected ? Qt.alpha(theme.accent, 0.13) : win.cardColor
-                                    border.color: selected ? theme.accent : win.borderColor
-                                    border.width: selected ? 1.5 : 1
-
-                                    RowLayout {
-                                        id: modeInner
-                                        anchors.fill: parent
-                                        anchors.margins: 14
-                                        spacing: 14
-
-                                        Rectangle {
-                                            width: 20
-                                            height: 20
-                                            radius: 10
-                                            color: "transparent"
-                                            border.width: 2
-                                            border.color: selected ? theme.accent : win.mutedColor
-                                            Rectangle {
-                                                anchors.centerIn: parent
-                                                width: 10
-                                                height: 10
-                                                radius: 5
-                                                visible: selected
-                                                color: theme.accent
-                                            }
-                                        }
-
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 4
-
-                                            RowLayout {
-                                                Layout.fillWidth: true
-                                                spacing: 8
-                                                Text {
-                                                    text: modelData.title
-                                                    color: theme.foreground
-                                                    font.pixelSize: 15
-                                                    font.weight: Font.DemiBold
-                                                }
-                                                OproPillBadge {
-                                                    visible: recommended
-                                                    labelText: qsTr("Recommended")
-                                                    badgeColor: Qt.alpha(win.okColor, 0.2)
-                                                    textColor: win.okColor
-                                                }
-                                                Item { Layout.fillWidth: true }
-                                            }
-
-                                            Text {
-                                                text: modelData.subtitle
-                                                color: win.mutedColor
-                                                font.pixelSize: 12
-                                                lineHeight: 1.3
-                                                wrapMode: Text.WordWrap
-                                                Layout.fillWidth: true
-                                            }
-
-                                            Text {
-                                                text: qsTr("Targets: %1").arg(modelData.target)
-                                                color: theme.accent
-                                                font.pixelSize: 11
-                                                font.family: "monospace"
-                                                wrapMode: Text.WordWrap
-                                                Layout.fillWidth: true
-                                            }
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        enabled: parent.canUse
-                                        cursorShape: parent.canUse ? Qt.PointingHandCursor : Qt.ForbiddenCursor
-                                        onClicked: backend.selectedMode = modelData.id
-                                    }
-                                }
-                            }
-                        }
-
-                        // STEP 2 — Layout & Theme
-                        ColumnLayout {
-                            visible: backend.step === 2
-                            Layout.fillWidth: true
-                            spacing: 10
+                            spacing: 12
 
                             Text {
                                 text: qsTr("Layout & Theme")
@@ -577,7 +507,7 @@ ApplicationWindow {
 
                             Text {
                                 text: backend.selectedMode === "apps-only"
-                                    ? qsTr("Apps-only mode skips desktop layout presets. Choose your starting theme and install options.")
+                                    ? qsTr("Choose your starting theme. Your current bar and window manager stay untouched.")
                                     : qsTr("Choose a familiar desktop layout and starting color palette. You can switch anytime in Opro Settings.")
                                 color: win.mutedColor
                                 font.pixelSize: 13
@@ -587,10 +517,9 @@ ApplicationWindow {
 
                             // Preset cards with mini layout previews
                             RowLayout {
+                                visible: backend.selectedMode !== "apps-only"
                                 Layout.fillWidth: true
                                 spacing: 12
-                                opacity: backend.selectedMode === "apps-only" ? 0.45 : 1.0
-                                enabled: backend.selectedMode !== "apps-only"
 
                                 Repeater {
                                     model: backend.availablePresets
@@ -598,7 +527,7 @@ ApplicationWindow {
                                         required property var modelData
                                         readonly property bool selected: backend.selectedPreset === modelData.id
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: 110
+                                        Layout.preferredHeight: 114
                                         radius: Math.min(10, theme.radius > 0 ? theme.radius : 10)
                                         color: selected ? Qt.alpha(theme.accent, 0.14) : win.cardColor
                                         border.color: selected ? theme.accent : win.borderColor
@@ -611,7 +540,7 @@ ApplicationWindow {
 
                                             Rectangle {
                                                 Layout.fillWidth: true
-                                                Layout.preferredHeight: 46
+                                                Layout.preferredHeight: 48
                                                 radius: 6
                                                 color: Qt.alpha(theme.background, 0.85)
                                                 border.width: 1
@@ -679,7 +608,7 @@ ApplicationWindow {
                                         required property var modelData
                                         readonly property bool selected: backend.selectedTheme === modelData.id
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: 46
+                                        Layout.preferredHeight: 48
                                         radius: Math.min(10, theme.radius > 0 ? theme.radius : 10)
                                         color: selected ? Qt.alpha(theme.accent, 0.14) : win.cardColor
                                         border.color: selected ? theme.accent : win.borderColor
@@ -739,29 +668,13 @@ ApplicationWindow {
                             }
 
                             OproCard {
+                                visible: backend.selectedMode !== "apps-only"
                                 cardPadding: 8
                                 cardSpacing: 0
                                 surfaceColor: win.cardColor
                                 borderColor: win.borderColor
 
                                 CheckBox {
-                                    visible: backend.packageManager.length > 0
-                                    implicitHeight: 34
-                                    checked: backend.installDeps
-                                    text: backend.missingPackages.length > 0
-                                        ? qsTr("Install %1 missing package(s) via %2").arg(backend.missingPackages.length).arg(backend.packageManager)
-                                        : qsTr("All required system packages are already installed")
-                                    enabled: backend.missingPackages.length > 0
-                                    onToggled: backend.installDeps = checked
-                                }
-                                CheckBox {
-                                    implicitHeight: 34
-                                    checked: backend.buildApps
-                                    text: qsTr("Build & install all 8 native Qt 6 Opro apps")
-                                    onToggled: backend.buildApps = checked
-                                }
-                                CheckBox {
-                                    visible: backend.buildApps && backend.selectedMode !== "apps-only"
                                     implicitHeight: 34
                                     checked: backend.launchWelcomeAfter
                                     text: qsTr("Launch the guided Welcome Tour after install")
@@ -770,14 +683,16 @@ ApplicationWindow {
                             }
                         }
 
-                        // STEP 3 — Review & Install / Uninstall
+                        // STEP 2 — Review & Install / Uninstall with polished progress
                         ColumnLayout {
-                            visible: backend.step === 3
+                            visible: backend.step === 2
                             Layout.fillWidth: true
                             spacing: 14
 
                             Text {
-                                text: backend.maintenanceMode ? qsTr("Uninstall Opro") : qsTr("Review & Install")
+                                text: backend.maintenanceMode
+                                    ? qsTr("Uninstall Opro")
+                                    : ((backend.lastAction === "update" || backend.isUpdateFlow) ? qsTr("Updating Opro") : qsTr("Install Opro"))
                                 color: theme.foreground
                                 font.pixelSize: 24
                                 font.weight: Font.Bold
@@ -791,36 +706,53 @@ ApplicationWindow {
                                 isError: backend.statusBannerError
                             }
 
+                            // Clean human-readable summary card (no raw CLI command clutter)
                             OproCard {
-                                cardPadding: 14
-                                cardSpacing: 8
+                                visible: !backend.busy && !backend.operationFinished
+                                cardPadding: 16
+                                cardSpacing: 10
                                 surfaceColor: win.cardColor
                                 borderColor: win.borderColor
 
+                                GridLayout {
+                                    visible: !backend.maintenanceMode
+                                    Layout.fillWidth: true
+                                    columns: 2
+                                    columnSpacing: 20
+                                    rowSpacing: 10
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        Text { text: qsTr("System"); color: win.mutedColor; font.pixelSize: 11 }
+                                        Text { text: backend.distroPretty; color: theme.foreground; font.pixelSize: 13; font.weight: Font.DemiBold; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        Text { text: qsTr("Setup"); color: win.mutedColor; font.pixelSize: 11 }
+                                        Text { text: backend.setupTitle; color: theme.foreground; font.pixelSize: 13; font.weight: Font.DemiBold; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                    }
+                                    ColumnLayout {
+                                        visible: backend.selectedMode !== "apps-only"
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        Text { text: qsTr("Desktop Preset"); color: win.mutedColor; font.pixelSize: 11 }
+                                        Text { text: win.presetTitle(backend.selectedPreset); color: theme.foreground; font.pixelSize: 13; font.weight: Font.DemiBold }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        Text { text: qsTr("Starting Theme"); color: win.mutedColor; font.pixelSize: 11 }
+                                        Text { text: win.themeName(backend.selectedTheme); color: theme.foreground; font.pixelSize: 13; font.weight: Font.DemiBold }
+                                    }
+                                }
+
                                 Text {
                                     visible: !backend.maintenanceMode
-                                    text: qsTr("Mode: %1").arg(win.modeTitle(backend.selectedMode))
-                                    color: theme.foreground
-                                    font.pixelSize: 13
-                                    font.weight: Font.DemiBold
-                                }
-                                Text {
-                                    visible: !backend.maintenanceMode && backend.selectedMode !== "apps-only"
-                                    text: qsTr("Desktop Preset: %1").arg(win.presetTitle(backend.selectedPreset))
-                                    color: theme.foreground
-                                    font.pixelSize: 13
-                                }
-                                Text {
-                                    visible: !backend.maintenanceMode
-                                    text: qsTr("Starting Theme: %1").arg(win.themeName(backend.selectedTheme))
-                                    color: theme.foreground
-                                    font.pixelSize: 13
-                                }
-                                Text {
-                                    visible: !backend.maintenanceMode
-                                    text: qsTr("Target Config: %1").arg(backend.configTargetPath)
+                                    text: qsTr("Config directory: %1").arg(backend.configTargetPath)
                                     color: win.mutedColor
-                                    font.pixelSize: 12
+                                    font.pixelSize: 11
                                     wrapMode: Text.WordWrap
                                     Layout.fillWidth: true
                                 }
@@ -831,67 +763,160 @@ ApplicationWindow {
                                     text: qsTr("Restore original pre-install config backups")
                                     onToggled: backend.restoreBackupOnUninstall = checked
                                 }
-
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    height: 1
-                                    color: win.borderColor
-                                }
-
-                                Text {
-                                    text: qsTr("Command preview")
-                                    color: win.mutedColor
-                                    font.pixelSize: 11
-                                }
-                                Text {
-                                    text: backend.maintenanceMode ? backend.uninstallCommandPreview() : backend.installCommandPreview()
-                                    color: theme.accent
-                                    font.family: "monospace"
-                                    font.pixelSize: 11
-                                    wrapMode: Text.WordWrap
-                                    Layout.fillWidth: true
-                                }
                             }
 
+                            // Polished Live Progress Card
                             OproCard {
-                                visible: backend.busy || backend.liveLogText.length > 0
-                                cardPadding: 12
-                                cardSpacing: 8
+                                visible: backend.busy || backend.liveLogText.length > 0 || backend.progressPhases.length > 0
+                                cardPadding: 16
+                                cardSpacing: 12
                                 surfaceColor: win.cardColor
-                                borderColor: win.borderColor
+                                borderColor: backend.operationFinished && !backend.operationSuccess
+                                    ? Qt.alpha(win.dangerColor, 0.45)
+                                    : (backend.busy ? Qt.alpha(theme.accent, 0.40) : win.borderColor)
 
                                 RowLayout {
                                     Layout.fillWidth: true
+                                    spacing: 10
                                     Text {
                                         Layout.fillWidth: true
                                         text: backend.currentStepLabel || qsTr("Ready")
                                         color: theme.foreground
+                                        font.pixelSize: 14
+                                        font.weight: Font.DemiBold
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        visible: backend.busy || backend.elapsedSeconds > 0
+                                        text: win.fmtElapsed(backend.elapsedSeconds)
+                                        color: win.mutedColor
+                                        font.family: "monospace"
                                         font.pixelSize: 12
-                                        font.weight: Font.Medium
                                     }
                                     Text {
                                         text: Math.round(backend.progress * 100) + "%"
-                                        color: win.mutedColor
-                                        font.pixelSize: 12
+                                        color: backend.operationFinished && !backend.operationSuccess ? win.dangerColor : theme.accent
+                                        font.pixelSize: 13
+                                        font.weight: Font.Bold
                                     }
                                 }
 
-                                ProgressBar {
+                                // Smooth animated rounded progress bar
+                                Rectangle {
                                     Layout.fillWidth: true
-                                    from: 0
-                                    to: 1
-                                    value: backend.progress
+                                    height: 10
+                                    radius: 5
+                                    color: Qt.alpha(theme.foreground, 0.10)
+                                    clip: true
+
+                                    Rectangle {
+                                        id: barFill
+                                        height: parent.height
+                                        radius: 5
+                                        width: Math.max(parent.width * Math.max(0, Math.min(1, backend.progress)), backend.busy ? 18 : 0)
+                                        color: backend.operationFinished && !backend.operationSuccess ? win.dangerColor : theme.accent
+
+                                        Behavior on width {
+                                            NumberAnimation { duration: 280; easing.type: Easing.OutCubic }
+                                        }
+
+                                        Rectangle {
+                                            visible: backend.busy
+                                            width: Math.min(90, barFill.width)
+                                            height: parent.height
+                                            radius: 5
+                                            color: Qt.rgba(1, 1, 1, 0.28)
+                                            x: shimmerAnim.running ? shimmerVal : -width
+                                            property real shimmerVal: -width
+                                            SequentialAnimation on shimmerVal {
+                                                id: shimmerAnim
+                                                running: backend.busy
+                                                loops: Animation.Infinite
+                                                NumberAnimation { from: -90; to: Math.max(120, barFill.width); duration: 1200; easing.type: Easing.InOutQuad }
+                                                PauseAnimation { duration: 250 }
+                                            }
+                                        }
+                                    }
                                 }
 
-                                OproOutlineButton {
-                                    text: win.logExpanded ? qsTr("Hide log") : qsTr("Show live log")
-                                    onClicked: win.logExpanded = !win.logExpanded
+                                // Phase checklist
+                                ColumnLayout {
+                                    visible: backend.progressPhases.length > 0
+                                    Layout.fillWidth: true
+                                    spacing: 6
+
+                                    Repeater {
+                                        model: backend.progressPhases
+                                        delegate: RowLayout {
+                                            required property var modelData
+                                            readonly property string st: modelData.state || "pending"
+                                            Layout.fillWidth: true
+                                            spacing: 10
+
+                                            Rectangle {
+                                                width: 18
+                                                height: 18
+                                                radius: 9
+                                                color: st === "done" ? Qt.alpha(win.okColor, 0.20)
+                                                     : (st === "active" ? Qt.alpha(theme.accent, 0.22)
+                                                     : (st === "error" ? Qt.alpha(win.dangerColor, 0.22)
+                                                     : Qt.alpha(theme.foreground, 0.08)))
+                                                border.width: st === "active" ? 1 : 0
+                                                border.color: theme.accent
+
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: st === "done" ? "✓" : (st === "error" ? "✕" : (st === "active" ? "•" : ""))
+                                                    color: st === "done" ? win.okColor : (st === "error" ? win.dangerColor : theme.accent)
+                                                    font.pixelSize: 10
+                                                    font.weight: Font.Bold
+                                                }
+                                            }
+
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: modelData.label
+                                                color: st === "pending" ? win.mutedColor : theme.foreground
+                                                font.pixelSize: 12
+                                                font.weight: st === "active" ? Font.DemiBold : Font.Normal
+                                            }
+
+                                            Text {
+                                                visible: st === "active" && backend.currentSubstep.length > 0
+                                                text: backend.currentSubstep
+                                                color: win.mutedColor
+                                                font.pixelSize: 11
+                                                elide: Text.ElideRight
+                                                Layout.maximumWidth: 320
+                                            }
+                                        }
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+                                    OproOutlineButton {
+                                        visible: backend.liveLogText.length > 0
+                                        text: win.logExpanded ? qsTr("Hide details") : qsTr("Show details")
+                                        onClicked: win.logExpanded = !win.logExpanded
+                                    }
+                                    OproOutlineButton {
+                                        visible: win.logExpanded && backend.liveLogText.length > 0
+                                        text: win.copiedNotice ? qsTr("Copied") : qsTr("Copy log")
+                                        onClicked: {
+                                            backend.copyLogToClipboard()
+                                            win.copiedNotice = true
+                                            copiedResetTimer.restart()
+                                        }
+                                    }
+                                    Item { Layout.fillWidth: true }
                                 }
 
                                 ScrollView {
                                     visible: win.logExpanded
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 150
+                                    Layout.preferredHeight: 145
                                     TextArea {
                                         readOnly: true
                                         wrapMode: TextArea.WrapAnywhere
@@ -910,9 +935,9 @@ ApplicationWindow {
                             }
                         }
 
-                        // STEP 4 — Complete
+                        // STEP 3 — Complete
                         ColumnLayout {
-                            visible: backend.step === 4
+                            visible: backend.step === 3
                             Layout.fillWidth: true
                             spacing: 16
 
@@ -936,16 +961,18 @@ ApplicationWindow {
                             Text {
                                 text: backend.lastAction === "uninstall"
                                     ? qsTr("Opro has been removed")
-                                    : qsTr("Opro is ready!")
+                                    : (backend.lastAction === "update" ? qsTr("Opro updated!") : qsTr("Opro is ready!"))
                                 color: theme.foreground
                                 font.pixelSize: 26
                                 font.weight: Font.Bold
                             }
 
                             Text {
-                                text: backend.lastAction === "uninstall"
-                                    ? qsTr("Your original configuration files have been restored cleanly.")
-                                    : qsTr("Enjoy your new frosted-glass desktop. You can customize presets, themes, and apps anytime in Opro Settings.")
+                                text: backend.elapsedSeconds > 0
+                                    ? qsTr("Completed in %1.").arg(win.fmtElapsed(backend.elapsedSeconds))
+                                    : (backend.lastAction === "uninstall"
+                                        ? qsTr("Your original configuration files have been restored cleanly.")
+                                        : qsTr("Enjoy your new frosted-glass desktop. You can customize presets, themes, and apps anytime in Opro Settings."))
                                 color: win.mutedColor
                                 font.pixelSize: 13
                                 lineHeight: 1.35
@@ -1012,7 +1039,7 @@ ApplicationWindow {
                     spacing: 12
 
                     OproOutlineButton {
-                        visible: backend.step > 0 && backend.step < 4
+                        visible: backend.step > 0 && backend.step < 3 && !(backend.step === 2 && backend.isUpdateFlow)
                         enabled: !backend.busy
                         text: qsTr("Back")
                         onClicked: backend.prevStep()
@@ -1026,29 +1053,61 @@ ApplicationWindow {
                         onClicked: backend.cancelOperation()
                     }
 
+                    OproOutlineButton {
+                        visible: backend.step === 0 && backend.isUpdateFlow && !backend.busy
+                        enabled: !backend.checkingOnlineUpdate
+                        text: backend.checkingOnlineUpdate ? qsTr("Checking…") : qsTr("Check for Updates")
+                        onClicked: backend.checkOnlineUpdate()
+                    }
+
                     OproAccentButton {
-                        visible: backend.step < 3
+                        visible: backend.step === 0 && backend.isUpdateFlow && !backend.busy
+                        text: backend.hasUpdateAvailable
+                            ? qsTr("Update to v%1").arg(backend.updateTargetVersion)
+                            : qsTr("Update Opro")
+                        onClicked: {
+                            win.logExpanded = false
+                            backend.startSmartUpdate()
+                        }
+                    }
+
+                    OproAccentButton {
+                        visible: (backend.step === 0 && !backend.installed) || backend.step === 1
                         text: qsTr("Continue")
                         onClicked: backend.nextStep()
                     }
 
                     OproAccentButton {
-                        visible: backend.step === 3 && !backend.maintenanceMode
-                        enabled: !backend.busy
-                        text: backend.busy ? qsTr("Installing…") : qsTr("Install Opro")
+                        visible: backend.step === 2 && !backend.maintenanceMode && backend.canRetry
+                        text: qsTr("Retry")
                         onClicked: {
-                            win.logExpanded = true
+                            win.logExpanded = false
+                            if (backend.lastAction === "update")
+                                backend.startSmartUpdate()
+                            else
+                                backend.startInstall()
+                        }
+                    }
+
+                    OproAccentButton {
+                        visible: backend.step === 2 && !backend.maintenanceMode && !backend.canRetry && (!backend.isUpdateFlow || backend.busy)
+                        enabled: !backend.busy
+                        text: backend.busy
+                            ? (backend.lastAction === "update" ? qsTr("Updating…") : qsTr("Installing…"))
+                            : qsTr("Install Opro")
+                        onClicked: {
+                            win.logExpanded = false
                             backend.startInstall()
                         }
                     }
 
                     OproOutlineButton {
-                        visible: backend.step === 3 && backend.maintenanceMode
+                        visible: backend.step === 2 && backend.maintenanceMode
                         enabled: !backend.busy
                         destructive: true
                         text: backend.busy ? qsTr("Removing…") : qsTr("Confirm Uninstall")
                         onClicked: {
-                            win.logExpanded = true
+                            win.logExpanded = false
                             backend.startUninstall()
                         }
                     }

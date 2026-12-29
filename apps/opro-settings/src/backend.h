@@ -123,6 +123,12 @@ class Backend : public QObject {
     Q_PROPERTY(QString systemUpdateSummary READ systemUpdateSummary NOTIFY stateChanged)
     Q_PROPERTY(int totalUpdatesCount READ totalUpdatesCount NOTIFY stateChanged)
     Q_PROPERTY(bool hasAnyUpdates READ hasAnyUpdates NOTIFY stateChanged)
+    Q_PROPERTY(double updateProgress READ updateProgress NOTIFY stateChanged)
+    Q_PROPERTY(QString updateStepLabel READ updateStepLabel NOTIFY stateChanged)
+    Q_PROPERTY(int updateElapsedSeconds READ updateElapsedSeconds NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList updatePhases READ updatePhases NOTIFY stateChanged)
+    Q_PROPERTY(QString updateButtonLabel READ updateButtonLabel NOTIFY stateChanged)
+    Q_PROPERTY(QString updateDistroName READ updateDistroName NOTIFY stateChanged)
     Q_PROPERTY(QString backupScheduleFrequency READ backupScheduleFrequency NOTIFY stateChanged)
     Q_PROPERTY(int backupScheduleKeepCount READ backupScheduleKeepCount NOTIFY stateChanged)
     Q_PROPERTY(QString firewallState READ firewallState NOTIFY stateChanged)
@@ -264,6 +270,12 @@ public:
     QString systemUpdateSummary() const { return m_systemUpdateSummary; }
     int totalUpdatesCount() const { return m_systemUpdatesCount + (updateAvailable() ? 1 : 0); }
     bool hasAnyUpdates() const { return totalUpdatesCount() > 0; }
+    double updateProgress() const { return m_updateProgress; }
+    QString updateStepLabel() const { return m_updateStepLabel; }
+    int updateElapsedSeconds() const { return m_updateElapsedSeconds; }
+    QVariantList updatePhases() const { return m_updatePhases; }
+    QString updateButtonLabel() const;
+    QString updateDistroName() const;
     QString backupScheduleFrequency() const { return m_backupScheduleFrequency; }
     int backupScheduleKeepCount() const { return m_backupScheduleKeepCount; }
     QString firewallState() const { return m_firewallState; }
@@ -363,6 +375,7 @@ public:
     Q_INVOKABLE void openPanel(const QString &panelId);
     Q_INVOKABLE void runSystemUpdate();
     Q_INVOKABLE void runAllUpdates();
+    Q_INVOKABLE void runUnifiedUpdate();
     Q_INVOKABLE void runDoctor();
     Q_INVOKABLE void checkForOproUpdates(bool silent = false);
     Q_INVOKABLE void installOproUpdate();
@@ -380,6 +393,7 @@ public:
     static QString familyIdForSlug(const QString &slug);
     static QVariantMap parseUpdateCheckJson(const QString &jsonText);
     static QVariantMap parseUnifiedUpdatesJson(const QString &jsonText);
+    static QVariantMap parseUpdateProgressJson(const QString &jsonText);
     static QString computeAccentFromImage(const QImage &image, bool lightMode = false);
     static bool isValidMonitorName(const QString &name);
     static bool isValidModeString(const QString &mode);
@@ -534,6 +548,18 @@ private:
     int m_systemUpdatesCount = 0;
     QString m_systemPackageManager;
     QString m_systemUpdateSummary;
+    double m_updateProgress = 0.0;
+    QString m_updateStepLabel;
+    int m_updateElapsedSeconds = 0;
+    QVariantList m_updatePhases;
+    QString m_updateDistroName;
+    QTimer m_updateProgressTimer;
+    QTimer m_updateElapsedTimer;
+    bool m_updatePollSawRunning = false;
+    void initUpdatePhases(bool includeSystem);
+    void setActiveUpdatePhase(const QString &phaseId);
+    void finishUpdatePhases(bool success);
+    void pollUpdateProgress();
     QString m_backupScheduleFrequency = QStringLiteral("off");
     int m_backupScheduleKeepCount = 10;
     QString m_firewallState = QStringLiteral("missing");

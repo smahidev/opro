@@ -561,6 +561,14 @@ cmd_update() {
     archive="opro-${lat_ver}.tar.gz"
   fi
 
+  _opro_emit_progress() {
+    if [[ "${OPRO_PROGRESS_EVENTS:-0}" == "1" ]]; then
+      printf '@@OPRO_PROGRESS %s %s %s\n' "$1" "$2" "$3"
+    fi
+  }
+  local _upd_start_ts
+  _upd_start_ts="$(date +%s)"
+
   local url="$dl_base/$repo_slug/releases/download/$lat_tag/$archive"
   local sums_url="$dl_base/$repo_slug/releases/download/$lat_tag/SHA256SUMS"
 
@@ -568,6 +576,7 @@ cmd_update() {
   local work="$_OPRO_UPDATE_TMP"
   trap 'rm -rf "${_OPRO_UPDATE_TMP:-}"' EXIT
 
+  _opro_emit_progress 12 download "Downloading Opro v${lat_ver}..."
   echo "[1/4] Downloading Opro v${lat_ver}..."
   if ! curl -fL --connect-timeout 10 --max-time 300 -o "$work/$archive" "$url"; then
     echo "Could not download Opro v${lat_ver}. Check your internet connection and try again." >&2
@@ -578,15 +587,17 @@ cmd_update() {
     exit 1
   fi
 
+  _opro_emit_progress 42 verify "Verifying SHA-256 checksum..."
   echo "[2/4] Verifying SHA-256 checksum..."
   if ! (cd "$work" && grep " ${archive}\$" SHA256SUMS | sha256sum -c - >/dev/null 2>&1); then
     echo "Security check failed: downloaded archive checksum did not match SHA256SUMS." >&2
     exit 1
   fi
 
+  _opro_emit_progress 55 install "Installing Opro v${lat_ver}..."
   echo "[3/4] Installing Opro v${lat_ver} (preserving your preset, theme, and settings)..."
   local keep="${XDG_DATA_HOME:-$HOME/.local/share}/opro/bundle"
-  local -a install_args=(--mode "$mode" --yes)
+  local -a install_args=(--yes)
   if [[ "$mode" != "apps-only" && -n "$cur_preset" ]]; then
     install_args+=(--preset "$cur_preset")
   fi
@@ -599,7 +610,7 @@ cmd_update() {
     rm -rf "$keep"
     mkdir -p "$(dirname "$keep")"
     cp -a "$bundle" "$keep"
-    bash "$keep/usr/share/opro/install.sh" --prebuilt "$keep" "${install_args[@]}"
+    OPRO_PROGRESS_EVENTS="${OPRO_PROGRESS_EVENTS:-0}" bash "$keep/usr/share/opro/install.sh" --prebuilt "$keep" "${install_args[@]}"
   else
     tar -C "$work" -xzf "$work/$archive"
     local src="$work/opro-${lat_ver}"
@@ -607,9 +618,10 @@ cmd_update() {
     rm -rf "$keep"
     mkdir -p "$keep"
     cp -a "$src" "$keep/src"
-    bash "$keep/src/install.sh" "${install_args[@]}"
+    OPRO_PROGRESS_EVENTS="${OPRO_PROGRESS_EVENTS:-0}" bash "$keep/src/install.sh" "${install_args[@]}"
   fi
 
+  _opro_emit_progress 92 refresh "Refreshing Opro shell..."
   echo "[4/4] Refreshing Opro shell..."
   if [[ "$mode" == "standalone" ]] && command -v pgrep >/dev/null 2>&1 && pgrep -f 'quickshell.*opro/shell' >/dev/null 2>&1; then
     if [[ -x "$LOCAL_BIN/opro-shell" ]]; then
@@ -619,10 +631,12 @@ cmd_update() {
     omarchy-restart-shell >/dev/null 2>&1 || true
   fi
 
+  local _upd_elapsed=$(( $(date +%s) - _upd_start_ts ))
   if [[ -x "$LOCAL_BIN/opro-exec" ]]; then
-    "$LOCAL_BIN/opro-exec" notify "Opro updated" "Updated to Opro v${lat_ver}" >/dev/null 2>&1 || true
+    "$LOCAL_BIN/opro-exec" notify "Opro updated" "Updated to Opro v${lat_ver} in ${_upd_elapsed}s" >/dev/null 2>&1 || true
   fi
-  echo "Opro updated cleanly to v${lat_ver}!"
+  _opro_emit_progress 100 refresh "Opro updated to v${lat_ver} (${_upd_elapsed}s)"
+  echo "Opro updated cleanly to v${lat_ver} in ${_upd_elapsed}s!"
 }
 
 cmd_theme_mode() {

@@ -2869,6 +2869,14 @@ ApplicationWindow {
                                 }
 
                                 SectionCard {
+                                    id: updatesCard
+                                    property bool logExpanded: false
+                                    function fmtElapsed(sec) {
+                                        var s = Math.max(0, Math.floor(Number(sec) || 0))
+                                        var m = Math.floor(s / 60)
+                                        var r = s % 60
+                                        return (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r
+                                    }
                                     RowLayout {
                                         Layout.fillWidth: true
                                         spacing: 10
@@ -2976,22 +2984,14 @@ ApplicationWindow {
                                         Layout.fillWidth: true
                                         spacing: 10
                                         PrimaryButton {
-                                            visible: backend.hasAnyUpdates && !backend.updateRunning
-                                            text: qsTr("Update All")
-                                            onClicked: backend.runAllUpdates()
-                                        }
-                                        ChoiceButton {
-                                            visible: backend.updateAvailable || backend.updateRunning
                                             enabled: !backend.updateRunning
                                             text: backend.updateRunning
                                                 ? qsTr("Updating…")
-                                                : qsTr("Update to v%1").arg(backend.latestOproVersion)
-                                            onClicked: backend.installOproUpdate()
-                                        }
-                                        ChoiceButton {
-                                            visible: !backend.updateRunning
-                                            text: qsTr("Update System")
-                                            onClicked: backend.runSystemUpdate()
+                                                : backend.updateButtonLabel
+                                            onClicked: {
+                                                updatesCard.logExpanded = false
+                                                backend.runUnifiedUpdate()
+                                            }
                                         }
                                         PrimaryButton {
                                             visible: backend.updateState === "updated"
@@ -3011,10 +3011,121 @@ ApplicationWindow {
                                         Item { Layout.fillWidth: true }
                                     }
 
+                                    // Polished live progress panel
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        visible: backend.updateRunning || backend.updateProgress > 0
+                                        implicitHeight: updProgCol.implicitHeight + 20
+                                        radius: win.smallRadius + 4
+                                        color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.04 : 0.06)
+                                        border.width: 1
+                                        border.color: backend.updateState === "error"
+                                            ? Qt.rgba(0.95, 0.35, 0.35, 0.38)
+                                            : Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, backend.updateRunning ? 0.38 : 0.22)
+
+                                        ColumnLayout {
+                                            id: updProgCol
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.top: parent.top
+                                            anchors.margins: 10
+                                            spacing: 8
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: backend.updateStepLabel !== "" ? backend.updateStepLabel : qsTr("Updating…")
+                                                    font.pixelSize: 12
+                                                    font.weight: Font.DemiBold
+                                                    elide: Text.ElideRight
+                                                }
+                                                Label {
+                                                    visible: backend.updateRunning || backend.updateElapsedSeconds > 0
+                                                    text: updatesCard.fmtElapsed(backend.updateElapsedSeconds)
+                                                    color: win.mutedText
+                                                    font.family: "monospace"
+                                                    font.pixelSize: 11
+                                                }
+                                                Label {
+                                                    text: Math.round(backend.updateProgress * 100) + "%"
+                                                    color: backend.updateState === "error" ? "#ff7b7b" : theme.accent
+                                                    font.pixelSize: 12
+                                                    font.bold: true
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                height: 8
+                                                radius: 4
+                                                color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.12)
+                                                clip: true
+                                                Rectangle {
+                                                    id: updBarFill
+                                                    height: parent.height
+                                                    radius: 4
+                                                    width: Math.max(parent.width * Math.max(0, Math.min(1, backend.updateProgress)), backend.updateRunning ? 16 : 0)
+                                                    color: backend.updateState === "error" ? "#ff7b7b" : (backend.updateState === "updated" ? "#4cd98e" : theme.accent)
+                                                    Behavior on width { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+                                                }
+                                            }
+
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                visible: backend.updatePhases.length > 0
+                                                spacing: 6
+                                                Repeater {
+                                                    model: backend.updatePhases
+                                                    delegate: Rectangle {
+                                                        required property var modelData
+                                                        readonly property string st: modelData.state || "pending"
+                                                        radius: 999
+                                                        implicitHeight: 20
+                                                        implicitWidth: phRow.implicitWidth + 14
+                                                        color: st === "done" ? Qt.rgba(0.30, 0.85, 0.56, 0.18)
+                                                             : (st === "active" ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.22)
+                                                             : (st === "error" ? Qt.rgba(0.95, 0.35, 0.35, 0.20)
+                                                             : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.07)))
+                                                        Row {
+                                                            id: phRow
+                                                            anchors.centerIn: parent
+                                                            spacing: 4
+                                                            Label {
+                                                                visible: st === "done" || st === "error" || st === "active"
+                                                                text: st === "done" ? "✓" : (st === "error" ? "✕" : "•")
+                                                                font.pixelSize: 10
+                                                                font.bold: true
+                                                                color: st === "done" ? "#4cd98e" : (st === "error" ? "#ff7b7b" : theme.accent)
+                                                            }
+                                                            Label {
+                                                                text: modelData.label
+                                                                font.pixelSize: 10
+                                                                font.weight: st === "active" ? Font.DemiBold : Font.Normal
+                                                                color: st === "pending" ? win.mutedText : theme.foreground
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        visible: backend.updateLog !== ""
+                                        ChoiceButton {
+                                            text: (updatesCard.logExpanded || backend.updateState === "error") ? qsTr("Hide log") : qsTr("Show log")
+                                            onClicked: updatesCard.logExpanded = !(updatesCard.logExpanded || backend.updateState === "error")
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                    }
+
                                     Rectangle {
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: 140
-                                        visible: backend.updateLog !== ""
+                                        visible: backend.updateLog !== "" && (updatesCard.logExpanded || backend.updateState === "error")
                                         radius: win.smallRadius + 4
                                         color: Qt.rgba(0, 0, 0, theme.light ? 0.06 : 0.35)
                                         border.width: 1

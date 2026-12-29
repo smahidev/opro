@@ -6,7 +6,7 @@
 Refined bars, living dock, themes, studio overlays, and 8 native Qt 6 / C++ system applications designed for a cohesive experience from <strong>Windows</strong> and <strong>macOS</strong>.</p>
 
 <p>
-  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.1.7-5e9eff?style=for-the-badge&logo=github" alt="Release v2.1.7" /></a>
+  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.1.8-5e9eff?style=for-the-badge&logo=github" alt="Release v2.1.8" /></a>
   <a href="https://github.com/smahidev/opro/actions/workflows/ci.yml"><img src="https://github.com/smahidev/opro/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
 </p>
 
@@ -266,12 +266,16 @@ Re-open the GUI manager anytime with `opro setup` (or `opro setup --uninstall`).
 ### Non-Interactive Install
 
 ```bash
-./install.sh --mode auto --preset hybrid --theme opro-glass-dark --install-deps --yes
+./install.sh --preset hybrid --theme opro-glass-dark --install-deps --yes
 ```
+
+Opro automatically detects your distribution and configures the right setup with no mode flags:
+- **Omarchy:** installs the 24 frosted-glass plugins, 8 themes, presets, unified `omarchy update` hook, and 8 native Qt 6 apps.
+- **Arch Linux & derivatives** (CachyOS, EndeavourOS, Manjaro, Garuda, etc.): installs the full Hyprland + `opro-shell` desktop, frosted login screen, 24 plugins, 8 themes, and 8 native apps.
+- **Fedora, Debian/Ubuntu, openSUSE:** installs the 8 native Qt 6 apps and 8 themes without touching your current desktop shell.
 
 | Flag | Description | Default |
 |---|---|---|
-| `--mode <auto\|omarchy\|standalone\|apps-only>` | Install mode (`apps-only` enforced on non-Arch distros) | `auto` |
 | `--install-deps` | Install missing packages via `pacman`, `dnf`, `apt`, or `zypper` | Off |
 | `--prebuilt <dir>` | Install precompiled apps from an extracted `opro-bin` bundle | Build from source |
 | `--preset <hybrid\|macos\|windows>` | Initial desktop layout preset | `hybrid` |

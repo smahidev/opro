@@ -99,7 +99,10 @@ rm -f "$CONFIG_DIR/opro-preset" "$CONFIG_DIR/opro-auto-theme.json" "$CONFIG_DIR/
 rm -f "$LOCAL_BIN/opro-preset" "$LOCAL_BIN/opro" "$LOCAL_BIN/opro-theme-helper" \
       "$LOCAL_BIN/opro-theme" "$LOCAL_BIN/opro-exec" "$LOCAL_BIN/opro-shell" "$LOCAL_BIN/opro-shell-ipc" "$LOCAL_BIN/opro-ai-quota" "$LOCAL_BIN/opro-updates" "$LOCAL_BIN/opro-greeter" \
       "$LOCAL_BIN/omarchy-pro-preset" "$LOCAL_BIN/omarchy-pro"
-rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/opro/ai-quota.json" "${XDG_CACHE_HOME:-$HOME/.cache}/opro/updates.json"
+rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/opro/ai-quota.json" "${XDG_CACHE_HOME:-$HOME/.cache}/opro/updates.json" "${XDG_CACHE_HOME:-$HOME/.cache}/opro/update-progress.json"
+if [[ -f "$CONFIG_DIR/hooks/post-update.d/50-opro-update" ]] && grep -q "Managed by Opro" "$CONFIG_DIR/hooks/post-update.d/50-opro-update" 2>/dev/null; then
+  rm -f "$CONFIG_DIR/hooks/post-update.d/50-opro-update"
+fi
 rm -f "$OPRO_CONFIG_DIR/shell.json" "$OPRO_CONFIG_DIR/opro-preset" "$OPRO_CONFIG_DIR/opro-auto-theme.json" \
       "$OPRO_CONFIG_DIR/opro-nightlight.json" "$OPRO_CONFIG_DIR/opro-features.json"
 rm -rf "$OPRO_CONFIG_DIR/themed" "$OPRO_STATE_DIR/current"

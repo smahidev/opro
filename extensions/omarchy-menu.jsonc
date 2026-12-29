@@ -72,6 +72,14 @@
     "important": true,
     "action": "opro-audio"
   },
+  "update.omarchy": {
+    "icon": "󰚰",
+    "label": "Omarchy & Opro",
+    "description": "Update Omarchy system packages and Opro Suite in one click",
+    "aliases": ["update", "omarchy-update", "opro-update", "upgrade"],
+    "important": true,
+    "action": "opro-updates --run-all"
+  },
   "setup.desktop-preset": {
     "icon": "󰕮",
     "label": "Desktop Layout",

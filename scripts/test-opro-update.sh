@@ -106,8 +106,9 @@ assert d["releaseNotes"], d
 PY
 
 echo "[2/4] Running in-place update from mock release server..."
-UPD_OUT="$("$FAKE_HOME/.local/bin/opro" update --from-release --no-build --yes)"
-grep -q "Opro updated cleanly to v9.9.9!" <<<"$UPD_OUT"
+UPD_OUT="$(OPRO_PROGRESS_EVENTS=1 "$FAKE_HOME/.local/bin/opro" update --from-release --no-build --yes)"
+grep -q "Opro updated cleanly to v9.9.9" <<<"$UPD_OUT"
+grep -q "@@OPRO_PROGRESS 100 refresh" <<<"$UPD_OUT"
 [[ "$(tr -d '[:space:]' < "$FAKE_HOME/.local/share/opro/VERSION")" == "9.9.9" ]]
 [[ "$(tr -d '[:space:]' < "$FAKE_HOME/.config/opro/opro-preset")" == "macos" ]]
 [[ "$(tr -d '[:space:]' < "$FAKE_HOME/.local/state/opro/current/theme.name")" == "opro-aurora" ]]

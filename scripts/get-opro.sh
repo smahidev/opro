@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Opro web installer: detects your Linux distro, downloads the right release
-# artifact (prebuilt bundle on Arch/Omarchy x86_64, source tarball on other
-# distros or architectures), verifies SHA-256, and opens the GUI wizard or
+# Opro web installer: auto-detects your Linux distro, downloads the right
+# release artifact (prebuilt bundle on Arch/Omarchy x86_64, source tarball on
+# other distros or architectures), verifies SHA-256, and opens Opro Setup or
 # runs a headless install.
 #   curl -fsSL https://raw.githubusercontent.com/smahidev/opro/master/scripts/get-opro.sh | bash
-# Options: --version <tag>  --cli  --dry-run  --mode <auto|omarchy|standalone|apps-only>  --no-deps  --no-build
+# Options: --version <tag>  --cli  --dry-run  --no-deps  --no-build
 
 set -euo pipefail
 
@@ -14,7 +14,6 @@ DL_BASE="${OPRO_DL_BASE:-https://github.com}"
 TAG=""
 FORCE_CLI=false
 DRY_RUN=false
-MODE="auto"
 INSTALL_DEPS=true
 NO_BUILD=false
 
@@ -23,7 +22,6 @@ while [[ $# -gt 0 ]]; do
     --version) TAG="${2:?--version needs a tag}"; shift 2 ;;
     --cli) FORCE_CLI=true; shift ;;
     --dry-run) DRY_RUN=true; shift ;;
-    --mode) MODE="${2:?--mode needs a value}"; shift 2 ;;
     --no-deps) INSTALL_DEPS=false; shift ;;
     --no-build) NO_BUILD=true; shift ;;
     -h|--help)
@@ -33,6 +31,22 @@ while [[ $# -gt 0 ]]; do
     *) echo "get-opro: unknown option '$1'" >&2; exit 1 ;;
   esac
 done
+
+C_ACCENT=""
+C_DIM=""
+C_OK=""
+C_RESET=""
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+  C_ACCENT=$'\033[1;36m'
+  C_DIM=$'\033[2m'
+  C_OK=$'\033[1;32m'
+  C_RESET=$'\033[0m'
+fi
+
+step_msg() {
+  local idx="$1" total="$2" text="$3"
+  printf '%s[%s/%s]%s %s\n' "$C_ACCENT" "$idx" "$total" "$C_RESET" "$text"
+}
 
 detect_distro() {
   local omarchy_root="${OPRO_OMARCHY_ROOT:-/usr/share/omarchy}"
@@ -68,6 +82,24 @@ detect_distro() {
   esac
 }
 
+detect_distro_pretty() {
+  local distro="$1"
+  local os_release="${OPRO_OS_RELEASE:-/etc/os-release}"
+  if [[ "$distro" == "omarchy" ]]; then
+    printf '%s\n' "Omarchy"
+    return 0
+  fi
+  if [[ -f "$os_release" ]]; then
+    local pretty
+    pretty="$(awk -F= '/^PRETTY_NAME=/{sub(/^PRETTY_NAME=/,""); gsub(/^"|"$/,""); print; exit}' "$os_release")"
+    if [[ -n "$pretty" ]]; then
+      printf '%s\n' "$pretty"
+      return 0
+    fi
+  fi
+  printf '%s\n' "$distro"
+}
+
 need() { command -v "$1" >/dev/null 2>&1 || { echo "get-opro: '$1' is required" >&2; exit 1; }; }
 need curl; need tar; need sha256sum
 
@@ -94,7 +126,9 @@ run_privileged() {
 
 ARCH="$(uname -m)"
 DISTRO="$(detect_distro)"
+DISTRO_PRETTY="$(detect_distro_pretty "$DISTRO")"
 
+step_msg 1 3 "Detecting system & latest Opro release..."
 if [[ -z "$TAG" ]]; then
   TAG="$(curl -fsSL "$API_BASE/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)"
   [[ -n "$TAG" ]] || { echo "get-opro: could not resolve the latest release" >&2; exit 1; }
@@ -105,23 +139,22 @@ USE_PREBUILT=false
 if [[ ( "$DISTRO" == "arch" || "$DISTRO" == "omarchy" ) && "$ARCH" == "x86_64" ]]; then
   USE_PREBUILT=true
   ARCHIVE="opro-bin-${VER}-${ARCH}.tar.gz"
-  EFFECTIVE_MODE="$MODE"
 else
   ARCHIVE="opro-${VER}.tar.gz"
-  EFFECTIVE_MODE="apps-only"
 fi
 
 URL="$DL_BASE/$REPO/releases/download/$TAG/$ARCHIVE"
 SUMS_URL="$DL_BASE/$REPO/releases/download/$TAG/SHA256SUMS"
 
-echo "Opro $TAG (distro: $DISTRO, arch: $ARCH, mode: $EFFECTIVE_MODE)"
-echo "  artifact:  $URL"
-echo "  checksums: $SUMS_URL"
+printf '  %sOpro %s · %s (%s, auto-detected)%s\n' "$C_OK" "$TAG" "$DISTRO_PRETTY" "$ARCH" "$C_RESET"
+printf '  %sartifact:  %s%s\n' "$C_DIM" "$URL" "$C_RESET"
+printf '  %schecksums: %s%s\n' "$C_DIM" "$SUMS_URL" "$C_RESET"
 if [[ "$DRY_RUN" == true ]]; then
   echo "(dry run: nothing downloaded)"
   exit 0
 fi
 
+step_msg 2 3 "Downloading & verifying SHA-256..."
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 curl -fL --progress-bar -o "$WORK/$ARCHIVE" "$URL"
@@ -132,7 +165,7 @@ KEEP="${XDG_DATA_HOME:-$HOME/.local/share}/opro/bundle"
 rm -rf "$KEEP"
 mkdir -p "$(dirname "$KEEP")"
 
-install_args=(--mode "$EFFECTIVE_MODE" --yes)
+install_args=(--yes)
 [[ "$INSTALL_DEPS" == true ]] && install_args+=(--install-deps)
 [[ "$NO_BUILD" == true ]] && install_args+=(--no-build)
 
@@ -151,7 +184,7 @@ if [[ "$USE_PREBUILT" == true ]]; then
   fi
 
   if [[ "$FORCE_CLI" != true && "$LIBS_OK" != true && "$INSTALL_DEPS" == true && ( -n "${WAYLAND_DISPLAY:-}" || -n "${DISPLAY:-}" ) ]] && command -v pacman >/dev/null 2>&1; then
-    echo "Installing Qt 6 runtime for the Opro Setup GUI..."
+    echo "  Installing Qt 6 runtime for Opro Setup..."
     if run_privileged pacman -Syu --needed --noconfirm qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-5compat qt6-wayland ttf-jetbrains-mono-nerd; then
       LIBS_OK=true
       if command -v ldd >/dev/null 2>&1 && ldd "$KEEP/usr/bin/opro-installer" 2>/dev/null | grep -q "not found"; then
@@ -161,11 +194,11 @@ if [[ "$USE_PREBUILT" == true ]]; then
   fi
 
   if [[ "$FORCE_CLI" != true && "$LIBS_OK" == true && ( -n "${WAYLAND_DISPLAY:-}" || -n "${DISPLAY:-}" ) && -x "$KEEP/usr/bin/opro-installer" ]]; then
-    echo "Opening the Opro Setup wizard..."
+    step_msg 3 3 "Launching Opro Setup..."
     exec "$KEEP/usr/bin/opro-installer" --repo "$KEEP/usr/share/opro"
   fi
 
-  echo "Running prebuilt install (mode: $EFFECTIVE_MODE)..."
+  step_msg 3 3 "Installing Opro ($DISTRO_PRETTY)..."
   bash "$INSTALL" --prebuilt "$KEEP" "${install_args[@]}"
   if [[ "$FORCE_CLI" != true && ( -n "${WAYLAND_DISPLAY:-}" || -n "${DISPLAY:-}" ) && -x "$KEEP/usr/bin/opro-installer" ]]; then
     echo "Dependencies ready. Launch 'opro setup' anytime to switch presets or themes."
@@ -179,15 +212,14 @@ SRC="$WORK/opro-${VER}"
 mkdir -p "$KEEP"
 cp -a "$SRC" "$KEEP/src"
 if [[ "$FORCE_CLI" != true && "$NO_BUILD" != true && ( -n "${WAYLAND_DISPLAY:-}" || -n "${DISPLAY:-}" ) ]]; then
-  echo "Preparing Opro Setup GUI from source (mode: apps-only)..."
-  prep_args=(--mode apps-only --no-build --yes)
+  step_msg 3 3 "Launching Opro Setup..."
+  prep_args=(--no-build --yes)
   [[ "$INSTALL_DEPS" == true ]] && prep_args+=(--install-deps)
   bash "$KEEP/src/install.sh" "${prep_args[@]}"
   if (cd "$KEEP/src/apps/opro-installer" && ./bin/build) && [[ -x "$KEEP/src/apps/opro-installer/build/opro-installer" ]]; then
-    echo "Opening the Opro Setup wizard..."
     exec "$KEEP/src/apps/opro-installer/build/opro-installer" --repo "$KEEP/src"
   fi
   echo "Note: could not launch Opro Setup GUI; falling back to headless install."
 fi
-echo "Building & installing Opro from source (mode: apps-only)..."
+step_msg 3 3 "Building & installing Opro ($DISTRO_PRETTY)..."
 exec bash "$KEEP/src/install.sh" "${install_args[@]}"
