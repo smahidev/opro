@@ -518,12 +518,12 @@ jobs:
           PY
           FAKE="$(mktemp -d)"
           trap 'rm -rf "$FAKE"' EXIT
-          mkdir -p "$FAKE/.config/omarchy/branding" "$FAKE/.config/hypr" "$FAKE/.config/omarchy/extensions" "$FAKE/.local/state/omarchy/current"
+          mkdir -p "$FAKE/omarchy-root" "$FAKE/.config/omarchy/branding" "$FAKE/.config/hypr" "$FAKE/.config/omarchy/extensions" "$FAKE/.local/state/omarchy/current"
           echo '{"bar":{"id":"omarchy.bar","position":"top"},"dock":{"pinned":["my-app"]}}' > "$FAKE/.config/omarchy/shell.json"
           echo '-- user hypr' > "$FAKE/.config/hypr/hyprland.lua"
           echo 'STOCK_ABOUT' > "$FAKE/.config/omarchy/branding/about.txt"
           echo 'STOCK_SCREENSAVER' > "$FAKE/.config/omarchy/branding/screensaver.txt"
-          HOME="$FAKE" XDG_CONFIG_HOME="$FAKE/.config" XDG_DATA_HOME="$FAKE/.local/share" XDG_STATE_HOME="$FAKE/.local/state" OPRO_PRESET_NO_RELOAD=1 bash install.sh --no-build --yes
+          HOME="$FAKE" XDG_CONFIG_HOME="$FAKE/.config" XDG_DATA_HOME="$FAKE/.local/share" XDG_STATE_HOME="$FAKE/.local/state" OPRO_OMARCHY_ROOT="$FAKE/omarchy-root" OPRO_MODE=omarchy OPRO_PRESET_NO_RELOAD=1 bash install.sh --mode omarchy --no-build --yes
           test "$(jq -r '.dock.pinned[0]' "$FAKE/.config/omarchy/shell.json")" = "my-app"
           test "$(ls -1 "$FAKE/.config/omarchy/plugins" | wc -l)" -eq 22
           HOME="$FAKE" XDG_CONFIG_HOME="$FAKE/.config" XDG_DATA_HOME="$FAKE/.local/share" XDG_STATE_HOME="$FAKE/.local/state" bash "$FAKE/.local/share/opro/uninstall.sh" --yes --restore-backup
@@ -632,6 +632,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Verify distro detection
+        shell: bash
         run: |
           source lib/opro-platform.sh
           test "$(opro_detect_distro)" = "${{ matrix.expected_distro }}"

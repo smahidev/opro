@@ -28,12 +28,12 @@ assert_not_exists() {
 
 echo "=== [1/5] Testing omarchy mode round-trip ==="
 H1="$TMP_ROOT/omarchy-home"
-mkdir -p "$H1/.config/omarchy/branding" "$H1/.config/hypr" "$H1/.config/omarchy/extensions" "$H1/.local/state/omarchy/current"
+mkdir -p "$H1/omarchy-root" "$H1/.config/omarchy/branding" "$H1/.config/hypr" "$H1/.config/omarchy/extensions" "$H1/.local/state/omarchy/current"
 echo '{"bar":{"id":"omarchy.bar","position":"top"},"dock":{"pinned":["my-app"]}}' > "$H1/.config/omarchy/shell.json"
 echo '-- user hypr' > "$H1/.config/hypr/hyprland.lua"
 echo 'STOCK_ABOUT' > "$H1/.config/omarchy/branding/about.txt"
 env HOME="$H1" XDG_CONFIG_HOME="$H1/.config" XDG_DATA_HOME="$H1/.local/share" XDG_STATE_HOME="$H1/.local/state" \
-  OPRO_MODE=omarchy OPRO_PRESET_NO_RELOAD=1 bash "$REPO_DIR/install.sh" --mode omarchy --no-build --yes >/dev/null
+  OPRO_OMARCHY_ROOT="$H1/omarchy-root" OPRO_MODE=omarchy OPRO_PRESET_NO_RELOAD=1 bash "$REPO_DIR/install.sh" --mode omarchy --no-build --yes >/dev/null
 assert_eq "$(jq -r '.dock.pinned[0]' "$H1/.config/omarchy/shell.json")" "my-app" "omarchy mode preserves pinned app"
 assert_eq "$(ls -1 "$H1/.config/omarchy/plugins" | wc -l)" "22" "omarchy mode installs 22 plugins"
 assert_eq "$(cat "$H1/.local/share/opro/mode")" "omarchy" "omarchy mode persisted"
@@ -44,10 +44,12 @@ assert_eq "$(cat "$H1/.config/omarchy/branding/about.txt")" "STOCK_ABOUT" "omarc
 
 echo "=== [2/5] Testing standalone Arch mode round-trip ==="
 H2="$TMP_ROOT/standalone-home"
+ARCH_OS="$TMP_ROOT/arch-os-release"
+printf 'ID=arch\nPRETTY_NAME="Arch Linux"\n' > "$ARCH_OS"
 mkdir -p "$H2/.config/hypr"
 printf '# user hyprland.conf\nmonitor=,preferred,auto,1\n' > "$H2/.config/hypr/hyprland.conf"
 env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
-  OPRO_MODE=standalone OPRO_FORCE_NO_OMARCHY=1 OPRO_PRESET_NO_RELOAD=1 OPRO_THEME_NO_APPLY=1 \
+  OPRO_OS_RELEASE="$ARCH_OS" OPRO_MODE=standalone OPRO_FORCE_NO_OMARCHY=1 OPRO_PRESET_NO_RELOAD=1 OPRO_THEME_NO_APPLY=1 \
   bash "$REPO_DIR/install.sh" --mode standalone --no-build --yes --preset macos --theme opro-glass-dark >/dev/null
 
 assert_eq "$(cat "$H2/.local/share/opro/mode")" "standalone" "standalone mode persisted"
@@ -83,7 +85,7 @@ printf '%s\n' "$status_out" | grep -q "mode: standalone" || { echo "FAIL: opro s
 
 # Verify preset switch writes hypr-preset.conf for windows
 env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
-  OPRO_MODE=standalone OPRO_FORCE_NO_OMARCHY=1 OPRO_PRESET_NO_RELOAD=1 \
+  OPRO_OS_RELEASE="$ARCH_OS" OPRO_MODE=standalone OPRO_FORCE_NO_OMARCHY=1 OPRO_PRESET_NO_RELOAD=1 \
   "$H2/.local/bin/opro-preset" apply windows >/dev/null
 grep -q "SUPER, UP, fullscreen, 1" "$H2/.config/hypr/opro.conf" || { echo "FAIL: windows preset not applied to opro.conf" >&2; exit 1; }
 
