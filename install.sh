@@ -988,6 +988,8 @@ if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}
   if [[ "$INSTALL_MODE" == "standalone" ]]; then
     "$LOCAL_BIN/opro-shell" restart >/dev/null 2>&1 || true
     "$LOCAL_BIN/opro-theme" apply-current >/dev/null 2>&1 || true
+  elif [[ "$INSTALL_MODE" == "omarchy" && "${OPRO_PRESET_NO_RELOAD:-0}" != "1" ]] && command -v omarchy-restart-shell >/dev/null 2>&1; then
+    omarchy-restart-shell >/dev/null 2>&1 || true
   fi
 fi
 

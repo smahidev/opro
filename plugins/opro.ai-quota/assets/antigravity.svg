@@ -1,1 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 91.583 78.750" fill="#fff"><title>Antigravity</title><path d="M79.917,75.250 C84.583,78.750 91.583,76.417 85.167,70.000 C65.917,51.333 70.000,0.000 46.083,0.000 C22.167,0.000 26.250,51.333 7.000,70.000 C0.000,77.000 7.583,78.750 12.250,75.250 C30.333,63.000 29.167,41.417 46.083,41.417 C63.000,41.417 61.833,63.000 79.917,75.250 Z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 91.583 78.750" fill="none">
+  <title>Antigravity</title>
+  <defs>
+    <linearGradient id="agBase" x1="45.8" y1="0" x2="45.8" y2="78.75" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4285F4"/>
+      <stop offset="52%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <radialGradient id="agRed" cx="59" cy="18" r="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EA4335" stop-opacity="0.98"/>
+      <stop offset="55%" stop-color="#EA4335" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#EA4335" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="agYellow" cx="44" cy="2" r="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBBC05" stop-opacity="1"/>
+      <stop offset="58%" stop-color="#F59E0B" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#FBBC05" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="agGreen" cx="27" cy="24" r="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34A853" stop-opacity="0.95"/>
+      <stop offset="58%" stop-color="#34A853" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#34A853" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path d="M79.917,75.250 C84.583,78.750 91.583,76.417 85.167,70.000 C65.917,51.333 70.000,0.000 46.083,0.000 C22.167,0.000 26.250,51.333 7.000,70.000 C0.000,77.000 7.583,78.750 12.250,75.250 C30.333,63.000 29.167,41.417 46.083,41.417 C63.000,41.417 61.833,63.000 79.917,75.250 Z" fill="url(#agBase)"/>
+  <path d="M79.917,75.250 C84.583,78.750 91.583,76.417 85.167,70.000 C65.917,51.333 70.000,0.000 46.083,0.000 C22.167,0.000 26.250,51.333 7.000,70.000 C0.000,77.000 7.583,78.750 12.250,75.250 C30.333,63.000 29.167,41.417 46.083,41.417 C63.000,41.417 61.833,63.000 79.917,75.250 Z" fill="url(#agGreen)"/>
+  <path d="M79.917,75.250 C84.583,78.750 91.583,76.417 85.167,70.000 C65.917,51.333 70.000,0.000 46.083,0.000 C22.167,0.000 26.250,51.333 7.000,70.000 C0.000,77.000 7.583,78.750 12.250,75.250 C30.333,63.000 29.167,41.417 46.083,41.417 C63.000,41.417 61.833,63.000 79.917,75.250 Z" fill="url(#agRed)"/>
+  <path d="M79.917,75.250 C84.583,78.750 91.583,76.417 85.167,70.000 C65.917,51.333 70.000,0.000 46.083,0.000 C22.167,0.000 26.250,51.333 7.000,70.000 C0.000,77.000 7.583,78.750 12.250,75.250 C30.333,63.000 29.167,41.417 46.083,41.417 C63.000,41.417 61.833,63.000 79.917,75.250 Z" fill="url(#agYellow)"/>
+</svg>

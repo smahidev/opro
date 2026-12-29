@@ -791,12 +791,26 @@ def _build_runner_script(target: str, pause_at_end: bool) -> str:
         f'fi',
         f'rm -f {cache_q}',
     ]
-    if _which("omarchy-shell"):
+    if target in ("all", "opro") and _which("omarchy-restart-shell"):
+        lines.append('omarchy-restart-shell >/dev/null 2>&1 || true')
+    elif _which("omarchy-shell"):
         lines.append('omarchy-shell -q shell reloadPlugins >/dev/null 2>&1 || true')
     if pause_at_end:
         lines.append('read -r -p "Press Enter to close..." _')
     lines.append('exit "$status"')
     return "\n".join(lines) + "\n"
+
+
+def _resolve_self_path() -> str:
+    local_bin = Path.home() / ".local" / "bin" / "opro-updates"
+    if local_bin.is_file() and os.access(local_bin, os.X_OK):
+        return str(local_bin)
+    return os.path.abspath(__file__)
+
+
+def _launch_command_for_target(target: str) -> str:
+    flag = {"all": "--run-all", "system": "--run-system", "opro": "--run-opro"}[target]
+    return f"{shlex.quote(_resolve_self_path())} {flag} --inline"
 
 
 def _run_target(target: str, inline: bool) -> int:
@@ -806,15 +820,14 @@ def _run_target(target: str, inline: bool) -> int:
         return res.returncode
 
     distro, _, _ = _detect_distro()
+    launch_cmd = _launch_command_for_target(target)
     omarchy_term = _which("omarchy-launch-floating-terminal-with-presentation")
     if distro == "omarchy" and omarchy_term:
-        script = _build_runner_script(target, pause_at_end=False)
-        os.execv(omarchy_term, [omarchy_term, "bash", "-lc", script])
+        os.execv(omarchy_term, [omarchy_term, launch_cmd])
         return 0
 
     opro_exec = _resolve_opro_exec()
-    script = _build_runner_script(target, pause_at_end=True)
-    os.execv(opro_exec, [opro_exec, "terminal", "bash", "-lc", script])
+    os.execv(opro_exec, [opro_exec, "terminal", "bash", "-lc", f"{launch_cmd}; read -r -p 'Press Enter to close...' _"])
     return 0
 
 
@@ -823,6 +836,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--json", action="store_true", help="Output unified update status as JSON (default)")
     parser.add_argument("--refresh", action="store_true", help="Bypass cache and re-check system + Opro updates")
     parser.add_argument("--print-command", choices=("all", "system", "opro"), help="Print update command without executing")
+    parser.add_argument("--print-launch", choices=("all", "system", "opro"), help="Print single-line terminal launch command")
     parser.add_argument("--run-all", action="store_true", help="Update system packages and Opro Suite")
     parser.add_argument("--run-system", action="store_true", help="Update system packages only")
     parser.add_argument("--run-opro", action="store_true", help="Update Opro Suite only")
@@ -831,6 +845,9 @@ def main(argv: list[str]) -> int:
 
     if args.print_command:
         print(_command_for_target(args.print_command))
+        return 0
+    if args.print_launch:
+        print(_launch_command_for_target(args.print_launch))
         return 0
     if args.run_all:
         return _run_target("all", args.inline)

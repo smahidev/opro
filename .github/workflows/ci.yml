@@ -687,6 +687,9 @@ jobs:
               sd = json.loads(subprocess.check_output(["python3", "bin/opro-updates", "--json"], env=senv, text=True))
               assert sd["distro"] == "opensuse" and sd["system"]["count"] == 1 and sd["system"]["packages"][0]["next"] == "8.10.0", sd
               assert "zypper dup" in subprocess.check_output(["python3", "bin/opro-updates", "--print-command", "system"], env=senv, text=True)
+              for tgt, flg in (("all", "--run-all"), ("system", "--run-system"), ("opro", "--run-opro")):
+                  lcmd = subprocess.check_output(["python3", "bin/opro-updates", "--print-launch", tgt], text=True).strip()
+                  assert "\n" not in lcmd and flg in lcmd and "--inline" in lcmd, lcmd
           print("Verified opro-updates across Arch, Fedora, Debian/Ubuntu, and openSUSE.")
           PY
           python3 - <<'PY'

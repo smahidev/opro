@@ -6,7 +6,7 @@
 Refined bars, living dock, themes, studio overlays, and 8 native Qt 6 / C++ system applications designed for a cohesive experience from <strong>Windows</strong> and <strong>macOS</strong>.</p>
 
 <p>
-  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.1.6-5e9eff?style=for-the-badge&logo=github" alt="Release v2.1.6" /></a>
+  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.1.7-5e9eff?style=for-the-badge&logo=github" alt="Release v2.1.7" /></a>
   <a href="https://github.com/smahidev/opro/actions/workflows/ci.yml"><img src="https://github.com/smahidev/opro/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
 </p>
 

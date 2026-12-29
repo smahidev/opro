@@ -615,6 +615,8 @@ cmd_update() {
     if [[ -x "$LOCAL_BIN/opro-shell" ]]; then
       "$LOCAL_BIN/opro-shell" restart >/dev/null 2>&1 || true
     fi
+  elif [[ "$mode" == "omarchy" && -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && command -v omarchy-restart-shell >/dev/null 2>&1; then
+    omarchy-restart-shell >/dev/null 2>&1 || true
   fi
 
   if [[ -x "$LOCAL_BIN/opro-exec" ]]; then

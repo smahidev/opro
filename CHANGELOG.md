@@ -2,6 +2,16 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.1.7] - 2026-12-29
+
+### Fixed
+- **Single-Line Floating Terminal Update Launcher (`bin/opro-updates`)**:
+  - Replaced multiline script invocation inside `omarchy-launch-floating-terminal-with-presentation` (which expands `$*` unquoted in `bash -c` and failed silently on newlines/semicolons) with a clean single-line `--inline` command (`--print-launch <all|system|opro>`).
+- **Live Shell Cache Flush on Omarchy Upgrades (`install.sh`, `bin/opro`, `bin/opro-updates`)**:
+  - Automatically runs `omarchy-restart-shell` after Omarchy plugin upgrades/updates so fresh QML/JS plugin bytecode loads immediately (working around Qt 6 lacking `Qt.clearComponentCache()`).
+- **Official 4-Color Antigravity Gradient Logo (`plugins/opro.ai-quota/assets/antigravity*.svg`)**:
+  - Upgraded the Antigravity SVG mark from monochrome white to the official blue/green/yellow/red gradient arch (no `<mask>` or `<clipPath>`).
+
 ## [2.1.6] - 2026-12-29
 
 ### Added
