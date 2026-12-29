@@ -18,6 +18,6 @@ pkgbase = opro
 	depends = hyprland
 	depends = quickshell
 	source = https://github.com/smahidev/opro/releases/download/v2.1.4/opro-2.1.4.tar.gz
-	sha256sums = fba3c2431b6dddd2a8f7d9cd9155b64c95d362ab0faaf1ab58ff699d8e4027a9
+	sha256sums = 9da67a57ec1ca207a5155429fb1f08951a8c93f3ca1e988a661d2ba5e46148e8
 
 pkgname = opro
