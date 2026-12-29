@@ -640,7 +640,6 @@ ApplicationWindow {
                                         placeholderText: qsTr("Filter apps or titles...")
                                         text: backend.streamFilter
                                         onTextChanged: backend.streamFilter = text
-                                        Material.roundedScale: theme.radius
                                     }
                                 }
 
@@ -1601,7 +1600,6 @@ ApplicationWindow {
         implicitWidth: 440
         padding: 20
         title: qsTr("Restart Audio Services?")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: OproDialogHeader { titleText: restartDialog.title; rightToLeft: win.rightToLeft }
@@ -1648,7 +1646,6 @@ ApplicationWindow {
         implicitWidth: 500
         padding: 20
         title: qsTr("Keyboard Shortcuts")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: OproDialogHeader { titleText: helpDialog.title; rightToLeft: win.rightToLeft }

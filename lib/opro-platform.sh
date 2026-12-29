@@ -118,7 +118,7 @@ opro_detect_mode() {
   session="$(opro_detect_session)"
   if [[ "$distro" == "omarchy" ]]; then
     printf '%s\n' "omarchy"
-  elif [[ "$distro" == "arch" ]] && { [[ "$session" == "hyprland" ]] || command -v hyprctl >/dev/null 2>&1 || command -v Hyprland >/dev/null 2>&1; }; then
+  elif [[ "$distro" == "arch" ]] && { [[ "$session" == "hyprland" || "$session" == "tty" ]] || command -v hyprctl >/dev/null 2>&1 || command -v Hyprland >/dev/null 2>&1; }; then
     printf '%s\n' "standalone"
   else
     printf '%s\n' "apps-only"
@@ -165,19 +165,19 @@ opro_packages() {
   local distro="${1:-arch}" mode="${2:-standalone}"
   case "$distro" in
     arch|omarchy)
-      printf '%s\n' qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-5compat jq python cmake ninja make gcc
+      printf '%s\n' qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-5compat qt6-wayland jq python cmake ninja make gcc
       if [[ "$mode" == "standalone" ]]; then
-        printf '%s\n' hyprland quickshell hyprpaper grim slurp wl-clipboard hyprlock libnotify ttf-jetbrains-mono-nerd
+        printf '%s\n' hyprland quickshell hyprpaper foot xdg-desktop-portal-hyprland hyprpolkitagent grim slurp wl-clipboard hyprlock libnotify ttf-jetbrains-mono-nerd
       fi
       ;;
     fedora)
-      printf '%s\n' qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel qt6-qtimageformats qt6-qt5compat-devel jq python3 cmake ninja-build gcc-c++
+      printf '%s\n' qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel qt6-qtimageformats qt6-qt5compat-devel qt6-qtwayland jq python3 cmake ninja-build gcc-c++
       ;;
     debian)
-      printf '%s\n' qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-image-formats-plugins qt6-5compat-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript jq python3 cmake ninja-build g++
+      printf '%s\n' qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-image-formats-plugins qt6-5compat-dev qt6-wayland qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript fonts-dejavu-core jq python3 cmake ninja-build g++
       ;;
     opensuse)
-      printf '%s\n' qt6-base-devel qt6-declarative-devel qt6-svg-devel qt6-imageformats qt6-qt5compat-devel jq python3 cmake ninja gcc-c++
+      printf '%s\n' qt6-base-devel qt6-declarative-devel qt6-svg-devel qt6-imageformats qt6-qt5compat-devel qt6-wayland jq python3 cmake ninja gcc-c++
       ;;
   esac
 }

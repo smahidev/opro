@@ -473,7 +473,6 @@ ApplicationWindow {
                         ComboBox {
                             id: intervalCombo
                             Layout.fillWidth: true
-                            Material.roundedScale: theme.radius
                             model: [
                                 { ms: 1000, label: qsTr("1s rate") },
                                 { ms: 1500, label: qsTr("1.5s rate") },
@@ -1123,7 +1122,6 @@ ApplicationWindow {
                                     placeholderText: qsTr("Filter by name, command, user, or PID…")
                                     text: backend.processFilter
                                     onTextChanged: backend.processFilter = text
-                                    Material.roundedScale: theme.radius
                                 }
                                 OutlineButton {
                                     text: backend.onlyMyProcesses ? qsTr("My Tasks") : qsTr("All Users")
@@ -1131,7 +1129,6 @@ ApplicationWindow {
                                 }
                                 ComboBox {
                                     implicitWidth: 165
-                                    Material.roundedScale: theme.radius
                                     model: [
                                         { key: "cpu", label: qsTr("Sort: CPU %") },
                                         { key: "memory", label: qsTr("Sort: Memory") },
@@ -1445,11 +1442,9 @@ ApplicationWindow {
                                     placeholderText: qsTr("Filter service unit or description…")
                                     text: backend.serviceFilter
                                     onTextChanged: backend.serviceFilter = text
-                                    Material.roundedScale: theme.radius
                                 }
                                 ComboBox {
                                     implicitWidth: 155
-                                    Material.roundedScale: theme.radius
                                     model: [
                                         { key: "all", label: qsTr("All Scopes") },
                                         { key: "user", label: qsTr("User Scope") },
@@ -1461,7 +1456,6 @@ ApplicationWindow {
                                 }
                                 ComboBox {
                                     implicitWidth: 145
-                                    Material.roundedScale: theme.radius
                                     model: [
                                         { key: "all", label: qsTr("All States") },
                                         { key: "active", label: qsTr("Active") },
@@ -1678,11 +1672,9 @@ ApplicationWindow {
                                     placeholderText: qsTr("Filter by port, local address, or process…")
                                     text: backend.portFilter
                                     onTextChanged: backend.portFilter = text
-                                    Material.roundedScale: theme.radius
                                 }
                                 ComboBox {
                                     implicitWidth: 168
-                                    Material.roundedScale: theme.radius
                                     model: [
                                         { key: "all", label: qsTr("All Protocols") },
                                         { key: "tcp", label: qsTr("TCP Only") },
@@ -1935,11 +1927,9 @@ ApplicationWindow {
                                     placeholderText: qsTr("Filter unit file name or state…")
                                     text: backend.startupFilter
                                     onTextChanged: backend.startupFilter = text
-                                    Material.roundedScale: theme.radius
                                 }
                                 ComboBox {
                                     implicitWidth: 155
-                                    Material.roundedScale: theme.radius
                                     model: [
                                         { key: "all", label: qsTr("All Scopes") },
                                         { key: "user", label: qsTr("User Scope") },
@@ -1951,7 +1941,6 @@ ApplicationWindow {
                                 }
                                 ComboBox {
                                     implicitWidth: 145
-                                    Material.roundedScale: theme.radius
                                     model: [
                                         { key: "all", label: qsTr("All States") },
                                         { key: "enabled", label: qsTr("Enabled") },
@@ -2066,7 +2055,6 @@ ApplicationWindow {
         implicitWidth: 560
         padding: 20
         title: qsTr("Process Inspector")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: Item {
@@ -2229,7 +2217,6 @@ ApplicationWindow {
         implicitWidth: 440
         padding: 20
         title: forceKill ? qsTr("Force Kill Process") : qsTr("Terminate Process")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: Item {
@@ -2309,7 +2296,6 @@ ApplicationWindow {
         title: backend.selectedServiceUnit.length > 0
             ? qsTr("Journal Logs — %1").arg(backend.selectedServiceUnit)
             : qsTr("Journal Logs")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: Item {
@@ -2383,7 +2369,6 @@ ApplicationWindow {
         implicitWidth: 520
         padding: 20
         title: qsTr("Keyboard Shortcuts")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: Item {

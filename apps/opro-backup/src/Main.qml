@@ -736,12 +736,10 @@ ApplicationWindow {
                                     placeholderText: qsTr("Filter by snapshot #, description, or date…")
                                     text: backend.snapshotFilter
                                     onTextChanged: backend.snapshotFilter = text
-                                    Material.roundedScale: theme.radius
                                 }
                                 ComboBox {
                                     id: snapConfigCombo
                                     implicitWidth: 140
-                                    Material.roundedScale: theme.radius
                                     model: backend.snapperConfigs
                                     textRole: "name"
                                     contentItem: Label {
@@ -968,7 +966,6 @@ ApplicationWindow {
                                                 id: backupLabelField
                                                 Layout.fillWidth: true
                                                 placeholderText: qsTr("Backup label (e.g. before-tweak)…")
-                                                Material.roundedScale: theme.radius
                                             }
                                             AccentButton {
                                                 text: qsTr("Create Backup")
@@ -1045,7 +1042,6 @@ ApplicationWindow {
                                 placeholderText: qsTr("Filter desktop backup archives by label or filename…")
                                 text: backend.backupFilter
                                 onTextChanged: backend.backupFilter = text
-                                Material.roundedScale: theme.radius
                             }
 
                             Rectangle {
@@ -1214,14 +1210,12 @@ ApplicationWindow {
                                             id: syncNameField
                                             Layout.preferredWidth: 210
                                             placeholderText: qsTr("Job name…")
-                                            Material.roundedScale: theme.radius
                                         }
                                         TextField {
                                             id: syncSrcField
                                             objectName: "syncSrcField"
                                             Layout.fillWidth: true
                                             placeholderText: qsTr("Source folder (e.g. ~/Work)…")
-                                            Material.roundedScale: theme.radius
                                         }
                                         OutlineButton {
                                             text: qsTr("Browse")
@@ -1236,7 +1230,6 @@ ApplicationWindow {
                                             objectName: "syncDstField"
                                             Layout.fillWidth: true
                                             placeholderText: qsTr("Destination path…")
-                                            Material.roundedScale: theme.radius
                                         }
                                         OutlineButton {
                                             text: qsTr("Browse")
@@ -1457,7 +1450,6 @@ ApplicationWindow {
         implicitWidth: 460
         padding: 20
         title: qsTr("Create Btrfs Snapshot")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: Item {
@@ -1500,7 +1492,6 @@ ApplicationWindow {
                 id: snapDescField
                 Layout.fillWidth: true
                 placeholderText: qsTr("Description (e.g. Before driver update)…")
-                Material.roundedScale: theme.radius
             }
         }
         footer: DialogButtonBox {
@@ -1534,7 +1525,6 @@ ApplicationWindow {
         implicitHeight: 460
         padding: 20
         title: qsTr("Snapshot #%1 Diff vs Live Root").arg(win.fmtInt(backend.diffSnapshotNumber, translator.language))
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: Item {
@@ -1599,7 +1589,6 @@ ApplicationWindow {
         title: Boolean(backend.selectedBackupManifest && backend.selectedBackupManifest.fileName)
             ? qsTr("Archive Contents — %1").arg(backend.selectedBackupManifest.fileName)
             : qsTr("Archive Contents")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: Item {
@@ -1663,7 +1652,6 @@ ApplicationWindow {
         implicitWidth: 460
         padding: 20
         title: qsTr("Restore Desktop Backup?")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: Item {
@@ -1731,7 +1719,6 @@ ApplicationWindow {
         implicitWidth: 440
         padding: 20
         title: isSnapshot ? qsTr("Delete System Snapshot?") : qsTr("Delete Backup Archive?")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: Item {
@@ -1803,7 +1790,6 @@ ApplicationWindow {
         implicitWidth: 500
         padding: 20
         title: qsTr("Keyboard Shortcuts")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: Item {

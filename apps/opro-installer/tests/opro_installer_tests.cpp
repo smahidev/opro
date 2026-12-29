@@ -92,6 +92,7 @@ void OproInstallerTests::distroDetectionAndRecommendations() {
 
     QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("omarchy"), QStringLiteral("hyprland"), true), QStringLiteral("omarchy"));
     QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("arch"), QStringLiteral("hyprland"), true), QStringLiteral("standalone"));
+    QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("arch"), QStringLiteral("tty"), false), QStringLiteral("standalone"));
     QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("arch"), QStringLiteral("kde"), false), QStringLiteral("apps-only"));
     QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("fedora"), QStringLiteral("gnome"), false), QStringLiteral("apps-only"));
 

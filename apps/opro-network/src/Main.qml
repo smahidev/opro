@@ -749,7 +749,6 @@ ApplicationWindow {
                                     placeholderText: qsTr("Filter Wi-Fi SSID, band, or security…")
                                     text: backend.wifiFilter
                                     onTextEdited: backend.wifiFilter = text
-                                    Material.roundedScale: theme.radius
                                 }
                                 OutlineButton {
                                     text: qsTr("Hidden Network")
@@ -1057,7 +1056,6 @@ ApplicationWindow {
                                             id: customDnsField
                                             Layout.fillWidth: true
                                             placeholderText: qsTr("Custom DNS servers (e.g. 1.1.1.1, 9.9.9.9)…")
-                                            Material.roundedScale: theme.radius
                                         }
                                         AccentButton {
                                             text: qsTr("Apply DNS")
@@ -1094,14 +1092,12 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             enabled: ipv4ManualChk.checked
                                             placeholderText: qsTr("IPv4 / CIDR (e.g. 192.168.1.50/24)…")
-                                            Material.roundedScale: theme.radius
                                         }
                                         TextField {
                                             id: ipv4GwField
                                             Layout.fillWidth: true
                                             enabled: ipv4ManualChk.checked
                                             placeholderText: qsTr("Gateway (e.g. 192.168.1.1)…")
-                                            Material.roundedScale: theme.radius
                                         }
                                         AccentButton {
                                             text: qsTr("Apply IPv4")
@@ -1507,7 +1503,6 @@ ApplicationWindow {
                                         id: fwPortField
                                         Layout.preferredWidth: 140
                                         placeholderText: qsTr("Port (e.g. 22 or 8000:8010)")
-                                        Material.roundedScale: theme.radius
                                     }
                                     OutlineButton {
                                         text: "tcp"
@@ -1528,7 +1523,6 @@ ApplicationWindow {
                                         id: fwSourceField
                                         Layout.fillWidth: true
                                         placeholderText: qsTr("From IP/CIDR (optional)…")
-                                        Material.roundedScale: theme.radius
                                     }
                                     AccentButton {
                                         text: qsTr("Add Rule")
@@ -1549,7 +1543,6 @@ ApplicationWindow {
                                 placeholderText: qsTr("Filter UFW rules by port, action, or source…")
                                 text: backend.firewallFilter
                                 onTextEdited: backend.firewallFilter = text
-                                Material.roundedScale: theme.radius
                             }
 
                             Rectangle {
@@ -1711,7 +1704,6 @@ ApplicationWindow {
         implicitWidth: 440
         padding: 20
         title: hiddenMode ? qsTr("Connect to Hidden Wi-Fi") : qsTr("Connect to Wi-Fi")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         onOpened: {
@@ -1739,14 +1731,12 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 enabled: wifiConnectDialog.hiddenMode || wifiConnectDialog.targetSsid.length === 0
                 placeholderText: qsTr("Network Name (SSID)")
-                Material.roundedScale: theme.radius
             }
             TextField {
                 id: wifiPassInput
                 Layout.fillWidth: true
                 echoMode: wifiShowPassChk.checked ? TextInput.Normal : TextInput.Password
                 placeholderText: qsTr("Password (leave empty for open network)")
-                Material.roundedScale: theme.radius
             }
             CheckBox {
                 id: wifiShowPassChk
@@ -1785,7 +1775,6 @@ ApplicationWindow {
         implicitWidth: 440
         padding: 20
         title: qsTr("Start Wi-Fi Hotspot")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         onOpened: {
@@ -1810,14 +1799,12 @@ ApplicationWindow {
                 id: hsSsidInput
                 Layout.fillWidth: true
                 placeholderText: qsTr("Hotspot SSID")
-                Material.roundedScale: theme.radius
             }
             TextField {
                 id: hsPassInput
                 Layout.fillWidth: true
                 echoMode: TextInput.Password
                 placeholderText: qsTr("WPA2 Passphrase (at least 8 characters)")
-                Material.roundedScale: theme.radius
             }
         }
         footer: DialogButtonBox {
@@ -1853,7 +1840,6 @@ ApplicationWindow {
         implicitWidth: 440
         padding: 20
         title: qsTr("Apply Firewall Profile?")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: OproDialogHeader { titleText: confirmPresetDialog.title; rightToLeft: win.rightToLeft }
@@ -1905,7 +1891,6 @@ ApplicationWindow {
         implicitWidth: 440
         padding: 20
         title: qsTr("Confirm Deletion")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: OproDialogHeader { titleText: confirmDeleteDialog.title; rightToLeft: win.rightToLeft }
@@ -1962,7 +1947,6 @@ ApplicationWindow {
         implicitWidth: 500
         padding: 20
         title: qsTr("Keyboard Shortcuts")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: OproDialogHeader { titleText: helpDialog.title; rightToLeft: win.rightToLeft }

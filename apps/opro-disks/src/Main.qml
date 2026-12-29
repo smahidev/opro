@@ -650,7 +650,6 @@ ApplicationWindow {
                                     placeholderText: qsTr("Filter drives...")
                                     text: win.driveFilter
                                     onTextChanged: win.driveFilter = text
-                                    Material.roundedScale: theme.radius
                                 }
                             }
 
@@ -1041,7 +1040,6 @@ ApplicationWindow {
                                     placeholderText: qsTr("Filter folders...")
                                     text: backend.analyzerFilter
                                     onTextChanged: backend.analyzerFilter = text
-                                    Material.roundedScale: theme.radius
                                 }
                             }
 
@@ -1726,7 +1724,6 @@ ApplicationWindow {
         implicitWidth: 440
         padding: 20
         title: qsTr("Unlock Encrypted Partition")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         onOpened: {
@@ -1758,7 +1755,6 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 echoMode: TextInput.Password
                 placeholderText: qsTr("Passphrase")
-                Material.roundedScale: theme.radius
             }
         }
         footer: DialogButtonBox {
@@ -1796,7 +1792,6 @@ ApplicationWindow {
         implicitWidth: 460
         padding: 20
         title: qsTr("Format Partition")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         onOpened: {
@@ -1842,13 +1837,11 @@ ApplicationWindow {
                 id: formatLabelField
                 Layout.fillWidth: true
                 placeholderText: qsTr("Volume Label (optional)")
-                Material.roundedScale: theme.radius
             }
             TextField {
                 id: formatConfirmField
                 Layout.fillWidth: true
                 placeholderText: qsTr("Type %1 to confirm").arg(formatDialog.targetShortName)
-                Material.roundedScale: theme.radius
             }
         }
         footer: DialogButtonBox {
@@ -1888,7 +1881,6 @@ ApplicationWindow {
         implicitWidth: 440
         padding: 20
         title: qsTr("Move to Trash?")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: OproDialogHeader { titleText: trashDialog.title; rightToLeft: win.rightToLeft }
@@ -1940,7 +1932,6 @@ ApplicationWindow {
         implicitWidth: 460
         padding: 20
         title: qsTr("Confirm USB Image Write")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         onOpened: {
@@ -1971,7 +1962,6 @@ ApplicationWindow {
                 id: flashConfirmField
                 Layout.fillWidth: true
                 placeholderText: qsTr("Type %1 to confirm").arg(flashDialog.shortTargetName)
-                Material.roundedScale: theme.radius
             }
         }
         footer: DialogButtonBox {
@@ -2005,7 +1995,6 @@ ApplicationWindow {
         implicitWidth: 440
         padding: 20
         title: qsTr("Run SSD TRIM?")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: OproDialogHeader { titleText: trimDialog.title; rightToLeft: win.rightToLeft }
@@ -2051,7 +2040,6 @@ ApplicationWindow {
         implicitWidth: 500
         padding: 20
         title: qsTr("Keyboard Shortcuts")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: OproDialogHeader { titleText: helpDialog.title; rightToLeft: win.rightToLeft }

@@ -1274,7 +1274,6 @@ ApplicationWindow {
                                         Switch {
                                             checked: backend.blurEnabled
                                             text: backend.blurEnabled ? qsTr("Enabled") : qsTr("Disabled")
-                                            Material.roundedScale: theme.radius
                                             onToggled: backend.setBlur(checked, backend.blurStrength)
                                         }
                                         Item { Layout.fillWidth: true }
@@ -1302,7 +1301,6 @@ ApplicationWindow {
                                         Switch {
                                             checked: backend.shadowEnabled
                                             text: backend.shadowEnabled ? qsTr("Enabled") : qsTr("Disabled")
-                                            Material.roundedScale: theme.radius
                                             onToggled: backend.setShadowEnabled(checked)
                                         }
                                         Item { Layout.fillWidth: true }
@@ -1556,7 +1554,6 @@ ApplicationWindow {
                                             objectName: "dockAppFilter"
                                             Layout.fillWidth: true
                                             placeholderText: qsTr("Search installed apps to pin…")
-                                            Material.roundedScale: theme.radius
                                             onTextChanged: win.dockAppQuery = text
                                         }
 
@@ -1627,19 +1624,16 @@ ApplicationWindow {
                                     Switch {
                                         checked: backend.islandMedia
                                         text: qsTr("Dynamic Island: Media Equalizer")
-                                        Material.roundedScale: theme.radius
                                         onToggled: backend.setIslandFlags(checked, backend.islandReminders, backend.islandRecording)
                                     }
                                     Switch {
                                         checked: backend.islandReminders
                                         text: qsTr("Dynamic Island: Reminder Countdown")
-                                        Material.roundedScale: theme.radius
                                         onToggled: backend.setIslandFlags(backend.islandMedia, checked, backend.islandRecording)
                                     }
                                     Switch {
                                         checked: backend.islandRecording
                                         text: qsTr("Dynamic Island: Recording Indicator")
-                                        Material.roundedScale: theme.radius
                                         onToggled: backend.setIslandFlags(backend.islandMedia, backend.islandReminders, checked)
                                     }
                                     RowLayout {
@@ -2021,13 +2015,11 @@ ApplicationWindow {
                                         Switch {
                                             checked: backend.mirrorModeEnabled
                                             text: qsTr("Mirror internal display")
-                                            Material.roundedScale: theme.radius
                                             onToggled: backend.setMirrorMode(checked)
                                         }
                                         Switch {
                                             checked: backend.internalMonitorEnabled
                                             text: qsTr("Enable laptop panel (%1)").arg(backend.internalMonitorName)
-                                            Material.roundedScale: theme.radius
                                             onToggled: backend.setInternalMonitorEnabled(checked)
                                         }
                                         Item { Layout.fillWidth: true }
@@ -2101,7 +2093,6 @@ ApplicationWindow {
                                         ComboBox {
                                             id: modeCombo
                                             Layout.fillWidth: true
-                                            Material.roundedScale: theme.radius
                                             model: (backend.selectedMonitor && backend.selectedMonitor.availableModes) ? backend.selectedMonitor.availableModes : []
                                             currentIndex: {
                                                 const modes = model || []
@@ -2207,7 +2198,6 @@ ApplicationWindow {
                                             id: profileNameField
                                             Layout.fillWidth: true
                                             placeholderText: qsTr("Profile name (e.g. Desk Dual, Docked)…")
-                                            Material.roundedScale: theme.radius
                                         }
                                         PrimaryButton {
                                             text: qsTr("Save Layout")
@@ -2289,7 +2279,6 @@ ApplicationWindow {
                                         Switch {
                                             checked: backend.nightLightEnabled
                                             text: backend.nightLightEnabled ? qsTr("Warm screen filter enabled") : qsTr("Warm screen filter disabled")
-                                            Material.roundedScale: theme.radius
                                             onToggled: backend.toggleNightLight()
                                         }
                                     }
@@ -2393,7 +2382,6 @@ ApplicationWindow {
                                     Switch {
                                         checked: backend.stayAwakeEnabled
                                         text: backend.stayAwakeEnabled ? qsTr("Keep computer awake (enabled)") : qsTr("Allow automatic sleep")
-                                        Material.roundedScale: theme.radius
                                         onToggled: backend.toggleStayAwake()
                                     }
                                 }
@@ -2421,7 +2409,6 @@ ApplicationWindow {
                                     Switch {
                                         checked: backend.lockShowMedia
                                         text: qsTr("Show Media Controls on Lock Screen")
-                                        Material.roundedScale: theme.radius
                                         onToggled: backend.setLockShowMedia(checked)
                                     }
                                     RowLayout {
@@ -2535,7 +2522,6 @@ ApplicationWindow {
                                         Switch {
                                             checked: backend.naturalScroll
                                             text: qsTr("Natural Scrolling")
-                                            Material.roundedScale: theme.radius
                                             onToggled: backend.setTouchpad(checked, backend.scrollFactor)
                                         }
                                         Label { text: qsTr("Speed %1x").arg(backend.scrollFactor.toFixed(1)); color: win.mutedText }
@@ -2759,7 +2745,6 @@ ApplicationWindow {
 
                                                 Switch {
                                                     checked: !!modelData.enabled
-                                                    Material.roundedScale: theme.radius
                                                     onToggled: backend.setStartupAppEnabled(modelData.id, checked)
                                                 }
 
@@ -2777,7 +2762,6 @@ ApplicationWindow {
                                     id: shortcutFilter
                                     Layout.fillWidth: true
                                     placeholderText: qsTr("Filter shortcuts…")
-                                    Material.roundedScale: theme.radius
                                     onTextChanged: win.shortcutQuery = text
                                 }
 
@@ -2928,7 +2912,6 @@ ApplicationWindow {
                                             objectName: "importPathField"
                                             Layout.fillWidth: true
                                             placeholderText: qsTr("Path to opro-profile-*.tar.gz…")
-                                            Material.roundedScale: theme.radius
                                         }
                                         ChoiceButton {
                                             text: qsTr("Browse…")
@@ -2980,7 +2963,6 @@ ApplicationWindow {
         anchors.centerIn: Overlay.overlay
         modal: true
         title: qsTr("Keyboard Shortcuts")
-        Material.roundedScale: theme.radius
         background: Rectangle {
             color: theme.background
             border.color: theme.colors.selection || theme.foreground
@@ -3014,7 +2996,6 @@ ApplicationWindow {
         anchors.centerIn: Overlay.overlay
         modal: true
         title: qsTr("Welcome to Opro")
-        Material.roundedScale: theme.radius
         Overlay.modal: Rectangle {
             color: Qt.rgba(0, 0, 0, theme.light ? 0.36 : 0.62)
         }
@@ -3592,7 +3573,6 @@ ApplicationWindow {
         anchors.centerIn: Overlay.overlay
         modal: true
         title: qsTr("Reset to Omarchy Defaults?")
-        Material.roundedScale: theme.radius
         background: Rectangle {
             color: theme.background
             border.color: theme.colors.selection || theme.foreground
@@ -3626,7 +3606,6 @@ ApplicationWindow {
         implicitWidth: 460
         padding: 20
         title: qsTr("Keep These Display Settings?")
-        Material.roundedScale: theme.radius
         Material.elevation: 0
 
         header: Item {
@@ -3707,7 +3686,6 @@ ApplicationWindow {
         modal: true
         implicitWidth: 440
         title: qsTr("Add Custom Startup Command")
-        Material.roundedScale: theme.radius
         background: Rectangle {
             color: theme.background
             border.color: theme.colors.selection || theme.foreground
@@ -3737,7 +3715,6 @@ ApplicationWindow {
                     id: startupCustomNameField
                     Layout.fillWidth: true
                     placeholderText: qsTr("e.g. Syncthing Tray")
-                    Material.roundedScale: theme.radius
                 }
 
                 Label { Layout.fillWidth: true; text: qsTr("Command to run at login"); color: win.mutedText; font.pixelSize: 12 }
@@ -3745,7 +3722,6 @@ ApplicationWindow {
                     id: startupCustomCmdField
                     Layout.fillWidth: true
                     placeholderText: qsTr("e.g. syncthingtray --minimized")
-                    Material.roundedScale: theme.radius
                 }
 
                 Label { Layout.fillWidth: true; text: qsTr("Description (optional)"); color: win.mutedText; font.pixelSize: 12 }
@@ -3753,7 +3729,6 @@ ApplicationWindow {
                     id: startupCustomCommentField
                     Layout.fillWidth: true
                     placeholderText: qsTr("Runs in background on desktop login")
-                    Material.roundedScale: theme.radius
                 }
             }
         }

@@ -299,7 +299,6 @@ ApplicationWindow {
         rightPadding: 11
         topPadding: 0
         bottomPadding: 0
-        Material.roundedScale: theme.radius
         contentItem: Label {
             id: chipLbl
             text: chipBtn.text
@@ -1205,7 +1204,6 @@ ApplicationWindow {
                                         Layout.preferredWidth: 230
                                         placeholderText: qsTr("Filter packages…")
                                         horizontalAlignment: Text.AlignLeft
-                                        Material.roundedScale: theme.radius
                                         onTextChanged: backend.catalogFilter = text
                                     }
                                 }
@@ -1605,7 +1603,6 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     placeholderText: qsTr("Filter installed packages by name or summary…")
                                     horizontalAlignment: Text.AlignLeft
-                                    Material.roundedScale: theme.radius
                                     onTextChanged: win.installedFilterText = text
                                 }
 
@@ -2276,7 +2273,6 @@ ApplicationWindow {
         modal: true
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        Material.roundedScale: theme.radius
         background: Rectangle {
             color: theme.background
             border.color: win.hairlineColor
@@ -2489,7 +2485,6 @@ ApplicationWindow {
         modal: true
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        Material.roundedScale: theme.radius
         background: Rectangle {
             color: theme.background
             border.color: win.hairlineColor
@@ -2589,7 +2584,6 @@ ApplicationWindow {
         modal: true
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        Material.roundedScale: theme.radius
         background: Rectangle {
             color: theme.background
             border.color: win.hairlineColor

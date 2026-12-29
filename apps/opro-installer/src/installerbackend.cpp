@@ -164,7 +164,7 @@ QString InstallerBackend::detectSessionName(const QString &xdgDesktop, const QSt
 QString InstallerBackend::recommendedModeFor(const QString &distroId, const QString &session, bool hasHyprland) {
     if (distroId == QLatin1String("omarchy"))
         return QStringLiteral("omarchy");
-    if (distroId == QLatin1String("arch") && (session == QLatin1String("hyprland") || hasHyprland))
+    if (distroId == QLatin1String("arch") && (session == QLatin1String("hyprland") || session == QLatin1String("tty") || hasHyprland))
         return QStringLiteral("standalone");
     return QStringLiteral("apps-only");
 }
@@ -174,13 +174,16 @@ QStringList InstallerBackend::requiredPackagesFor(const QString &distroId, const
         QStringList pkgs{
             QStringLiteral("qt6-base"), QStringLiteral("qt6-declarative"),
             QStringLiteral("qt6-svg"), QStringLiteral("qt6-imageformats"),
-            QStringLiteral("qt6-5compat"), QStringLiteral("jq"),
-            QStringLiteral("python"), QStringLiteral("cmake"),
-            QStringLiteral("ninja"), QStringLiteral("gcc")
+            QStringLiteral("qt6-5compat"), QStringLiteral("qt6-wayland"),
+            QStringLiteral("jq"), QStringLiteral("python"),
+            QStringLiteral("cmake"), QStringLiteral("ninja"),
+            QStringLiteral("make"), QStringLiteral("gcc")
         };
         if (mode == QLatin1String("standalone")) {
             pkgs << QStringLiteral("hyprland") << QStringLiteral("quickshell")
-                 << QStringLiteral("hyprpaper") << QStringLiteral("grim")
+                 << QStringLiteral("hyprpaper") << QStringLiteral("foot")
+                 << QStringLiteral("xdg-desktop-portal-hyprland")
+                 << QStringLiteral("hyprpolkitagent") << QStringLiteral("grim")
                  << QStringLiteral("slurp") << QStringLiteral("wl-clipboard")
                  << QStringLiteral("hyprlock") << QStringLiteral("libnotify")
                  << QStringLiteral("ttf-jetbrains-mono-nerd");
@@ -191,30 +194,33 @@ QStringList InstallerBackend::requiredPackagesFor(const QString &distroId, const
         return {
             QStringLiteral("qt6-qtbase-devel"), QStringLiteral("qt6-qtdeclarative-devel"),
             QStringLiteral("qt6-qtsvg-devel"), QStringLiteral("qt6-qtimageformats"),
-            QStringLiteral("qt6-qt5compat-devel"), QStringLiteral("jq"),
-            QStringLiteral("python3"), QStringLiteral("cmake"),
-            QStringLiteral("ninja-build"), QStringLiteral("gcc-c++")
+            QStringLiteral("qt6-qt5compat-devel"), QStringLiteral("qt6-qtwayland"),
+            QStringLiteral("jq"), QStringLiteral("python3"),
+            QStringLiteral("cmake"), QStringLiteral("ninja-build"),
+            QStringLiteral("gcc-c++")
         };
     }
     if (distroId == QLatin1String("debian")) {
         return {
             QStringLiteral("qt6-base-dev"), QStringLiteral("qt6-declarative-dev"),
             QStringLiteral("qt6-svg-dev"), QStringLiteral("qt6-image-formats-plugins"),
-            QStringLiteral("qt6-5compat-dev"), QStringLiteral("qml6-module-qtquick-controls"),
-            QStringLiteral("qml6-module-qtquick-layouts"), QStringLiteral("qml6-module-qtquick-templates"),
-            QStringLiteral("qml6-module-qtquick-window"), QStringLiteral("qml6-module-qtqml-workerscript"),
-            QStringLiteral("jq"),
-            QStringLiteral("python3"), QStringLiteral("cmake"),
-            QStringLiteral("ninja-build"), QStringLiteral("g++")
+            QStringLiteral("qt6-5compat-dev"), QStringLiteral("qt6-wayland"),
+            QStringLiteral("qml6-module-qtquick-controls"), QStringLiteral("qml6-module-qtquick-layouts"),
+            QStringLiteral("qml6-module-qtquick-templates"), QStringLiteral("qml6-module-qtquick-window"),
+            QStringLiteral("qml6-module-qtqml-workerscript"), QStringLiteral("fonts-dejavu-core"),
+            QStringLiteral("jq"), QStringLiteral("python3"),
+            QStringLiteral("cmake"), QStringLiteral("ninja-build"),
+            QStringLiteral("g++")
         };
     }
     if (distroId == QLatin1String("opensuse")) {
         return {
             QStringLiteral("qt6-base-devel"), QStringLiteral("qt6-declarative-devel"),
             QStringLiteral("qt6-svg-devel"), QStringLiteral("qt6-imageformats"),
-            QStringLiteral("qt6-qt5compat-devel"), QStringLiteral("jq"),
-            QStringLiteral("python3"), QStringLiteral("cmake"),
-            QStringLiteral("ninja"), QStringLiteral("gcc-c++")
+            QStringLiteral("qt6-qt5compat-devel"), QStringLiteral("qt6-wayland"),
+            QStringLiteral("jq"), QStringLiteral("python3"),
+            QStringLiteral("cmake"), QStringLiteral("ninja"),
+            QStringLiteral("gcc-c++")
         };
     }
     return {};

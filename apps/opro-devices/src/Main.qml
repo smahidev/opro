@@ -251,7 +251,6 @@ ApplicationWindow {
         rightPadding: 11
         topPadding: 0
         bottomPadding: 0
-        Material.roundedScale: theme.radius
         contentItem: Label {
             id: chipLbl
             text: chipBtn.text
@@ -491,7 +490,6 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 placeholderText: qsTr("Filter devices by name, port, driver, VID:PID, or bus…")
                                 horizontalAlignment: Text.AlignLeft
-                                Material.roundedScale: theme.radius
                                 onTextChanged: win.queryText = text
                             }
 
@@ -957,7 +955,6 @@ ApplicationWindow {
                                         ComboBox {
                                             id: baudCombo
                                             Layout.preferredWidth: 124
-                                            Material.roundedScale: theme.radius
                                             model: [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]
                                             currentIndex: 4
                                             onActivated: serialMonitor.baudRate = model[currentIndex]
@@ -966,7 +963,6 @@ ApplicationWindow {
                                         ComboBox {
                                             id: frameCombo
                                             Layout.preferredWidth: 96
-                                            Material.roundedScale: theme.radius
                                             model: ["8N1", "8E1", "8O1", "7E1", "8N2"]
                                             currentIndex: 0
                                             onActivated: serialMonitor.frameFormat = model[currentIndex]
@@ -975,7 +971,6 @@ ApplicationWindow {
                                         ComboBox {
                                             id: endingCombo
                                             Layout.preferredWidth: 102
-                                            Material.roundedScale: theme.radius
                                             model: ["LF", "CRLF", "CR", "None"]
                                             currentIndex: 0
                                             onActivated: {
@@ -1100,7 +1095,6 @@ ApplicationWindow {
                                                 ? qsTr("Hex bytes (e.g. 41 54 0D 0A)…")
                                                 : qsTr("Type command to send to serial port…")
                                             horizontalAlignment: Text.AlignLeft
-                                            Material.roundedScale: theme.radius
                                             onAccepted: win.sendSerialPayload()
                                         }
 
@@ -1851,7 +1845,6 @@ ApplicationWindow {
                                             enabled: backend.bluetoothAvailable
                                             checked: backend.bluetoothPowered
                                             text: qsTr("Bluetooth")
-                                            Material.roundedScale: theme.radius
                                             onToggled: backend.toggleBluetoothPower(checked)
                                         }
 
@@ -2139,7 +2132,6 @@ ApplicationWindow {
         modal: true
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        Material.roundedScale: theme.radius
         background: Rectangle {
             color: theme.background
             border.color: win.hairlineColor
@@ -2220,7 +2212,6 @@ ApplicationWindow {
         modal: true
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        Material.roundedScale: theme.radius
         background: Rectangle {
             color: theme.background
             border.color: win.hairlineColor

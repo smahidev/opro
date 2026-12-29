@@ -162,6 +162,17 @@ printf 'ID=ubuntu\nID_LIKE=debian\nPRETTY_NAME="Ubuntu 24.04 LTS"\n' > "$UBU_OS"
   assert_eq "$(opro_detect_distro)" "debian" "detects ubuntu as debian family"
   assert_eq "$(opro_detect_mode auto)" "apps-only" "ubuntu defaults to apps-only"
   opro_packages debian apps-only | grep -q "qt6-base-dev" || { echo "FAIL: missing qt6-base-dev for debian" >&2; exit 1; }
+
+  # Minimal TTY Vanilla Arch auto-detects standalone; Arch KDE without Hyprland stays apps-only.
+  NO_HYPR_BIN="$TMP_ROOT/no-hypr-bin"
+  mkdir -p "$NO_HYPR_BIN"
+  ln -sf "$(command -v awk)" "$NO_HYPR_BIN/awk"
+  ln -sf "$(command -v tr)" "$NO_HYPR_BIN/tr"
+  export OPRO_OS_RELEASE="$ARCH_OS" HOME="$TMP_ROOT/empty-arch-home" XDG_DATA_HOME="$TMP_ROOT/empty-arch-home/.local/share"
+  export XDG_CURRENT_DESKTOP="" WAYLAND_DISPLAY="" DISPLAY="" HYPRLAND_INSTANCE_SIGNATURE=""
+  assert_eq "$(PATH="$NO_HYPR_BIN" opro_detect_mode auto)" "standalone" "minimal TTY vanilla arch defaults to standalone"
+  export XDG_CURRENT_DESKTOP="KDE"
+  assert_eq "$(PATH="$NO_HYPR_BIN" opro_detect_mode auto)" "apps-only" "arch KDE without hyprland defaults to apps-only"
 )
 
 H5="$TMP_ROOT/fedora-home"

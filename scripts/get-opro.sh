@@ -152,7 +152,7 @@ if [[ "$USE_PREBUILT" == true ]]; then
 
   if [[ "$FORCE_CLI" != true && "$LIBS_OK" != true && "$INSTALL_DEPS" == true && ( -n "${WAYLAND_DISPLAY:-}" || -n "${DISPLAY:-}" ) ]] && command -v pacman >/dev/null 2>&1; then
     echo "Installing Qt 6 runtime for the Opro Setup GUI..."
-    if run_privileged pacman -Syu --needed --noconfirm qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-5compat ttf-jetbrains-mono-nerd; then
+    if run_privileged pacman -Syu --needed --noconfirm qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-5compat qt6-wayland ttf-jetbrains-mono-nerd; then
       LIBS_OK=true
       if command -v ldd >/dev/null 2>&1 && ldd "$KEEP/usr/bin/opro-installer" 2>/dev/null | grep -q "not found"; then
         LIBS_OK=false
@@ -178,5 +178,16 @@ SRC="$WORK/opro-${VER}"
 [[ -f "$SRC/install.sh" ]] || { echo "get-opro: unexpected source archive layout" >&2; exit 1; }
 mkdir -p "$KEEP"
 cp -a "$SRC" "$KEEP/src"
+if [[ "$FORCE_CLI" != true && "$NO_BUILD" != true && ( -n "${WAYLAND_DISPLAY:-}" || -n "${DISPLAY:-}" ) ]]; then
+  echo "Preparing Opro Setup GUI from source (mode: apps-only)..."
+  prep_args=(--mode apps-only --no-build --yes)
+  [[ "$INSTALL_DEPS" == true ]] && prep_args+=(--install-deps)
+  bash "$KEEP/src/install.sh" "${prep_args[@]}"
+  if (cd "$KEEP/src/apps/opro-installer" && ./bin/build) && [[ -x "$KEEP/src/apps/opro-installer/build/opro-installer" ]]; then
+    echo "Opening the Opro Setup wizard..."
+    exec "$KEEP/src/apps/opro-installer/build/opro-installer" --repo "$KEEP/src"
+  fi
+  echo "Note: could not launch Opro Setup GUI; falling back to headless install."
+fi
 echo "Building & installing Opro from source (mode: apps-only)..."
 exec bash "$KEEP/src/install.sh" "${install_args[@]}"

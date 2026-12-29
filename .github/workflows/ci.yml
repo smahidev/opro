@@ -720,6 +720,13 @@ jobs:
           ./bin/build
           ./bin/test -V
 
+      - name: Build and run Opro Settings QtTest suite (Qt 6.4 check)
+        if: matrix.expected_distro == 'debian'
+        run: |
+          cd apps/opro-settings
+          ./bin/build
+          ./bin/test -V
+
   distro-installer-e2e:
     name: Real Distro Installer E2E (${{ matrix.label }})
     runs-on: ubuntu-latest
@@ -732,21 +739,25 @@ jobs:
             bootstrap: pacman -Sy --noconfirm --needed git curl tar
             expected_distro: arch
             mode: standalone
+            install_mode: auto
           - label: Fedora
             image: fedora:latest
             bootstrap: dnf install -y git curl tar
             expected_distro: fedora
             mode: apps-only
+            install_mode: apps-only
           - label: Ubuntu 24.04
             image: ubuntu:24.04
             bootstrap: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates curl tar
             expected_distro: debian
             mode: apps-only
+            install_mode: apps-only
           - label: openSUSE Tumbleweed
             image: opensuse/tumbleweed:latest
             bootstrap: zypper --non-interactive install git curl tar
             expected_distro: opensuse
             mode: apps-only
+            install_mode: apps-only
     container:
       image: ${{ matrix.image }}
     steps:
@@ -761,7 +772,7 @@ jobs:
           OPRO_PRESET_NO_RELOAD: "1"
           OPRO_THEME_NO_APPLY: "1"
         run: |
-          bash install.sh --mode "${{ matrix.mode }}" --install-deps --no-build --yes
+          bash install.sh --mode "${{ matrix.install_mode }}" --install-deps --no-build --yes
 
       - name: Verify opro platform, status, doctor, ai-quota & get-opro.sh
         shell: bash
@@ -784,6 +795,13 @@ jobs:
       - name: Build and run Opro Installer QtTest suite
         run: |
           cd apps/opro-installer
+          ./bin/build
+          ./bin/test -V
+
+      - name: Build and run Opro Settings QtTest suite (Qt 6.4 check)
+        if: matrix.expected_distro == 'debian'
+        run: |
+          cd apps/opro-settings
           ./bin/build
           ./bin/test -V
 

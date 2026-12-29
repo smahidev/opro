@@ -2,6 +2,18 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.1.2] - 2026-12-29
+
+### Added & Fixed
+- **Minimal TTY & Desktop Compatibility Across Arch, Debian/Ubuntu, Fedora & openSUSE (`lib/opro-platform.sh`, `install.sh`, `scripts/get-opro.sh`, `apps/opro-installer`)**:
+  - Auto-selects **`standalone`** mode on Minimal TTY Vanilla Arch (no desktop session yet) while keeping **`apps-only`** as the default on Arch KDE/GNOME/XFCE without Hyprland.
+  - Auto-bootstraps **`yay-bin`** from the AUR (when running as a regular user with no AUR helper yet) to install **`quickshell`** automatically on Vanilla Arch.
+  - Adds missing runtime packages across all 4 distro families: `qt6-wayland`, `make`, `foot`, `xdg-desktop-portal-hyprland`, and `hyprpolkitagent` on Arch; `qt6-qtwayland` on Fedora; `qt6-wayland` and `fonts-dejavu-core` on Debian/Ubuntu; `qt6-wayland` on openSUSE.
+  - Generates a complete minimal `hyprland.conf` (`monitor=,preferred,auto,1`, `$terminal = foot`, `hyprpolkitagent` autostart) and prints a clear launch hint on Minimal TTY.
+  - Updates `scripts/get-opro.sh` so Fedora, Ubuntu/Debian, and openSUSE **Desktop** users also build & open the native **Opro Setup** GUI wizard directly from source, while **Minimal TTY** users get a clean headless install.
+- **Full Qt 6.4 QML Compatibility Across All 8 Desktop Apps**:
+  - Removed 100 redundant `Material.roundedScale: theme.radius` lines from `apps/opro-*/src/Main.qml` (Qt 6.5+ property) and added `opro-settings` QtTest verification inside the Ubuntu 24.04 (Qt 6.4.2) CI container.
+
 ## [2.1.1] - 2026-12-29
 
 ### Added
