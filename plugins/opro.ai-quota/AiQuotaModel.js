@@ -68,7 +68,7 @@ function parsePayload(raw) {
       return empty
     }
   }
-  if (!obj || typeof obj !== "object" || !Array.isArray(obj.providers)) return empty
+  if (!obj || typeof obj !== "object" || !obj.providers || typeof obj.providers.length !== "number") return empty
 
   var outProviders = []
   var limit = Math.min(16, obj.providers.length)
@@ -79,23 +79,39 @@ function parsePayload(raw) {
     if (!/^[a-z0-9_-]{1,32}$/.test(pid)) continue
 
     var wins = []
-    if (Array.isArray(p.windows)) {
-      var wLim = Math.min(4, p.windows.length)
+    var primaryMin = null
+    var secondaryMin = null
+    var anyMin = null
+    if (p.windows && typeof p.windows.length === "number") {
+      var wLim = Math.min(6, p.windows.length)
       for (var j = 0; j < wLim; j++) {
         var w = p.windows[j]
         if (!w || typeof w !== "object") continue
+        var rem = clampPct(w.remainingPct)
+        var isPrimary = (w.primary === undefined) ? true : Boolean(w.primary)
+        if (rem !== null) {
+          if (anyMin === null || rem < anyMin) anyMin = rem
+          if (isPrimary) {
+            if (primaryMin === null || rem < primaryMin) primaryMin = rem
+          } else {
+            if (secondaryMin === null || rem < secondaryMin) secondaryMin = rem
+          }
+        }
         wins.push({
-          id: sanitizeText(w.id || "win", 16),
-          label: sanitizeText(w.label || "", 32),
+          id: sanitizeText(w.id || "win", 28),
+          label: sanitizeText(w.label || "", 36),
           usedPct: clampPct(w.usedPct),
-          remainingPct: clampPct(w.remainingPct),
-          resetsAt: sanitizeText(w.resetsAt || "", 40)
+          remainingPct: rem,
+          resetsAt: sanitizeText(w.resetsAt || "", 40),
+          primary: isPrimary
         })
       }
     }
 
     var accent = String(p.accent || "")
     if (!/^#[0-9a-fA-F]{6}$/.test(accent)) accent = "#5e9eff"
+
+    var computedRem = primaryMin !== null ? primaryMin : (anyMin !== null ? anyMin : clampPct(p.remainingPct))
 
     outProviders.push({
       id: pid,
@@ -104,11 +120,12 @@ function parsePayload(raw) {
       glyph: sanitizeText(p.glyph || "\u{F0674}", 8),
       accent: accent,
       installNote: sanitizeText(p.installNote || "", 80),
-      installed: !!p.installed,
+      installed: Boolean(p.installed),
       version: sanitizeText(p.version || "", 24),
       authStatus: sanitizeText(p.authStatus || "unknown", 24),
       plan: sanitizeText(p.plan || "", 24),
-      remainingPct: clampPct(p.remainingPct),
+      remainingPct: computedRem,
+      secondaryMinPct: secondaryMin !== null ? secondaryMin : clampPct(p.secondaryMinPct),
       windows: wins,
       tokensToday: Math.max(0, Math.round(Number(p.tokensToday || 0) || 0)),
       requestsToday: Math.max(0, Math.round(Number(p.requestsToday || 0) || 0)),
@@ -168,7 +185,11 @@ function buildBarSummary(payload, labels) {
     var p = data.providers[i]
     if (!p.installed) continue
     if (typeof p.remainingPct === "number") {
-      tipLines.push(p.shortName + " " + p.remainingPct + "%")
+      var line = p.shortName + " " + p.remainingPct + "%"
+      if (typeof p.secondaryMinPct === "number" && p.secondaryMinPct < p.remainingPct) {
+        line += " (3P " + p.secondaryMinPct + "%)"
+      }
+      tipLines.push(line)
     } else {
       tipLines.push(p.shortName)
     }
@@ -181,18 +202,18 @@ function buildBarSummary(payload, labels) {
     totalCount: sum.totalCount,
     hasPct: hasPct,
     lowestPct: sum.lowestRemainingPct,
-    tooltipSummary: sanitizeText(tipLines.join(" · "), 140)
+    tooltipSummary: sanitizeText(tipLines.join(" · "), 160)
   }
 }
 
 function filterProviders(providers, tab) {
-  if (!Array.isArray(providers)) return []
-  if (tab === "all") return providers.slice()
+  if (!providers || typeof providers.length !== "number") return []
   var out = []
   for (var i = 0; i < providers.length; i++) {
     var p = providers[i]
     if (!p) continue
-    if (tab === "installed" && p.installed) out.push(p)
+    if (tab === "all") out.push(p)
+    else if (tab === "installed" && p.installed) out.push(p)
     else if (tab === "available" && !p.installed) out.push(p)
   }
   return out

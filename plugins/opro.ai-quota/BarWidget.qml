@@ -77,10 +77,14 @@ BarWidget {
 
   function windowLabel(win) {
     if (!win) return ""
+    var rawLabel = Model.sanitizeText(win.label || "", 36)
+    if (rawLabel.length > 0 && rawLabel !== "5h Window" && rawLabel !== "Weekly" && rawLabel !== "Daily") {
+      return rawLabel
+    }
     if (win.id === "5h") return strings.t("aq.win5h")
     if (win.id === "7d") return strings.t("aq.win7d")
     if (win.id === "daily") return strings.t("aq.winDaily")
-    return Model.sanitizeText(win.label || win.id || "", 24)
+    return rawLabel || Model.sanitizeText(win.id || "", 24)
   }
 
   function activityText(prov) {
@@ -97,6 +101,9 @@ BarWidget {
     }
     if (runs > 0) {
       return strings.t("aq.todayRuns").arg(root.fmtInt(runs))
+    }
+    if (prov.authStatus === "not_signed_in") {
+      return strings.t("aq.signInForQuota")
     }
     return strings.t("aq.ready")
   }
@@ -825,7 +832,7 @@ BarWidget {
                         Rectangle {
                           visible: winItem.hasPct
                           width: parent.width
-                          height: Style.space(6)
+                          height: Style.space(7)
                           radius: height / 2
                           color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
 

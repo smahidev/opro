@@ -20,6 +20,7 @@
   "aq.todayRuns": "%1 sessions today",
   "aq.todayTokensAndRuns": "%1 tok · %2 runs today",
   "aq.ready": "Ready",
+  "aq.signInForQuota": "Sign in to track remaining quota",
   "aq.launch": "Open CLI",
   "aq.launchTip": "Launch %1 in a terminal",
   "aq.login": "Sign in",

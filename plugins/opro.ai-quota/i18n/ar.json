@@ -20,6 +20,7 @@
   "aq.todayRuns": "%1 جلسة اليوم",
   "aq.todayTokensAndRuns": "%1 رمز · %2 تشغيل اليوم",
   "aq.ready": "جاهز",
+  "aq.signInForQuota": "سجّل الدخول لتتبّع الحصة المتبقية",
   "aq.launch": "فتح CLI",
   "aq.launchTip": "تشغيل %1 في الطرفية",
   "aq.login": "تسجيل الدخول",

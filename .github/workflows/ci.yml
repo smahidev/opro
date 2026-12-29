@@ -509,17 +509,29 @@ jobs:
             const aqParsed = AQMod.parsePayload(JSON.stringify({
               updatedAt: "2026-01-01T00:00:00Z",
               providers: [
+                { id: "antigravity", name: "Antigravity", shortName: "Antigravity", installed: true, remainingPct: 65, windows: [
+                  { id: "gemini-5h", label: "Gemini · 5h", remainingPct: 65, usedPct: 35, resetsAt: "", primary: true },
+                  { id: "gemini-weekly", label: "Gemini · Weekly", remainingPct: 89, usedPct: 11, resetsAt: "", primary: true },
+                  { id: "3p-weekly", label: "Claude / GPT · Weekly", remainingPct: 0, usedPct: 100, resetsAt: "", primary: false },
+                  { id: "w4", label: "W4", remainingPct: 50, usedPct: 50, resetsAt: "", primary: true },
+                  { id: "w5", label: "W5", remainingPct: 50, usedPct: 50, resetsAt: "", primary: true },
+                  { id: "w6", label: "W6", remainingPct: 50, usedPct: 50, resetsAt: "", primary: true }
+                ] },
                 { id: "codex", name: "<b>Codex</b>", shortName: "Codex", installed: true, remainingPct: 42, windows: [{ id: "5h", label: "5h", remainingPct: 42, usedPct: 58, resetsAt: "" }] },
                 { id: "claude", name: "Claude Code", shortName: "Claude", installed: false, remainingPct: null, windows: [] },
                 { id: "bad id!", name: "Drop", installed: true }
               ]
             }));
-            assert.strictEqual(aqParsed.providers.length, 2);
-            assert.strictEqual(aqParsed.providers[0].name, "bCodex/b");
-            assert.strictEqual(aqParsed.summary.installedCount, 1);
+            assert.strictEqual(aqParsed.providers.length, 3);
+            assert.strictEqual(aqParsed.providers[0].windows.length, 6);
+            assert.strictEqual(aqParsed.providers[0].remainingPct, 50);
+            assert.strictEqual(aqParsed.providers[0].secondaryMinPct, 0);
+            assert.strictEqual(aqParsed.providers[1].name, "bCodex/b");
+            assert.strictEqual(aqParsed.summary.installedCount, 2);
             assert.strictEqual(aqParsed.summary.lowestRemainingPct, 42);
             const aqSum = AQMod.buildBarSummary(aqParsed, { barEmpty: "AI", barCount: "%1 AI" });
             assert.strictEqual(aqSum.label, "42%");
+            assert(aqSum.tooltipSummary.includes("(3P 0%)"));
             assert.strictEqual(AQMod.filterProviders(aqParsed.providers, "available").length, 1);
 
             console.log("All plugin JS model tests passed.");
@@ -534,9 +546,37 @@ jobs:
           grep -q "23 Quickshell plugins" packaging/PKGBUILD
           ! grep -rnE 'omarchy-shell["'"'"' ,]+ipc["'"'"' ,]+call' presets/ plugins/ apps/ bin/ scripts/ extensions/ --exclude-dir=build
           python3 - <<'PY'
-          import json, os, pathlib, subprocess, tempfile, time
+          import json, os, pathlib, stat, subprocess, tempfile, time
           with tempfile.TemporaryDirectory() as td:
               h = pathlib.Path(td)
+              bin_dir = h / "bin"
+              bin_dir.mkdir()
+              # Fake executables for agy, codex, claude, gemini (no binary for opencode/copilot!)
+              agy_script = bin_dir / "agy"
+              agy_payload = {
+                  "status": "SUCCESS",
+                  "command": {"name": "usage", "data": {"groups": [
+                      {"name": "Gemini Models", "buckets": [
+                          {"id": "gemini-weekly", "window": "weekly", "remaining_fraction": 0.89, "reset_time": "2027-01-03T09:19:51Z"},
+                          {"id": "gemini-5h", "window": "5h", "remaining_fraction": 0.65, "reset_time": "2026-12-29T09:08:12Z"},
+                      ]},
+                      {"name": "Claude and GPT models", "buckets": [
+                          {"id": "3p-weekly", "window": "weekly", "remaining_fraction": 0, "reset_time": "2027-01-04T11:53:52Z"},
+                          {"id": "3p-5h", "window": "5h", "disabled": True, "remaining_fraction": 1},
+                      ]},
+                  ]}},
+              }
+              agy_script.write_text("#!/bin/sh\nif [ \"$1\" = \"usage\" ]; then cat <<'JSON'\n" + json.dumps(agy_payload) + "\nJSON\nfi\n", encoding="utf-8")
+              agy_script.chmod(agy_script.stat().st_mode | stat.S_IEXEC)
+              for tool in ("codex", "claude", "gemini"):
+                  tp = bin_dir / tool
+                  tp.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+                  tp.chmod(tp.stat().st_mode | stat.S_IEXEC)
+              # Precreated config dirs without binaries MUST NOT trigger installed=True
+              (h / ".local" / "share" / "opencode").mkdir(parents=True)
+              (h / ".copilot").mkdir(parents=True)
+              (h / ".config" / "gh").mkdir(parents=True)
+              (h / ".config" / "gh" / "hosts.yml").write_text("github.com:\n", encoding="utf-8")
               # Mock Codex with secret token + rate_limits snapshot
               (h / ".codex" / "sessions" / "2026").mkdir(parents=True)
               (h / ".codex" / "auth.json").write_text(json.dumps({"auth_mode": "chatgpt", "access_token": "SECRET_CODEX_TOK"}), encoding="utf-8")
@@ -560,19 +600,23 @@ jobs:
               (h / ".gemini" / "tmp" / "proj" / "chats").mkdir(parents=True)
               (h / ".gemini" / "oauth_creds.json").write_text(json.dumps({"access_token": "SECRET_GEMINI_TOK"}), encoding="utf-8")
               (h / ".gemini" / "tmp" / "proj" / "chats" / "chat1.json").write_text(json.dumps({"messages": [{"type": "gemini", "tokens": {"input": 400, "output": 100}}]}), encoding="utf-8")
-              env = dict(os.environ, OPRO_AI_QUOTA_PATH="", OPRO_AI_QUOTA_FAST="1")
+              env = dict(os.environ, OPRO_AI_QUOTA_PATH=str(bin_dir), OPRO_AI_QUOTA_FAST="1", OPRO_AI_QUOTA_OFFLINE="1", OPRO_AI_QUOTA_ALLOW_CLI="1", OPRO_AI_QUOTA_PREFER_GENERIC="1")
               out = subprocess.check_output(["python3", "bin/opro-ai-quota", "--json", "--home", str(h)], env=env, text=True)
               assert "SECRET_CODEX_TOK" not in out and "SECRET_CLAUDE_TOK" not in out and "SECRET_GEMINI_TOK" not in out
               data = json.loads(out)
               by_id = {p["id"]: p for p in data["providers"]}
               assert len(data["providers"]) == 8
+              assert by_id["antigravity"]["installed"] and by_id["antigravity"]["remainingPct"] == 65 and by_id["antigravity"]["secondaryMinPct"] == 0
+              assert len(by_id["antigravity"]["windows"]) == 3
+              assert [w["label"] for w in by_id["antigravity"]["windows"]] == ["Gemini · 5h", "Gemini · Weekly", "Claude / GPT · Weekly"]
+              assert not by_id["opencode"]["installed"] and not by_id["copilot"]["installed"]
               assert by_id["codex"]["installed"] and by_id["codex"]["remainingPct"] == 68 and len(by_id["codex"]["windows"]) == 2
               assert by_id["claude"]["installed"] and by_id["claude"]["plan"] == "max" and by_id["claude"]["tokensToday"] == 1500
               assert by_id["gemini"]["installed"] and by_id["gemini"]["tokensToday"] == 500
               assert subprocess.check_output(["python3", "bin/opro-ai-quota", "--print-install", "codex"], env=env, text=True).strip() == "npm install -g @openai/codex"
               bad = subprocess.run(["python3", "bin/opro-ai-quota", "--print-install", "bad;id"], env=env, capture_output=True)
               assert bad.returncode != 0
-          print("Verified opro-ai-quota fixture parsing, allowlist, and secret redaction.")
+          print("Verified opro-ai-quota strict detection, agy live quota parsing, allowlist, and secret redaction.")
           PY
           python3 - <<'PY'
           import pathlib, re

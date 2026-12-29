@@ -20,6 +20,7 @@
   "aq.todayRuns": "%1 sesiones hoy",
   "aq.todayTokensAndRuns": "%1 tokens · %2 ejec. hoy",
   "aq.ready": "Listo",
+  "aq.signInForQuota": "Inicia sesión para ver tu cuota",
   "aq.launch": "Abrir CLI",
   "aq.launchTip": "Abrir %1 en una terminal",
   "aq.login": "Iniciar sesión",

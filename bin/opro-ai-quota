@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Read-only AI provider detection, quota/usage probe, and visible-terminal installer for Opro.
+"""Strict AI CLI detection, live remaining-quota collector, and visible-terminal installer for Opro.
 
 Privacy & Security:
-  - Never reads, prints, logs, or transmits API keys, OAuth tokens, or prompt text.
+  - Never prints, logs, caches, or exposes API keys, OAuth tokens, or prompt text.
+  - Strict executable detection: a provider is marked installed ONLY when its real
+    binary exists on PATH (skipping mise lazy-install shims). Precreated config
+    directories (e.g. ~/.claude, ~/.codex, ~/.copilot from Omarchy or VS Code)
+    never trigger false positives.
   - All provider IDs are validated against a hardcoded allowlist before any action.
-  - Only binary presence, version, auth metadata/boolean, and numeric usage/rate-limit
-    counters are surfaced.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ import argparse
 import datetime as dt
 import glob
 import json
+import math
 import os
 import re
 import shlex
@@ -22,6 +25,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -30,9 +35,20 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None  # type: ignore[assignment]
 
-CACHE_TTL_SECONDS = 45
+CACHE_TTL_SECONDS = 120
 SEMVER_RE = re.compile(r"\b(\d+\.\d+(?:\.\d+)?)\b")
 AIDER_START_RE = re.compile(r"^#\s*aider chat started at\s+(\d{4}-\d{2}-\d{2})", re.IGNORECASE)
+CLAUDE_USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
+COPILOT_QUOTA_URL = "https://api.github.com/copilot_internal/user"
+
+API_PLAN_LABELS = {
+    "individual": "Pro",
+    "individual_pro": "Pro+",
+    "business": "Business",
+    "enterprise": "Enterprise",
+    "free": "Free",
+    "max": "Max",
+}
 
 PROVIDER_SPECS: list[dict[str, Any]] = [
     {
@@ -102,19 +118,72 @@ PROVIDER_SPECS: list[dict[str, Any]] = [
 ]
 
 SPEC_BY_ID: dict[str, dict[str, Any]] = {s["id"]: s for s in PROVIDER_SPECS}
+CANONICAL_INDEX: dict[str, int] = {s["id"]: i for i, s in enumerate(PROVIDER_SPECS)}
+
+OMARCHY_AGENT_MAP: dict[str, str] = {
+    "antigravity": "agy",
+    "claude": "claude",
+    "codex": "codex",
+    "opencode": "opencode",
+    "copilot": "copilot",
+    "cursor": "cursor-agent",
+}
 
 
-def _env_path() -> str | None:
+def _env_path() -> str:
     if "OPRO_AI_QUOTA_PATH" in os.environ:
         return os.environ["OPRO_AI_QUOTA_PATH"]
-    return os.environ.get("PATH")
+    return os.environ.get("PATH") or ""
 
 
-def _which(name: str) -> str | None:
+def _offline_mode() -> bool:
+    return os.environ.get("OPRO_AI_QUOTA_OFFLINE") == "1"
+
+
+def _allow_cli_probe() -> bool:
+    return (not _offline_mode()) or os.environ.get("OPRO_AI_QUOTA_ALLOW_CLI") == "1"
+
+
+def _mise_shims_dir() -> str:
+    data_home = os.environ.get("MISE_DATA_DIR") or os.path.join(
+        os.environ.get("XDG_DATA_HOME") or os.path.join(str(Path.home()), ".local", "share"),
+        "mise",
+    )
+    return os.path.abspath(os.path.join(data_home, "shims"))
+
+
+def _is_lazy_mise_shim(path: str) -> bool:
+    try:
+        abs_p = os.path.abspath(path)
+        if os.path.dirname(abs_p) == _mise_shims_dir():
+            return True
+        if os.path.islink(path):
+            mise_bin = shutil.which("mise", path=_env_path())
+            if mise_bin and os.path.realpath(path) == os.path.realpath(mise_bin):
+                return True
+        st = os.stat(path)
+        if st.st_size <= 8192:
+            with open(path, "rb") as f:
+                head = f.read(4096)
+            if b"mise use" in head or b"mise x " in head:
+                return True
+    except OSError:
+        return False
+    return False
+
+
+def _find_real_binary(name: str) -> str | None:
     path_val = _env_path()
-    if path_val is not None and path_val == "":
+    if not path_val:
         return None
-    return shutil.which(name, path=path_val)
+    for directory in path_val.split(os.pathsep):
+        if not directory:
+            continue
+        candidate = os.path.join(directory, name)
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            if not _is_lazy_mise_shim(candidate):
+                return candidate
+    return None
 
 
 def _now_utc() -> dt.datetime:
@@ -130,13 +199,18 @@ def _cache_path() -> Path:
     return base / "opro" / "ai-quota.json"
 
 
+def _clamp_pct(val: float) -> int:
+    if not math.isfinite(val):
+        return 0
+    return max(0, min(100, int(round(val))))
+
+
 def _read_tail_text(path: Path, max_bytes: int) -> str:
     try:
         size = path.stat().st_size
         with path.open("rb") as f:
             if size > max_bytes:
                 f.seek(size - max_bytes)
-                # Skip partial first line when seeking mid-file.
                 f.readline()
             data = f.read()
         return data.decode("utf-8", errors="ignore")
@@ -145,10 +219,7 @@ def _read_tail_text(path: Path, max_bytes: int) -> str:
 
 
 def _read_json_keys_safe(path: Path) -> tuple[set[str], dict[str, Any]]:
-    """Read only safe non-secret metadata fields from a JSON file.
-
-    Returns (top_level_keys, safe_meta). Never stores or returns token/key values.
-    """
+    """Read only safe non-secret metadata fields from a JSON file."""
     try:
         if not path.is_file() or path.stat().st_size > 2 * 1024 * 1024:
             return set(), {}
@@ -170,6 +241,37 @@ def _read_json_keys_safe(path: Path) -> tuple[set[str], dict[str, Any]]:
         return set(), {}
 
 
+def _read_claude_oauth_in_memory(home: Path) -> tuple[str, int]:
+    """Read Claude OAuth token strictly in-memory for the usage endpoint probe.
+
+    The returned token must NEVER be logged, printed, cached, or included in output.
+    """
+    cred_path = home / ".claude" / ".credentials.json"
+    try:
+        if not cred_path.is_file() or cred_path.stat().st_size > 1024 * 1024:
+            return "", 0
+        obj = json.loads(cred_path.read_text(encoding="utf-8", errors="ignore"))
+        oauth = obj.get("claudeAiOauth") if isinstance(obj, dict) else None
+        if not isinstance(oauth, dict):
+            return "", 0
+        tok = str(oauth.get("accessToken") or "").strip()
+        exp = int(oauth.get("expiresAt") or 0)
+        return tok, exp
+    except Exception:
+        return "", 0
+
+
+def _http_get_json(url: str, headers: dict[str, str], timeout: float = 5.0) -> dict[str, Any] | None:
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read(256 * 1024)
+        obj = json.loads(raw.decode("utf-8", errors="ignore"))
+        return obj if isinstance(obj, dict) else None
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, OSError):
+        return None
+
+
 def _probe_version(binary: str | None) -> str:
     if not binary or os.environ.get("OPRO_AI_QUOTA_FAST") == "1":
         return ""
@@ -178,7 +280,7 @@ def _probe_version(binary: str | None) -> str:
             [binary, "--version"],
             capture_output=True,
             text=True,
-            timeout=0.45,
+            timeout=0.6,
             check=False,
         )
         out = ((res.stdout or "") + "\n" + (res.stderr or "")).strip()
@@ -225,7 +327,7 @@ def _parse_window_obj(raw: Any, default_id: str, default_label: str) -> dict[str
         used = max(0.0, min(100.0, float(used_raw)))
     except (TypeError, ValueError):
         return None
-    remaining = max(0, min(100, round(100.0 - used)))
+    remaining = _clamp_pct(100.0 - used)
     win_mins = raw.get("window_minutes")
     if win_mins is None:
         win_mins = raw.get("windowMinutes")
@@ -244,9 +346,139 @@ def _parse_window_obj(raw: Any, default_id: str, default_label: str) -> dict[str
         "id": win_id,
         "label": label,
         "usedPct": round(used, 1),
-        "remainingPct": int(remaining),
+        "remainingPct": remaining,
         "resetsAt": resets_at,
+        "primary": True,
     }
+
+
+def _read_omarchy_usage(home: Path, agent_id: str, custom_home: bool) -> dict[str, Any] | None:
+    """Read Omarchy's pre-collected usage record when present (read-only)."""
+    if custom_home:
+        state_base = home / ".local" / "state"
+    else:
+        state_base = Path(os.environ.get("XDG_STATE_HOME") or (home / ".local" / "state"))
+    rec_path = state_base / "omarchy" / "agents" / "usage" / f"{agent_id}.json"
+    try:
+        if not rec_path.is_file() or rec_path.stat().st_size > 1024 * 1024:
+            return None
+        obj = json.loads(rec_path.read_text(encoding="utf-8", errors="ignore"))
+        return obj if isinstance(obj, dict) else None
+    except Exception:
+        return None
+
+
+def _windows_from_omarchy_limits(record: dict[str, Any] | None) -> list[dict[str, Any]]:
+    if not record or not isinstance(record.get("limits"), list):
+        return []
+    out: list[dict[str, Any]] = []
+    for entry in record["limits"][:6]:
+        if not isinstance(entry, dict):
+            continue
+        pct_raw = entry.get("percent")
+        if pct_raw is None:
+            continue
+        try:
+            used = max(0.0, min(100.0, float(pct_raw)))
+        except (TypeError, ValueError):
+            continue
+        label = str(entry.get("label") or "").strip()[:36] or "Limit"
+        lower = label.lower()
+        primary = not any(k in lower for k in ("claude", "gpt", "3p", "opus", "sonnet"))
+        if "5-hour" in lower or "5h" in lower:
+            win_id = "5h"
+        elif "week" in lower or "7-day" in lower or "7d" in lower:
+            win_id = "7d"
+        elif "month" in lower:
+            win_id = "monthly"
+        else:
+            win_id = re.sub(r"[^a-z0-9]+", "-", lower).strip("-")[:20] or "limit"
+        out.append({
+            "id": win_id,
+            "label": label,
+            "usedPct": round(used, 1),
+            "remainingPct": _clamp_pct(100.0 - used),
+            "resetsAt": _iso_from_reset(entry.get("resetsAt")),
+            "primary": primary,
+        })
+    return out
+
+
+def _primary_and_secondary_pct(windows: list[dict[str, Any]]) -> tuple[int | None, int | None]:
+    primary_vals = [int(w["remainingPct"]) for w in windows if w.get("primary", True) and isinstance(w.get("remainingPct"), (int, float))]
+    secondary_vals = [int(w["remainingPct"]) for w in windows if (not w.get("primary", True)) and isinstance(w.get("remainingPct"), (int, float))]
+    all_vals = [int(w["remainingPct"]) for w in windows if isinstance(w.get("remainingPct"), (int, float))]
+    primary_min = min(primary_vals) if primary_vals else (min(all_vals) if all_vals else None)
+    secondary_min = min(secondary_vals) if secondary_vals else None
+    return primary_min, secondary_min
+
+
+def _short_agy_group_name(name: str) -> tuple[str, bool]:
+    low = name.lower()
+    if "gemini" in low:
+        return "Gemini", True
+    if "claude" in low or "gpt" in low or "3p" in low:
+        return "Claude / GPT", False
+    return name.replace("models", "").replace("Models", "").strip()[:18] or "Quota", True
+
+
+def _fetch_agy_live_usage(agy_bin: str) -> tuple[list[dict[str, Any]], bool]:
+    """Run `agy usage --json` and parse live remaining quota buckets."""
+    try:
+        res = subprocess.run(
+            [agy_bin, "usage", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=15.0,
+            check=False,
+        )
+        if res.returncode != 0 or not (res.stdout or "").strip():
+            return [], False
+        obj = json.loads(res.stdout)
+        if not isinstance(obj, dict) or obj.get("status") != "SUCCESS":
+            return [], False
+        cmd = obj.get("command") if isinstance(obj.get("command"), dict) else {}
+        data = cmd.get("data") if isinstance(cmd.get("data"), dict) else {}
+        groups = data.get("groups") if isinstance(data.get("groups"), list) else []
+        windows: list[dict[str, Any]] = []
+        for grp in groups:
+            if not isinstance(grp, dict):
+                continue
+            short_grp, is_primary = _short_agy_group_name(str(grp.get("name") or "Quota"))
+            buckets = grp.get("buckets") if isinstance(grp.get("buckets"), list) else []
+            for b in buckets:
+                if not isinstance(b, dict) or b.get("disabled"):
+                    continue
+                rem_frac = b.get("remaining_fraction")
+                if rem_frac is None:
+                    continue
+                try:
+                    frac = max(0.0, min(1.0, float(rem_frac)))
+                except (TypeError, ValueError):
+                    continue
+                rem_pct = _clamp_pct(frac * 100.0)
+                win_kind = str(b.get("window") or "").lower()
+                if win_kind == "5h":
+                    win_suffix = "5h"
+                elif win_kind in ("weekly", "7d"):
+                    win_suffix = "Weekly"
+                elif win_kind == "daily":
+                    win_suffix = "Daily"
+                else:
+                    win_suffix = str(b.get("name") or "Quota").replace("Limit Remaining", "").strip()[:16] or "Quota"
+                windows.append({
+                    "id": str(b.get("id") or f"{short_grp.lower()}-{win_kind}")[:28],
+                    "label": f"{short_grp} · {win_suffix}",
+                    "usedPct": round((1.0 - frac) * 100.0, 1),
+                    "remainingPct": rem_pct,
+                    "resetsAt": _iso_from_reset(b.get("reset_time") or b.get("resetsAt")),
+                    "primary": is_primary,
+                })
+        # Show 5h buckets before weekly within each group.
+        windows.sort(key=lambda w: (0 if w.get("primary") else 1, 0 if "5h" in w.get("id", "") else 1))
+        return windows[:6], True
+    except Exception:
+        return [], False
 
 
 def _next_pacific_midnight_iso() -> str:
@@ -295,91 +527,161 @@ def _entry_is_today(obj: dict[str, Any], today_str: str) -> bool:
     return False
 
 
-def _dir_has_entries(path: Path) -> bool:
-    try:
-        return path.is_dir() and any(path.iterdir())
-    except OSError:
-        return False
+def _empty_provider(spec: dict[str, Any]) -> dict[str, Any]:
+    return {
+        **spec,
+        "installed": False,
+        "version": "",
+        "authStatus": "unknown",
+        "plan": "",
+        "remainingPct": None,
+        "secondaryMinPct": None,
+        "windows": [],
+        "tokensToday": 0,
+        "requestsToday": 0,
+        "statusNote": "",
+        "binary": "",
+    }
 
 
-def _probe_antigravity(home: Path) -> dict[str, Any]:
+def _probe_antigravity(home: Path, custom_home: bool) -> dict[str, Any]:
     spec = SPEC_BY_ID["antigravity"]
-    bin_path = _which("agy") or _which("antigravity")
-    ag_dir = home / ".gemini" / "antigravity"
-    cfg_dir = home / ".config" / "Antigravity"
-    accounts_dir = home / ".local" / "state" / "omarchy" / "agent-accounts"
-    installed = bool(bin_path or ag_dir.is_dir() or cfg_dir.is_dir())
+    agy_bin = _find_real_binary("agy")
+    gui_bin = _find_real_binary("antigravity")
+    bin_path = agy_bin or gui_bin
+    if not bin_path:
+        return _empty_provider(spec)
 
+    windows: list[dict[str, Any]] = []
     auth_status = "not_signed_in"
-    if installed:
-        if (ag_dir / "daemon").is_dir() or cfg_dir.is_dir() or _dir_has_entries(accounts_dir):
+    plan = ""
+    tokens_today = 0
+    requests_today = 0
+
+    if agy_bin and _allow_cli_probe():
+        live_wins, live_ok = _fetch_agy_live_usage(agy_bin)
+        if live_ok:
+            windows = live_wins
+            auth_status = "signed_in"
+
+    om_rec = _read_omarchy_usage(home, "agy", custom_home)
+    if om_rec:
+        if not windows:
+            om_wins = _windows_from_omarchy_limits(om_rec)
+            if om_wins:
+                windows = om_wins
+                auth_status = "signed_in"
+        if not plan:
+            plan = str(om_rec.get("tierLabel") or "").strip()[:24]
+        try:
+            tokens_today = max(0, int(om_rec.get("todayTotalTokens") or 0))
+            requests_today = max(0, int(om_rec.get("todayPrompts") or 0))
+        except (TypeError, ValueError):
+            pass
+
+    if auth_status == "not_signed_in":
+        ag_dir = home / ".gemini" / "antigravity"
+        cfg_dir = home / ".config" / "Antigravity"
+        if (ag_dir / "daemon").is_dir() or cfg_dir.is_dir():
             auth_status = "signed_in"
         elif os.environ.get("GEMINI_API_KEY"):
             auth_status = "api_key"
 
-    requests_today = 0
-    if installed:
-        seen_today = 0
-        for sub in ("conversations", "brain"):
-            d = ag_dir / sub
-            if d.is_dir():
-                try:
-                    for entry in d.iterdir():
-                        if _is_modified_today(entry):
-                            seen_today += 1
-                except OSError:
-                    pass
-        requests_today = seen_today
-
-    status_note = "Active today" if requests_today > 0 else ("Ready" if installed else "")
+    primary_min, secondary_min = _primary_and_secondary_pct(windows)
     return {
         **spec,
-        "installed": installed,
-        "version": _probe_version(bin_path) if installed else "",
-        "authStatus": auth_status if installed else "unknown",
-        "plan": "",
-        "remainingPct": None,
-        "windows": [],
-        "tokensToday": 0,
+        "installed": True,
+        "version": _probe_version(bin_path),
+        "authStatus": auth_status,
+        "plan": plan,
+        "remainingPct": primary_min,
+        "secondaryMinPct": secondary_min,
+        "windows": windows,
+        "tokensToday": tokens_today,
         "requestsToday": requests_today,
-        "statusNote": status_note,
-        "binary": os.path.basename(bin_path) if bin_path else "",
+        "statusNote": "" if windows else ("Ready" if auth_status in ("signed_in", "api_key") else ""),
+        "binary": os.path.basename(bin_path),
     }
 
 
-def _probe_claude(home: Path) -> dict[str, Any]:
+def _probe_claude(home: Path, custom_home: bool) -> dict[str, Any]:
     spec = SPEC_BY_ID["claude"]
-    bin_path = _which("claude")
-    claude_dir = home / ".claude"
-    installed = bool(bin_path or claude_dir.is_dir())
+    bin_path = _find_real_binary("claude")
+    if not bin_path:
+        return _empty_provider(spec)
 
+    claude_dir = home / ".claude"
     auth_status = "not_signed_in"
     plan = ""
-    if installed:
-        if os.environ.get("ANTHROPIC_API_KEY"):
-            auth_status = "api_key"
-        cred_keys, cred_meta = _read_json_keys_safe(claude_dir / ".credentials.json")
-        if "claudeAiOauth" in cred_keys:
-            auth_status = "signed_in"
-            plan = str(cred_meta.get("plan") or "")
-        else:
-            root_keys, _ = _read_json_keys_safe(home / ".claude.json")
-            if "oauthAccount" in root_keys:
-                auth_status = "signed_in"
-
+    windows: list[dict[str, Any]] = []
     tokens_today = 0
     requests_today = 0
+
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        auth_status = "api_key"
+    cred_keys, cred_meta = _read_json_keys_safe(claude_dir / ".credentials.json")
+    if "claudeAiOauth" in cred_keys:
+        auth_status = "signed_in"
+        plan = str(cred_meta.get("plan") or "")
+    else:
+        root_keys, _ = _read_json_keys_safe(home / ".claude.json")
+        if "oauthAccount" in root_keys:
+            auth_status = "signed_in"
+
+    om_rec = _read_omarchy_usage(home, "claude", custom_home)
+    if om_rec:
+        om_wins = _windows_from_omarchy_limits(om_rec)
+        if om_wins:
+            windows = om_wins
+            auth_status = "signed_in"
+        if not plan:
+            plan = str(om_rec.get("tierLabel") or "").strip()[:24]
+
+    if not windows and not _offline_mode():
+        tok, exp_ms = _read_claude_oauth_in_memory(home)
+        if tok and (exp_ms == 0 or exp_ms > int(time.time() * 1000)):
+            payload = _http_get_json(
+                CLAUDE_USAGE_URL,
+                {
+                    "Authorization": f"Bearer {tok}",
+                    "anthropic-beta": "oauth-2025-04-20",
+                    "Accept": "application/json",
+                },
+                timeout=5.0,
+            )
+            if payload:
+                for key, wid, wlabel in (
+                    ("five_hour", "5h", "5h Window"),
+                    ("seven_day", "7d", "Weekly"),
+                ):
+                    bucket = payload.get(key)
+                    if not isinstance(bucket, dict):
+                        continue
+                    util = bucket.get("utilization")
+                    if util is None:
+                        continue
+                    try:
+                        used = max(0.0, min(100.0, float(util)))
+                    except (TypeError, ValueError):
+                        continue
+                    windows.append({
+                        "id": wid,
+                        "label": wlabel,
+                        "usedPct": round(used, 1),
+                        "remainingPct": _clamp_pct(100.0 - used),
+                        "resetsAt": _iso_from_reset(bucket.get("resets_at")),
+                        "primary": True,
+                    })
+
     today_str = _today_utc_str()
-    if installed and (claude_dir / "projects").is_dir():
+    if (claude_dir / "projects").is_dir():
         pattern = str(claude_dir / "projects" / "**" / "*.jsonl")
         for fpath in _recent_files(pattern, max_age_days=7, limit=60):
             text = _read_tail_text(fpath, 512 * 1024)
             file_today = _is_modified_today(fpath)
             for line in text.splitlines():
                 line = line.strip()
-                if not line or not line.startswith("{"):
-                    continue
-                if "usage" not in line:
+                if not line or not line.startswith("{") or "usage" not in line:
                     continue
                 try:
                     obj = json.loads(line)
@@ -406,18 +708,20 @@ def _probe_claude(home: Path) -> dict[str, Any]:
                     tokens_today += total
                     requests_today += 1
 
+    primary_min, secondary_min = _primary_and_secondary_pct(windows)
     return {
         **spec,
-        "installed": installed,
-        "version": _probe_version(bin_path) if installed else "",
-        "authStatus": auth_status if installed else "unknown",
+        "installed": True,
+        "version": _probe_version(bin_path),
+        "authStatus": auth_status,
         "plan": plan,
-        "remainingPct": None,
-        "windows": [],
+        "remainingPct": primary_min,
+        "secondaryMinPct": secondary_min,
+        "windows": windows,
         "tokensToday": tokens_today,
         "requestsToday": requests_today,
-        "statusNote": "Ready" if installed and tokens_today == 0 and requests_today == 0 else "",
-        "binary": os.path.basename(bin_path) if bin_path else "",
+        "statusNote": "" if windows else ("Ready" if auth_status in ("signed_in", "api_key") else ""),
+        "binary": os.path.basename(bin_path),
     }
 
 
@@ -456,21 +760,22 @@ def _extract_codex_token_count(obj: dict[str, Any]) -> int:
     return 0
 
 
-def _probe_codex(home: Path) -> dict[str, Any]:
+def _probe_codex(home: Path, custom_home: bool) -> dict[str, Any]:
     spec = SPEC_BY_ID["codex"]
-    bin_path = _which("codex")
-    codex_dir = home / ".codex"
-    installed = bool(bin_path or codex_dir.is_dir())
+    bin_path = _find_real_binary("codex")
+    if not bin_path:
+        return _empty_provider(spec)
 
+    codex_dir = home / ".codex"
     auth_status = "not_signed_in"
-    if installed:
-        if os.environ.get("OPENAI_API_KEY"):
-            auth_status = "api_key"
-        auth_file = codex_dir / "auth.json"
-        if auth_file.is_file():
-            auth_keys, auth_meta = _read_json_keys_safe(auth_file)
-            if auth_keys or auth_meta.get("auth_mode"):
-                auth_status = "signed_in"
+    plan = ""
+    if os.environ.get("OPENAI_API_KEY"):
+        auth_status = "api_key"
+    auth_file = codex_dir / "auth.json"
+    if auth_file.is_file():
+        auth_keys, auth_meta = _read_json_keys_safe(auth_file)
+        if auth_keys or auth_meta.get("auth_mode"):
+            auth_status = "signed_in"
 
     windows: list[dict[str, Any]] = []
     tokens_today = 0
@@ -479,7 +784,7 @@ def _probe_codex(home: Path) -> dict[str, Any]:
     latest_rl: dict[str, Any] | None = None
     latest_rl_ts = ""
 
-    if installed and (codex_dir / "sessions").is_dir():
+    if (codex_dir / "sessions").is_dir():
         pattern = str(codex_dir / "sessions" / "**" / "*.jsonl")
         for fpath in _recent_files(pattern, max_age_days=7, limit=40):
             text = _read_tail_text(fpath, 256 * 1024)
@@ -516,19 +821,30 @@ def _probe_codex(home: Path) -> dict[str, Any]:
         if w2:
             windows.append(w2)
 
-    remaining_pct = min((w["remainingPct"] for w in windows), default=None)
+    om_rec = _read_omarchy_usage(home, "codex", custom_home)
+    if om_rec:
+        if not windows:
+            om_wins = _windows_from_omarchy_limits(om_rec)
+            if om_wins:
+                windows = om_wins
+                auth_status = "signed_in"
+        if not plan:
+            plan = str(om_rec.get("tierLabel") or "").strip()[:24]
+
+    primary_min, secondary_min = _primary_and_secondary_pct(windows)
     return {
         **spec,
-        "installed": installed,
-        "version": _probe_version(bin_path) if installed else "",
-        "authStatus": auth_status if installed else "unknown",
-        "plan": "",
-        "remainingPct": remaining_pct,
+        "installed": True,
+        "version": _probe_version(bin_path),
+        "authStatus": auth_status,
+        "plan": plan,
+        "remainingPct": primary_min,
+        "secondaryMinPct": secondary_min,
         "windows": windows,
         "tokensToday": tokens_today,
         "requestsToday": requests_today,
-        "statusNote": "Ready" if installed and not windows and tokens_today == 0 else "",
-        "binary": os.path.basename(bin_path) if bin_path else "",
+        "statusNote": "" if windows else ("Ready" if auth_status in ("signed_in", "api_key") else ""),
+        "binary": os.path.basename(bin_path),
     }
 
 
@@ -556,26 +872,22 @@ def _sum_numeric_tokens(obj: Any, depth: int = 0) -> int:
     return 0
 
 
-def _probe_gemini(home: Path) -> dict[str, Any]:
+def _probe_gemini(home: Path, custom_home: bool) -> dict[str, Any]:
     spec = SPEC_BY_ID["gemini"]
-    bin_path = _which("gemini")
-    gem_dir = home / ".gemini"
-    installed = bool(
-        bin_path
-        or (gem_dir / "settings.json").is_file()
-        or (gem_dir / "oauth_creds.json").is_file()
-    )
+    bin_path = _find_real_binary("gemini")
+    if not bin_path:
+        return _empty_provider(spec)
 
+    gem_dir = home / ".gemini"
     auth_status = "not_signed_in"
-    if installed:
-        if os.environ.get("GEMINI_API_KEY"):
-            auth_status = "api_key"
-        elif (gem_dir / "oauth_creds.json").is_file() or (gem_dir / "google_accounts.json").is_file():
-            auth_status = "signed_in"
+    if os.environ.get("GEMINI_API_KEY"):
+        auth_status = "api_key"
+    elif (gem_dir / "oauth_creds.json").is_file() or (gem_dir / "google_accounts.json").is_file():
+        auth_status = "signed_in"
 
     tokens_today = 0
     requests_today = 0
-    if installed and (gem_dir / "tmp").is_dir():
+    if (gem_dir / "tmp").is_dir():
         pattern = str(gem_dir / "tmp" / "*" / "chats" / "*.json")
         for fpath in _recent_files(pattern, max_age_days=1, limit=40):
             if not _is_modified_today(fpath):
@@ -587,8 +899,7 @@ def _probe_gemini(home: Path) -> dict[str, Any]:
             except Exception:
                 continue
             if isinstance(obj, dict):
-                tok = _sum_numeric_tokens(obj)
-                tokens_today += tok
+                tokens_today += _sum_numeric_tokens(obj)
                 msgs = obj.get("messages")
                 if isinstance(msgs, list):
                     requests_today += max(1, sum(1 for m in msgs if isinstance(m, dict) and m.get("type") in ("gemini", "assistant")))
@@ -605,41 +916,42 @@ def _probe_gemini(home: Path) -> dict[str, Any]:
                 "usedPct": None,
                 "remainingPct": None,
                 "resetsAt": resets_at,
+                "primary": True,
             })
 
     return {
         **spec,
-        "installed": installed,
-        "version": _probe_version(bin_path) if installed else "",
-        "authStatus": auth_status if installed else "unknown",
+        "installed": True,
+        "version": _probe_version(bin_path),
+        "authStatus": auth_status,
         "plan": "",
         "remainingPct": None,
+        "secondaryMinPct": None,
         "windows": windows,
         "tokensToday": tokens_today,
         "requestsToday": requests_today,
-        "statusNote": "Ready" if installed and requests_today == 0 else "",
-        "binary": os.path.basename(bin_path) if bin_path else "",
+        "statusNote": "" if windows else ("Ready" if auth_status in ("signed_in", "api_key") else ""),
+        "binary": os.path.basename(bin_path),
     }
 
 
-def _probe_opencode(home: Path) -> dict[str, Any]:
+def _probe_opencode(home: Path, custom_home: bool) -> dict[str, Any]:
     spec = SPEC_BY_ID["opencode"]
-    bin_path = _which("opencode")
-    data_dir = home / ".local" / "share" / "opencode"
-    cfg_dir = home / ".config" / "opencode"
-    installed = bool(bin_path or data_dir.is_dir() or cfg_dir.is_dir())
+    bin_path = _find_real_binary("opencode")
+    if not bin_path:
+        return _empty_provider(spec)
 
+    data_dir = home / ".local" / "share" / "opencode"
     auth_status = "not_signed_in"
-    if installed:
-        if (data_dir / "auth.json").is_file():
-            auth_status = "signed_in"
-        elif any(os.environ.get(k) for k in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY")):
-            auth_status = "api_key"
+    if (data_dir / "auth.json").is_file():
+        auth_status = "signed_in"
+    elif any(os.environ.get(k) for k in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY")):
+        auth_status = "api_key"
 
     tokens_today = 0
     requests_today = 0
     storage_dir = data_dir / "storage"
-    if installed and storage_dir.is_dir():
+    if storage_dir.is_dir():
         pattern = str(storage_dir / "**" / "*.json")
         for fpath in _recent_files(pattern, max_age_days=1, limit=40):
             if not _is_modified_today(fpath):
@@ -657,97 +969,177 @@ def _probe_opencode(home: Path) -> dict[str, Any]:
 
     return {
         **spec,
-        "installed": installed,
-        "version": _probe_version(bin_path) if installed else "",
-        "authStatus": auth_status if installed else "unknown",
+        "installed": True,
+        "version": _probe_version(bin_path),
+        "authStatus": auth_status,
         "plan": "",
         "remainingPct": None,
+        "secondaryMinPct": None,
         "windows": [],
         "tokensToday": tokens_today,
         "requestsToday": requests_today,
-        "statusNote": "Ready" if installed and tokens_today == 0 else "",
-        "binary": os.path.basename(bin_path) if bin_path else "",
+        "statusNote": "Ready" if auth_status in ("signed_in", "api_key") else "",
+        "binary": os.path.basename(bin_path),
     }
 
 
-def _probe_copilot(home: Path) -> dict[str, Any]:
+def _copilot_token_in_memory() -> str:
+    for env_key in ("COPILOT_QUOTA_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"):
+        val = (os.environ.get(env_key) or "").strip()
+        if val:
+            return val
+    gh_bin = _find_real_binary("gh")
+    if gh_bin:
+        try:
+            res = subprocess.run(
+                [gh_bin, "auth", "token"],
+                capture_output=True,
+                text=True,
+                timeout=2.5,
+                check=False,
+            )
+            if res.returncode == 0:
+                return (res.stdout or "").strip()
+        except Exception:
+            pass
+    return ""
+
+
+def _probe_copilot(home: Path, custom_home: bool) -> dict[str, Any]:
     spec = SPEC_BY_ID["copilot"]
-    bin_path = _which("copilot")
-    gh_bin = _which("gh")
+    bin_path = _find_real_binary("copilot")
+    gh_bin = _find_real_binary("gh")
     gh_ext = home / ".local" / "share" / "gh" / "extensions" / "gh-copilot"
+    has_gh_ext = bool(gh_bin and gh_ext.is_dir())
+    if not bin_path and not has_gh_ext:
+        return _empty_provider(spec)
+
     cfg_dir = home / ".config" / "github-copilot"
-    dot_dir = home / ".copilot"
-    installed = bool(bin_path or (gh_bin and gh_ext.is_dir()) or cfg_dir.is_dir() or dot_dir.is_dir())
-
     auth_status = "not_signed_in"
-    if installed:
-        if (
-            (home / ".config" / "gh" / "hosts.yml").is_file()
-            or (cfg_dir / "hosts.json").is_file()
-            or (cfg_dir / "apps.json").is_file()
-        ):
-            auth_status = "signed_in"
+    if (
+        (home / ".config" / "gh" / "hosts.yml").is_file()
+        or (cfg_dir / "hosts.json").is_file()
+        or (cfg_dir / "apps.json").is_file()
+    ):
+        auth_status = "signed_in"
 
-    binary_label = "copilot" if bin_path else ("gh copilot" if (gh_bin and gh_ext.is_dir()) else "")
+    windows: list[dict[str, Any]] = []
+    plan = ""
+    om_rec = _read_omarchy_usage(home, "copilot", custom_home)
+    if om_rec:
+        om_wins = _windows_from_omarchy_limits(om_rec)
+        if om_wins:
+            windows = om_wins
+            auth_status = "signed_in"
+        if not plan:
+            plan = str(om_rec.get("tierLabel") or "").strip()[:24]
+
+    if not windows and not _offline_mode():
+        tok = _copilot_token_in_memory()
+        if tok:
+            payload = _http_get_json(
+                COPILOT_QUOTA_URL,
+                {
+                    "Authorization": f"token {tok}",
+                    "Accept": "application/json",
+                    "User-Agent": "opro-ai-quota",
+                },
+                timeout=5.0,
+            )
+            if payload:
+                auth_status = "signed_in"
+                raw_plan = str(payload.get("copilot_plan") or "").strip().lower()
+                if raw_plan:
+                    plan = API_PLAN_LABELS.get(raw_plan, raw_plan.title()[:18])
+                snaps = payload.get("quota_snapshots")
+                prem = snaps.get("premium_interactions") if isinstance(snaps, dict) else None
+                if isinstance(prem, dict) and prem.get("percent_remaining") is not None:
+                    try:
+                        rem = max(0.0, min(100.0, float(prem["percent_remaining"])))
+                        windows.append({
+                            "id": "monthly",
+                            "label": "Monthly Premium",
+                            "usedPct": round(100.0 - rem, 1),
+                            "remainingPct": _clamp_pct(rem),
+                            "resetsAt": _iso_from_reset(payload.get("quota_reset_date_utc")),
+                            "primary": True,
+                        })
+                    except (TypeError, ValueError):
+                        pass
+
+    primary_min, secondary_min = _primary_and_secondary_pct(windows)
     return {
         **spec,
-        "installed": installed,
+        "installed": True,
         "version": _probe_version(bin_path) if bin_path else "",
-        "authStatus": auth_status if installed else "unknown",
-        "plan": "",
-        "remainingPct": None,
-        "windows": [],
+        "authStatus": auth_status,
+        "plan": plan,
+        "remainingPct": primary_min,
+        "secondaryMinPct": secondary_min,
+        "windows": windows,
         "tokensToday": 0,
         "requestsToday": 0,
-        "statusNote": "Ready" if installed else "",
-        "binary": binary_label,
+        "statusNote": "" if windows else ("Ready" if auth_status == "signed_in" else ""),
+        "binary": "copilot" if bin_path else "gh copilot",
     }
 
 
-def _probe_cursor(home: Path) -> dict[str, Any]:
+def _probe_cursor(home: Path, custom_home: bool) -> dict[str, Any]:
     spec = SPEC_BY_ID["cursor"]
-    bin_path = _which("cursor-agent") or _which("cursor")
+    bin_path = _find_real_binary("cursor-agent") or _find_real_binary("cursor")
+    if not bin_path:
+        return _empty_provider(spec)
+
     dot_dir = home / ".cursor"
     cfg_dir = home / ".config" / "Cursor"
-    installed = bool(bin_path or dot_dir.is_dir() or cfg_dir.is_dir())
-
     auth_status = "not_signed_in"
-    if installed:
-        if (
-            (dot_dir / "cli-config.json").is_file()
-            or (cfg_dir / "User" / "globalStorage" / "state.vscdb").is_file()
-        ):
-            auth_status = "signed_in"
+    if (
+        (dot_dir / "cli-config.json").is_file()
+        or (cfg_dir / "User" / "globalStorage" / "state.vscdb").is_file()
+    ):
+        auth_status = "signed_in"
 
+    windows: list[dict[str, Any]] = []
+    plan = ""
+    om_rec = _read_omarchy_usage(home, "cursor", custom_home)
+    if om_rec:
+        om_wins = _windows_from_omarchy_limits(om_rec)
+        if om_wins:
+            windows = om_wins
+            auth_status = "signed_in"
+        plan = str(om_rec.get("tierLabel") or "").strip()[:24]
+
+    primary_min, secondary_min = _primary_and_secondary_pct(windows)
     return {
         **spec,
-        "installed": installed,
-        "version": _probe_version(bin_path) if installed else "",
-        "authStatus": auth_status if installed else "unknown",
-        "plan": "",
-        "remainingPct": None,
-        "windows": [],
+        "installed": True,
+        "version": _probe_version(bin_path),
+        "authStatus": auth_status,
+        "plan": plan,
+        "remainingPct": primary_min,
+        "secondaryMinPct": secondary_min,
+        "windows": windows,
         "tokensToday": 0,
         "requestsToday": 0,
-        "statusNote": "Ready" if installed else "",
-        "binary": os.path.basename(bin_path) if bin_path else "",
+        "statusNote": "" if windows else ("Ready" if auth_status == "signed_in" else ""),
+        "binary": os.path.basename(bin_path),
     }
 
 
-def _probe_aider(home: Path) -> dict[str, Any]:
+def _probe_aider(home: Path, custom_home: bool) -> dict[str, Any]:
     spec = SPEC_BY_ID["aider"]
-    bin_path = _which("aider")
+    bin_path = _find_real_binary("aider")
+    if not bin_path:
+        return _empty_provider(spec)
+
     conf_file = home / ".aider.conf.yml"
     hist_file = home / ".aider.chat.history.md"
-    installed = bool(bin_path or conf_file.is_file() or hist_file.is_file())
-
     auth_status = "not_signed_in"
-    if installed:
-        if any(os.environ.get(k) for k in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY")) or conf_file.is_file():
-            auth_status = "api_key"
+    if any(os.environ.get(k) for k in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY")) or conf_file.is_file():
+        auth_status = "api_key"
 
     requests_today = 0
-    if installed and hist_file.is_file():
+    if hist_file.is_file():
         today_str = _today_utc_str()
         tail = _read_tail_text(hist_file, 64 * 1024)
         for line in tail.splitlines():
@@ -757,16 +1149,17 @@ def _probe_aider(home: Path) -> dict[str, Any]:
 
     return {
         **spec,
-        "installed": installed,
-        "version": _probe_version(bin_path) if installed else "",
-        "authStatus": auth_status if installed else "unknown",
+        "installed": True,
+        "version": _probe_version(bin_path),
+        "authStatus": auth_status,
         "plan": "",
         "remainingPct": None,
+        "secondaryMinPct": None,
         "windows": [],
         "tokensToday": 0,
         "requestsToday": requests_today,
-        "statusNote": "Active today" if requests_today > 0 else ("Ready" if installed else ""),
-        "binary": os.path.basename(bin_path) if bin_path else "",
+        "statusNote": "Ready" if auth_status == "api_key" else "",
+        "binary": os.path.basename(bin_path),
     }
 
 
@@ -785,10 +1178,16 @@ PROBES = [
 def _install_command(provider_id: str) -> str:
     if provider_id not in SPEC_BY_ID:
         raise KeyError(provider_id)
+    if (
+        os.environ.get("OPRO_AI_QUOTA_PREFER_GENERIC") != "1"
+        and provider_id in OMARCHY_AGENT_MAP
+        and _find_real_binary("omarchy-install-ai-cli")
+    ):
+        return f"omarchy install ai cli {OMARCHY_AGENT_MAP[provider_id]}"
     if provider_id == "antigravity":
-        if _which("yay"):
+        if _find_real_binary("yay"):
             return "yay -S --needed antigravity"
-        if _which("paru"):
+        if _find_real_binary("paru"):
             return "paru -S --needed antigravity"
         return "echo 'Download Antigravity from: https://antigravity.google/download' && (xdg-open 'https://antigravity.google/download' >/dev/null 2>&1 || true)"
     if provider_id == "claude":
@@ -812,7 +1211,7 @@ def _launch_command(provider_id: str, home: Path) -> str:
     if provider_id not in SPEC_BY_ID:
         raise KeyError(provider_id)
     if provider_id == "antigravity":
-        return "antigravity" if (not _which("agy") and _which("antigravity")) else "agy"
+        return "antigravity" if (not _find_real_binary("agy") and _find_real_binary("antigravity")) else "agy"
     if provider_id == "claude":
         return "claude"
     if provider_id == "codex":
@@ -823,9 +1222,9 @@ def _launch_command(provider_id: str, home: Path) -> str:
         return "opencode"
     if provider_id == "copilot":
         gh_ext = home / ".local" / "share" / "gh" / "extensions" / "gh-copilot"
-        return "gh copilot" if (not _which("copilot") and _which("gh") and gh_ext.is_dir()) else "copilot"
+        return "gh copilot" if (not _find_real_binary("copilot") and _find_real_binary("gh") and gh_ext.is_dir()) else "copilot"
     if provider_id == "cursor":
-        return "cursor" if (not _which("cursor-agent") and _which("cursor")) else "cursor-agent"
+        return "cursor" if (not _find_real_binary("cursor-agent") and _find_real_binary("cursor")) else "cursor-agent"
     if provider_id == "aider":
         return "aider"
     raise KeyError(provider_id)
@@ -861,10 +1260,17 @@ def _resolve_opro_exec() -> str:
     raise FileNotFoundError("opro-exec not found")
 
 
-def _build_payload(home: Path) -> dict[str, Any]:
-    results = [probe(home) for probe in PROBES]
-    # Installed first, preserving canonical order inside each group.
-    results.sort(key=lambda p: 0 if p["installed"] else 1)
+def _build_payload(home: Path, custom_home: bool) -> dict[str, Any]:
+    results = [probe(home, custom_home) for probe in PROBES]
+
+    # Sort: installed with quota/signed-in first, then unsigned installed, then available to install.
+    def sort_key(p: dict[str, Any]) -> tuple[int, int, int]:
+        if not p["installed"]:
+            return (1, 1, CANONICAL_INDEX.get(p["id"], 99))
+        active = (p.get("remainingPct") is not None) or (p.get("authStatus") in ("signed_in", "api_key"))
+        return (0, 0 if active else 1, CANONICAL_INDEX.get(p["id"], 99))
+
+    results.sort(key=sort_key)
 
     installed = [p for p in results if p["installed"]]
     with_pct = [p for p in installed if isinstance(p.get("remainingPct"), (int, float))]
@@ -1009,7 +1415,7 @@ def _cmd_login(provider_id: str) -> int:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Opro AI provider detection & quota probe")
     parser.add_argument("--json", action="store_true", help="Output provider status as JSON (default)")
-    parser.add_argument("--refresh", action="store_true", help="Bypass 45s cache and re-probe providers")
+    parser.add_argument("--refresh", action="store_true", help="Bypass 120s cache and re-probe providers")
     parser.add_argument("--home", default="", help="Override home directory (disables cache)")
     parser.add_argument("--print-install", metavar="ID", help="Print the install command for provider ID")
     parser.add_argument("--install", metavar="ID", help="Launch a visible terminal to install provider ID")
@@ -1017,7 +1423,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--login", metavar="ID", help="Launch provider ID sign-in flow in a terminal")
     args = parser.parse_args(argv)
 
-    home = Path(args.home).expanduser() if args.home else Path.home()
+    custom_home = bool(args.home)
+    home = Path(args.home).expanduser() if custom_home else Path.home()
 
     if args.print_install:
         pid = args.print_install.strip()
@@ -1036,11 +1443,11 @@ def main(argv: list[str]) -> int:
     if args.login:
         return _cmd_login(args.login.strip())
 
-    use_cache = (not args.refresh) and (not args.home)
+    use_cache = (not args.refresh) and (not custom_home)
     payload = _load_cached() if use_cache else None
     if payload is None:
-        payload = _build_payload(home)
-        if not args.home:
+        payload = _build_payload(home, custom_home)
+        if not custom_home:
             _save_cache(payload)
 
     print(json.dumps(payload, ensure_ascii=False))
