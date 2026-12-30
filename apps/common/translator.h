@@ -27,6 +27,7 @@ public:
     bool isEmpty() const override;
     QString translate(const char *context, const char *sourceText, const char *disambiguation = nullptr,
                       int n = -1) const override;
+    Q_INVOKABLE void reload();
 
     static QString readLanguage(const QString &path);
     static QString pluralCategory(const QString &language, long long count);
@@ -36,8 +37,6 @@ signals:
     void changed();
 
 private:
-    void reload();
-
     QString m_languageFile;
     QString m_catalogDirectory;
     // A translation, and the language whose catalog it came from, so a

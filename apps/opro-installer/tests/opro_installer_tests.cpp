@@ -228,15 +228,22 @@ void OproInstallerTests::commandBuildersReflectOptions() {
 
     backend.setSelectedPreset(QStringLiteral("macos"));
     backend.setSelectedTheme(QStringLiteral("opro-aurora"));
+    backend.setSelectedLanguage(QStringLiteral("fr"));
     backend.setBuildApps(false);
     backend.setInstallDeps(true);
     const QStringList cmd = backend.buildInstallCommand();
     QVERIFY(!cmd.contains(QStringLiteral("--mode")));
     QVERIFY(cmd.contains(QStringLiteral("--preset")) && cmd.contains(QStringLiteral("macos")));
     QVERIFY(cmd.contains(QStringLiteral("--theme")) && cmd.contains(QStringLiteral("opro-aurora")));
+    QVERIFY(cmd.contains(QStringLiteral("--language")) && cmd.contains(QStringLiteral("fr")));
     QVERIFY(cmd.contains(QStringLiteral("--install-deps")));
     QVERIFY(cmd.contains(QStringLiteral("--no-build")));
     QVERIFY(cmd.contains(QStringLiteral("--yes")));
+    QCOMPARE(backend.selectedLanguage(), QStringLiteral("fr"));
+    QCOMPARE(backend.appliedLanguage(), QStringLiteral("fr"));
+    QVERIFY(writeFile(deps.xdgConfigHome + QStringLiteral("/opro/opro-preset"), QStringLiteral("windows\n")));
+    backend.probeSystem();
+    QCOMPARE(backend.appliedPreset(), QStringLiteral("windows"));
 
     backend.setSelectedMode(QStringLiteral("apps-only"));
     QVERIFY(!backend.buildInstallCommand().contains(QStringLiteral("--preset")));

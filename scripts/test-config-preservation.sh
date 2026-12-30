@@ -3,6 +3,7 @@
 
 set -euo pipefail
 export OPRO_SKIP_FONT_DOWNLOAD=1
+export OPRO_SKIP_QUICKSHELL_APPIMAGE=1
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PRESET_CLI="$ROOT_DIR/bin/opro-preset"

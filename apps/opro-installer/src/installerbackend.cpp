@@ -469,6 +469,14 @@ void InstallerBackend::initCatalogs() {
         QVariantMap{{QStringLiteral("id"), QStringLiteral("opro-minimal-dark")}, {QStringLiteral("name"), QStringLiteral("Opro Minimal Dark")}, {QStringLiteral("family"), QStringLiteral("Minimal")}, {QStringLiteral("mode"), QStringLiteral("dark")}, {QStringLiteral("accent"), QStringLiteral("#8b85ff")}, {QStringLiteral("bg"), QStringLiteral("#111216")}, {QStringLiteral("surface"), QStringLiteral("#1a1c22")}},
         QVariantMap{{QStringLiteral("id"), QStringLiteral("opro-minimal-light")}, {QStringLiteral("name"), QStringLiteral("Opro Minimal Light")}, {QStringLiteral("family"), QStringLiteral("Minimal")}, {QStringLiteral("mode"), QStringLiteral("light")}, {QStringLiteral("accent"), QStringLiteral("#635bff")}, {QStringLiteral("bg"), QStringLiteral("#f6f7f9")}, {QStringLiteral("surface"), QStringLiteral("#ffffff")}}
     };
+
+    m_availableLanguages = {
+        QVariantMap{{QStringLiteral("id"), QStringLiteral("en")}, {QStringLiteral("label"), QStringLiteral("English")}},
+        QVariantMap{{QStringLiteral("id"), QStringLiteral("fr")}, {QStringLiteral("label"), QStringLiteral("Français")}},
+        QVariantMap{{QStringLiteral("id"), QStringLiteral("es")}, {QStringLiteral("label"), QStringLiteral("Español")}},
+        QVariantMap{{QStringLiteral("id"), QStringLiteral("da")}, {QStringLiteral("label"), QStringLiteral("Dansk")}},
+        QVariantMap{{QStringLiteral("id"), QStringLiteral("ar")}, {QStringLiteral("label"), QStringLiteral("العربية")}}
+    };
 }
 
 QString InstallerBackend::detectRepoDir() const {
@@ -522,6 +530,21 @@ void InstallerBackend::probeSystem() {
         m_selectedMode = m_recommendedMode;
     else if (m_installedMode == QLatin1String("omarchy") || m_installedMode == QLatin1String("standalone") || m_installedMode == QLatin1String("apps-only"))
         m_selectedMode = m_installedMode;
+
+    const QString cfgDir = configTargetPath();
+    const QString stateHome = qEnvironmentVariable("XDG_STATE_HOME", m_deps.homeDir + QStringLiteral("/.local/state"));
+    const QString stateDir = (m_selectedMode == QLatin1String("omarchy"))
+        ? (stateHome + QStringLiteral("/omarchy"))
+        : (stateHome + QStringLiteral("/opro"));
+    m_appliedLanguage = readFirstLine(cfgDir + QStringLiteral("/language"));
+    m_appliedPreset = readFirstLine(cfgDir + QStringLiteral("/opro-preset"));
+    m_appliedTheme = readFirstLine(stateDir + QStringLiteral("/current/theme.name"));
+    static const QStringList kSupportedLangs{
+        QStringLiteral("en"), QStringLiteral("fr"), QStringLiteral("es"),
+        QStringLiteral("da"), QStringLiteral("ar")
+    };
+    if (!m_languageUserPicked && kSupportedLangs.contains(m_appliedLanguage))
+        m_selectedLanguage = m_appliedLanguage;
 
     refreshMissingPackages();
     emit stateChanged();
@@ -706,6 +729,32 @@ void InstallerBackend::setSelectedTheme(const QString &theme) {
     if (clean.isEmpty() || m_selectedTheme == clean)
         return;
     m_selectedTheme = clean;
+    emit stateChanged();
+}
+
+void InstallerBackend::setSelectedLanguage(const QString &lang) {
+    const QString clean = lang.trimmed().toLower();
+    static const QStringList kSupported{
+        QStringLiteral("en"), QStringLiteral("fr"), QStringLiteral("es"),
+        QStringLiteral("da"), QStringLiteral("ar")
+    };
+    if (!kSupported.contains(clean))
+        return;
+    m_languageUserPicked = true;
+    m_selectedLanguage = clean;
+    const QString cfgDir = configTargetPath();
+    QDir().mkpath(cfgDir);
+    const QString targetPath = cfgDir + QStringLiteral("/language");
+    const QString tmpPath = targetPath + QStringLiteral(".tmp");
+    QFile f(tmpPath);
+    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        f.write((clean + QLatin1Char('\n')).toUtf8());
+        f.close();
+        QFile::remove(targetPath);
+        QFile::rename(tmpPath, targetPath);
+        m_appliedLanguage = clean;
+    }
+    emit languageChanged();
     emit stateChanged();
 }
 
@@ -1386,6 +1435,8 @@ QStringList InstallerBackend::buildInstallCommand() const {
     if (m_selectedMode != QLatin1String("apps-only"))
         cmd << QStringLiteral("--preset") << m_selectedPreset;
     cmd << QStringLiteral("--theme") << m_selectedTheme;
+    if (!m_selectedLanguage.isEmpty())
+        cmd << QStringLiteral("--language") << m_selectedLanguage;
     if (m_installDeps && !m_missingPackages.isEmpty())
         cmd << QStringLiteral("--install-deps");
     if (!m_buildApps)

@@ -482,6 +482,60 @@ ApplicationWindow {
                             }
 
                             OproCard {
+                                visible: !backend.busy && backend.step === 0
+                                cardPadding: 12
+                                cardSpacing: 8
+                                surfaceColor: win.cardColor
+                                borderColor: win.borderColor
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Text {
+                                        text: qsTr("Language")
+                                        color: win.mutedColor
+                                        font.pixelSize: 12
+                                        font.weight: Font.DemiBold
+                                    }
+
+                                    Item { Layout.fillWidth: true }
+
+                                    Flow {
+                                        spacing: 6
+                                        Repeater {
+                                            model: backend.availableLanguages
+                                            delegate: Rectangle {
+                                                required property var modelData
+                                                readonly property bool active: backend.selectedLanguage === modelData.id
+                                                height: 26
+                                                width: langLbl.implicitWidth + 18
+                                                radius: 13
+                                                color: active ? Qt.alpha(theme.accent, 0.22) : Qt.alpha(theme.foreground, 0.06)
+                                                border.width: 1
+                                                border.color: active ? theme.accent : win.borderColor
+
+                                                Text {
+                                                    id: langLbl
+                                                    anchors.centerIn: parent
+                                                    text: modelData.label
+                                                    color: active ? theme.accent : theme.foreground
+                                                    font.pixelSize: 11
+                                                    font.weight: active ? Font.DemiBold : Font.Normal
+                                                }
+
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: backend.setSelectedLanguage(modelData.id)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            OproCard {
                                 visible: backend.missingPackages.length > 0
                                 cardPadding: 12
                                 cardSpacing: 4
@@ -1076,6 +1130,65 @@ ApplicationWindow {
                                 lineHeight: 1.35
                                 wrapMode: Text.WordWrap
                                 Layout.fillWidth: true
+                            }
+
+                            OproCard {
+                                visible: backend.lastAction !== "uninstall" && !backend.aiInstallMode
+                                cardPadding: 12
+                                cardSpacing: 8
+                                surfaceColor: win.cardColor
+                                borderColor: win.borderColor
+
+                                Text {
+                                    text: qsTr("Applied configuration")
+                                    color: win.mutedColor
+                                    font.pixelSize: 11
+                                    font.weight: Font.DemiBold
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 12
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        Text { text: qsTr("Language"); color: win.mutedColor; font.pixelSize: 11 }
+                                        Text {
+                                            text: (backend.appliedLanguage || backend.selectedLanguage).toUpperCase()
+                                            color: theme.foreground
+                                            font.pixelSize: 13
+                                            font.weight: Font.DemiBold
+                                        }
+                                    }
+
+                                    ColumnLayout {
+                                        visible: backend.selectedMode !== "apps-only"
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        Text { text: qsTr("Layout"); color: win.mutedColor; font.pixelSize: 11 }
+                                        Text {
+                                            text: backend.appliedPreset || backend.selectedPreset
+                                            color: theme.foreground
+                                            font.pixelSize: 13
+                                            font.weight: Font.DemiBold
+                                        }
+                                    }
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        Text { text: qsTr("Theme"); color: win.mutedColor; font.pixelSize: 11 }
+                                        Text {
+                                            text: backend.appliedTheme || backend.selectedTheme
+                                            color: theme.foreground
+                                            font.pixelSize: 13
+                                            font.weight: Font.DemiBold
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
+                                        }
+                                    }
+                                }
                             }
 
                             Rectangle {

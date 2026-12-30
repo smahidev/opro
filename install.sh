@@ -240,6 +240,7 @@ Options:
   --install-deps                    Install missing system packages (pacman, dnf, apt, or zypper)
   --preset <hybrid|macos|windows>   Desktop layout preset (default: hybrid)
   --theme <slug>                    Initial theme slug (default: opro-glass-dark)
+  --language <code>                 Interface language (en, fr, es, da, ar)
   --prebuilt <dir>                  Install precompiled apps from an extracted opro-bin tarball (no compiler needed)
   --no-build                        Skip building/installing standalone apps (opro-settings, opro-store, opro-devices, opro-monitor, opro-backup, opro-network, opro-disks, opro-audio, opro-files)
   --welcome                         Launch the 4-step Welcome Wizard after install
@@ -256,6 +257,7 @@ while [[ $# -gt 0 ]]; do
     --full-desktop) export OPRO_FULL_DESKTOP=1; shift ;;
     --preset) PRESET="${2:?--preset needs a value}"; PRESET_EXPLICIT=true; shift 2 ;;
     --theme) THEME="${2:?--theme needs a value}"; THEME_EXPLICIT=true; shift 2 ;;
+    --language) OPRO_LANGUAGE="${2:?--language needs a value}"; shift 2 ;;
     --prebuilt) PREBUILT_DIR="${2:?--prebuilt needs a directory}"; shift 2 ;;
     --no-build) BUILD_APP=false; shift ;;
     --welcome) LAUNCH_WELCOME=true; shift ;;
@@ -652,6 +654,55 @@ if [[ "$INSTALL_DEPS" == true ]]; then
   fi
 fi
 
+ensure_quickshell_appimage() {
+  [[ "$INSTALL_MODE" == "standalone" ]] || return 0
+  [[ "$INSTALL_DEPS" == true ]] || return 0
+  [[ "${OPRO_SKIP_EXTRA_REPOS:-0}" != "1" ]] || return 0
+  [[ "${OPRO_SKIP_QUICKSHELL_APPIMAGE:-0}" != "1" ]] || return 0
+  if command -v quickshell >/dev/null 2>&1 || command -v qs >/dev/null 2>&1; then
+    return 0
+  fi
+  command -v curl >/dev/null 2>&1 || return 0
+
+  local qs_arch
+  case "$(uname -m)" in
+    x86_64|amd64) qs_arch="x86_64" ;;
+    aarch64|arm64) qs_arch="aarch64" ;;
+    *) return 0 ;;
+  esac
+
+  echo "Quickshell not found in distro repos; installing extracted Quickshell AppImage (${qs_arch})..."
+  local qs_url qs_tmp
+  qs_url="$(curl -fsSL --retry 2 --connect-timeout 15 \
+    "https://api.github.com/repos/pkgforge-dev/Quickshell-AppImage/releases/latest" \
+    | grep -oE "https://[^\"]+anylinux-${qs_arch}\.AppImage" | head -n 1 || true)"
+  if [[ -z "$qs_url" ]]; then
+    echo "Note: could not resolve Quickshell-AppImage release URL; install Quickshell manually."
+    return 0
+  fi
+
+  qs_tmp="$(mktemp -d)"
+  if curl -fL --retry 2 --connect-timeout 20 -o "$qs_tmp/quickshell.AppImage" "$qs_url" \
+    && chmod 755 "$qs_tmp/quickshell.AppImage" \
+    && (cd "$qs_tmp" && ./quickshell.AppImage --appimage-extract >/dev/null) \
+    && [[ -x "$qs_tmp/squashfs-root/AppRun" ]]; then
+    run_privileged rm -rf /usr/local/lib/opro-quickshell
+    run_privileged install -d -m 755 /usr/local/lib/opro-quickshell /usr/local/bin
+    run_privileged cp -a "$qs_tmp/squashfs-root/." /usr/local/lib/opro-quickshell/
+    run_privileged chmod -R a+rX /usr/local/lib/opro-quickshell
+    run_privileged ln -sf /usr/local/lib/opro-quickshell/AppRun /usr/local/bin/quickshell
+    run_privileged ln -sf /usr/local/lib/opro-quickshell/AppRun /usr/local/bin/qs
+    if command -v restorecon >/dev/null 2>&1; then
+      run_privileged restorecon -RF /usr/local/lib/opro-quickshell /usr/local/bin/quickshell /usr/local/bin/qs 2>/dev/null || true
+    fi
+    echo "Installed Quickshell to /usr/local/bin/quickshell (no FUSE required)."
+  else
+    echo "Note: could not extract/install Quickshell-AppImage; continuing without it."
+  fi
+  rm -rf "$qs_tmp"
+}
+ensure_quickshell_appimage
+
 STAMP="$(date +%s)"
 
 ensure_nerd_font() {
@@ -946,6 +997,7 @@ if [[ "$INSTALL_MODE" == "standalone" && -d "$REPO_DIR/greeter" ]]; then
   mkdir -p "$LOCAL_SHARE/greeter"
   cp -r "$REPO_DIR/greeter/." "$LOCAL_SHARE/greeter/"
   chmod +x "$LOCAL_SHARE/greeter/launch-greeter" "$LOCAL_SHARE/greeter/session"
+  [[ -f "$LOCAL_SHARE/greeter/greetd-login" ]] && chmod +x "$LOCAL_SHARE/greeter/greetd-login"
 fi
 if [[ -d "$REPO_DIR/branding" ]]; then
   cp -r "$REPO_DIR/branding/." "$LOCAL_SHARE/branding/"
@@ -1274,6 +1326,18 @@ if [[ "$BUILD_APP" == true ]]; then
   install_apps 68 20
 else
   opro_step 5 6 "apps" "Skipping standalone app builds (--no-build)."
+fi
+
+if [[ -n "${OPRO_LANGUAGE:-}" ]]; then
+  case "${OPRO_LANGUAGE,,}" in
+    en|fr|es|da|ar)
+      mkdir -p "$CONFIG_DIR"
+      printf '%s\n' "${OPRO_LANGUAGE,,}" > "$CONFIG_DIR/language"
+      ;;
+    *)
+      echo "Note: ignoring unsupported language '${OPRO_LANGUAGE}' (supported: en, fr, es, da, ar)" >&2
+      ;;
+  esac
 fi
 
 opro_step 6 6 "apply" "Applying preset '$PRESET' and theme '$THEME'..."

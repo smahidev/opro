@@ -2,6 +2,16 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.3.3] - 2026-12-30
+
+### Added
+- **Live 5-Language Picker & Applied Summary (`opro-installer`):** Step 0 now includes a live language bar (`en`, `fr`, `es`, `da`, `ar` with instant retranslation and RTL mirroring), `install.sh` accepts `--language <code>`, standalone `shell/Commons/I18n.qml` watches `$OPRO_CONFIG_DIR/language` live, and Step 3 shows a verified **Applied configuration** card confirming Language, Layout, and Theme.
+- **Automatic Quickshell Fallback for Ubuntu 24.04 LTS / Debian:** When native repos lack Qt 6.6+ `quickshell`, `install.sh` downloads and extracts the latest `Quickshell-AppImage` (`pkgforge-dev/Quickshell-AppImage`) into `/usr/local/lib/opro-quickshell` with symlinks at `/usr/local/bin/{quickshell,qs}` (zero FUSE required, works under `greetd`).
+
+### Fixed
+- **Spec-Compliant `greeter/greetd-login` IPC Helper:** Replaces Quickshell 0.2.1's partial-read socket framing bug in `Quickshell.Services.Greetd` with strict 4-byte length-prefixed `recv_exact` reads over `GREETD_SOCK` (password on stdin, never argv, plus a `12s` auth watchdog and fragmented-socket `--self-test`), fixing the stuck Fedora 45 login screen.
+- **Greeter `PATH` & Read-Only Property Fix:** Exported `/usr/local/bin` in `greeter/launch-greeter` and removed the invalid read-only `authOut.text = ""` assignment in `greeter/greeter.qml`.
+
 ## [2.3.2] - 2026-12-30
 
 ### Added

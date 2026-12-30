@@ -6,6 +6,7 @@
 
 set -euo pipefail
 export OPRO_SKIP_FONT_DOWNLOAD=1
+export OPRO_SKIP_QUICKSHELL_APPIMAGE=1
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP_ROOT="$(mktemp -d)"

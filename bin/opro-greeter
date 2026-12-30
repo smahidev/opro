@@ -378,6 +378,7 @@ cmd_enable() {
     install -m 644 "$src/greeter.qml" "$GREETER_DEST/greeter.qml"
     install -m 755 "$src/launch-greeter" "$GREETER_DEST/launch-greeter"
     install -m 755 "$src/session" "$GREETER_DEST/session"
+    [[ -f "$src/greetd-login" ]] && install -m 755 "$src/greetd-login" "$GREETER_DEST/greetd-login"
   fi
   if [[ -n "$bg_src" && -f "$bg_src" ]]; then
     install -m 644 "$bg_src" "$GREETER_DEST/background.jpg"
@@ -468,7 +469,7 @@ TOML
     restorecon -RF "$GREETER_DEST" /etc/greetd "$PAM_LOGIN" "$PAM_LOCK" 2>/dev/null || true
   fi
   if command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled 2>/dev/null && command -v chcon >/dev/null 2>&1; then
-    chcon -t bin_t "$GREETER_DEST/launch-greeter" "$GREETER_DEST/session" 2>/dev/null || true
+    chcon -t bin_t "$GREETER_DEST/launch-greeter" "$GREETER_DEST/session" "$GREETER_DEST/greetd-login" 2>/dev/null || true
   fi
 
   if [[ "$force" == true ]]; then

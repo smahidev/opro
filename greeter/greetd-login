@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Spec-compliant greetd IPC login helper for Opro's frosted-glass greeter.
+
+Avoids Quickshell 0.2.1's partial-read framing bug in Quickshell.Services.Greetd
+by using strict 4-byte little-endian length-prefixed JSON reads over GREETD_SOCK.
+
+Usage:
+  greetd-login <username> [session_cmd ...]
+  greetd-login --self-test
+Password is read from stdin (never passed on argv).
+"""
+
+import json
+import os
+import socket
+import struct
+import sys
+import threading
+
+
+def send_msg(sock: socket.socket, payload: dict) -> None:
+    data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    sock.sendall(struct.pack("<I", len(data)) + data)
+
+
+def recv_exact(sock: socket.socket, n: int) -> bytes:
+    buf = bytearray()
+    while len(buf) < n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk:
+            raise ConnectionError("greetd socket closed unexpectedly")
+        buf.extend(chunk)
+    return bytes(buf)
+
+
+def recv_msg(sock: socket.socket) -> dict:
+    (length,) = struct.unpack("<I", recv_exact(sock, 4))
+    if length <= 0 or length > 1024 * 1024:
+        raise ValueError(f"invalid greetd message length: {length}")
+    return json.loads(recv_exact(sock, length).decode("utf-8"))
+
+
+def cancel_session(sock: socket.socket) -> None:
+    try:
+        send_msg(sock, {"type": "cancel_session"})
+        recv_msg(sock)
+    except Exception:
+        pass
+
+
+def perform_login(sock: socket.socket, username: str, password: str, session_cmd: list[str]) -> tuple[bool, str]:
+    send_msg(sock, {"type": "create_session", "username": username})
+    sent_password = False
+    last_info = ""
+
+    while True:
+        resp = recv_msg(sock)
+        rtype = resp.get("type")
+
+        if rtype == "auth_message":
+            mtype = resp.get("auth_message_type", "")
+            msg = str(resp.get("auth_message") or "").strip()
+            if mtype in ("secret", "visible"):
+                if sent_password:
+                    cancel_session(sock)
+                    return False, last_info or "Incorrect password. Please try again."
+                send_msg(sock, {"type": "post_auth_message_response", "response": password})
+                sent_password = True
+            else:
+                if msg:
+                    last_info = msg
+                send_msg(sock, {"type": "post_auth_message_response"})
+        elif rtype == "success":
+            send_msg(sock, {"type": "start_session", "cmd": session_cmd, "env": []})
+            start_resp = recv_msg(sock)
+            if start_resp.get("type") == "success":
+                return True, ""
+            desc = str(start_resp.get("description") or "").strip()
+            cancel_session(sock)
+            return False, desc or "Failed to start desktop session."
+        elif rtype == "error":
+            err_type = resp.get("error_type", "")
+            desc = str(resp.get("description") or "").strip()
+            cancel_session(sock)
+            if err_type == "auth_error":
+                return False, last_info or "Incorrect password. Please try again."
+            return False, desc or last_info or "Authentication failed."
+        else:
+            cancel_session(sock)
+            return False, f"Unexpected greetd response: {rtype}"
+
+
+def self_test() -> int:
+    def send_fragmented(s: socket.socket, payload: dict) -> None:
+        raw = json.dumps(payload).encode("utf-8")
+        frame = struct.pack("<I", len(raw)) + raw
+        for i in range(len(frame)):
+            s.sendall(frame[i : i + 1])
+
+    client, server = socket.socketpair()
+    seen: list[dict] = []
+
+    def server_fn() -> None:
+        with server:
+            req = recv_msg(server)
+            seen.append(req)
+            send_fragmented(server, {"type": "auth_message", "auth_message_type": "info", "auth_message": "Welcome"})
+            req = recv_msg(server)
+            seen.append(req)
+            send_fragmented(server, {"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "})
+            req = recv_msg(server)
+            seen.append(req)
+            if req.get("response") == "s3cr3t":
+                send_fragmented(server, {"type": "success"})
+                req = recv_msg(server)
+                seen.append(req)
+                send_fragmented(server, {"type": "success"})
+            else:
+                send_fragmented(server, {"type": "error", "error_type": "auth_error", "description": "bad password"})
+
+    t = threading.Thread(target=server_fn, daemon=True)
+    t.start()
+    with client:
+        ok, err = perform_login(client, "alice", "s3cr3t", ["/usr/share/opro/greeter/session"])
+    t.join(timeout=2)
+    assert ok and not err, f"expected ok, got ok={ok} err={err!r}"
+    assert [m.get("type") for m in seen] == [
+        "create_session",
+        "post_auth_message_response",
+        "post_auth_message_response",
+        "start_session",
+    ], f"unexpected sequence: {seen}"
+    assert "response" not in seen[1], "info auth_message must send empty response"
+    assert seen[2].get("response") == "s3cr3t"
+    assert seen[3].get("cmd") == ["/usr/share/opro/greeter/session"]
+    print("PASS: greetd-login fragmented IPC self-test")
+    return 0
+
+
+def main() -> int:
+    if len(sys.argv) >= 2 and sys.argv[1] == "--self-test":
+        return self_test()
+    if len(sys.argv) < 2:
+        print("Usage: greetd-login <username> [session_cmd ...]", file=sys.stderr)
+        return 1
+
+    username = sys.argv[1]
+    session_cmd = sys.argv[2:] or ["/usr/share/opro/greeter/session"]
+    password = sys.stdin.readline().rstrip("\r\n")
+    if not password:
+        print("Please enter your password.")
+        return 1
+
+    sock_path = os.environ.get("GREETD_SOCK", "")
+    if not sock_path:
+        print("Login service socket (GREETD_SOCK) is unavailable.")
+        return 1
+
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(10.0)
+            sock.connect(sock_path)
+            ok, msg = perform_login(sock, username, password, session_cmd)
+    except Exception as exc:
+        print(f"Unable to reach login service: {exc}")
+        return 1
+
+    if ok:
+        return 0
+    print(msg or "Incorrect password. Please try again.")
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

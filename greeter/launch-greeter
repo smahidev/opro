@@ -8,6 +8,7 @@ if [[ -z "$user" ]] || ! getent passwd "$user" >/dev/null 2>&1; then
   user="$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ { print $1; exit }')"
 fi
 export OPRO_GREETER_USER="${user:-user}"
+export PATH="/usr/local/bin:$PATH"
 
 # Load configured keyboard layouts (always guaranteeing both QWERTY us and AZERTY fr).
 if [[ -f /usr/share/opro/greeter/keyboard.env ]]; then

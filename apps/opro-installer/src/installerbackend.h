@@ -54,6 +54,11 @@ class InstallerBackend : public QObject {
     Q_PROPERTY(QStringList missingPackages READ missingPackages NOTIFY stateChanged)
     Q_PROPERTY(QVariantList availablePresets READ availablePresets CONSTANT)
     Q_PROPERTY(QVariantList availableThemes READ availableThemes CONSTANT)
+    Q_PROPERTY(QVariantList availableLanguages READ availableLanguages CONSTANT)
+    Q_PROPERTY(QString selectedLanguage READ selectedLanguage WRITE setSelectedLanguage NOTIFY stateChanged)
+    Q_PROPERTY(QString appliedLanguage READ appliedLanguage NOTIFY stateChanged)
+    Q_PROPERTY(QString appliedPreset READ appliedPreset NOTIFY stateChanged)
+    Q_PROPERTY(QString appliedTheme READ appliedTheme NOTIFY stateChanged)
 
     Q_PROPERTY(bool busy READ busy NOTIFY operationChanged)
     Q_PROPERTY(double progress READ progress NOTIFY operationChanged)
@@ -174,6 +179,12 @@ public:
     QStringList missingPackages() const { return m_missingPackages; }
     QVariantList availablePresets() const { return m_availablePresets; }
     QVariantList availableThemes() const { return m_availableThemes; }
+    QVariantList availableLanguages() const { return m_availableLanguages; }
+    QString selectedLanguage() const { return m_selectedLanguage; }
+    void setSelectedLanguage(const QString &lang);
+    QString appliedLanguage() const { return m_appliedLanguage; }
+    QString appliedPreset() const { return m_appliedPreset; }
+    QString appliedTheme() const { return m_appliedTheme; }
 
     bool busy() const { return m_busy; }
     double progress() const { return m_progress; }
@@ -223,6 +234,7 @@ public:
 signals:
     void stateChanged();
     void operationChanged();
+    void languageChanged();
     void logCleared();
     void logLineAppended(const QString &line);
 
@@ -268,6 +280,11 @@ private:
     QString m_selectedMode = QStringLiteral("standalone");
     QString m_selectedPreset = QStringLiteral("hybrid");
     QString m_selectedTheme = QStringLiteral("opro-glass-dark");
+    QString m_selectedLanguage = QStringLiteral("en");
+    bool m_languageUserPicked = false;
+    QString m_appliedLanguage;
+    QString m_appliedPreset;
+    QString m_appliedTheme;
     bool m_installDeps = true;
     bool m_buildApps = true;
     bool m_launchWelcomeAfter = true;
@@ -276,6 +293,7 @@ private:
     QStringList m_missingPackages;
     QVariantList m_availablePresets;
     QVariantList m_availableThemes;
+    QVariantList m_availableLanguages;
 
     bool m_busy = false;
     double m_progress = 0.0;

@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Services.Greetd
 import Quickshell.Wayland
 
 // Frosted-glass Opro GUI login screen for greetd + Hyprland + Quickshell.
@@ -140,10 +139,14 @@ ShellRoot {
     pendingPassword = pw
     authenticating = true
     progressAnim.restart()
-    Greetd.createSession(root.user)
+    authWatchdog.restart()
+    authProc.stdinEnabled = true
+    authProc.running = false
+    authProc.running = true
   }
 
   function resetAuth(msg) {
+    authWatchdog.stop()
     pendingPassword = ""
     authenticating = false
     progressAnim.stop()
@@ -151,44 +154,40 @@ ShellRoot {
     errorText = msg || "Incorrect password. Please try again."
   }
 
-  Connections {
-    target: Greetd
+  Timer {
+    id: authWatchdog
+    interval: 12000
+    repeat: false
+    onTriggered: {
+      if (root.authenticating) {
+        authProc.running = false
+        root.resetAuth("Login timed out. Please try again.")
+      }
+    }
+  }
 
-    function onAuthMessage(message, error, responseRequired, echoResponse) {
-      if (!responseRequired) {
-        if (message) root.infoText = message
+  Process {
+    id: authProc
+    command: ["/usr/share/opro/greeter/greetd-login", root.user, root.sessionCmd[0]]
+    stdinEnabled: true
+    stdout: StdioCollector { id: authOut; waitForEnd: true }
+    onStarted: {
+      if (stdinEnabled) {
+        write(root.pendingPassword + "\n")
+        root.pendingPassword = ""
+        stdinEnabled = false
+      }
+    }
+    onExited: function(exitCode) {
+      authWatchdog.stop()
+      if (exitCode === 0) {
+        progressAnim.stop()
+        root.progress = 1.0
+        Qt.quit()
         return
       }
-      if (root.pendingPassword === "") {
-        Greetd.cancelSession()
-        root.resetAuth(message || "Authentication failed.")
-        return
-      }
-      Greetd.respond(root.pendingPassword)
-      root.pendingPassword = ""
-    }
-
-    function onReadyToLaunch() {
-      Greetd.launch(root.sessionCmd, [], true)
-    }
-
-    function onLaunched() {
-      Qt.quit()
-    }
-
-    function onAuthFailure(message) {
-      root.sawAuthFailure = true
-      root.resetAuth(root.infoText || "Incorrect password. Please try again.")
-    }
-
-    function onError(error) {
-      // Quickshell follows auth_error with cancel_session on an already-closed worker,
-      // emitting a spurious Connection refused error. Preserve the real auth failure text.
-      if (root.sawAuthFailure && !root.authenticating) {
-        root.sawAuthFailure = false
-        return
-      }
-      root.resetAuth(error || "Unable to start login session.")
+      const msg = String(authOut.text || "").trim()
+      root.resetAuth(msg || "Incorrect password. Please try again.")
     }
   }
 
