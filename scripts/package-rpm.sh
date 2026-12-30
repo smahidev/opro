@@ -16,7 +16,7 @@ APPS=(opro-settings opro-store opro-devices opro-monitor opro-backup opro-networ
 command -v rpmbuild >/dev/null 2>&1 || { echo "package-rpm: rpmbuild not installed" >&2; exit 1; }
 
 TOPDIR="$(mktemp -d)"
-STAGE="$TOPDIR/BUILDROOT/opro-apps-${VER}-1.${RPM_ARCH}"
+STAGE="$TOPDIR/STAGE"
 trap 'rm -rf "$TOPDIR"' EXIT
 mkdir -p "$OUT_DIR" "$TOPDIR"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS} "$STAGE/usr/bin" "$STAGE/usr/share/opro"
 
@@ -38,6 +38,7 @@ for tool in opro opro-theme opro-theme-helper opro-exec opro-ai-quota opro-updat
 done
 
 cat > "$TOPDIR/SPECS/opro-apps.spec" <<EOF
+%global debug_package %{nil}
 Name:           opro-apps
 Version:        ${VER}
 Release:        1
@@ -52,7 +53,8 @@ Includes Opro Settings, Store, Devices, Monitor, Backup, Network, Disks,
 Audio, and Opro Setup/Updater along with 8 dark/light frosted themes.
 
 %install
-# Pre-staged directly in buildroot by package-rpm.sh
+mkdir -p "%{buildroot}"
+cp -a "${STAGE}/." "%{buildroot}/"
 
 %files
 /usr/bin/*
@@ -62,6 +64,6 @@ Audio, and Opro Setup/Updater along with 8 dark/light frosted themes.
 /usr/share/licenses/*
 EOF
 
-rpmbuild --define "_topdir $TOPDIR" --define "_build_id_links none" --buildroot "$STAGE" -bb "$TOPDIR/SPECS/opro-apps.spec"
+rpmbuild --define "_topdir $TOPDIR" --define "_build_id_links none" -bb "$TOPDIR/SPECS/opro-apps.spec"
 cp "$TOPDIR/RPMS/${RPM_ARCH}"/opro-apps-*.rpm "$OUT_DIR/"
 echo "Packaged RPM in $OUT_DIR/"
