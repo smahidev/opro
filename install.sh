@@ -516,7 +516,9 @@ if [[ "$INSTALL_DEPS" == true ]]; then
               if run_privileged env DEBIAN_FRONTEND=noninteractive add-apt-repository -y ppa:duxlabs/dux-repo; then
                 apt_repo_added=true
               else
-                echo "Note: could not enable ppa:duxlabs/dux-repo; continuing with available packages."
+                echo "Note: ppa:duxlabs/dux-repo is unavailable for this Ubuntu release; removing repo entry and continuing."
+                run_privileged env DEBIAN_FRONTEND=noninteractive add-apt-repository -r -y ppa:duxlabs/dux-repo >/dev/null 2>&1 || true
+                run_privileged rm -f /etc/apt/sources.list.d/*duxlabs*dux-repo* 2>/dev/null || true
               fi
             fi
             if ! apt-cache show hyprland >/dev/null 2>&1; then
@@ -524,11 +526,13 @@ if [[ "$INSTALL_DEPS" == true ]]; then
               if run_privileged env DEBIAN_FRONTEND=noninteractive add-apt-repository -y ppa:cppiber/hyprland; then
                 apt_repo_added=true
               else
-                echo "Note: could not enable ppa:cppiber/hyprland; continuing with available packages."
+                echo "Note: could not enable ppa:cppiber/hyprland; removing repo entry and continuing."
+                run_privileged env DEBIAN_FRONTEND=noninteractive add-apt-repository -r -y ppa:cppiber/hyprland >/dev/null 2>&1 || true
+                run_privileged rm -f /etc/apt/sources.list.d/*cppiber*hyprland* 2>/dev/null || true
               fi
             fi
             if [[ "$apt_repo_added" == true ]]; then
-              run_privileged apt-get update -qq
+              run_privileged apt-get update -qq || true
             fi
           fi
           apt_avail=()
