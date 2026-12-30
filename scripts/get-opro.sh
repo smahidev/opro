@@ -19,6 +19,8 @@ NO_BUILD=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --mode) shift 2 ;;
+    --mode=*) shift ;;
     --version) TAG="${2:?--version needs a tag}"; shift 2 ;;
     --cli) FORCE_CLI=true; shift ;;
     --dry-run) DRY_RUN=true; shift ;;

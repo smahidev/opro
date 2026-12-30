@@ -250,6 +250,8 @@ USAGE
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --mode) shift 2 ;;
+    --mode=*) shift ;;
     --install-deps) INSTALL_DEPS=true; shift ;;
     --preset) PRESET="${2:?--preset needs a value}"; PRESET_EXPLICIT=true; shift 2 ;;
     --theme) THEME="${2:?--theme needs a value}"; THEME_EXPLICIT=true; shift 2 ;;

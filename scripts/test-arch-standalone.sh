@@ -325,8 +325,8 @@ H5="$TMP_ROOT/fedora-home"
 mkdir -p "$H5/.config"
 env HOME="$H5" XDG_CONFIG_HOME="$H5/.config" XDG_DATA_HOME="$H5/.local/share" XDG_STATE_HOME="$H5/.local/state" \
   OPRO_OS_RELEASE="$FED_OS" OPRO_FORCE_NO_OMARCHY=1 OPRO_THEME_NO_APPLY=1 \
-  bash "$REPO_DIR/install.sh" --no-build --yes >/dev/null
-assert_eq "$(cat "$H5/.local/share/opro/mode")" "apps-only" "fedora auto-detects apps-only"
+  bash "$REPO_DIR/install.sh" --mode omarchy --no-build --yes >/dev/null
+assert_eq "$(cat "$H5/.local/share/opro/mode")" "apps-only" "legacy --mode flag accepted silently and auto-detects apps-only"
 assert_not_exists "$H5/.config/opro/plugins"
 env HOME="$H5" XDG_CONFIG_HOME="$H5/.config" XDG_DATA_HOME="$H5/.local/share" XDG_STATE_HOME="$H5/.local/state" \
   bash "$H5/.local/share/opro/uninstall.sh" --yes >/dev/null
