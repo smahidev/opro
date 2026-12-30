@@ -12,7 +12,7 @@ ApplicationWindow {
     minimumWidth: 880
     minimumHeight: 580
     visible: true
-    title: qsTr("Opro Setup")
+    title: backend.aiInstallMode ? qsTr("Opro AI Installer") : (backend.systemUpdateMode ? qsTr("Opro Updater") : qsTr("Opro Setup"))
     color: theme.background
 
     Material.theme: theme.light ? Material.Light : Material.Dark
@@ -129,7 +129,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 1
                         Text {
-                            text: qsTr("Opro Setup")
+                            text: backend.aiInstallMode ? qsTr("Opro AI Installer") : (backend.systemUpdateMode ? qsTr("Opro Updater") : qsTr("Opro Setup"))
                             color: theme.foreground
                             font.pixelSize: 16
                             font.weight: Font.DemiBold
@@ -149,7 +149,12 @@ ApplicationWindow {
                 }
 
                 Repeater {
-                    model: backend.maintenanceMode
+                    model: backend.aiInstallMode
+                        ? [
+                            { idx: 2, num: 1, title: qsTr("Install") },
+                            { idx: 3, num: 2, title: qsTr("Complete") }
+                          ]
+                        : (backend.maintenanceMode
                         ? [
                             { idx: 2, num: 1, title: qsTr("Uninstall") },
                             { idx: 3, num: 2, title: qsTr("Complete") }
@@ -165,7 +170,7 @@ ApplicationWindow {
                                 { idx: 1, num: 2, title: qsTr("Layout & Theme") },
                                 { idx: 2, num: 3, title: qsTr("Install") },
                                 { idx: 3, num: 4, title: qsTr("Complete") }
-                              ])
+                              ]))
 
                     delegate: Rectangle {
                         required property var modelData
@@ -417,9 +422,9 @@ ApplicationWindow {
                                     spacing: 8
 
                                     OproPillBadge {
-                                        labelText: backend.hasOmarchy ? qsTr("Omarchy detected") : qsTr("Auto-detected")
-                                        badgeColor: Qt.alpha(backend.hasOmarchy ? win.okColor : theme.accent, 0.2)
-                                        textColor: backend.hasOmarchy ? win.okColor : theme.accent
+                                        labelText: qsTr("Auto-detected")
+                                        badgeColor: Qt.alpha(theme.accent, 0.2)
+                                        textColor: theme.accent
                                     }
                                     OproPillBadge {
                                         labelText: backend.hasHyprland ? qsTr("Hyprland ready") : qsTr("No Hyprland")
@@ -690,9 +695,13 @@ ApplicationWindow {
                             spacing: 14
 
                             Text {
-                                text: backend.maintenanceMode
-                                    ? qsTr("Uninstall Opro")
-                                    : ((backend.lastAction === "update" || backend.isUpdateFlow) ? qsTr("Updating Opro") : qsTr("Install Opro"))
+                                text: backend.aiInstallMode
+                                    ? qsTr("Installing %1").arg(backend.aiProviderName)
+                                    : (backend.maintenanceMode
+                                        ? qsTr("Uninstall Opro")
+                                        : (backend.lastAction === "system-update" || backend.systemUpdateMode
+                                            ? qsTr("Updating System & Opro")
+                                            : ((backend.lastAction === "update" || backend.isUpdateFlow) ? qsTr("Updating Opro") : qsTr("Install Opro"))))
                                 color: theme.foreground
                                 font.pixelSize: 24
                                 font.weight: Font.Bold
@@ -959,9 +968,13 @@ ApplicationWindow {
                             }
 
                             Text {
-                                text: backend.lastAction === "uninstall"
-                                    ? qsTr("Opro has been removed")
-                                    : (backend.lastAction === "update" ? qsTr("Opro updated!") : qsTr("Opro is ready!"))
+                                text: backend.aiInstallMode
+                                    ? qsTr("%1 is ready to use").arg(backend.aiProviderName)
+                                    : (backend.lastAction === "uninstall"
+                                        ? qsTr("Opro has been removed")
+                                        : (backend.lastAction === "system-update"
+                                            ? qsTr("System & Opro updated!")
+                                            : (backend.lastAction === "update" ? qsTr("Opro updated!") : qsTr("Opro is ready!"))))
                                 color: theme.foreground
                                 font.pixelSize: 26
                                 font.weight: Font.Bold
@@ -981,7 +994,7 @@ ApplicationWindow {
                             }
 
                             Rectangle {
-                                visible: backend.lastAction !== "uninstall" && backend.selectedMode === "standalone" && backend.session !== "hyprland"
+                                visible: backend.lastAction !== "uninstall" && !backend.aiInstallMode && backend.selectedMode === "standalone" && backend.session !== "hyprland"
                                 Layout.fillWidth: true
                                 implicitHeight: sessionTipText.implicitHeight + 24
                                 radius: 10
@@ -1001,10 +1014,40 @@ ApplicationWindow {
                                 }
                             }
 
+                            Rectangle {
+                                visible: backend.lastAction !== "uninstall" && backend.rebootRequired
+                                Layout.fillWidth: true
+                                implicitHeight: rebootRow.implicitHeight + 24
+                                radius: 10
+                                color: Qt.alpha(win.warnColor, 0.12)
+                                border.width: 1
+                                border.color: Qt.alpha(win.warnColor, 0.42)
+
+                                RowLayout {
+                                    id: rebootRow
+                                    anchors.fill: parent
+                                    anchors.margins: 12
+                                    spacing: 12
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: qsTr("A system reboot is recommended to finish applying kernel or compositor updates.")
+                                        color: theme.foreground
+                                        font.pixelSize: 12
+                                        wrapMode: Text.WordWrap
+                                    }
+
+                                    OproAccentButton {
+                                        text: qsTr("Reboot Now")
+                                        onClicked: backend.rebootSystem()
+                                    }
+                                }
+                            }
+
                             RowLayout {
                                 spacing: 10
                                 OproAccentButton {
-                                    visible: backend.lastAction !== "uninstall"
+                                    visible: backend.lastAction !== "uninstall" && !backend.aiInstallMode
                                     text: qsTr("Open Opro Settings")
                                     onClicked: backend.launchSettings()
                                 }
@@ -1039,7 +1082,7 @@ ApplicationWindow {
                     spacing: 12
 
                     OproOutlineButton {
-                        visible: backend.step > 0 && backend.step < 3 && !(backend.step === 2 && backend.isUpdateFlow)
+                        visible: backend.step > 0 && backend.step < 3 && !(backend.step === 2 && (backend.isUpdateFlow || backend.aiInstallMode))
                         enabled: !backend.busy
                         text: qsTr("Back")
                         onClicked: backend.prevStep()
@@ -1082,7 +1125,11 @@ ApplicationWindow {
                         text: qsTr("Retry")
                         onClicked: {
                             win.logExpanded = false
-                            if (backend.lastAction === "update")
+                            if (backend.lastAction === "ai-install" || backend.aiInstallMode)
+                                backend.startAiInstall()
+                            else if (backend.lastAction === "system-update")
+                                backend.startSystemUpdate()
+                            else if (backend.lastAction === "update")
                                 backend.startSmartUpdate()
                             else
                                 backend.startInstall()
@@ -1090,10 +1137,10 @@ ApplicationWindow {
                     }
 
                     OproAccentButton {
-                        visible: backend.step === 2 && !backend.maintenanceMode && !backend.canRetry && (!backend.isUpdateFlow || backend.busy)
+                        visible: backend.step === 2 && !backend.maintenanceMode && !backend.canRetry && ((!backend.isUpdateFlow && !backend.aiInstallMode) || backend.busy)
                         enabled: !backend.busy
                         text: backend.busy
-                            ? (backend.lastAction === "update" ? qsTr("Updating…") : qsTr("Installing…"))
+                            ? ((backend.lastAction === "update" || backend.lastAction === "system-update") ? qsTr("Updating…") : qsTr("Installing…"))
                             : qsTr("Install Opro")
                         onClicked: {
                             win.logExpanded = false
@@ -1110,6 +1157,107 @@ ApplicationWindow {
                             win.logExpanded = false
                             backend.startUninstall()
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    // Native frosted-glass Administrator Password modal (never logged or stored)
+    Rectangle {
+        id: authOverlay
+        anchors.fill: parent
+        visible: backend.authPromptVisible
+        color: Qt.rgba(0, 0, 0, 0.52)
+        z: 100
+
+        MouseArea { anchors.fill: parent }
+
+        onVisibleChanged: {
+            if (visible) {
+                pwInput.text = ""
+                pwInput.forceActiveFocus()
+            } else {
+                pwInput.text = ""
+            }
+        }
+
+        OproCard {
+            width: Math.min(430, parent.width - 64)
+            anchors.centerIn: parent
+            cardPadding: 22
+            cardSpacing: 14
+            surfaceColor: win.panelColor
+            borderColor: backend.authPromptError ? Qt.alpha(win.dangerColor, 0.55) : Qt.alpha(theme.accent, 0.45)
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+
+                Rectangle {
+                    width: 38
+                    height: 38
+                    radius: 10
+                    color: Qt.alpha(backend.authPromptError ? win.dangerColor : theme.accent, 0.18)
+                    border.width: 1
+                    border.color: Qt.alpha(backend.authPromptError ? win.dangerColor : theme.accent, 0.45)
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "🔒"
+                        font.pixelSize: 16
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Text {
+                        text: qsTr("Administrator Password")
+                        color: theme.foreground
+                        font.pixelSize: 16
+                        font.weight: Font.Bold
+                    }
+                    Text {
+                        text: backend.authPromptMessage || qsTr("Enter your password to continue updating.")
+                        color: backend.authPromptError ? win.dangerColor : win.mutedColor
+                        font.pixelSize: 12
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                }
+            }
+
+            TextField {
+                id: pwInput
+                Layout.fillWidth: true
+                echoMode: TextInput.Password
+                placeholderText: qsTr("Password")
+                color: theme.foreground
+                onAccepted: {
+                    var val = pwInput.text
+                    pwInput.text = ""
+                    backend.submitAuthPassword(val)
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                Item { Layout.fillWidth: true }
+                OproOutlineButton {
+                    text: qsTr("Cancel")
+                    onClicked: {
+                        pwInput.text = ""
+                        backend.cancelAuthPrompt()
+                    }
+                }
+                OproAccentButton {
+                    text: qsTr("Authenticate")
+                    onClicked: {
+                        var val = pwInput.text
+                        pwInput.text = ""
+                        backend.submitAuthPassword(val)
                     }
                 }
             }

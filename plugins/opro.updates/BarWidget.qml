@@ -18,9 +18,7 @@ BarWidget {
   property var updateData: Model.parsePayload("")
   property var progressData: Model.parseProgressPayload("")
   readonly property bool isUpdating: Boolean(progressData && progressData.running)
-  readonly property string mergedUpdateLabel: root.updateData.distro === "omarchy"
-    ? strings.t("up.updateOmarchyAll")
-    : strings.t("up.updateSystemAll")
+  readonly property string mergedUpdateLabel: strings.t("up.updateSystemAll")
 
   readonly property string styleMode: root.bar && root.bar.presetStyle ? root.bar.presetStyle : "hybrid"
   readonly property bool isMacos: styleMode === "macos"
@@ -107,7 +105,7 @@ BarWidget {
     if (s.aurCount > 0) parts.push(strings.t("up.srcAur").arg(root.fmtInt(s.aurCount)))
     if (s.flatpakCount > 0) parts.push(strings.t("up.srcFlatpak").arg(root.fmtInt(s.flatpakCount)))
     if (s.snapCount > 0) parts.push(strings.t("up.srcSnap").arg(root.fmtInt(s.snapCount)))
-    if (s.omarchyUpdate && parts.length === 0) return strings.t("up.omarchyPending")
+    if (s.omarchyUpdate && parts.length === 0) return strings.t("up.systemPending")
     return parts.join(" · ")
   }
 

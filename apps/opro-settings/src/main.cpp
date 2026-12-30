@@ -37,7 +37,7 @@ int sectionIndexFromName(const QString &name) {
         || clean == QLatin1String("startup") || clean == QLatin1String("autostart")
         || clean == QLatin1String("defaults") || clean == QLatin1String("apps"))
         return 6;
-    if (clean == QLatin1String("system") || clean == QLatin1String("reset"))
+    if (clean == QLatin1String("system") || clean == QLatin1String("reset") || clean == QLatin1String("about"))
         return 7;
     return -1;
 }
@@ -70,7 +70,8 @@ int main(int argc, char *argv[]) {
                 "  --displays                 Open Visual Multi-Monitor & Display Arrangement Studio\n"
                 "  --startup                  Open Login Startup Apps & Default File Associations\n"
                 "  --defaults                 Open Default Applications & File Associations\n"
-                "  --section <name>           Open specific section (desktop|appearance|effects|bar|displays|power|input|system)\n"
+                "  --about, --system          Open About This System & Opro Updates\n"
+                "  --section <name>           Open specific section (desktop|appearance|effects|bar|displays|power|input|system|about)\n"
                 "  --welcome                  Open the 4-step First-Run Welcome Wizard\n"
                 "  --demo-monitors            Populate sample multi-monitor layout for inspection\n"
                 "  -v, --version              Print application version and exit\n"
@@ -110,6 +111,8 @@ int main(int argc, char *argv[]) {
         initialSection = 4;
     } else if (args.contains(QStringLiteral("--startup")) || args.contains(QStringLiteral("--defaults"))) {
         initialSection = 6;
+    } else if (args.contains(QStringLiteral("--about")) || args.contains(QStringLiteral("--system"))) {
+        initialSection = 7;
     } else {
         const int idx = args.indexOf(QStringLiteral("--section"));
         if (idx >= 0 && idx + 1 < args.size()) {

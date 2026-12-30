@@ -286,15 +286,22 @@ cmd_minimize() {
 }
 
 cmd_about() {
+  if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]; then
+    if [[ -x "${OPRO_LOCAL_BIN:-$HOME/.local/bin}/opro-settings" ]]; then
+      exec "${OPRO_LOCAL_BIN:-$HOME/.local/bin}/opro-settings" --about
+    elif command -v opro-settings >/dev/null 2>&1; then
+      exec opro-settings --about
+    fi
+  fi
   if command -v omarchy-launch-about >/dev/null 2>&1; then
     exec omarchy-launch-about
   fi
   if command -v fastfetch >/dev/null 2>&1; then
     cmd_terminal bash -lc 'fastfetch; echo; read -n1 -r -p "Press any key to close..."'
   elif [[ -x "${OPRO_LOCAL_BIN:-$HOME/.local/bin}/opro-settings" ]]; then
-    exec "${OPRO_LOCAL_BIN:-$HOME/.local/bin}/opro-settings"
+    exec "${OPRO_LOCAL_BIN:-$HOME/.local/bin}/opro-settings" --about
   elif command -v opro-settings >/dev/null 2>&1; then
-    exec opro-settings
+    exec opro-settings --about
   fi
 }
 

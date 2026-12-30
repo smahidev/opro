@@ -43,6 +43,8 @@ int main(int argc, char *argv[]) {
                 "Usage: opro-installer [options]\n\n"
                 "Options:\n"
                 "  --repo <dir>                           Override Opro source repository directory\n"
+                "  --update-system                        Open Opro Updater to update system packages & Opro Suite\n"
+                "  --install-ai <id>                      Install an AI provider using Opro's frosted-glass GUI\n"
                 "  --uninstall                            Open directly on Uninstall / Maintenance\n"
                 "  --demo                                 Load sample fresh-install state for preview\n"
                 "  --demo-update                          Load sample installed-update state for preview\n"
@@ -74,9 +76,12 @@ int main(int argc, char *argv[]) {
 
     InstallerBackend::Dependencies deps = InstallerBackend::defaultDependencies();
     deps.autoProbe = !demoMode && !demoUpdateMode;
+    QString aiInstallProvider;
     for (int i = 1; i < args.size(); ++i) {
         if (args[i] == QLatin1String("--repo") && i + 1 < args.size())
             deps.repoDir = args[++i];
+        else if (args[i] == QLatin1String("--install-ai") && i + 1 < args.size())
+            aiInstallProvider = args[++i].trimmed();
     }
 
     InstallerBackend backend(deps, nullptr);
@@ -84,8 +89,13 @@ int main(int argc, char *argv[]) {
         backend.loadDemoUpdateData();
     else if (demoMode)
         backend.loadDemoData();
+    const bool systemUpdateFlag = args.contains(QStringLiteral("--update-system"));
     if (args.contains(QStringLiteral("--uninstall")))
         backend.enterUninstallFlow();
+    else if (!aiInstallProvider.isEmpty())
+        backend.enterAiInstallFlow(aiInstallProvider);
+    else if (systemUpdateFlag)
+        backend.enterSystemUpdateFlow();
 
     QQmlApplicationEngine engine;
     engine.addImportPath(QStringLiteral("qrc:/"));
@@ -96,6 +106,12 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;
+
+    if (!aiInstallProvider.isEmpty()) {
+        QTimer::singleShot(150, &backend, &InstallerBackend::startAiInstall);
+    } else if (systemUpdateFlag) {
+        QTimer::singleShot(150, &backend, &InstallerBackend::startSystemUpdate);
+    }
 
     if (const QString shot = qEnvironmentVariable("OMARCHY_LOOK_SCREENSHOT"); !shot.isEmpty()) {
         const QStringList size = qEnvironmentVariable("OMARCHY_LOOK_SIZE").split('x');

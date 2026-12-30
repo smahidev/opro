@@ -264,6 +264,15 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+atomic_install_bin() {
+  local src="$1" dst="$2" tmp
+  mkdir -p "$(dirname "$dst")"
+  tmp="$(mktemp "${dst}.tmp.XXXXXX")"
+  cp "$src" "$tmp"
+  chmod 755 "$tmp"
+  mv -f "$tmp" "$dst"
+}
+
 install_apps() {
   local base_pct="${1:-68}" span_pct="${2:-20}"
   local -a apps=()
@@ -286,7 +295,7 @@ install_apps() {
       idx=$((idx + 1))
       pct=$(( base_pct + (idx * span_pct) / total ))
       opro_emit_progress "$pct" "apps" "Installing $app ($idx/$total)..."
-      [[ -x "$root/bin/$app" ]] && install -m755 "$root/bin/$app" "$HOME/.local/bin/$app"
+      [[ -x "$root/bin/$app" ]] && atomic_install_bin "$root/bin/$app" "$HOME/.local/bin/$app"
       [[ -f "$root/share/applications/$app.desktop" ]] && install -m644 "$root/share/applications/$app.desktop" "$HOME/.local/share/applications/$app.desktop"
       [[ -f "$root/share/icons/hicolor/scalable/apps/$app.svg" ]] && install -m644 "$root/share/icons/hicolor/scalable/apps/$app.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/$app.svg"
       if [[ -f "$root/share/licenses/$app/LICENSE" ]]; then
@@ -499,11 +508,10 @@ printf '%s\n' "$INSTALL_MODE" > "$LOCAL_SHARE/mode"
 cp "$REPO_DIR/lib/opro-platform.sh" "$LOCAL_SHARE/lib/opro-platform.sh"
 chmod +x "$LOCAL_SHARE/lib/opro-platform.sh"
 
-# Always install helper CLI tools for every mode.
+# Always install helper CLI tools atomically so a running script keeps its old inode.
 for helper in opro opro-theme opro-exec opro-shell-ipc opro-theme-helper opro-ai-quota opro-updates opro-greeter; do
   if [[ -f "$REPO_DIR/bin/$helper" ]]; then
-    cp "$REPO_DIR/bin/$helper" "$LOCAL_BIN/$helper"
-    chmod +x "$LOCAL_BIN/$helper"
+    atomic_install_bin "$REPO_DIR/bin/$helper" "$LOCAL_BIN/$helper"
   fi
 done
 cp "$REPO_DIR/uninstall.sh" "$LOCAL_SHARE/uninstall.sh"
@@ -696,8 +704,7 @@ if [[ "$INSTALL_MODE" == "standalone" && -d "$REPO_DIR/shell" ]]; then
   rm -rf "$LOCAL_SHARE/shell"
   mkdir -p "$LOCAL_SHARE/shell"
   cp -r "$REPO_DIR/shell/." "$LOCAL_SHARE/shell/"
-  cp "$REPO_DIR/bin/opro-shell" "$LOCAL_BIN/opro-shell"
-  chmod +x "$LOCAL_BIN/opro-shell"
+  atomic_install_bin "$REPO_DIR/bin/opro-shell" "$LOCAL_BIN/opro-shell"
 fi
 if [[ "$INSTALL_MODE" == "standalone" && -d "$REPO_DIR/greeter" ]]; then
   rm -rf "$LOCAL_SHARE/greeter"
@@ -724,8 +731,7 @@ if [[ -d "$REPO_DIR/branding" ]]; then
     fi
   fi
 fi
-cp "$REPO_DIR/bin/opro-preset" "$LOCAL_BIN/opro-preset"
-chmod +x "$LOCAL_BIN/opro-preset"
+atomic_install_bin "$REPO_DIR/bin/opro-preset" "$LOCAL_BIN/opro-preset"
 
 if [[ "$INSTALL_MODE" == "omarchy" ]]; then
   if [[ ! -f "$HYPR_DIR/hyprland.lua" && -f /usr/share/omarchy/config/hypr/hyprland.lua ]]; then

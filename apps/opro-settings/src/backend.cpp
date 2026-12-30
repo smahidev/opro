@@ -363,7 +363,7 @@ QVariantMap Backend::parseUnifiedUpdatesJson(const QString &jsonText) {
         parts.append(tr("%1 Snap").arg(snapCount));
     QString sysSummary = parts.join(QStringLiteral(" · "));
     if (sysSummary.isEmpty() && sysObj.value(QStringLiteral("omarchyUpdate")).toBool(false))
-        sysSummary = tr("Omarchy system update ready");
+        sysSummary = tr("System update ready");
     if (sysSummary.isEmpty())
         sysSummary = !distroPretty.isEmpty() ? distroPretty : tr("System packages");
 
@@ -412,8 +412,6 @@ QString Backend::updateDistroName() const {
 }
 
 QString Backend::updateButtonLabel() const {
-    if (m_hasOmarchy)
-        return tr("Update Omarchy & Opro");
     return tr("Update System & Opro");
 }
 
@@ -3286,20 +3284,7 @@ void Backend::openPanel(const QString &panelId) {
 }
 
 void Backend::runSystemUpdate() {
-    const QString localUp = QDir::homePath() + QStringLiteral("/.local/bin/opro-updates");
-    const QString upBin = QFileInfo::exists(localUp) ? localUp : QStandardPaths::findExecutable(QStringLiteral("opro-updates"));
-    if (!m_testMode && !upBin.isEmpty()) {
-        runCommand(upBin, {QStringLiteral("--run-system")}, tr("system update"));
-        return;
-    }
-    if (!m_testMode && QStandardPaths::findExecutable(QStringLiteral("omarchy-launch-floating-terminal-with-presentation")).isEmpty()) {
-        launchSuiteApp(QStringLiteral("opro-store"), {QStringLiteral("--updates")});
-        setStatus(tr("Opened Opro Store to check for updates"));
-        emit stateChanged();
-        return;
-    }
-    runCommand("omarchy-launch-floating-terminal-with-presentation", {"omarchy", "update"},
-               tr("system update"));
+    runUnifiedUpdate();
 }
 
 void Backend::initUpdatePhases(bool includeSystem) {
@@ -3312,7 +3297,7 @@ void Backend::initUpdatePhases(bool includeSystem) {
         };
     };
     if (includeSystem) {
-        m_updatePhases << mk(QStringLiteral("system"), m_hasOmarchy ? tr("Omarchy & system") : tr("System packages"), QStringLiteral("active"))
+        m_updatePhases << mk(QStringLiteral("system"), tr("System packages"), QStringLiteral("active"))
                        << mk(QStringLiteral("opro"), tr("Opro Suite"), QStringLiteral("pending"))
                        << mk(QStringLiteral("refresh"), tr("Refresh shell"), QStringLiteral("pending"));
     } else {
@@ -3416,6 +3401,92 @@ void Backend::runAllUpdates() {
     runUnifiedUpdate();
 }
 
+void Backend::handleUpdateStreamLine(const QString &rawLine) {
+    const QString trimmed = rawLine.trimmed();
+    if (trimmed.isEmpty())
+        return;
+    if (trimmed.startsWith(QLatin1String("@@OPRO_AUTH_PROMPT"))) {
+        m_updateAuthVisible = true;
+        m_updateAuthError = false;
+        m_updateAuthMessage = trimmed.mid(18).trimmed();
+        if (m_updateAuthMessage.isEmpty())
+            m_updateAuthMessage = tr("Administrator password required");
+        emit stateChanged();
+        return;
+    }
+    if (trimmed.startsWith(QLatin1String("@@OPRO_AUTH_RETRY"))) {
+        m_updateAuthVisible = true;
+        m_updateAuthError = true;
+        m_updateAuthMessage = trimmed.mid(17).trimmed();
+        if (m_updateAuthMessage.isEmpty())
+            m_updateAuthMessage = tr("Incorrect password. Please try again.");
+        emit stateChanged();
+        return;
+    }
+    if (trimmed == QLatin1String("@@OPRO_REBOOT_REQUIRED")) {
+        m_updateRebootRequired = true;
+        emit stateChanged();
+        return;
+    }
+    static const QRegularExpression evRe(QStringLiteral("^\\s*@@OPRO_PROGRESS\\s+(\\d{1,3})\\s+(\\S+)\\s+(.+)$"));
+    const auto m = evRe.match(trimmed);
+    if (m.hasMatch()) {
+        const int pct = qBound(0, m.captured(1).toInt(), 100);
+        m_updateProgress = qMax(m_updateProgress, static_cast<double>(pct) / 100.0);
+        setActiveUpdatePhase(m.captured(2).trimmed());
+        m_updateStepLabel = m.captured(3).trimmed();
+        emit stateChanged();
+        return;
+    }
+    if (!m_updateLog.isEmpty())
+        m_updateLog.append(QLatin1Char('\n'));
+    m_updateLog.append(trimmed);
+    if (m_updateLog.size() > 64000)
+        m_updateLog = m_updateLog.right(48000);
+    emit stateChanged();
+}
+
+void Backend::submitUpdatePassword(const QString &password) {
+    m_updateAuthVisible = false;
+    m_updateAuthError = false;
+    emit stateChanged();
+    if (!m_updateProcess)
+        return;
+    const QByteArray payload = password.toUtf8() + '\n';
+    m_updateProcess->write(payload);
+}
+
+void Backend::cancelUpdateAuth() {
+    m_updateAuthVisible = false;
+    m_updateAuthError = false;
+    emit stateChanged();
+    if (m_updateProcess)
+        m_updateProcess->write("@@OPRO_AUTH_CANCEL\n");
+    cancelUnifiedUpdate();
+}
+
+void Backend::cancelUnifiedUpdate() {
+    if (!m_updateProcess)
+        return;
+    m_updateCancelled = true;
+    m_updateProcess->terminate();
+    QProcess *proc = m_updateProcess.data();
+    QTimer::singleShot(1500, proc, [proc]() {
+        if (proc->state() != QProcess::NotRunning)
+            proc->kill();
+    });
+}
+
+void Backend::rebootSystem() {
+    if (m_testMode)
+        return;
+    if (m_hasOmarchy && !QStandardPaths::findExecutable(QStringLiteral("omarchy-system")).isEmpty()) {
+        QProcess::startDetached(QStringLiteral("omarchy-system"), {QStringLiteral("reboot")});
+        return;
+    }
+    QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("reboot")});
+}
+
 void Backend::runUnifiedUpdate() {
     if (m_updateState == QLatin1String("updating"))
         return;
@@ -3426,26 +3497,98 @@ void Backend::runUnifiedUpdate() {
     }
 
     m_updateState = QStringLiteral("updating");
-    m_updateProgress = 0.06;
+    m_updateProgress = 0.05;
     m_updateElapsedSeconds = 0;
-    m_updateStepLabel = m_hasOmarchy ? tr("Launching Omarchy & Opro update…") : tr("Launching system & Opro update…");
+    m_updateStepLabel = tr("Preparing system & Opro update…");
     m_updateSummary.clear();
     m_updateLog.clear();
     m_updatePollSawRunning = false;
+    m_updateAuthVisible = false;
+    m_updateAuthError = false;
+    m_updateRebootRequired = false;
+    m_updateCancelled = false;
     initUpdatePhases(true);
+    setBusy(true);
     emit stateChanged();
+
+    if (m_testMode) {
+        m_updateProgress = 1.0;
+        finishUpdatePhases(true);
+        m_updateState = QStringLiteral("updated");
+        setBusy(false);
+        emit stateChanged();
+        return;
+    }
 
     const QString localUp = QDir::homePath() + QStringLiteral("/.local/bin/opro-updates");
     const QString upBin = QFileInfo::exists(localUp) ? localUp : QStandardPaths::findExecutable(QStringLiteral("opro-updates"));
-    if (!m_testMode) {
-        m_updateProgressTimer.start();
-        m_updateElapsedTimer.start();
-    }
-    if (!upBin.isEmpty()) {
-        runCommand(upBin, {QStringLiteral("--run-all")}, tr("system & Opro update"));
+    if (upBin.isEmpty()) {
+        setBusy(false);
+        m_updateState = QStringLiteral("error");
+        m_updateSummary = tr("Couldn't find the Opro updater CLI on this system.");
+        setError(m_updateSummary);
+        emit stateChanged();
         return;
     }
-    runSystemUpdate();
+
+    m_updateElapsedTimer.start();
+    auto *proc = new QProcess(this);
+    m_updateProcess = proc;
+    proc->setProcessChannelMode(QProcess::MergedChannels);
+    connect(proc, &QProcess::readyReadStandardOutput, this, [this, proc]() {
+        while (proc->canReadLine())
+            handleUpdateStreamLine(QString::fromUtf8(proc->readLine()));
+    });
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+            [this, proc](int code, QProcess::ExitStatus status) {
+                const QString tail = QString::fromUtf8(proc->readAllStandardOutput());
+                if (!tail.isEmpty()) {
+                    for (const QString &line : tail.split(QLatin1Char('\n'), Qt::SkipEmptyParts))
+                        handleUpdateStreamLine(line);
+                }
+                proc->deleteLater();
+                m_updateProcess = nullptr;
+                m_updateElapsedTimer.stop();
+                m_updateAuthVisible = false;
+                setBusy(false);
+                if (m_updateCancelled) {
+                    finishUpdatePhases(false);
+                    m_updateState = QStringLiteral("error");
+                    m_updateStepLabel = tr("Update cancelled");
+                    m_updateSummary = tr("Update was cancelled.");
+                    setError(m_updateSummary);
+                } else if (status == QProcess::NormalExit && code == 0) {
+                    m_updateProgress = 1.0;
+                    m_updateStepLabel = tr("All updates complete");
+                    finishUpdatePhases(true);
+                    m_updateState = QStringLiteral("updated");
+                    setStatus(tr("System and Opro updated cleanly."));
+                    checkForOproUpdates(true);
+                } else {
+                    finishUpdatePhases(false);
+                    m_updateStepLabel = tr("Update failed");
+                    m_updateState = QStringLiteral("error");
+                    m_updateSummary = (code == 126 || code == 127)
+                        ? tr("Administrator permission was cancelled.")
+                        : tr("Update could not finish. Check the update log for details.");
+                    setError(m_updateSummary);
+                }
+                emit stateChanged();
+            });
+    connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart && m_updateProcess == proc) {
+            proc->deleteLater();
+            m_updateProcess = nullptr;
+            m_updateElapsedTimer.stop();
+            finishUpdatePhases(false);
+            setBusy(false);
+            m_updateState = QStringLiteral("error");
+            m_updateSummary = tr("Couldn't find the Opro updater CLI on this system.");
+            setError(m_updateSummary);
+            emit stateChanged();
+        }
+    });
+    proc->start(upBin, {QStringLiteral("--run-all"), QStringLiteral("--gui-stream")});
 }
 
 void Backend::runDoctor() {

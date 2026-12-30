@@ -41,7 +41,7 @@
   "pl.cmdDevicesSub": "Inspecter matériel, ports COM/série, USB, disques, PCI, audio et capteurs",
   "pl.cmdSerialTitle": "Moniteur COM & Série",
   "pl.cmdSerialSub": "Inspecter les ports série et ouvrir la console intégrée",
-  "pl.cmdMenuTitle": "Menu Omarchy",
+  "pl.cmdMenuTitle": "Menu système Opro",
   "pl.cmdMenuSub": "Ouvrir le menu système complet",
   "pl.cmdOverviewTitle": "Vue Mission Control",
   "pl.cmdOverviewSub": "Afficher tous les espaces et fenêtres",

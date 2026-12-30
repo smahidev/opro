@@ -74,8 +74,8 @@
   },
   "update.omarchy": {
     "icon": "󰚰",
-    "label": "Omarchy & Opro",
-    "description": "Update Omarchy system packages and Opro Suite in one click",
+    "label": "Opro System Update",
+    "description": "Update system packages and Opro Suite in one click",
     "aliases": ["update", "omarchy-update", "opro-update", "upgrade"],
     "important": true,
     "action": "opro-updates --run-all"

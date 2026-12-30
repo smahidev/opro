@@ -2783,7 +2783,7 @@ ApplicationWindow {
                                     spacing: 6
                                     model: [
                                         { keys: "Super + Space", action: qsTr("Open Opro Launcher (Apps, Windows, Commands, Math)") },
-                                        { keys: "Super + Alt + Space", action: qsTr("Open Omarchy System Menu") },
+                                        { keys: "Super + Alt + Space", action: qsTr("Open Opro System Menu") },
                                         { keys: "Alt + Tab", action: qsTr("Live Window Switcher Carousel") },
                                         { keys: "Super + Tab", action: qsTr("Mission Control / Workspace Overview") },
                                         { keys: "Super + N", action: qsTr("Open Notifications & Widgets Drawer") },
@@ -2997,6 +2997,16 @@ ApplicationWindow {
                                             visible: backend.updateState === "updated"
                                             text: qsTr("Restart Opro Settings")
                                             onClicked: backend.restartApp()
+                                        }
+                                        ChoiceButton {
+                                            visible: backend.updateState === "updated" && backend.updateRebootRequired
+                                            text: qsTr("Reboot Now")
+                                            onClicked: backend.rebootSystem()
+                                        }
+                                        ChoiceButton {
+                                            visible: backend.updateRunning
+                                            text: qsTr("Cancel")
+                                            onClicked: backend.cancelUnifiedUpdate()
                                         }
                                         ChoiceButton {
                                             enabled: !backend.updateChecking && !backend.updateRunning
@@ -4045,6 +4055,101 @@ ApplicationWindow {
         }
         function onFailed(requestId, error) {
             backend.reportError(error)
+        }
+    }
+
+    // Native frosted-glass Administrator Password modal for inline GUI updates
+    Rectangle {
+        id: updateAuthOverlay
+        anchors.fill: parent
+        visible: backend.updateAuthVisible
+        color: Qt.rgba(0, 0, 0, 0.52)
+        z: 200
+
+        MouseArea { anchors.fill: parent }
+
+        onVisibleChanged: {
+            if (visible) {
+                updPwField.text = ""
+                updPwField.forceActiveFocus()
+            } else {
+                updPwField.text = ""
+            }
+        }
+
+        Rectangle {
+            width: Math.min(430, parent.width - 64)
+            implicitHeight: updAuthCol.implicitHeight + 44
+            anchors.centerIn: parent
+            radius: win.cardRadius
+            color: theme.background
+            border.width: 1
+            border.color: backend.updateAuthError ? Qt.rgba(0.95, 0.35, 0.35, 0.55) : Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.45)
+
+            ColumnLayout {
+                id: updAuthCol
+                anchors.fill: parent
+                anchors.margins: 22
+                spacing: 14
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+                    Label {
+                        text: "🔒"
+                        font.pixelSize: 20
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Label {
+                            text: qsTr("Administrator Password")
+                            font.pixelSize: 16
+                            font.bold: true
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            font.pixelSize: 12
+                            color: backend.updateAuthError ? "#ff7b7b" : win.mutedText
+                            text: backend.updateAuthMessage !== "" ? backend.updateAuthMessage : qsTr("Enter your password to continue updating.")
+                        }
+                    }
+                }
+
+                TextField {
+                    id: updPwField
+                    Layout.fillWidth: true
+                    echoMode: TextInput.Password
+                    placeholderText: qsTr("Password")
+                    onAccepted: {
+                        var v = updPwField.text
+                        updPwField.text = ""
+                        backend.submitUpdatePassword(v)
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    Item { Layout.fillWidth: true }
+                    ChoiceButton {
+                        text: qsTr("Cancel")
+                        onClicked: {
+                            updPwField.text = ""
+                            backend.cancelUpdateAuth()
+                        }
+                    }
+                    PrimaryButton {
+                        text: qsTr("Authenticate")
+                        onClicked: {
+                            var v = updPwField.text
+                            updPwField.text = ""
+                            backend.submitUpdatePassword(v)
+                        }
+                    }
+                }
+            }
         }
     }
 }

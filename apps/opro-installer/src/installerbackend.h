@@ -14,6 +14,14 @@ class InstallerBackend : public QObject {
 
     Q_PROPERTY(int step READ step WRITE setStep NOTIFY stateChanged)
     Q_PROPERTY(bool maintenanceMode READ maintenanceMode WRITE setMaintenanceMode NOTIFY stateChanged)
+    Q_PROPERTY(bool systemUpdateMode READ systemUpdateMode NOTIFY stateChanged)
+    Q_PROPERTY(bool aiInstallMode READ aiInstallMode NOTIFY stateChanged)
+    Q_PROPERTY(QString aiProviderId READ aiProviderId NOTIFY stateChanged)
+    Q_PROPERTY(QString aiProviderName READ aiProviderName NOTIFY stateChanged)
+    Q_PROPERTY(bool authPromptVisible READ authPromptVisible NOTIFY operationChanged)
+    Q_PROPERTY(QString authPromptMessage READ authPromptMessage NOTIFY operationChanged)
+    Q_PROPERTY(bool authPromptError READ authPromptError NOTIFY operationChanged)
+    Q_PROPERTY(bool rebootRequired READ rebootRequired NOTIFY operationChanged)
     Q_PROPERTY(QString distroId READ distroId NOTIFY stateChanged)
     Q_PROPERTY(QString distroPretty READ distroPretty NOTIFY stateChanged)
     Q_PROPERTY(QString packageManager READ packageManager NOTIFY stateChanged)
@@ -115,6 +123,14 @@ public:
     void setStep(int s);
     bool maintenanceMode() const { return m_maintenanceMode; }
     void setMaintenanceMode(bool on);
+    bool systemUpdateMode() const { return m_systemUpdateMode; }
+    bool aiInstallMode() const { return m_aiInstallMode; }
+    QString aiProviderId() const { return m_aiProviderId; }
+    QString aiProviderName() const { return m_aiProviderName; }
+    bool authPromptVisible() const { return m_authPromptVisible; }
+    QString authPromptMessage() const { return m_authPromptMessage; }
+    bool authPromptError() const { return m_authPromptError; }
+    bool rebootRequired() const { return m_rebootRequired; }
 
     QString distroId() const { return m_distroId; }
     QString distroPretty() const { return m_distroPretty; }
@@ -179,6 +195,13 @@ public:
     Q_INVOKABLE void prevStep();
     Q_INVOKABLE void enterUninstallFlow();
     Q_INVOKABLE void enterUpdateFlow();
+    Q_INVOKABLE void enterSystemUpdateFlow();
+    Q_INVOKABLE void startSystemUpdate();
+    Q_INVOKABLE void enterAiInstallFlow(const QString &providerId);
+    Q_INVOKABLE void startAiInstall();
+    Q_INVOKABLE void submitAuthPassword(const QString &password);
+    Q_INVOKABLE void cancelAuthPrompt();
+    Q_INVOKABLE void rebootSystem();
     Q_INVOKABLE void checkOnlineUpdate();
     Q_INVOKABLE void startOnlineUpdate();
     Q_INVOKABLE void startSmartUpdate();
@@ -215,6 +238,14 @@ private:
     Dependencies m_deps;
     int m_step = 0;
     bool m_maintenanceMode = false;
+    bool m_systemUpdateMode = false;
+    bool m_aiInstallMode = false;
+    QString m_aiProviderId;
+    QString m_aiProviderName;
+    bool m_authPromptVisible = false;
+    QString m_authPromptMessage;
+    bool m_authPromptError = false;
+    bool m_rebootRequired = false;
 
     QString m_distroId = QStringLiteral("unknown");
     QString m_distroPretty = QStringLiteral("Linux");

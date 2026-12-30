@@ -341,6 +341,33 @@ BarWidget {
     }
   }
 
+  // Reusable crisp vector Opro brand emblem (ring + glowing accent core)
+  component OproEmblem: Item {
+    id: emblemRoot
+    property real emblemSize: Style.space(15)
+    property color ringColor: root.bar ? root.bar.barForeground : Commons.Color.bar.text
+    property color coreColor: Commons.Color.accent
+
+    width: emblemSize
+    height: emblemSize
+
+    Rectangle {
+      anchors.fill: parent
+      radius: width / 2
+      color: Qt.rgba(emblemRoot.coreColor.r, emblemRoot.coreColor.g, emblemRoot.coreColor.b, 0.12)
+      border.width: Math.max(1.8, emblemRoot.emblemSize * 0.14)
+      border.color: emblemRoot.ringColor
+
+      Rectangle {
+        anchors.centerIn: parent
+        width: Math.round(emblemRoot.emblemSize * 0.38)
+        height: width
+        radius: width / 2
+        color: emblemRoot.coreColor
+      }
+    }
+  }
+
   // Hybrid frosted-glass emblem pill & macOS clean emblem trigger
   Rectangle {
     id: emblemTrigger
@@ -373,40 +400,13 @@ BarWidget {
       NumberAnimation { duration: Style.duration(100); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
     }
 
-    readonly property bool hasOmarchyFont: Qt.fontFamilies().indexOf("omarchy") !== -1
-
-    Text {
-      visible: emblemTrigger.hasOmarchyFont
+    OproEmblem {
       anchors.centerIn: parent
-      textFormat: Text.PlainText
-      text: "\ue900"
-      color: root.popupOpen
+      emblemSize: Style.space(15)
+      ringColor: root.popupOpen
         ? Commons.Color.accent
         : (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
-      font.family: "omarchy"
-      font.pixelSize: Style.space(14)
-    }
-
-    // Crisp vector Opro emblem fallback for Vanilla Arch / systems without the Omarchy icon font.
-    Rectangle {
-      visible: !emblemTrigger.hasOmarchyFont
-      anchors.centerIn: parent
-      width: Style.space(14)
-      height: Style.space(14)
-      radius: width / 2
-      color: "transparent"
-      border.width: Math.max(1.5, Style.space(2))
-      border.color: root.popupOpen
-        ? Commons.Color.accent
-        : (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
-
-      Rectangle {
-        anchors.centerIn: parent
-        width: Style.space(5)
-        height: Style.space(5)
-        radius: width / 2
-        color: Commons.Color.accent
-      }
+      coreColor: Commons.Color.accent
     }
 
     MouseArea {
@@ -725,7 +725,7 @@ BarWidget {
                 cursorShape: Qt.PointingHandCursor
                 onEntered: root.showInlineTip(winAboutChip, strings.t("menu.aboutTip"), "")
                 onExited: root.clearInlineTip(winAboutChip)
-                onClicked: root.runAndClose("omarchy-launch-about")
+                onClicked: root.runAndClose("opro-settings --about")
               }
             }
 
@@ -839,13 +839,11 @@ BarWidget {
               border.width: 1
               border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.42)
 
-              Text {
+              OproEmblem {
                 anchors.centerIn: parent
-                textFormat: Text.PlainText
-                text: "\ue900"
-                color: Commons.Color.accent
-                font.family: "omarchy"
-                font.pixelSize: Style.space(15)
+                emblemSize: Style.space(17)
+                ringColor: Commons.Color.accent
+                coreColor: Commons.Color.accent
               }
             }
 
@@ -937,7 +935,7 @@ BarWidget {
                 cursorShape: Qt.PointingHandCursor
                 onEntered: root.showInlineTip(aboutBtn, strings.t("menu.aboutTip"), "")
                 onExited: root.clearInlineTip(aboutBtn)
-                onClicked: root.runAndClose("omarchy-launch-about")
+                onClicked: root.runAndClose("opro-settings --about")
               }
             }
           }

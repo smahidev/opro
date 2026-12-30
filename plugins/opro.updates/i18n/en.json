@@ -9,7 +9,6 @@
     "one": "%1 update available",
     "other": "%1 updates available"
   },
-  "up.updateOmarchyAll": "Update Omarchy & Opro",
   "up.updateSystemAll": "Update System & Opro",
   "up.starting": "Starting update…",
   "up.updatingPct": "Updating %1%",
@@ -24,8 +23,8 @@
   "up.srcAur": "%1 AUR",
   "up.srcFlatpak": "%1 Flatpak",
   "up.srcSnap": "%1 Snap",
-  "up.omarchyPending": "Omarchy system update ready",
+  "up.systemPending": "System update ready",
   "up.openStore": "Open Store",
-  "up.launchedAll": "Opened terminal to update System & Opro Suite",
+  "up.launchedAll": "Opened Opro Updater",
   "up.footerHint": "Checks every 6h · Right-click bar icon to refresh"
 }

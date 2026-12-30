@@ -39,6 +39,19 @@ QString parseOsReleaseField(const QString &path, const QString &field) {
     return {};
 }
 
+QString providerDisplayName(const QString &id) {
+    const QString clean = id.trimmed().toLower();
+    if (clean == QLatin1String("antigravity")) return QStringLiteral("Google Antigravity");
+    if (clean == QLatin1String("claude")) return QStringLiteral("Claude Code");
+    if (clean == QLatin1String("codex")) return QStringLiteral("OpenAI Codex");
+    if (clean == QLatin1String("gemini")) return QStringLiteral("Gemini CLI");
+    if (clean == QLatin1String("opencode")) return QStringLiteral("OpenCode");
+    if (clean == QLatin1String("copilot")) return QStringLiteral("GitHub Copilot");
+    if (clean == QLatin1String("cursor")) return QStringLiteral("Cursor");
+    if (clean == QLatin1String("aider")) return QStringLiteral("Aider");
+    return clean.isEmpty() ? QStringLiteral("AI Provider") : clean;
+}
+
 QString quoteArg(const QString &arg) {
     if (arg.isEmpty())
         return QStringLiteral("\"\"");
@@ -178,7 +191,7 @@ QString InstallerBackend::recommendedModeFor(const QString &distroId, const QStr
 
 QString InstallerBackend::setupTitle() const {
     if (m_selectedMode == QLatin1String("omarchy"))
-        return tr("Opro for Omarchy");
+        return tr("Opro Desktop");
     if (m_selectedMode == QLatin1String("apps-only"))
         return tr("Opro Apps Suite");
     return tr("Opro Full Desktop");
@@ -186,7 +199,7 @@ QString InstallerBackend::setupTitle() const {
 
 QString InstallerBackend::setupSummary() const {
     if (m_selectedMode == QLatin1String("omarchy"))
-        return tr("Installs 24 frosted-glass plugins, 8 flagship themes, presets, unified Omarchy updates, and 8 native Qt 6 apps.");
+        return tr("Installs 24 frosted-glass plugins, 8 flagship themes, presets, unified system updates, and 8 native Qt 6 apps.");
     if (m_selectedMode == QLatin1String("apps-only"))
         return tr("Installs the 8 native Qt 6 apps and 8 Opro themes without changing your current desktop bar or window manager.");
     return tr("Installs Hyprland, opro-shell, frosted login screen, 24 plugins, 8 flagship themes, and 8 native Qt 6 apps.");
@@ -603,8 +616,274 @@ void InstallerBackend::enterUninstallFlow() {
 
 void InstallerBackend::enterUpdateFlow() {
     m_maintenanceMode = false;
+    m_systemUpdateMode = false;
     m_step = 1;
     emit stateChanged();
+}
+
+void InstallerBackend::enterSystemUpdateFlow() {
+    m_maintenanceMode = false;
+    m_aiInstallMode = false;
+    m_systemUpdateMode = true;
+    m_installed = true;
+    m_lastAction = QStringLiteral("system-update");
+    m_step = 2;
+    m_progress = 0.05;
+    m_currentStepLabel = tr("Preparing system & Opro update…");
+    initPhases(QStringLiteral("system-update"));
+    emit stateChanged();
+    emit operationChanged();
+}
+
+void InstallerBackend::enterAiInstallFlow(const QString &providerId) {
+    m_maintenanceMode = false;
+    m_systemUpdateMode = false;
+    m_aiInstallMode = true;
+    m_aiProviderId = providerId.trimmed().toLower();
+    m_aiProviderName = providerDisplayName(m_aiProviderId);
+    m_lastAction = QStringLiteral("ai-install");
+    m_step = 2;
+    m_progress = 0.05;
+    m_currentStepLabel = tr("Preparing %1 installation…").arg(m_aiProviderName);
+    initPhases(QStringLiteral("ai-install"));
+    emit stateChanged();
+    emit operationChanged();
+}
+
+void InstallerBackend::startAiInstall() {
+    if (m_busy || m_aiProviderId.isEmpty())
+        return;
+
+    QString quotaBin;
+    const QString localBin = m_deps.homeDir + QStringLiteral("/.local/bin/opro-ai-quota");
+    const QString repoBin = m_repoDir.isEmpty() ? QString() : (m_repoDir + QStringLiteral("/bin/opro-ai-quota"));
+    if (QFileInfo::exists(localBin))
+        quotaBin = localBin;
+    else if (!m_deps.findExecutable(QStringLiteral("opro-ai-quota")).isEmpty())
+        quotaBin = m_deps.findExecutable(QStringLiteral("opro-ai-quota"));
+    else if (!repoBin.isEmpty() && QFileInfo::exists(repoBin))
+        quotaBin = repoBin;
+    else
+        quotaBin = QStringLiteral("opro-ai-quota");
+
+    const QStringList args{QStringLiteral("--install-stream"), m_aiProviderId};
+
+    m_maintenanceMode = false;
+    m_systemUpdateMode = false;
+    m_aiInstallMode = true;
+    m_cancelled = false;
+    m_busy = true;
+    m_operationFinished = false;
+    m_operationSuccess = false;
+    m_authPromptVisible = false;
+    m_authPromptError = false;
+    m_rebootRequired = false;
+    m_lastAction = QStringLiteral("ai-install");
+    m_progress = 0.08;
+    m_currentStepLabel = tr("Installing %1…").arg(m_aiProviderName);
+    m_currentSubstep.clear();
+    initPhases(QStringLiteral("ai-install"));
+    startElapsedTimer();
+    m_liveLogText.clear();
+    m_statusBanner.clear();
+    m_statusBannerError = false;
+    m_step = 2;
+    emit stateChanged();
+    emit operationChanged();
+
+    auto finish = [this](int exitCode) {
+        stopElapsedTimer();
+        m_busy = false;
+        m_authPromptVisible = false;
+        m_operationFinished = true;
+        if (m_cancelled) {
+            finishPhases(false);
+            m_operationSuccess = false;
+            m_currentStepLabel = tr("Installation cancelled");
+            setBanner(tr("Installation was cancelled."), true);
+            return;
+        }
+        if (exitCode == 0) {
+            finishPhases(true);
+            m_progress = 1.0;
+            m_operationSuccess = true;
+            m_currentStepLabel = tr("%1 installed").arg(m_aiProviderName);
+            m_currentSubstep.clear();
+            setBanner(tr("%1 is ready to use.").arg(m_aiProviderName), false);
+            setStep(3);
+        } else {
+            finishPhases(false);
+            m_operationSuccess = false;
+            m_currentStepLabel = tr("Installation failed");
+            if (exitCode == 126 || exitCode == 127)
+                setBanner(tr("Administrator permission was cancelled. No changes were completed."), true);
+            else
+                setBanner(tr("Could not finish installing %1. Open the details log below.").arg(m_aiProviderName), true);
+        }
+    };
+
+    if (m_deps.runStreaming) {
+        m_deps.runStreaming(quotaBin, args, [this](const QString &line) { appendLogLine(line); }, finish);
+        return;
+    }
+
+    auto *proc = new QProcess(this);
+    m_activeProcess = proc;
+    proc->setProcessChannelMode(QProcess::MergedChannels);
+    connect(proc, &QProcess::readyReadStandardOutput, this, [this, proc] {
+        while (proc->canReadLine())
+            appendLogLine(QString::fromUtf8(proc->readLine()));
+    });
+    connect(proc, &QProcess::finished, this, [this, proc, finish](int exitCode, QProcess::ExitStatus) {
+        const QString tail = QString::fromUtf8(proc->readAllStandardOutput());
+        if (!tail.isEmpty()) {
+            for (const QString &line : tail.split('\n', Qt::SkipEmptyParts))
+                appendLogLine(line);
+        }
+        proc->deleteLater();
+        m_activeProcess = nullptr;
+        finish(exitCode);
+    });
+    connect(proc, &QProcess::errorOccurred, this, [this, proc, finish](QProcess::ProcessError) {
+        if (m_activeProcess != proc)
+            return;
+        appendLogLine(proc->errorString());
+        proc->deleteLater();
+        m_activeProcess = nullptr;
+        finish(-1);
+    });
+    proc->start(quotaBin, args);
+}
+
+void InstallerBackend::submitAuthPassword(const QString &password) {
+    m_authPromptVisible = false;
+    m_authPromptError = false;
+    emit operationChanged();
+    if (!m_activeProcess)
+        return;
+    const QByteArray payload = password.toUtf8() + '\n';
+    m_activeProcess->write(payload);
+}
+
+void InstallerBackend::cancelAuthPrompt() {
+    m_authPromptVisible = false;
+    m_authPromptError = false;
+    emit operationChanged();
+    if (m_activeProcess) {
+        m_activeProcess->write("@@OPRO_AUTH_CANCEL\n");
+    }
+    cancelOperation();
+}
+
+void InstallerBackend::rebootSystem() {
+    if (!m_deps.startDetached)
+        return;
+    if (m_hasOmarchy && !m_deps.findExecutable(QStringLiteral("omarchy-system")).isEmpty()) {
+        m_deps.startDetached(QStringLiteral("omarchy-system"), {QStringLiteral("reboot")});
+        return;
+    }
+    m_deps.startDetached(QStringLiteral("systemctl"), {QStringLiteral("reboot")});
+}
+
+void InstallerBackend::startSystemUpdate() {
+    if (m_busy)
+        return;
+
+    const QString localUp = m_deps.homeDir + QStringLiteral("/.local/bin/opro-updates");
+    const QString upBin = QFileInfo::exists(localUp)
+        ? localUp
+        : (m_deps.findExecutable(QStringLiteral("opro-updates")).isEmpty()
+               ? QStringLiteral("opro-updates")
+               : m_deps.findExecutable(QStringLiteral("opro-updates")));
+    const QStringList args{QStringLiteral("--run-all"), QStringLiteral("--gui-stream")};
+
+    m_maintenanceMode = false;
+    m_systemUpdateMode = true;
+    m_installed = true;
+    m_cancelled = false;
+    m_busy = true;
+    m_operationFinished = false;
+    m_operationSuccess = false;
+    m_authPromptVisible = false;
+    m_authPromptError = false;
+    m_rebootRequired = false;
+    m_lastAction = QStringLiteral("system-update");
+    m_progress = 0.05;
+    m_currentStepLabel = tr("Updating System & Opro…");
+    m_currentSubstep.clear();
+    initPhases(QStringLiteral("system-update"));
+    startElapsedTimer();
+    m_liveLogText.clear();
+    m_statusBanner.clear();
+    m_statusBannerError = false;
+    m_step = 2;
+    emit stateChanged();
+    emit operationChanged();
+
+    auto finish = [this](int exitCode) {
+        stopElapsedTimer();
+        m_busy = false;
+        m_authPromptVisible = false;
+        m_operationFinished = true;
+        if (m_cancelled) {
+            finishPhases(false);
+            m_operationSuccess = false;
+            m_currentStepLabel = tr("Update cancelled");
+            setBanner(tr("Update was cancelled."), true);
+            return;
+        }
+        if (exitCode == 0) {
+            finishPhases(true);
+            m_progress = 1.0;
+            m_operationSuccess = true;
+            m_onlineUpdateAvailable = false;
+            m_currentStepLabel = tr("Update complete");
+            m_currentSubstep.clear();
+            setBanner(tr("System and Opro updated cleanly."), false);
+            probeSystem();
+            setStep(3);
+        } else {
+            finishPhases(false);
+            m_operationSuccess = false;
+            m_currentStepLabel = tr("Update failed");
+            if (exitCode == 126 || exitCode == 127)
+                setBanner(tr("Administrator permission was cancelled. No changes were completed."), true);
+            else
+                setBanner(tr("Update could not finish. Open the details log below."), true);
+        }
+    };
+
+    if (m_deps.runStreaming) {
+        m_deps.runStreaming(upBin, args, [this](const QString &line) { appendLogLine(line); }, finish);
+        return;
+    }
+
+    auto *proc = new QProcess(this);
+    m_activeProcess = proc;
+    proc->setProcessChannelMode(QProcess::MergedChannels);
+    connect(proc, &QProcess::readyReadStandardOutput, this, [this, proc] {
+        while (proc->canReadLine())
+            appendLogLine(QString::fromUtf8(proc->readLine()));
+    });
+    connect(proc, &QProcess::finished, this, [this, proc, finish](int exitCode, QProcess::ExitStatus) {
+        const QString tail = QString::fromUtf8(proc->readAllStandardOutput());
+        if (!tail.isEmpty()) {
+            for (const QString &line : tail.split('\n', Qt::SkipEmptyParts))
+                appendLogLine(line);
+        }
+        proc->deleteLater();
+        m_activeProcess = nullptr;
+        finish(exitCode);
+    });
+    connect(proc, &QProcess::errorOccurred, this, [this, proc, finish](QProcess::ProcessError) {
+        if (m_activeProcess != proc)
+            return;
+        appendLogLine(proc->errorString());
+        proc->deleteLater();
+        m_activeProcess = nullptr;
+        finish(-1);
+    });
+    proc->start(upBin, args);
 }
 
 void InstallerBackend::checkOnlineUpdate() {
@@ -654,7 +933,15 @@ void InstallerBackend::initPhases(const QString &action) {
             {QStringLiteral("state"), state}
         };
     };
-    if (action == QLatin1String("update")) {
+    if (action == QLatin1String("ai-install")) {
+        m_progressPhases << makePhase(QStringLiteral("prepare"), tr("Prepare"), QStringLiteral("active"))
+                         << makePhase(QStringLiteral("install"), tr("Install"), QStringLiteral("pending"))
+                         << makePhase(QStringLiteral("done"), tr("Verify"), QStringLiteral("pending"));
+    } else if (action == QLatin1String("system-update")) {
+        m_progressPhases << makePhase(QStringLiteral("system"), tr("System packages"), QStringLiteral("active"))
+                         << makePhase(QStringLiteral("opro"), tr("Opro Suite"), QStringLiteral("pending"))
+                         << makePhase(QStringLiteral("refresh"), tr("Refresh shell"), QStringLiteral("pending"));
+    } else if (action == QLatin1String("update")) {
         m_progressPhases << makePhase(QStringLiteral("download"), tr("Download release"), QStringLiteral("active"))
                          << makePhase(QStringLiteral("verify"), tr("Verify checksum"), QStringLiteral("pending"))
                          << makePhase(QStringLiteral("install"), tr("Install update"), QStringLiteral("pending"))
@@ -985,6 +1272,30 @@ void InstallerBackend::appendLogLine(const QString &line) {
     const QString clean = line.trimmed();
     if (clean.isEmpty())
         return;
+
+    if (clean.startsWith(QLatin1String("@@OPRO_AUTH_PROMPT"))) {
+        m_authPromptVisible = true;
+        m_authPromptError = false;
+        m_authPromptMessage = clean.mid(18).trimmed();
+        if (m_authPromptMessage.isEmpty())
+            m_authPromptMessage = tr("Administrator password required");
+        emit operationChanged();
+        return;
+    }
+    if (clean.startsWith(QLatin1String("@@OPRO_AUTH_RETRY"))) {
+        m_authPromptVisible = true;
+        m_authPromptError = true;
+        m_authPromptMessage = clean.mid(17).trimmed();
+        if (m_authPromptMessage.isEmpty())
+            m_authPromptMessage = tr("Incorrect password. Please try again.");
+        emit operationChanged();
+        return;
+    }
+    if (clean == QLatin1String("@@OPRO_REBOOT_REQUIRED")) {
+        m_rebootRequired = true;
+        emit operationChanged();
+        return;
+    }
 
     double evProg = -1.0;
     QString evPhase;

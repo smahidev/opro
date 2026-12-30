@@ -16,13 +16,18 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import fcntl
 import json
 import os
+import pty
 import re
+import select
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
+import termios
 import time
 import urllib.error
 import urllib.parse
@@ -1024,22 +1029,278 @@ def _resolve_self_path() -> str:
 
 def _launch_command_for_target(target: str) -> str:
     flag = {"all": "--run-all", "system": "--run-system", "opro": "--run-opro"}[target]
-    return f"{shlex.quote(_resolve_self_path())} {flag} --inline"
+    return f"{shlex.quote(_resolve_self_path())} {flag} --cli"
 
 
-def _run_target(target: str, inline: bool) -> int:
+ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_]")
+SUDO_PROMPT_RE = re.compile(r"(?:\[sudo\]\s*password\s+for\s+[^:]+:|password\s*:)\s*$", re.IGNORECASE)
+SUDO_RETRY_RE = re.compile(r"(?:sorry,\s*try\s+again|incorrect\s+password|authentication\s+failure)", re.IGNORECASE)
+PROG_EV_RE = re.compile(r"^@@OPRO_PROGRESS\s+(\d{1,3})\s+(\S+)\s+(.+)$")
+REBOOT_HINT_RE = re.compile(r"(?:reboot\s+(?:is\s+)?(?:required|recommended)|omarchy-system\s+reboot|restart\s+your\s+(?:computer|system)|kernel\s+(?:was\s+)?updated)", re.IGNORECASE)
+
+MILESTONE_RULES: list[tuple[re.Pattern[str], int, str, str]] = [
+    (re.compile(r"snapshot", re.IGNORECASE), 18, "system", "Creating system snapshot..."),
+    (re.compile(r"keyring", re.IGNORECASE), 25, "system", "Updating package keyrings..."),
+    (re.compile(r"synchroniz(?:ing|e)\s+package\s+databases|apt-get\s+update|refreshing\s+repositories|fetching\s+metadata", re.IGNORECASE), 32, "system", "Refreshing package databases..."),
+    (re.compile(r"starting\s+full\s+system\s+upgrade|upgrading\s+packages|resolving\s+dependencies|retrieving\s+packages|downloading", re.IGNORECASE), 42, "system", "Downloading & upgrading packages..."),
+    (re.compile(r"migrat(?:ing|ions)", re.IGNORECASE), 54, "system", "Running system migrations..."),
+    (re.compile(r"\baur\b|yay|paru", re.IGNORECASE), 60, "system", "Checking AUR packages..."),
+    (re.compile(r"flatpak|snap\s+refresh", re.IGNORECASE), 64, "system", "Updating Flatpak / Snap packages..."),
+    (re.compile(r"verify(?:ing)?\s+boot|initramfs|mkinitcpio|limine", re.IGNORECASE), 66, "system", "Verifying boot image..."),
+]
+
+
+def _strip_ansi(text: str) -> str:
+    return ANSI_RE.sub("", text)
+
+
+def _resolve_installer_bin() -> str | None:
+    local_bin = Path.home() / ".local" / "bin" / "opro-installer"
+    if local_bin.is_file() and os.access(local_bin, os.X_OK):
+        return str(local_bin)
+    usr_bin = Path("/usr/bin/opro-installer")
+    if usr_bin.is_file() and os.access(usr_bin, os.X_OK):
+        return str(usr_bin)
+    return _which("opro-installer")
+
+
+def _emit_gui_event(line: str) -> None:
+    sys.stdout.write(line + "\n")
+    sys.stdout.flush()
+
+
+def _run_gui_stream(target: str) -> int:
+    distro, pretty, _raw = _detect_distro()
+    started_at = int(time.time())
+    current_pct = 5
+    current_phase = "system" if target != "opro" else "opro"
+    current_label = (
+        f"Preparing {'Omarchy' if distro == 'omarchy' else pretty} & Opro update..."
+        if target == "all"
+        else ("Preparing system update..." if target == "system" else "Preparing Opro update...")
+    )
+    reboot_sent = False
+    saw_sudo_retry = False
+    pending_pw_redact = ""
+    in_opro_section = (target == "opro")
+    total_steps = 4 if target == "all" else 3
+
+    def update_state(pct: int, phase: str, label: str, *, running: bool = True, exit_code: int = 0, error: str = "") -> None:
+        nonlocal current_pct, current_phase, current_label
+        if pct >= current_pct or not running:
+            current_pct = max(0, min(100, pct))
+        current_phase = phase
+        if label:
+            current_label = label
+        _write_progress(
+            running=running,
+            phase=current_phase,
+            step=(1 if current_phase == "prepare" else (2 if current_phase == "system" else (3 if current_phase == "opro" else total_steps))),
+            total_steps=total_steps,
+            percent=current_pct,
+            label=current_label,
+            started_at=started_at,
+            finished_at=0 if running else int(time.time()),
+            exit_code=exit_code,
+            error=error,
+            pid=os.getpid() if running else 0,
+        )
+        _emit_gui_event(f"@@OPRO_PROGRESS {current_pct} {current_phase} {current_label}")
+
+    script = _build_runner_script(target, pause_at_end=False)
+    master_fd, slave_fd = pty.openpty()
+    try:
+        # Disable echo glitches and give a clean terminal size for child updaters
+        ws = termios.tcgetattr(slave_fd)
+        termios.tcsetattr(slave_fd, termios.TCSANOW, ws)
+    except Exception:
+        pass
+
+    child_env = os.environ.copy()
+    child_env["OPRO_PROGRESS_EVENTS"] = "1"
+    child_env["NO_COLOR"] = "1"
+    child_env["TERM"] = "xterm-256color"
+    child_env.setdefault("LC_ALL", "C")
+    if "OPRO_UPDATES_PATH" in os.environ:
+        child_env["PATH"] = os.environ["OPRO_UPDATES_PATH"]
+
+    def _child_setup() -> None:
+        os.setsid()
+        try:
+            fcntl.ioctl(slave_fd, termios.TIOCSCTTY, 0)
+        except Exception:
+            pass
+
+    proc = subprocess.Popen(
+        ["/bin/bash", "-lc", script],
+        stdin=slave_fd,
+        stdout=slave_fd,
+        stderr=slave_fd,
+        env=child_env,
+        close_fds=True,
+        preexec_fn=_child_setup,
+    )
+    os.close(slave_fd)
+
+    cancelled = False
+
+    def _handle_sigterm(_signum: int, _frame: Any) -> None:
+        nonlocal cancelled
+        cancelled = True
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except OSError:
+            pass
+
+    old_term = signal.signal(signal.SIGTERM, _handle_sigterm)
+    update_state(8, current_phase, current_label)
+
+    def handle_line(raw_line: str) -> None:
+        nonlocal in_opro_section, saw_sudo_retry, reboot_sent, pending_pw_redact
+        cleaned = _strip_ansi(raw_line).strip()
+        if not cleaned:
+            return
+        if pending_pw_redact:
+            if cleaned == pending_pw_redact:
+                pending_pw_redact = ""
+                return
+            pending_pw_redact = ""
+        m_ev = PROG_EV_RE.match(cleaned)
+        if m_ev:
+            ev_pct = int(m_ev.group(1))
+            ev_phase = m_ev.group(2)
+            ev_label = m_ev.group(3).strip()
+            if target == "all":
+                mapped_pct = 68 + int((ev_pct * 24) / 100)
+                update_state(mapped_pct, "opro", ev_label)
+            else:
+                update_state(ev_pct, ev_phase, ev_label)
+            return
+        if "=== Updating Opro Suite ===" in cleaned or "[3/4] Updating Opro Suite" in cleaned:
+            in_opro_section = True
+            update_state(68, "opro", "Updating Opro Suite...")
+        elif "Refreshing desktop shell" in cleaned:
+            update_state(93, "refresh", "Refreshing desktop shell...")
+        elif SUDO_RETRY_RE.search(cleaned):
+            saw_sudo_retry = True
+        elif not in_opro_section:
+            for pattern, pct, phase, lbl in MILESTONE_RULES:
+                if pattern.search(cleaned):
+                    update_state(pct, phase, lbl)
+                    break
+        if not reboot_sent and REBOOT_HINT_RE.search(cleaned):
+            reboot_sent = True
+            _emit_gui_event("@@OPRO_REBOOT_REQUIRED")
+        sys.stdout.write(cleaned + "\n")
+        sys.stdout.flush()
+
+    def request_password() -> bool:
+        nonlocal cancelled, saw_sudo_retry, pending_pw_redact
+        if saw_sudo_retry:
+            _emit_gui_event("@@OPRO_AUTH_RETRY Incorrect password. Please try again.")
+            saw_sudo_retry = False
+        else:
+            _emit_gui_event("@@OPRO_AUTH_PROMPT Administrator password required")
+        try:
+            line = sys.stdin.readline()
+        except Exception:
+            line = ""
+        if not line or line.strip() == "@@OPRO_AUTH_CANCEL":
+            cancelled = True
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except OSError:
+                pass
+            return False
+        pw_plain = line.rstrip("\r\n")
+        pending_pw_redact = pw_plain
+        pw_bytes = pw_plain.encode("utf-8", errors="ignore") + b"\n"
+        try:
+            os.write(master_fd, pw_bytes)
+        except OSError:
+            pending_pw_redact = ""
+            return False
+        return True
+
+    pending = ""
+    last_prompt_at = 0.0
+    try:
+        while True:
+            rlist, _, _ = select.select([master_fd], [], [], 0.25)
+            if rlist:
+                try:
+                    chunk = os.read(master_fd, 4096)
+                except OSError:
+                    break
+                if not chunk:
+                    break
+                text = chunk.decode("utf-8", errors="ignore")
+                pending += text
+                while "\n" in pending or "\r" in pending:
+                    idx_n = pending.find("\n")
+                    idx_r = pending.find("\r")
+                    if idx_n == -1:
+                        sep = idx_r
+                    elif idx_r == -1:
+                        sep = idx_n
+                    else:
+                        sep = min(idx_n, idx_r)
+                    part = pending[:sep]
+                    pending = pending[sep + 1:]
+                    if part.strip():
+                        handle_line(part)
+                tail_clean = _strip_ansi(pending)
+                if tail_clean and SUDO_PROMPT_RE.search(tail_clean):
+                    now = time.monotonic()
+                    if now - last_prompt_at > 0.35:
+                        last_prompt_at = now
+                        pending = ""
+                        if not request_password():
+                            break
+            if proc.poll() is not None and not rlist:
+                break
+    finally:
+        signal.signal(signal.SIGTERM, old_term)
+        try:
+            os.close(master_fd)
+        except OSError:
+            pass
+
+    if pending.strip():
+        handle_line(pending)
+
+    rc = proc.wait()
+    if cancelled:
+        rc = 126
+    if not reboot_sent and (Path.home() / ".local" / "state" / "omarchy" / "reboot-required").exists():
+        reboot_sent = True
+        _emit_gui_event("@@OPRO_REBOOT_REQUIRED")
+
+    elapsed = max(0, int(time.time()) - started_at)
+    if rc == 0:
+        update_state(100, "done", f"All updates complete ({elapsed}s)", running=False, exit_code=0)
+    elif cancelled:
+        update_state(100, "error", "Update cancelled", running=False, exit_code=126, error="Administrator permission or update was cancelled.")
+    else:
+        update_state(100, "error", "Update failed", running=False, exit_code=rc, error=f"Update exited with status {rc}.")
+    return rc
+
+
+def _run_target(target: str, inline: bool, gui_stream: bool = False, cli: bool = False) -> int:
+    if gui_stream:
+        return _run_gui_stream(target)
     if inline:
         script = _build_runner_script(target, pause_at_end=False)
         res = subprocess.run(["bash", "-lc", script], check=False)
         return res.returncode
 
-    distro, _, _ = _detect_distro()
-    launch_cmd = _launch_command_for_target(target)
-    omarchy_term = _which("omarchy-launch-floating-terminal-with-presentation")
-    if distro == "omarchy" and omarchy_term:
-        os.execv(omarchy_term, [omarchy_term, launch_cmd])
-        return 0
+    if not cli and (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+        installer_bin = _resolve_installer_bin()
+        if installer_bin:
+            os.execv(installer_bin, [installer_bin, "--update-system"])
+            return 0
 
+    launch_cmd = _launch_command_for_target(target)
     opro_exec = _resolve_opro_exec()
     os.execv(opro_exec, [opro_exec, "terminal", "bash", "-lc", f"{launch_cmd}; read -r -p 'Press Enter to close...' _"])
     return 0
@@ -1056,6 +1317,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--run-system", action="store_true", help="Update system packages only")
     parser.add_argument("--run-opro", action="store_true", help="Update Opro Suite only")
     parser.add_argument("--inline", action="store_true", help="Run directly in the current terminal")
+    parser.add_argument("--cli", action="store_true", help="Open in a terminal instead of the Opro Updater GUI")
+    parser.add_argument("--gui-stream", action="store_true", help="Run under a PTY emitting structured @@OPRO_* events for GUI updaters")
     parser.add_argument("--_write-progress", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--running", default="0", help=argparse.SUPPRESS)
     parser.add_argument("--phase", default="idle", help=argparse.SUPPRESS)
@@ -1097,11 +1360,11 @@ def main(argv: list[str]) -> int:
         print(_launch_command_for_target(args.print_launch))
         return 0
     if args.run_all:
-        return _run_target("all", args.inline)
+        return _run_target("all", args.inline, args.gui_stream, args.cli)
     if args.run_system:
-        return _run_target("system", args.inline)
+        return _run_target("system", args.inline, args.gui_stream, args.cli)
     if args.run_opro:
-        return _run_target("opro", args.inline)
+        return _run_target("opro", args.inline, args.gui_stream, args.cli)
 
     payload = None if args.refresh else _load_cache()
     if payload is None:

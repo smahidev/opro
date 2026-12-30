@@ -951,6 +951,7 @@ CONF
   esac
 }
 
+opro_main() {
 case "${1:-status}" in
   version|--version|-v) echo "$OPRO_VERSION" ;;
   platform)
@@ -1100,3 +1101,9 @@ case "${1:-status}" in
     exit 1
     ;;
 esac
+}
+
+{
+  opro_main "$@"
+  exit $?
+}

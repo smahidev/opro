@@ -41,7 +41,7 @@
   "pl.cmdDevicesSub": "Inspect hardware, COM/serial ports, USB, drives, PCI, audio, and sensors",
   "pl.cmdSerialTitle": "COM & Serial Monitor",
   "pl.cmdSerialSub": "Inspect COM/serial ports and open built-in serial console",
-  "pl.cmdMenuTitle": "Omarchy Menu",
+  "pl.cmdMenuTitle": "Opro System Menu",
   "pl.cmdMenuSub": "Open the full system command menu",
   "pl.cmdOverviewTitle": "Mission Control Overview",
   "pl.cmdOverviewSub": "View all workspaces and live window cards",

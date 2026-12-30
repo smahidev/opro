@@ -775,7 +775,7 @@ function builtinCommands(tFn) {
     },
     {
       id: "cmd:omarchy-menu",
-      title: tr("pl.cmdMenuTitle", "Omarchy Menu"),
+      title: tr("pl.cmdMenuTitle", "Opro System Menu"),
       subtitle: tr("pl.cmdMenuSub", "Open the full system command menu"),
       badge: tr("pl.badgeCommand", "Command"),
       badgeAccent: false,

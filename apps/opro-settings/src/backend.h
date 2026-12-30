@@ -2,6 +2,7 @@
 
 #include <QImage>
 #include <QObject>
+#include <QPointer>
 #include <QProcess>
 #include <QString>
 #include <QStringList>
@@ -129,6 +130,10 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList updatePhases READ updatePhases NOTIFY stateChanged)
     Q_PROPERTY(QString updateButtonLabel READ updateButtonLabel NOTIFY stateChanged)
     Q_PROPERTY(QString updateDistroName READ updateDistroName NOTIFY stateChanged)
+    Q_PROPERTY(bool updateAuthVisible READ updateAuthVisible NOTIFY stateChanged)
+    Q_PROPERTY(QString updateAuthMessage READ updateAuthMessage NOTIFY stateChanged)
+    Q_PROPERTY(bool updateAuthError READ updateAuthError NOTIFY stateChanged)
+    Q_PROPERTY(bool updateRebootRequired READ updateRebootRequired NOTIFY stateChanged)
     Q_PROPERTY(QString backupScheduleFrequency READ backupScheduleFrequency NOTIFY stateChanged)
     Q_PROPERTY(int backupScheduleKeepCount READ backupScheduleKeepCount NOTIFY stateChanged)
     Q_PROPERTY(QString firewallState READ firewallState NOTIFY stateChanged)
@@ -276,6 +281,10 @@ public:
     QVariantList updatePhases() const { return m_updatePhases; }
     QString updateButtonLabel() const;
     QString updateDistroName() const;
+    bool updateAuthVisible() const { return m_updateAuthVisible; }
+    QString updateAuthMessage() const { return m_updateAuthMessage; }
+    bool updateAuthError() const { return m_updateAuthError; }
+    bool updateRebootRequired() const { return m_updateRebootRequired; }
     QString backupScheduleFrequency() const { return m_backupScheduleFrequency; }
     int backupScheduleKeepCount() const { return m_backupScheduleKeepCount; }
     QString firewallState() const { return m_firewallState; }
@@ -376,6 +385,10 @@ public:
     Q_INVOKABLE void runSystemUpdate();
     Q_INVOKABLE void runAllUpdates();
     Q_INVOKABLE void runUnifiedUpdate();
+    Q_INVOKABLE void submitUpdatePassword(const QString &password);
+    Q_INVOKABLE void cancelUpdateAuth();
+    Q_INVOKABLE void cancelUnifiedUpdate();
+    Q_INVOKABLE void rebootSystem();
     Q_INVOKABLE void runDoctor();
     Q_INVOKABLE void checkForOproUpdates(bool silent = false);
     Q_INVOKABLE void installOproUpdate();
@@ -556,10 +569,17 @@ private:
     QTimer m_updateProgressTimer;
     QTimer m_updateElapsedTimer;
     bool m_updatePollSawRunning = false;
+    bool m_updateAuthVisible = false;
+    QString m_updateAuthMessage;
+    bool m_updateAuthError = false;
+    bool m_updateRebootRequired = false;
+    bool m_updateCancelled = false;
+    QPointer<QProcess> m_updateProcess;
     void initUpdatePhases(bool includeSystem);
     void setActiveUpdatePhase(const QString &phaseId);
     void finishUpdatePhases(bool success);
     void pollUpdateProgress();
+    void handleUpdateStreamLine(const QString &rawLine);
     QString m_backupScheduleFrequency = QStringLiteral("off");
     int m_backupScheduleKeepCount = 10;
     QString m_firewallState = QStringLiteral("missing");

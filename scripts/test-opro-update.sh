@@ -20,6 +20,13 @@ mkdir -p "$REL_ROOT" "$API_ROOT" "$TMP/pkg/opro-9.9.9/bin" "$TMP/pkg/opro-9.9.9/
 
 printf '9.9.9\n' > "$TMP/pkg/opro-9.9.9/VERSION"
 cp "$REPO_DIR/bin/opro" "$TMP/pkg/opro-9.9.9/bin/opro"
+# Pad the new bin/opro well beyond the old size to catch non-atomic self-overwrite bugs
+python3 - "$TMP/pkg/opro-9.9.9/bin/opro" <<'PAD_EOF'
+import sys
+p = sys.argv[1]
+with open(p, "a", encoding="utf-8") as f:
+    f.write("\n" + "\n".join(f"# padding line {i} to test atomic inode swap" for i in range(250)) + "\n")
+PAD_EOF
 cp "$REPO_DIR/lib/opro-platform.sh" "$TMP/pkg/opro-9.9.9/lib/opro-platform.sh"
 cat > "$TMP/pkg/opro-9.9.9/install.sh" <<'INSTALL_EOF'
 #!/usr/bin/env bash
@@ -131,4 +138,40 @@ set -e
 [[ $BAD_RC -ne 0 ]] || { echo "FAIL: tampered archive should fail!"; exit 1; }
 grep -qi "checksum" <<<"$BAD_OUT" || { echo "FAIL: missing checksum error: $BAD_OUT"; exit 1; }
 
-echo "PASS: Opro self-updater checks, verifies SHA-256, updates in-place, preserves config, and rejects tampered downloads."
+echo "[5/5] Testing opro-updates --gui-stream PTY password prompt & progress..."
+MOCK_BIN="$TMP/mock-bin"
+MOCK_OM="$TMP/mock-omarchy"
+mkdir -p "$MOCK_BIN" "$MOCK_OM"
+cat > "$MOCK_BIN/omarchy-update" <<'MOCK_UPD'
+#!/bin/bash
+printf '[sudo] password for test: '
+IFS= read -r pw
+if [[ "$pw" != "secret123" ]]; then
+  echo "Sorry, try again."
+  exit 1
+fi
+echo "Creating system snapshot..."
+echo "Synchronizing package databases..."
+echo "Starting full system upgrade..."
+echo "Verifying boot image..."
+MOCK_UPD
+chmod +x "$MOCK_BIN/omarchy-update"
+GUI_OUT="$(printf 'secret123\n' | env OPRO_FORCE_NO_OMARCHY=0 OPRO_OMARCHY_ROOT="$MOCK_OM" OPRO_UPDATES_PATH="$MOCK_BIN:/usr/bin" XDG_CACHE_HOME="$FAKE_HOME/.cache" \
+  python3 "$REPO_DIR/bin/opro-updates" --run-system --gui-stream)"
+grep -q "@@OPRO_AUTH_PROMPT" <<<"$GUI_OUT" || { echo "FAIL: missing @@OPRO_AUTH_PROMPT: $GUI_OUT"; exit 1; }
+grep -q "@@OPRO_PROGRESS 100 done" <<<"$GUI_OUT" || { echo "FAIL: missing @@OPRO_PROGRESS 100 done: $GUI_OUT"; exit 1; }
+if grep -q "secret123" <<<"$GUI_OUT"; then
+  echo "FAIL: password leaked into stdout!"
+  exit 1
+fi
+if grep -q "████" <<<"$GUI_OUT"; then
+  echo "FAIL: Omarchy ASCII art leaked into GUI stream!"
+  exit 1
+fi
+python3 - "$FAKE_HOME/.cache/opro/update-progress.json" <<'PROG_EOF'
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+assert d["running"] is False and d["phase"] == "done" and d["percent"] == 100, d
+PROG_EOF
+
+echo "PASS: Opro self-updater checks, atomically swaps bin/opro, verifies SHA-256, handles GUI PTY auth without leaking password, and rejects tampered downloads."

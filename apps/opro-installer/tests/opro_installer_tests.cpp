@@ -65,6 +65,8 @@ private slots:
     void streamingInstallParsesProgressAndCompletes();
     void onlineUpdateDispatchesAndCompletes();
     void smartUpdateAndFreshVsInstalledFlows();
+    void systemUpdateParsesAuthAndRebootEvents();
+    void aiInstallParsesProgressAndAuthEvents();
     void englishCatalogListsEveryString();
     void catalogsMatchTheEnglishOne();
     void windowLoadsAndNavigatesAllStepsWithoutWarnings();
@@ -348,6 +350,75 @@ void OproInstallerTests::windowLoadsAndNavigatesAllStepsWithoutWarnings() {
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QLatin1Char('\n'))));
 }
 
+void OproInstallerTests::systemUpdateParsesAuthAndRebootEvents() {
+    InstallerBackend::Dependencies deps;
+    deps.autoProbe = false;
+    bool sawAuthPrompt = false;
+    bool sawAuthRetry = false;
+    deps.runStreaming = [&](const QString &, const QStringList &args,
+                            std::function<void(const QString &)> onLine,
+                            std::function<void(int)> onDone) {
+        QVERIFY(args.contains(QStringLiteral("--gui-stream")));
+        onLine(QStringLiteral("@@OPRO_AUTH_PROMPT Administrator password required"));
+        sawAuthPrompt = true;
+        onLine(QStringLiteral("@@OPRO_AUTH_RETRY Incorrect password. Please try again."));
+        sawAuthRetry = true;
+        onLine(QStringLiteral("@@OPRO_PROGRESS 45 system Downloading & upgrading packages..."));
+        onLine(QStringLiteral("@@OPRO_REBOOT_REQUIRED"));
+        onDone(0);
+    };
+
+    InstallerBackend backend(deps, nullptr);
+    backend.startSystemUpdate();
+    QVERIFY(sawAuthPrompt);
+    QVERIFY(sawAuthRetry);
+    QVERIFY(backend.systemUpdateMode());
+    QVERIFY(backend.rebootRequired());
+    QVERIFY(!backend.authPromptVisible());
+    QVERIFY(!backend.liveLogText().contains(QStringLiteral("@@OPRO_AUTH_")));
+    QVERIFY(!backend.liveLogText().contains(QStringLiteral("@@OPRO_REBOOT_REQUIRED")));
+    QCOMPARE(backend.lastAction(), QStringLiteral("system-update"));
+    QVERIFY(backend.operationSuccess());
+    QCOMPARE(backend.step(), 3);
+}
+
+void OproInstallerTests::aiInstallParsesProgressAndAuthEvents() {
+    InstallerBackend::Dependencies deps;
+    deps.autoProbe = false;
+    QString capturedProgram;
+    QStringList capturedArgs;
+    bool sawAuthPrompt = false;
+    deps.runStreaming = [&](const QString &prog, const QStringList &args,
+                            std::function<void(const QString &)> onLine,
+                            std::function<void(int)> onDone) {
+        capturedProgram = prog;
+        capturedArgs = args;
+        onLine(QStringLiteral("@@OPRO_PROGRESS 10 prepare Preparing Claude Code installation..."));
+        onLine(QStringLiteral("@@OPRO_AUTH_PROMPT Administrator password required to install Claude Code"));
+        sawAuthPrompt = true;
+        onLine(QStringLiteral("@@OPRO_PROGRESS 45 install Installing Claude Code..."));
+        onLine(QStringLiteral("@@OPRO_PROGRESS 100 done Claude Code installed successfully"));
+        onDone(0);
+    };
+
+    InstallerBackend backend(deps, nullptr);
+    backend.enterAiInstallFlow(QStringLiteral("claude"));
+    QVERIFY(backend.aiInstallMode());
+    QCOMPARE(backend.aiProviderId(), QStringLiteral("claude"));
+    QCOMPARE(backend.aiProviderName(), QStringLiteral("Claude Code"));
+
+    backend.startAiInstall();
+    QVERIFY(capturedProgram.contains(QStringLiteral("opro-ai-quota")));
+    QCOMPARE(capturedArgs, (QStringList{QStringLiteral("--install-stream"), QStringLiteral("claude")}));
+    QVERIFY(sawAuthPrompt);
+    QVERIFY(!backend.authPromptVisible());
+    QVERIFY(!backend.liveLogText().contains(QStringLiteral("@@OPRO_PROGRESS")));
+    QVERIFY(!backend.liveLogText().contains(QStringLiteral("@@OPRO_AUTH_")));
+    QCOMPARE(backend.lastAction(), QStringLiteral("ai-install"));
+    QVERIFY(backend.operationSuccess());
+    QCOMPARE(backend.step(), 3);
+}
+
 void OproInstallerTests::onlineUpdateDispatchesAndCompletes() {
     QTemporaryDir tmp;
     QVERIFY(tmp.isValid());
@@ -461,6 +532,7 @@ void OproInstallerTests::smartUpdateAndFreshVsInstalledFlows() {
     QTest::qWait(40);
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QLatin1Char('\n'))));
 }
+
 
 QTEST_MAIN(OproInstallerTests)
 #include "opro_installer_tests.moc"
