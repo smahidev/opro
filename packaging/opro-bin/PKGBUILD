@@ -17,7 +17,7 @@ optdepends=(
 provides=("opro=${pkgver}")
 conflicts=('opro' 'opro-git')
 source=("https://github.com/smahidev/opro/releases/download/v${pkgver}/opro-bin-${pkgver}-x86_64.tar.gz")
-sha256sums=('fb3794b65a41cd9fb7b100de2c3e6f616597602fed9d620e0cd0a7975f2706f9')
+sha256sums=('6fb4a1424b8f7cee71f22092c5f0760104c78de45185979f5d95106f2439c7fc')
 
 package() {
   cp -a "${srcdir}/opro-bin-${pkgver}/usr" "${pkgdir}/usr"
