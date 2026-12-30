@@ -774,14 +774,14 @@ function builtinCommands(tFn) {
       command: "opro-audio --profiles"
     },
     {
-      id: "cmd:omarchy-menu",
-      title: tr("pl.cmdMenuTitle", "Opro System Menu"),
-      subtitle: tr("pl.cmdMenuSub", "Open the full system command menu"),
+      id: "cmd:opro-updates",
+      title: tr("pl.cmdMenuTitle", "Opro System Update"),
+      subtitle: tr("pl.cmdMenuSub", "Update system packages and Opro Suite in one click"),
       badge: tr("pl.badgeCommand", "Command"),
-      badgeAccent: false,
-      glyph: "\u{F035C}",
-      keywords: "system menu omarchy setup update install",
-      command: "omarchy-shell shell toggle omarchy.menu"
+      badgeAccent: true,
+      glyph: "\u{F06B0}",
+      keywords: "system update upgrade opro packages",
+      command: "opro-updates --run-all"
     },
     {
       id: "cmd:overview",
@@ -861,7 +861,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F01F5}",
       keywords: "emoji emojis symbols unicode kaomoji math arrow currency copy insert",
-      command: "omarchy-shell shell toggle omarchy.emojis"
+      command: "omarchy-shell shell toggle opro.emojis"
     },
     {
       id: "cmd:preset-hybrid",
@@ -901,7 +901,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F03D8}",
       keywords: "themes gallery switcher browse appearance glass omarchy",
-      command: "omarchy-shell shell summon omarchy.image-picker '{\"source\":\"themes\"}'"
+      command: "omarchy-shell shell summon opro.image-picker '{\"source\":\"themes\"}'"
     },
     {
       id: "cmd:browse-wallpapers",
@@ -911,7 +911,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F02E9}",
       keywords: "wallpapers background picker gallery browse image",
-      command: "omarchy-shell shell summon omarchy.image-picker '{\"source\":\"backgrounds\"}'"
+      command: "omarchy-shell shell summon opro.image-picker '{\"source\":\"backgrounds\"}'"
     },
     {
       id: "cmd:next-wallpaper",

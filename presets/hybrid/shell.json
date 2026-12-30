@@ -27,7 +27,7 @@
         { "id": "opro.updates" }
       ],
       "right": [
-        { "id": "omarchy.tray" },
+        { "id": "opro.tray" },
         { "id": "opro.ai-quota" },
         { "id": "opro.control-center" }
       ]
@@ -53,7 +53,10 @@
     "omarchy.clipboard",
     "omarchy.image-picker",
     "omarchy.emojis",
-    "omarchy.system-update"
+    "omarchy.system-update",
+    "omarchy.menu",
+    "omarchy.notifications",
+    "omarchy.polkit"
   ],
   "plugins": [
     { "id": "opro.osd" },
@@ -70,6 +73,8 @@
     { "id": "opro.capture" },
     { "id": "opro.desktop-menu" },
     { "id": "opro.shortcuts" },
-    { "id": "opro.emojis" }
+    { "id": "opro.emojis" },
+    { "id": "opro.notifications" },
+    { "id": "opro.polkit" }
   ]
 }

@@ -1147,8 +1147,8 @@ private slots:
         calls.clear();
         backend.openVisualThemePicker();
         backend.openVisualWallpaperPicker();
-        QVERIFY(calls.contains(QStringLiteral("omarchy-shell shell summon omarchy.image-picker {\"source\":\"themes\"}")));
-        QVERIFY(calls.contains(QStringLiteral("omarchy-shell shell summon omarchy.image-picker {\"source\":\"backgrounds\"}")));
+        QVERIFY(calls.contains(QStringLiteral("omarchy-shell shell summon opro.image-picker {\"source\":\"themes\"}")));
+        QVERIFY(calls.contains(QStringLiteral("omarchy-shell shell summon opro.image-picker {\"source\":\"backgrounds\"}")));
     }
 
     void startupAppsScanToggleAddAndRemove() {

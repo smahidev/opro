@@ -1,0 +1,11 @@
+{
+  "pk.title": "Autenticación requerida",
+  "pk.subtitle": "Introduce tu contraseña de administrador para continuar.",
+  "pk.passwordPlaceholder": "Contraseña",
+  "pk.authenticate": "Autenticar",
+  "pk.verifying": "Verificando…",
+  "pk.cancel": "Cancelar",
+  "pk.failed": "Contraseña incorrecta. Inténtalo de nuevo.",
+  "pk.showPassword": "Mostrar contraseña",
+  "pk.hidePassword": "Ocultar contraseña"
+}

@@ -310,7 +310,7 @@ cmd_doctor() {
     fi
   fi
 
-  for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.ai-quota opro.updates opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis; do
+  for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.ai-quota opro.updates opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis opro.tray opro.notifications opro.polkit; do
     if [[ -d "$CONFIG_DIR/plugins/$id" ]]; then
       if [[ "${OPRO_ACTIVE_MODE:-omarchy}" == "omarchy" ]] && command -v omarchy >/dev/null 2>&1; then
         if omarchy plugin validate "$CONFIG_DIR/plugins/$id" >/dev/null 2>&1; then

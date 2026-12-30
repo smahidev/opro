@@ -1,0 +1,11 @@
+{
+  "pk.title": "المصادقة مطلوبة",
+  "pk.subtitle": "أدخل كلمة مرور المسؤول للمتابعة.",
+  "pk.passwordPlaceholder": "كلمة المرور",
+  "pk.authenticate": "مصادقة",
+  "pk.verifying": "جارٍ التحقق…",
+  "pk.cancel": "إلغاء",
+  "pk.failed": "كلمة المرور غير صحيحة. حاول مرة أخرى.",
+  "pk.showPassword": "إظهار كلمة المرور",
+  "pk.hidePassword": "إخفاء كلمة المرور"
+}

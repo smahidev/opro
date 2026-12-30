@@ -996,14 +996,14 @@ ApplicationWindow {
                                     Label {
                                         Layout.fillWidth: true
                                         Layout.topMargin: 6
-                                        text: qsTr("Omarchy Themes")
+                                        text: qsTr("Additional Themes")
                                         font.pixelSize: 13
                                         font.bold: true
                                     }
 
                                     Label {
                                         Layout.fillWidth: true
-                                        text: qsTr("All Omarchy themes automatically use Opro's frosted glass bar, popups, and tooltips.")
+                                        text: qsTr("All installed themes automatically use Opro's frosted glass bar, popups, and tooltips.")
                                         wrapMode: Text.Wrap
                                         color: win.mutedText
                                         font.pixelSize: 11
@@ -2197,8 +2197,8 @@ ApplicationWindow {
                                             horizontalAlignment: Text.AlignLeft
                                         }
                                         ChoiceButton {
-                                            text: qsTr("Open Monitor Panel")
-                                            onClicked: backend.openPanel("omarchy.monitor")
+                                            text: qsTr("Open Opro Monitor")
+                                            onClicked: backend.launchSuiteApp("opro-monitor")
                                         }
                                     }
 
@@ -2439,7 +2439,7 @@ ApplicationWindow {
                                         Layout.fillWidth: true; spacing: 8
                                         ChoiceButton { text: qsTr("Wi-Fi & Network"); onClicked: backend.launchSuiteApp("opro-network") }
                                         ChoiceButton { text: qsTr("Bluetooth"); onClicked: backend.launchSuiteApp("opro-devices", ["--bluetooth"]) }
-                                        ChoiceButton { text: qsTr("Battery & Power"); onClicked: backend.openPanel("omarchy.power") }
+                                        ChoiceButton { text: qsTr("Battery & Power"); onClicked: backend.openPanel("opro.power") }
                                         Item { Layout.fillWidth: true }
                                     }
                                 }

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "opro.tray",
+  "name": "Opro System Tray",
+  "version": "1.0.0",
+  "author": "Opro",
+  "description": "Frosted-glass system tray with D-Bus context menus",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Opro System Tray",
+    "description": "Frosted-glass system tray with D-Bus context menus",
+    "category": "Status",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

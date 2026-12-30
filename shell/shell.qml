@@ -27,7 +27,10 @@ ShellRoot {
     "omarchy.clipboard": "opro.clipboard",
     "omarchy.power": "opro.power",
     "omarchy.menu": "opro.launcher",
-    "omarchy.system-update": "opro.updates"
+    "omarchy.system-update": "opro.updates",
+    "omarchy.tray": "opro.tray",
+    "omarchy.notifications": "opro.notifications",
+    "omarchy.polkit": "opro.polkit"
   })
 
   function resolvePluginId(id) {
@@ -300,7 +303,8 @@ ShellRoot {
     "opro.dock", "opro.launcher", "opro.switcher", "opro.overview",
     "opro.drawer", "opro.snap", "opro.power", "opro.clipboard",
     "opro.image-picker", "opro.capture", "opro.desktop-menu",
-    "opro.shortcuts", "opro.emojis", "opro.osd", "opro.lock"
+    "opro.shortcuts", "opro.emojis", "opro.osd", "opro.lock",
+    "opro.notifications", "opro.polkit"
   ]
 
   Component.onCompleted: rescanPlugins()

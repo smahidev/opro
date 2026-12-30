@@ -558,6 +558,24 @@ jobs:
             const upOk = UPMod.parsePayload(JSON.stringify({ distro: "arch", packageManager: "pacman", opro: { currentVersion: "2.1.5", latestVersion: "2.1.5", updateAvailable: false }, system: { available: false, count: 0 } }));
             assert.strictEqual(UPMod.buildBarSummary(upOk, {}).kind, "ok");
 
+            const TRMod = require("./plugins/opro.tray/TrayModel.js");
+            assert.strictEqual(TRMod.sanitizeText("<b>Discord</b>\n"), "bDiscord/b");
+            assert.strictEqual(TRMod.isSymbolicIcon("network-wireless-symbolic?path=/tmp"), true);
+            assert.strictEqual(TRMod.isSymbolicIcon("discord"), false);
+            assert.strictEqual(TRMod.filterItems([{ id: "a", status: 1 }, { id: "b", status: 0 }, { id: "c", status: 1 }], ["c"]).length, 1);
+
+            const NTMod = require("./plugins/opro.notifications/NotificationsModel.js");
+            assert.strictEqual(NTMod.sanitizeText("<b>Hi</b> <script>x</script>"), "Hi x");
+            assert.strictEqual(NTMod.timeoutMsFor(2, 5000), 0);
+            assert.strictEqual(NTMod.timeoutMsFor(1, 500), 2000);
+            assert.strictEqual(NTMod.timeoutMsFor(1, 99999), 15000);
+            assert.strictEqual(NTMod.trimHistory(Array.from({ length: 60 }, (_, i) => i), 50).length, 50);
+
+            const PKMod = require("./plugins/opro.polkit/PolkitModel.js");
+            assert.strictEqual(PKMod.extractProgramName("Authentication is needed to run `/usr/bin/snapper' as the super user"), "snapper");
+            assert.strictEqual(PKMod.matchExpectedLabel("run `/usr/bin/snapper'", { program: "/usr/bin/snapper", label: "Restore snapshot", until: Date.now() + 5000 }, Date.now()), "Restore snapshot");
+            assert.strictEqual(PKMod.matchExpectedLabel("run `/usr/bin/snapper'", { program: "/usr/bin/snapper", label: "Expired", until: 100 }, Date.now()), "");
+
             console.log("All plugin JS model tests passed.");
           '
 
@@ -567,7 +585,7 @@ jobs:
           test -n "$VER"
           grep -q "^pkgver=${VER}$" packaging/PKGBUILD
           test "$(bash bin/opro version)" = "$VER"
-          grep -q "24 Quickshell plugins" packaging/PKGBUILD
+          grep -q "27 Quickshell plugins" packaging/PKGBUILD
           ! grep -rnE 'omarchy-shell["'"'"' ,]+ipc["'"'"' ,]+call' presets/ plugins/ apps/ bin/ scripts/ extensions/ --exclude-dir=build
           python3 - <<'PY'
           import json, os, pathlib, stat, subprocess, tempfile, time
@@ -709,7 +727,7 @@ jobs:
           echo 'STOCK_SCREENSAVER' > "$FAKE/.config/omarchy/branding/screensaver.txt"
           HOME="$FAKE" XDG_CONFIG_HOME="$FAKE/.config" XDG_DATA_HOME="$FAKE/.local/share" XDG_STATE_HOME="$FAKE/.local/state" OPRO_OMARCHY_ROOT="$FAKE/omarchy-root" OPRO_PRESET_NO_RELOAD=1 bash install.sh --no-build --yes
           test "$(jq -r '.dock.pinned[0]' "$FAKE/.config/omarchy/shell.json")" = "my-app"
-          test "$(ls -1 "$FAKE/.config/omarchy/plugins" | wc -l)" -eq 24
+          test "$(ls -1 "$FAKE/.config/omarchy/plugins" | wc -l)" -eq 27
           HOME="$FAKE" XDG_CONFIG_HOME="$FAKE/.config" XDG_DATA_HOME="$FAKE/.local/share" XDG_STATE_HOME="$FAKE/.local/state" bash "$FAKE/.local/share/opro/uninstall.sh" --yes --restore-backup
           test -z "$(ls -A "$FAKE/.config/omarchy/plugins" 2>/dev/null || true)"
           test "$(cat "$FAKE/.config/omarchy/branding/about.txt")" = "STOCK_ABOUT"

@@ -7,7 +7,7 @@ function getMenuItems() {
       labelKey: "dm.wallpapers",
       shortcut: "Super+Ctrl+Space",
       urgent: false,
-      argv: ["omarchy-shell", "shell", "summon", "omarchy.image-picker", "{\"source\":\"backgrounds\"}"]
+      argv: ["omarchy-shell", "shell", "summon", "opro.image-picker", "{\"source\":\"backgrounds\"}"]
     },
     {
       type: "action",
@@ -25,7 +25,7 @@ function getMenuItems() {
       labelKey: "dm.themes",
       shortcut: "Super+Ctrl+T",
       urgent: false,
-      argv: ["omarchy-shell", "shell", "summon", "omarchy.image-picker", "{\"source\":\"themes\"}"]
+      argv: ["omarchy-shell", "shell", "summon", "opro.image-picker", "{\"source\":\"themes\"}"]
     },
     { type: "separator", id: "sep1" },
     {

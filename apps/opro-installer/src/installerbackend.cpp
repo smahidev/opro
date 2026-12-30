@@ -199,10 +199,10 @@ QString InstallerBackend::setupTitle() const {
 
 QString InstallerBackend::setupSummary() const {
     if (m_selectedMode == QLatin1String("omarchy"))
-        return tr("Installs 24 frosted-glass plugins, 8 flagship themes, presets, unified system updates, and 8 native Qt 6 apps.");
+        return tr("Installs 27 frosted-glass plugins, 8 flagship themes, presets, unified system updates, and 8 native Qt 6 apps.");
     if (m_selectedMode == QLatin1String("apps-only"))
         return tr("Installs the 8 native Qt 6 apps and 8 Opro themes without changing your current desktop bar or window manager.");
-    return tr("Installs Hyprland, opro-shell, frosted login screen, 24 plugins, 8 flagship themes, and 8 native Qt 6 apps.");
+    return tr("Installs Hyprland, opro-shell, frosted login screen, 27 plugins, 8 flagship themes, and 8 native Qt 6 apps.");
 }
 
 QStringList InstallerBackend::requiredPackagesFor(const QString &distroId, const QString &mode) {

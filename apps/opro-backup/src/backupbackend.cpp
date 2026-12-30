@@ -695,11 +695,8 @@ void BackupBackend::stageSystemRestore(int number) {
         setBanner(tr("Invalid snapshot number: %1").arg(number), true);
         return;
     }
-    if (m_bootBackend == QLatin1String("systemd-boot")) {
-        if (QStandardPaths::findExecutable(QStringLiteral("omarchy-boot-sync")).isEmpty()) {
-            setBanner(tr("To roll back to snapshot #%1, run sudo snapper rollback %1 from a terminal.").arg(number), false);
-            return;
-        }
+    if (m_bootBackend == QLatin1String("systemd-boot")
+        && !QStandardPaths::findExecutable(QStringLiteral("omarchy-boot-sync")).isEmpty()) {
         setBusy(true);
         appendLog(QStringLiteral("$ pkexec omarchy-boot-sync restore-stage %1\n").arg(number));
         runCommand(QStringLiteral("pkexec"),
@@ -714,16 +711,20 @@ void BackupBackend::stageSystemRestore(int number) {
                            setBanner(tr("Failed to stage restore for #%1: %2").arg(number).arg(formatRunnerError(res)), true);
                    });
     } else {
-        appendLog(QStringLiteral("$ xdg-terminal-exec -e bash -lc \"sudo limine-snapper-restore\"\n"));
-        runCommand(QStringLiteral("xdg-terminal-exec"),
-                   {QStringLiteral("-e"), QStringLiteral("bash"), QStringLiteral("-lc"), QStringLiteral("sudo limine-snapper-restore")},
-                   false,
-                   nullptr,
-                   [this](const CommandResult &res) {
+        setBusy(true);
+        const QString script = QStringLiteral(
+            "snapper -c root rollback \"$1\" && (command -v limine-snapper-sync >/dev/null 2>&1 && limine-snapper-sync || true)");
+        appendLog(QStringLiteral("$ pkexec sh -c '%1' _ %2\n").arg(script).arg(number));
+        runCommand(QStringLiteral("pkexec"),
+                   {QStringLiteral("sh"), QStringLiteral("-c"), script, QStringLiteral("_"), QString::number(number)},
+                   true,
+                   [this](const QString &chunk) { appendLog(chunk); },
+                   [this, number](const CommandResult &res) {
+                       setBusy(false);
                        if (res.exitCode == 0)
-                           setBanner(tr("Launched Limine snapshot restore wizard in terminal"), false);
+                           setBanner(tr("Restored snapshot #%1. Reboot to apply changes.").arg(number), false);
                        else
-                           setBanner(tr("Could not launch Limine restore terminal: %1").arg(formatRunnerError(res)), true);
+                           setBanner(tr("Failed to restore snapshot #%1: %2").arg(number).arg(formatRunnerError(res)), true);
                    });
     }
 }

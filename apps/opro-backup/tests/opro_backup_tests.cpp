@@ -314,8 +314,10 @@ void OproBackupTests::snapperActionsScheduleAndRsyncJobs() {
     QVERIFY(backend.snapshotDiffText().contains(QStringLiteral("1 modified")));
 
     backend.stageSystemRestore(9);
-    QVERIFY(calls.contains(Call{QStringLiteral("xdg-terminal-exec"),
-                                {QStringLiteral("-e"), QStringLiteral("bash"), QStringLiteral("-lc"), QStringLiteral("sudo limine-snapper-restore")}}));
+    QVERIFY(calls.contains(Call{QStringLiteral("pkexec"),
+                                {QStringLiteral("sh"), QStringLiteral("-c"),
+                                 QStringLiteral("snapper -c root rollback \"$1\" && (command -v limine-snapper-sync >/dev/null 2>&1 && limine-snapper-sync || true)"),
+                                 QStringLiteral("_"), QStringLiteral("9")}}));
 
     // Auto-backup systemd units created & removed atomically
     backend.setAutoBackupSchedule(QStringLiteral("daily"), 12);

@@ -1,6 +1,6 @@
 {
   "ip.themesTab": "Temas",
-  "ip.themesTabTip": "Explorar todos los temas de Opro y Omarchy",
+  "ip.themesTabTip": "Explorar todos los temas Opro y del sistema",
   "ip.wallpapersTab": "Fondos",
   "ip.wallpapersTabTip": "Explorar y elegir fondos de pantalla",
   "ip.searchThemes": "Filtrar temas por nombre o estilo...",
@@ -10,7 +10,7 @@
   "ip.closeTip": "Cerrar galería",
   "ip.filterAll": "Todo",
   "ip.filterOpro": "Opro",
-  "ip.filterOmarchy": "Omarchy",
+  "ip.filterOmarchy": "Sistema",
   "ip.filterDark": "Oscuro",
   "ip.filterLight": "Claro",
   "ip.scopeCurrent": "Tema actual",
@@ -22,7 +22,7 @@
   "ip.badgeDark": "Oscuro",
   "ip.badgeLight": "Claro",
   "ip.oproFlagship": "Tema insignia Opro",
-  "ip.omarchyTheme": "Tema Omarchy",
+  "ip.omarchyTheme": "Tema del sistema",
   "ip.wallpapersCount": {
     "one": "%1 fondo",
     "many": "%1 fondos",

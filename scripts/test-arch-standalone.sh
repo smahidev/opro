@@ -38,7 +38,7 @@ grep -q "@@OPRO_PROGRESS 100 apply" "$TMP_ROOT/omarchy-install.log" || { echo "F
 assert_file "$H1/.config/omarchy/hooks/post-update.d/50-opro-update"
 grep -q '"update.omarchy"' "$H1/.config/omarchy/extensions/omarchy-menu.jsonc" || { echo "FAIL: missing update.omarchy menu override" >&2; exit 1; }
 assert_eq "$(jq -r '.dock.pinned[0]' "$H1/.config/omarchy/shell.json")" "my-app" "omarchy mode preserves pinned app"
-assert_eq "$(ls -1 "$H1/.config/omarchy/plugins" | wc -l)" "24" "omarchy mode installs 24 plugins"
+assert_eq "$(ls -1 "$H1/.config/omarchy/plugins" | wc -l)" "27" "omarchy mode installs 27 plugins"
 assert_eq "$(cat "$H1/.local/share/opro/mode")" "omarchy" "omarchy mode persisted"
 env HOME="$H1" XDG_CONFIG_HOME="$H1/.config" XDG_DATA_HOME="$H1/.local/share" XDG_STATE_HOME="$H1/.local/state" \
   bash "$H1/.local/share/opro/uninstall.sh" --yes --restore-backup >/dev/null
@@ -59,7 +59,7 @@ env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XD
 
 assert_eq "$(cat "$H2/.local/share/opro/mode")" "standalone" "standalone mode persisted"
 assert_file "$H2/.config/opro/shell.json"
-assert_eq "$(ls -1 "$H2/.config/opro/plugins" | wc -l)" "24" "standalone installs 24 plugins"
+assert_eq "$(ls -1 "$H2/.config/opro/plugins" | wc -l)" "27" "standalone installs 27 plugins"
 assert_eq "$(ls -1 "$H2/.config/opro/themes" | wc -l)" "8" "standalone installs 8 flagship themes"
 assert_file "$H2/.local/share/opro/shell/shell.qml"
 assert_file "$H2/.local/share/opro/shell/Commons/qmldir"

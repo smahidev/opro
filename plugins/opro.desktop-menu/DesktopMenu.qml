@@ -106,7 +106,7 @@ Item {
         onDoubleClicked: function(mouse) {
           if (mouse.button === Qt.LeftButton) {
             root.close()
-            Util.execArgv(["omarchy-shell", "shell", "summon", "omarchy.image-picker", "{\"source\":\"backgrounds\"}"])
+            Util.execArgv(["omarchy-shell", "shell", "summon", "opro.image-picker", "{\"source\":\"backgrounds\"}"])
             mouse.accepted = true
           }
         }

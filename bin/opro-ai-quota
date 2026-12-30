@@ -1627,11 +1627,27 @@ def _cmd_install(provider_id: str, force_cli: bool = False) -> int:
     return _run_in_terminal(script)
 
 
+def _launch_gui_app(binary: str) -> int:
+    bin_path = _find_real_binary(binary)
+    if not bin_path:
+        return 1
+    subprocess.Popen(
+        [bin_path],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    return 0
+
+
 def _cmd_launch(provider_id: str, home: Path) -> int:
     if provider_id not in SPEC_BY_ID:
         print(f"opro-ai-quota: unknown provider '{provider_id}'", file=sys.stderr)
         return 2
     cmd = _launch_command(provider_id, home)
+    if cmd in ("antigravity", "cursor") and (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+        return _launch_gui_app(cmd)
     return _run_in_terminal(f"exec {cmd}")
 
 
@@ -1639,6 +1655,10 @@ def _cmd_login(provider_id: str) -> int:
     if provider_id not in SPEC_BY_ID:
         print(f"opro-ai-quota: unknown provider '{provider_id}'", file=sys.stderr)
         return 2
+    if provider_id == "antigravity" and (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+        gui_bin = _find_real_binary("antigravity")
+        if gui_bin:
+            return _launch_gui_app("antigravity")
     spec = SPEC_BY_ID[provider_id]
     cmd = _login_command(provider_id)
     cache_q = shlex.quote(str(_cache_path()))

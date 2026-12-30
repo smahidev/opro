@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "opro.notifications",
+  "name": "Opro Notifications",
+  "version": "1.0.0",
+  "author": "Opro",
+  "description": "Frosted-glass notification daemon with toast stacks, actions, DND, and history sync",
+  "kinds": ["service"],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml"
+  }
+}

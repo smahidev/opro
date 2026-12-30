@@ -2134,11 +2134,11 @@ void Backend::importCustomWallpaper(const QString &sourcePath) {
 }
 
 void Backend::openVisualThemePicker() {
-    runCommand("omarchy-shell", {"shell", "summon", "omarchy.image-picker", R"({"source":"themes"})"}, tr("theme gallery"));
+    runCommand("omarchy-shell", {"shell", "summon", "opro.image-picker", R"({"source":"themes"})"}, tr("theme gallery"));
 }
 
 void Backend::openVisualWallpaperPicker() {
-    runCommand("omarchy-shell", {"shell", "summon", "omarchy.image-picker", R"({"source":"backgrounds"})"}, tr("wallpaper gallery"));
+    runCommand("omarchy-shell", {"shell", "summon", "opro.image-picker", R"({"source":"backgrounds"})"}, tr("wallpaper gallery"));
 }
 
 void Backend::setAnimationPreset(const QString &preset) {
@@ -3266,19 +3266,17 @@ void Backend::openPanel(const QString &panelId) {
     const QString clean = panelId.trimmed();
     if (clean.isEmpty())
         return;
-    if (!m_hasOmarchy && !m_testMode) {
-        if (clean == QLatin1String("omarchy.monitor")) {
-            launchSuiteApp(QStringLiteral("opro-monitor"));
-            return;
-        }
-        if (clean == QLatin1String("omarchy.bluetooth")) {
-            launchSuiteApp(QStringLiteral("opro-devices"), {QStringLiteral("--bluetooth")});
-            return;
-        }
-        if (clean == QLatin1String("omarchy.power")) {
-            runCommand(QStringLiteral("omarchy-shell"), {QStringLiteral("shell"), QStringLiteral("toggle"), QStringLiteral("opro.power")}, tr("power menu"));
-            return;
-        }
+    if (clean == QLatin1String("omarchy.monitor")) {
+        launchSuiteApp(QStringLiteral("opro-monitor"));
+        return;
+    }
+    if (clean == QLatin1String("omarchy.bluetooth")) {
+        launchSuiteApp(QStringLiteral("opro-devices"), {QStringLiteral("--bluetooth")});
+        return;
+    }
+    if (clean == QLatin1String("omarchy.power") || clean == QLatin1String("opro.power")) {
+        runCommand(QStringLiteral("omarchy-shell"), {QStringLiteral("shell"), QStringLiteral("toggle"), QStringLiteral("opro.power")}, tr("power menu"));
+        return;
     }
     runCommand("omarchy-shell", {"shell", "toggle", clean}, clean);
 }

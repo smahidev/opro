@@ -1234,7 +1234,7 @@ BarWidget {
                       cursorShape: Qt.PointingHandCursor
                       onEntered: root.showInlineTip(galleryPill, galleryPill.modelData.tip, galleryPill.modelData.sc)
                       onExited: root.clearInlineTip(galleryPill)
-                      onClicked: root.runAndClose("omarchy-shell shell summon omarchy.image-picker " + Util.shellQuote(JSON.stringify({ source: galleryPill.modelData.source })))
+                      onClicked: root.runAndClose("omarchy-shell shell summon opro.image-picker " + Util.shellQuote(JSON.stringify({ source: galleryPill.modelData.source })))
                     }
                   }
                 }

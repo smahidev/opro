@@ -1332,7 +1332,7 @@ BarWidget {
                   root.runCmd("opro-network --vpn")
                 } else {
                   root.close()
-                  root.runCmd("if command -v omarchy >/dev/null 2>&1; then omarchy-shell shell toggle omarchy.bluetooth; else exec opro-devices --bluetooth; fi")
+                  root.runCmd("opro-devices --bluetooth")
                 }
               }
             }

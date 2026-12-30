@@ -987,7 +987,7 @@ ApplicationWindow {
                                         RowLayout {
                                             Layout.fillWidth: true
                                             spacing: 12
-                                            CheckBox { id: chkOpro; checked: true; text: qsTr("Opro & Omarchy") }
+                                            CheckBox { id: chkOpro; checked: true; text: qsTr("Opro Desktop & Shell") }
                                             CheckBox { id: chkHypr; checked: true; text: qsTr("Hyprland") }
                                             CheckBox { id: chkTerms; checked: true; text: qsTr("Terminals & Shell") }
                                         }

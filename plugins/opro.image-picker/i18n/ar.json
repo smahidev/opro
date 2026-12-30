@@ -1,6 +1,6 @@
 {
   "ip.themesTab": "السمات",
-  "ip.themesTabTip": "استعراض جميع سمات Opro و Omarchy",
+  "ip.themesTabTip": "استعراض جميع سمات Opro والنظام",
   "ip.wallpapersTab": "الخلفيات",
   "ip.wallpapersTabTip": "استعراض واختيار خلفيات سطح المكتب",
   "ip.searchThemes": "تصفية السمات بالاسم أو النمط...",
@@ -10,7 +10,7 @@
   "ip.closeTip": "إغلاق المعرض",
   "ip.filterAll": "الكل",
   "ip.filterOpro": "Opro",
-  "ip.filterOmarchy": "Omarchy",
+  "ip.filterOmarchy": "النظام",
   "ip.filterDark": "داكن",
   "ip.filterLight": "فاتح",
   "ip.scopeCurrent": "السمة الحالية",
@@ -22,7 +22,7 @@
   "ip.badgeDark": "داكن",
   "ip.badgeLight": "فاتح",
   "ip.oproFlagship": "سمة Opro الرئيسية",
-  "ip.omarchyTheme": "سمة Omarchy",
+  "ip.omarchyTheme": "سمة النظام",
   "ip.wallpapersCount": {
     "zero": "%1 خلفيات",
     "one": "خلفية %1",
