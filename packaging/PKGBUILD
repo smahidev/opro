@@ -23,7 +23,7 @@ makedepends=(
   'gcc'
 )
 source=("https://github.com/smahidev/opro/releases/download/v${pkgver}/${pkgname}-${pkgver}.tar.gz")
-sha256sums=('f60ffcc0737e0bf637a6199cd72a42ea02e0718f991c50129cbf8a06c2cfb86e')
+sha256sums=('aee19bead3987d4304baa1f12d803ed1016c582dc07de9ffc3e2b6f8c0a5566e')
 
 build() {
   cd "${srcdir}/${pkgname}-${pkgver}"
