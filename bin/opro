@@ -338,6 +338,14 @@ cmd_doctor() {
     fi
   done
 
+  if command -v fc-list >/dev/null 2>&1; then
+    if fc-list : family 2>/dev/null | grep -qiE "JetBrainsMono Nerd Font|JetBrainsMono NF"; then
+      pass "JetBrainsMono Nerd Font installed"
+    else
+      echo "[WARN] JetBrainsMono Nerd Font not detected (bar/widget icons may be missing; re-run install.sh)"
+    fi
+  fi
+
   if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
     local errs
     if errs="$(hyprctl configerrors 2>/dev/null)"; then

@@ -213,7 +213,43 @@ SRC="$WORK/opro-${VER}"
 [[ -f "$SRC/install.sh" ]] || { echo "get-opro: unexpected source archive layout" >&2; exit 1; }
 mkdir -p "$KEEP"
 cp -a "$SRC" "$KEEP/src"
+
+if [[ "$ARCH" == "x86_64" && "$NO_BUILD" != true ]]; then
+  PKG_FILE=""
+  if [[ "$DISTRO" == "fedora" || "$DISTRO" == "opensuse" ]]; then
+    CAND_PKG="opro-apps-${VER}-1.x86_64.rpm"
+    if grep -q " ${CAND_PKG}\$" "$WORK/SHA256SUMS" 2>/dev/null; then
+      PKG_FILE="$CAND_PKG"
+    fi
+  elif [[ "$DISTRO" == "debian" ]]; then
+    CAND_PKG="opro-apps_${VER}_amd64.deb"
+    if grep -q " ${CAND_PKG}\$" "$WORK/SHA256SUMS" 2>/dev/null; then
+      PKG_FILE="$CAND_PKG"
+    fi
+  fi
+  if [[ -n "$PKG_FILE" ]]; then
+    echo "  Downloading prebuilt native package ${PKG_FILE}..."
+    if curl -fL --progress-bar -o "$WORK/$PKG_FILE" "$DL_BASE/$REPO/releases/download/$TAG/$PKG_FILE" \
+      && (cd "$WORK" && grep " ${PKG_FILE}\$" SHA256SUMS | sha256sum -c -); then
+      if [[ "$DISTRO" == "fedora" ]]; then
+        run_privileged dnf install -y "$WORK/$PKG_FILE" || echo "Note: native RPM install failed; will fall back to building from source."
+      elif [[ "$DISTRO" == "opensuse" ]]; then
+        run_privileged zypper --non-interactive install --allow-unsigned-rpm "$WORK/$PKG_FILE" || echo "Note: native RPM install failed; will fall back to building from source."
+      elif [[ "$DISTRO" == "debian" ]]; then
+        run_privileged apt-get update -qq || true
+        run_privileged env DEBIAN_FRONTEND=noninteractive apt-get install -y "$WORK/$PKG_FILE" || echo "Note: native DEB install failed; will fall back to building from source."
+      fi
+    else
+      echo "Note: could not verify ${PKG_FILE}; will fall back to building from source."
+    fi
+  fi
+fi
+
 if [[ "$FORCE_CLI" != true && "$NO_BUILD" != true && ( -n "${WAYLAND_DISPLAY:-}" || -n "${DISPLAY:-}" ) ]]; then
+  if [[ -x /usr/bin/opro-installer ]]; then
+    step_msg 3 3 "Launching Opro Setup..."
+    exec /usr/bin/opro-installer --repo "$KEEP/src"
+  fi
   step_msg 3 3 "Launching Opro Setup..."
   prep_args=(--no-build --yes)
   [[ "$INSTALL_DEPS" == true ]] && prep_args+=(--install-deps)
@@ -223,5 +259,5 @@ if [[ "$FORCE_CLI" != true && "$NO_BUILD" != true && ( -n "${WAYLAND_DISPLAY:-}"
   fi
   echo "Note: could not launch Opro Setup GUI; falling back to headless install."
 fi
-step_msg 3 3 "Building & installing Opro ($DISTRO_PRETTY)..."
+step_msg 3 3 "Installing Opro ($DISTRO_PRETTY)..."
 exec bash "$KEEP/src/install.sh" "${install_args[@]}"

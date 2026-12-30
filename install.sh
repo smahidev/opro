@@ -238,7 +238,6 @@ Usage: ./install.sh [options]
 
 Options:
   --install-deps                    Install missing system packages (pacman, dnf, apt, or zypper)
-  --full-desktop                    Enable full standalone Hyprland desktop on Fedora / openSUSE
   --preset <hybrid|macos|windows>   Desktop layout preset (default: hybrid)
   --theme <slug>                    Initial theme slug (default: opro-glass-dark)
   --prebuilt <dir>                  Install precompiled apps from an extracted opro-bin tarball (no compiler needed)
@@ -311,6 +310,11 @@ install_apps() {
   for app_dir in "${apps[@]}"; do
     idx=$((idx + 1))
     pct=$(( base_pct + (idx * span_pct) / total ))
+    if [[ "${OPRO_FORCE_BUILD:-0}" != "1" && -x "/usr/bin/$app_dir" ]]; then
+      opro_emit_progress "$pct" "apps" "Using preinstalled $app_dir ($idx/$total)..."
+      printf '  %s✓ Using preinstalled /usr/bin/%s (%s/%s)%s\n' "$C_DIM" "$app_dir" "$idx" "$total" "$C_RESET"
+      continue
+    fi
     if [[ -d "$REPO_DIR/apps/$app_dir" ]]; then
       opro_emit_progress "$pct" "apps" "Building $app_dir ($idx/$total)..."
       printf '  %s→ Building %s (%s/%s)...%s\n' "$C_DIM" "$app_dir" "$idx" "$total" "$C_RESET"
@@ -319,7 +323,7 @@ install_apps() {
   done
 }
 
-opro_resolve_paths "auto"
+opro_resolve_paths "$REQUESTED_MODE"
 INSTALL_MODE="$OPRO_ACTIVE_MODE"
 CONFIG_DIR="$OPRO_CONFIG_DIR"
 HYPR_DIR="$OPRO_HYPR_DIR"
@@ -493,25 +497,90 @@ if [[ "$INSTALL_DEPS" == true ]]; then
           ;;
         apt)
           run_privileged apt-get update -qq
-          run_privileged env DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing_pkgs[@]}"
+          apt_prep=()
+          for p in software-properties-common ca-certificates gnupg curl; do
+            if apt-cache show "$p" >/dev/null 2>&1; then
+              apt_prep+=("$p")
+            fi
+          done
+          if (( ${#apt_prep[@]} > 0 )); then
+            run_privileged env DEBIAN_FRONTEND=noninteractive apt-get install -y "${apt_prep[@]}" >/dev/null || true
+          fi
+          if [[ "${OPRO_SKIP_EXTRA_REPOS:-0}" != "1" ]] \
+            && [[ -f "${OPRO_OS_RELEASE:-/etc/os-release}" ]] \
+            && grep -qiE '^ID=ubuntu|^ID_LIKE=.*ubuntu' "${OPRO_OS_RELEASE:-/etc/os-release}" \
+            && command -v add-apt-repository >/dev/null 2>&1; then
+            apt_repo_added=false
+            if ! apt-cache show quickshell >/dev/null 2>&1; then
+              echo "Enabling Ubuntu PPA for Quickshell (ppa:duxlabs/dux-repo)..."
+              if run_privileged env DEBIAN_FRONTEND=noninteractive add-apt-repository -y ppa:duxlabs/dux-repo; then
+                apt_repo_added=true
+              else
+                echo "Note: could not enable ppa:duxlabs/dux-repo; continuing with available packages."
+              fi
+            fi
+            if ! apt-cache show hyprland >/dev/null 2>&1; then
+              echo "Enabling Ubuntu PPA for Hyprland (ppa:cppiber/hyprland)..."
+              if run_privileged env DEBIAN_FRONTEND=noninteractive add-apt-repository -y ppa:cppiber/hyprland; then
+                apt_repo_added=true
+              else
+                echo "Note: could not enable ppa:cppiber/hyprland; continuing with available packages."
+              fi
+            fi
+            if [[ "$apt_repo_added" == true ]]; then
+              run_privileged apt-get update -qq
+            fi
+          fi
+          apt_avail=()
+          apt_unavail=()
+          for pkg in "${missing_pkgs[@]}"; do
+            if apt-cache show "$pkg" >/dev/null 2>&1; then
+              apt_avail+=("$pkg")
+            else
+              apt_unavail+=("$pkg")
+            fi
+          done
+          if (( ${#apt_avail[@]} > 0 )); then
+            run_privileged env DEBIAN_FRONTEND=noninteractive apt-get install -y "${apt_avail[@]}"
+          fi
+          if (( ${#apt_unavail[@]} > 0 )); then
+            echo "Note: skipped optional package(s) unavailable in configured apt repos: ${apt_unavail[*]}"
+          fi
           ;;
         dnf)
           dnf_pkgs=()
           need_quickshell=false
+          need_hyprland=false
+          need_starship=false
           for pkg in "${missing_pkgs[@]}"; do
-            if [[ "$pkg" == "quickshell" ]]; then
-              need_quickshell=true
-            else
-              dnf_pkgs+=("$pkg")
-            fi
+            case "$pkg" in
+              quickshell) need_quickshell=true ;;
+              dnf-plugins-core) run_privileged dnf install -y dnf-plugins-core >/dev/null 2>&1 || true ;;
+              hyprland) need_hyprland=true; dnf_pkgs+=("$pkg") ;;
+              starship) need_starship=true; dnf_pkgs+=("$pkg") ;;
+              *) dnf_pkgs+=("$pkg") ;;
+            esac
           done
+          if [[ "${OPRO_SKIP_EXTRA_REPOS:-0}" != "1" ]]; then
+            if [[ "$need_hyprland" == true ]] && ! dnf info hyprland >/dev/null 2>&1; then
+              echo "Enabling Fedora COPR for Hyprland (sdegler/hyprland)..."
+              run_privileged dnf copr enable -y sdegler/hyprland 2>/dev/null \
+                || run_privileged dnf copr enable -y lionheartp/Hyprland 2>/dev/null \
+                || echo "Note: could not enable Fedora Hyprland COPR automatically."
+            fi
+            if [[ "$need_starship" == true ]] && ! dnf info starship >/dev/null 2>&1; then
+              echo "Enabling Fedora COPR for Starship (atim/starship)..."
+              run_privileged dnf copr enable -y atim/starship 2>/dev/null || true
+            fi
+          fi
           if (( ${#dnf_pkgs[@]} > 0 )); then
             run_privileged dnf install -y --skip-unavailable "${dnf_pkgs[@]}"
           fi
           if [[ "$need_quickshell" == true ]]; then
             if run_privileged dnf install -y quickshell 2>/dev/null; then
               :
-            elif run_privileged dnf copr enable -y errornointernet/quickshell 2>/dev/null \
+            elif [[ "${OPRO_SKIP_EXTRA_REPOS:-0}" != "1" ]] \
+              && run_privileged dnf copr enable -y errornointernet/quickshell 2>/dev/null \
               && run_privileged dnf install -y quickshell; then
               :
             else
@@ -520,23 +589,53 @@ if [[ "$INSTALL_DEPS" == true ]]; then
           fi
           ;;
         zypper)
-          zyp_pkgs=()
+          zyp_core=()
+          zyp_extra=()
           need_quickshell=false
           for pkg in "${missing_pkgs[@]}"; do
-            if [[ "$pkg" == "quickshell" ]]; then
-              need_quickshell=true
-            else
-              zyp_pkgs+=("$pkg")
-            fi
+            case "$pkg" in
+              quickshell) need_quickshell=true ;;
+              qt6-base-devel|qt6-declarative-devel|qt6-svg-devel|qt6-imageformats|qt6-qt5compat-devel|qt6-wayland|jq|python3|cmake|ninja|gcc-c++)
+                zyp_core+=("$pkg")
+                ;;
+              *)
+                zyp_extra+=("$pkg")
+                ;;
+            esac
           done
-          if (( ${#zyp_pkgs[@]} > 0 )); then
-            run_privileged zypper --non-interactive install --force-resolution "${zyp_pkgs[@]}"
+          if (( ${#zyp_core[@]} > 0 )); then
+            run_privileged zypper --non-interactive install --force-resolution "${zyp_core[@]}"
+          fi
+          if (( ${#zyp_extra[@]} > 0 )); then
+            zyp_avail=()
+            zyp_unavail=()
+            for pkg in "${zyp_extra[@]}"; do
+              if zypper --non-interactive se -x "$pkg" >/dev/null 2>&1; then
+                zyp_avail+=("$pkg")
+              else
+                zyp_unavail+=("$pkg")
+              fi
+            done
+            if (( ${#zyp_avail[@]} > 0 )); then
+              run_privileged zypper --non-interactive install --force-resolution "${zyp_avail[@]}" || true
+            fi
+            if (( ${#zyp_unavail[@]} > 0 )); then
+              echo "Note: skipped optional package(s) unavailable in configured zypper repos: ${zyp_unavail[*]}"
+            fi
           fi
           if [[ "$need_quickshell" == true ]]; then
             if run_privileged zypper --non-interactive install --force-resolution quickshell 2>/dev/null; then
               :
+            elif [[ "${OPRO_SKIP_EXTRA_REPOS:-0}" != "1" ]]; then
+              obs_repo="https://download.opensuse.org/repositories/home:/AvengeMedia:/danklinux/openSUSE_Tumbleweed/home:AvengeMedia:danklinux.repo"
+              echo "Enabling openSUSE OBS repo for Quickshell (home:AvengeMedia:danklinux)..."
+              run_privileged zypper --non-interactive --gpg-auto-import-keys addrepo --check --refresh "$obs_repo" >/dev/null 2>&1 || true
+              run_privileged zypper --non-interactive --gpg-auto-import-keys refresh >/dev/null 2>&1 || true
+              if ! run_privileged zypper --non-interactive install --force-resolution quickshell 2>/dev/null; then
+                echo "Note: could not auto-install quickshell from OBS repo. Install it from OBS or build from source."
+              fi
             else
-              echo "Note: 'quickshell' was not found in your configured zypper repositories. Install it from OBS or build from source to start Opro Shell."
+              echo "Note: 'quickshell' was not found in configured zypper repositories."
             fi
           fi
           ;;
@@ -550,6 +649,60 @@ if [[ "$INSTALL_DEPS" == true ]]; then
 fi
 
 STAMP="$(date +%s)"
+
+ensure_nerd_font() {
+  [[ "${OPRO_SKIP_FONT_DOWNLOAD:-0}" == "1" ]] && return 0
+  if command -v fc-list >/dev/null 2>&1 \
+    && fc-list : family 2>/dev/null | grep -qiE "JetBrainsMono Nerd Font|JetBrainsMono NF"; then
+    return 0
+  fi
+  if ! command -v curl >/dev/null 2>&1 || ! command -v tar >/dev/null 2>&1; then
+    echo "Note: 'curl' or 'tar' missing; skipping automatic JetBrainsMono Nerd Font install."
+    return 0
+  fi
+
+  local user_font_dir="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/opro-nerd-fonts"
+  local tmp_font_dir
+  tmp_font_dir="$(mktemp -d)"
+  echo "Installing JetBrainsMono Nerd Font for crisp bar & widget icons..."
+  if curl -fsSL --retry 2 --connect-timeout 15 \
+      "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.tar.xz" \
+      -o "$tmp_font_dir/JetBrainsMono.tar.xz" \
+    && tar -xf "$tmp_font_dir/JetBrainsMono.tar.xz" -C "$tmp_font_dir"; then
+    mkdir -p "$user_font_dir"
+    local installed_any=false f
+    for f in "$tmp_font_dir"/JetBrainsMonoNerdFont-*.ttf; do
+      [[ -f "$f" ]] || continue
+      case "$(basename "$f")" in *Windows*) continue ;; esac
+      install -m 644 "$f" "$user_font_dir/"
+      installed_any=true
+    done
+    if [[ "$installed_any" == true ]]; then
+      if command -v fc-cache >/dev/null 2>&1; then
+        fc-cache -f "$user_font_dir" >/dev/null 2>&1 || true
+      fi
+      if [[ "$INSTALL_DEPS" == true || $EUID -eq 0 ]] || (command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null); then
+        local sys_font_dir="/usr/local/share/fonts/opro-nerd-fonts"
+        if run_privileged install -d -m 755 "$sys_font_dir" 2>/dev/null; then
+          for f in "$user_font_dir"/JetBrainsMonoNerdFont-*.ttf; do
+            [[ -f "$f" ]] || continue
+            run_privileged install -m 644 "$f" "$sys_font_dir/" >/dev/null 2>&1 || true
+          done
+          if command -v restorecon >/dev/null 2>&1; then
+            run_privileged restorecon -RF "$sys_font_dir" >/dev/null 2>&1 || true
+          fi
+          if command -v fc-cache >/dev/null 2>&1; then
+            run_privileged fc-cache -f "$sys_font_dir" >/dev/null 2>&1 || true
+          fi
+        fi
+      fi
+    fi
+  else
+    echo "Note: could not download JetBrainsMono Nerd Font; bar/widget icons may be missing until installed."
+  fi
+  rm -rf "$tmp_font_dir"
+}
+
 mkdir -p "$LOCAL_BIN" "$LOCAL_SHARE/lib" "$LOCAL_SHARE/themes" "$STATE_DIR"
 printf '%s\n' "$INSTALL_MODE" > "$LOCAL_SHARE/mode"
 cp "$REPO_DIR/lib/opro-platform.sh" "$LOCAL_SHARE/lib/opro-platform.sh"
@@ -1042,6 +1195,30 @@ listener {
     on-resume = hyprctl dispatch dpms on
 }"
 
+  ensure_nerd_font
+
+  if [[ -d /usr/share/icons/Papirus-Dark || -d /usr/share/icons/Papirus ]]; then
+    gtk_icon_theme="Papirus-Dark"
+    [[ -d /usr/share/icons/Papirus-Dark ]] || gtk_icon_theme="Papirus"
+    for gtk_ver in gtk-3.0 gtk-4.0; do
+      gtk_ini="$xdg_cfg/$gtk_ver/settings.ini"
+      if [[ ! -f "$gtk_ini" ]]; then
+        mkdir -p "$(dirname "$gtk_ini")"
+        cat > "$gtk_ini" <<GTKEOF
+[Settings]
+gtk-icon-theme-name=${gtk_icon_theme}
+gtk-application-prefer-dark-theme=1
+GTKEOF
+      fi
+    done
+    if command -v gsettings >/dev/null 2>&1; then
+      cur_icon="$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "'" || true)"
+      if [[ -z "$cur_icon" || "$cur_icon" == "Adwaita" ]]; then
+        gsettings set org.gnome.desktop.interface icon-theme "$gtk_icon_theme" >/dev/null 2>&1 || true
+      fi
+    fi
+  fi
+
   bashrc="${HOME}/.bashrc"
   if [[ -w "$HOME" ]]; then
     if [[ ! -f "$bashrc" ]]; then
@@ -1121,5 +1298,5 @@ printf '%sOpro installed successfully in %s!%s\n' "$C_OK" "$(opro_elapsed_str)" 
 if [[ "$INSTALL_MODE" == "standalone" && -z "${WAYLAND_DISPLAY:-}" && -z "${DISPLAY:-}" ]]; then
   echo "  Minimal TTY detected: run 'start-hyprland' (or 'Hyprland') to launch your Opro desktop."
 fi
-echo "  Manage anytime:   opro status | doctor | settings | store | devices | monitor | backup | network | disks | audio | welcome | update | preset <mode> | theme <slug>"
+echo "  Manage anytime:   opro status | doctor | settings | store | devices | monitor | backup | network | disks | audio | files | welcome | update | preset <mode> | theme <slug>"
 echo "  Uninstall anytime: opro uninstall [--restore-backup]"

@@ -864,20 +864,20 @@ jobs:
             image: fedora:latest
             bootstrap: dnf install -y git curl tar
             expected_distro: fedora
-            mode: apps-only
-            install_mode: apps-only
+            mode: standalone
+            install_mode: standalone
           - label: Ubuntu 24.04
             image: ubuntu:24.04
             bootstrap: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates curl tar
             expected_distro: debian
-            mode: apps-only
-            install_mode: apps-only
+            mode: standalone
+            install_mode: standalone
           - label: openSUSE Tumbleweed
             image: opensuse/tumbleweed:latest
             bootstrap: zypper --non-interactive install git curl tar
             expected_distro: opensuse
-            mode: apps-only
-            install_mode: apps-only
+            mode: standalone
+            install_mode: standalone
     container:
       image: ${{ matrix.image }}
     steps:

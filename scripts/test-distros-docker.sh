@@ -84,13 +84,13 @@ run_distro() {
 
 case "$TARGET" in
   arch)     run_distro "Vanilla Arch Linux" "docker.io/library/archlinux:latest" "arch" "standalone" ;;
-  fedora)   run_distro "Fedora" "docker.io/library/fedora:latest" "fedora" "apps-only" ;;
-  ubuntu)   run_distro "Ubuntu 24.04" "docker.io/library/ubuntu:24.04" "debian" "apps-only" ;;
-  opensuse) run_distro "openSUSE Tumbleweed" "registry.opensuse.org/opensuse/tumbleweed:latest" "opensuse" "apps-only" ;;
+  fedora)   run_distro "Fedora" "docker.io/library/fedora:latest" "fedora" "standalone" ;;
+  ubuntu)   run_distro "Ubuntu 24.04" "docker.io/library/ubuntu:24.04" "debian" "standalone" ;;
+  opensuse) run_distro "openSUSE Tumbleweed" "registry.opensuse.org/opensuse/tumbleweed:latest" "opensuse" "standalone" ;;
   all)
     run_distro "Vanilla Arch Linux" "docker.io/library/archlinux:latest" "arch" "standalone"
-    run_distro "Fedora" "docker.io/library/fedora:latest" "fedora" "apps-only"
-    run_distro "Ubuntu 24.04" "docker.io/library/ubuntu:24.04" "debian" "apps-only"
-    run_distro "openSUSE Tumbleweed" "registry.opensuse.org/opensuse/tumbleweed:latest" "opensuse" "apps-only"
+    run_distro "Fedora" "docker.io/library/fedora:latest" "fedora" "standalone"
+    run_distro "Ubuntu 24.04" "docker.io/library/ubuntu:24.04" "debian" "standalone"
+    run_distro "openSUSE Tumbleweed" "registry.opensuse.org/opensuse/tumbleweed:latest" "opensuse" "standalone"
     ;;
 esac

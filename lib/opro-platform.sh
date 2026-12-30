@@ -117,21 +117,8 @@ opro_detect_mode() {
   distro="$(opro_detect_distro)"
   if [[ "$distro" == "omarchy" ]]; then
     printf '%s\n' "omarchy"
-  elif [[ "$distro" == "arch" ]]; then
-    printf '%s\n' "standalone"
-  elif [[ "$distro" == "fedora" || "$distro" == "opensuse" ]]; then
-    if [[ "${OPRO_FULL_DESKTOP:-0}" == "1" ]] \
-      || [[ "$(opro_detect_session)" == "hyprland" ]] \
-      || command -v Hyprland >/dev/null 2>&1 \
-      || command -v hyprctl >/dev/null 2>&1 \
-      || command -v qs >/dev/null 2>&1 \
-      || command -v quickshell >/dev/null 2>&1; then
-      printf '%s\n' "standalone"
-    else
-      printf '%s\n' "apps-only"
-    fi
   else
-    printf '%s\n' "apps-only"
+    printf '%s\n' "standalone"
   fi
 }
 
@@ -170,7 +157,7 @@ opro_resolve_paths() {
   fi
 }
 
-# Distro-specific package names. Arch, Fedora, and openSUSE support full standalone desktop mode.
+# Distro-specific package names. Every supported distro installs the full standalone Opro desktop by default.
 opro_packages() {
   local distro="${1:-arch}" mode="${2:-standalone}"
   case "$distro" in
@@ -183,11 +170,14 @@ opro_packages() {
     fedora)
       printf '%s\n' qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel qt6-qtimageformats qt6-qt5compat-devel qt6-qtwayland jq python3 cmake ninja-build gcc-c++
       if [[ "$mode" == "standalone" ]]; then
-        printf '%s\n' hyprland quickshell hyprpaper swaybg foot starship fastfetch nautilus hypridle greetd brightnessctl wireplumber pipewire pipewire-pulseaudio playerctl upower xdg-desktop-portal-hyprland xdg-desktop-portal-gtk grim slurp wl-clipboard hyprlock libnotify adwaita-icon-theme papirus-icon-theme google-noto-sans-fonts google-noto-emoji-fonts jetbrains-mono-fonts
+        printf '%s\n' dnf-plugins-core hyprland quickshell hyprpaper swaybg foot starship fastfetch nautilus hypridle greetd brightnessctl wireplumber pipewire pipewire-pulseaudio playerctl upower xdg-desktop-portal-hyprland xdg-desktop-portal-gtk grim slurp wl-clipboard hyprlock libnotify adwaita-icon-theme papirus-icon-theme google-noto-sans-fonts google-noto-emoji-fonts jetbrains-mono-fonts
       fi
       ;;
     debian)
       printf '%s\n' qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-image-formats-plugins qt6-5compat-dev qt6-wayland qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript fonts-dejavu-core jq python3 cmake ninja-build g++
+      if [[ "$mode" == "standalone" ]]; then
+        printf '%s\n' software-properties-common ca-certificates gnupg curl hyprland quickshell swaybg foot nautilus brightnessctl wireplumber pipewire pipewire-pulse playerctl upower xdg-desktop-portal-hyprland xdg-desktop-portal-gtk grim slurp wl-clipboard libnotify-bin greetd hyprpaper hypridle hyprlock fastfetch adwaita-icon-theme papirus-icon-theme fonts-noto-core fonts-noto-color-emoji fonts-jetbrains-mono
+      fi
       ;;
     opensuse)
       printf '%s\n' qt6-base-devel qt6-declarative-devel qt6-svg-devel qt6-imageformats qt6-qt5compat-devel qt6-wayland jq python3 cmake ninja gcc-c++

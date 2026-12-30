@@ -107,7 +107,9 @@ void OproInstallerTests::distroDetectionAndRecommendations() {
     QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("arch"), QStringLiteral("hyprland"), true), QStringLiteral("standalone"));
     QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("arch"), QStringLiteral("tty"), false), QStringLiteral("standalone"));
     QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("arch"), QStringLiteral("kde"), false), QStringLiteral("standalone"));
-    QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("fedora"), QStringLiteral("gnome"), false), QStringLiteral("apps-only"));
+    QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("fedora"), QStringLiteral("gnome"), false), QStringLiteral("standalone"));
+    QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("debian"), QStringLiteral("gnome"), false), QStringLiteral("standalone"));
+    QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("opensuse"), QStringLiteral("kde"), false), QStringLiteral("standalone"));
 
     QStringList archStandalone = InstallerBackend::requiredPackagesFor(QStringLiteral("arch"), QStringLiteral("standalone"));
     QVERIFY(archStandalone.contains(QStringLiteral("quickshell")));
@@ -122,16 +124,23 @@ void OproInstallerTests::distroDetectionAndRecommendations() {
     QStringList archAppsOnly = InstallerBackend::requiredPackagesFor(QStringLiteral("arch"), QStringLiteral("apps-only"));
     QVERIFY(!archAppsOnly.contains(QStringLiteral("hyprland")));
 
-    QStringList fedoraPkgs = InstallerBackend::requiredPackagesFor(QStringLiteral("fedora"), QStringLiteral("apps-only"));
+    QStringList fedoraPkgs = InstallerBackend::requiredPackagesFor(QStringLiteral("fedora"), QStringLiteral("standalone"));
     QVERIFY(fedoraPkgs.contains(QStringLiteral("qt6-qtbase-devel")));
     QVERIFY(fedoraPkgs.contains(QStringLiteral("ninja-build")));
-    QStringList debianPkgs = InstallerBackend::requiredPackagesFor(QStringLiteral("debian"), QStringLiteral("apps-only"));
+    QVERIFY(fedoraPkgs.contains(QStringLiteral("hyprland")));
+    QVERIFY(fedoraPkgs.contains(QStringLiteral("quickshell")));
+    QVERIFY(fedoraPkgs.contains(QStringLiteral("dnf-plugins-core")));
+    QStringList debianPkgs = InstallerBackend::requiredPackagesFor(QStringLiteral("debian"), QStringLiteral("standalone"));
     QVERIFY(debianPkgs.contains(QStringLiteral("qt6-base-dev")));
     QVERIFY(debianPkgs.contains(QStringLiteral("qml6-module-qtquick-controls")));
-    QStringList susePkgs = InstallerBackend::requiredPackagesFor(QStringLiteral("opensuse"), QStringLiteral("apps-only"));
+    QVERIFY(debianPkgs.contains(QStringLiteral("hyprland")));
+    QVERIFY(debianPkgs.contains(QStringLiteral("quickshell")));
+    QStringList susePkgs = InstallerBackend::requiredPackagesFor(QStringLiteral("opensuse"), QStringLiteral("standalone"));
     QVERIFY(susePkgs.contains(QStringLiteral("qt6-base-devel")));
+    QVERIFY(susePkgs.contains(QStringLiteral("hyprland")));
+    QVERIFY(susePkgs.contains(QStringLiteral("quickshell")));
 
-    // Non-Arch distros coerce standalone/omarchy to apps-only and query rpm/dpkg
+    // Non-Arch distros default to full standalone desktop and query rpm/dpkg
     InstallerBackend::Dependencies fedDeps;
     fedDeps.osReleasePath = fedoraOs;
     fedDeps.omarchyRootPath = tmp.filePath(QStringLiteral("none"));
@@ -149,9 +158,9 @@ void OproInstallerTests::distroDetectionAndRecommendations() {
         return r;
     };
     InstallerBackend fedBackend(fedDeps, nullptr);
-    QCOMPARE(fedBackend.selectedMode(), QStringLiteral("apps-only"));
+    QCOMPARE(fedBackend.selectedMode(), QStringLiteral("standalone"));
     QVERIFY(fedBackend.missingPackages().contains(QStringLiteral("qt6-qtbase-devel")));
-    fedBackend.setSelectedMode(QStringLiteral("standalone"));
+    fedBackend.setSelectedMode(QStringLiteral("apps-only"));
     QCOMPARE(fedBackend.selectedMode(), QStringLiteral("apps-only"));
 
     InstallerBackend::Dependencies debDeps;

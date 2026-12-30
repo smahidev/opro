@@ -2,6 +2,17 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.3.1] - 2026-12-30
+
+### Added
+- **Universal Full Standalone Desktop:** Auto-detects every supported non-Omarchy distribution (Arch/CachyOS/EndeavourOS/Manjaro, Fedora/Nobara/Bazzite, Ubuntu/Debian/Pop!_OS/Mint, openSUSE) and installs the complete standalone Opro desktop (Hyprland + `opro-shell`, greeter, 28 plugins, 8 themes, 10 apps) with zero mode flags, automatically enabling Fedora COPRs (`sdegler/hyprland`, `atim/starship`, `errornointernet/quickshell`), Ubuntu PPAs (`ppa:duxlabs/dux-repo`, `ppa:cppiber/hyprland`), and openSUSE OBS (`home:AvengeMedia:danklinux`).
+- **Automatic Nerd Font & Papirus Icon Defaults:** `install.sh` downloads and installs `JetBrainsMono Nerd Font` (user + system-wide for `greetd`) when missing, sets `Papirus-Dark` defaults for GTK 3/4 and `gsettings`, and adds a Nerd Font check to `opro doctor`.
+- **Zero-Compile Native `.rpm` / `.deb` Web Installer:** `scripts/get-opro.sh` downloads and verifies the native `opro-apps` `.rpm` / `.deb` package on Fedora, openSUSE, and Ubuntu/Debian `x86_64`, launches `/usr/bin/opro-installer` directly in GUI sessions without pre-running `install.sh`, and `install.sh` skips recompiling apps already installed in `/usr/bin/`.
+
+### Fixed
+- **Cross-Distro `opro-greeter` Login Screen:** Auto-detects the distro's greeter user (`greeter` → `greetd` → `_greetd`, falling back to `systemd-sysusers` / `useradd`), adds it to `video`/`input`/`render`, uses distro-aware PAM services (`greetd`/`login`, `system-auth`/`common-auth`, `system-local-login`/`common-account`), applies SELinux `restorecon` and `bin_t` labels on Fedora/RHEL, mirrors Nerd Fonts system-wide for `greetd`, and switches `multi-user.target` to `graphical.target` when `greetd.service` is only wired under `graphical.target`.
+- **Deprecated Ubuntu Quickshell PPA:** Switched from `ppa:avengemedia/danklinux` to `ppa:duxlabs/dux-repo`.
+
 ## [2.3.0] - 2026-12-30
 
 ### Added

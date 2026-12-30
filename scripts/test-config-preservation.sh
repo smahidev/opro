@@ -2,6 +2,7 @@
 # End-to-end regression suite for Opro config preservation, theme pairing, auto-theme, and nightlight.
 
 set -euo pipefail
+export OPRO_SKIP_FONT_DOWNLOAD=1
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PRESET_CLI="$ROOT_DIR/bin/opro-preset"

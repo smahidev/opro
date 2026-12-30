@@ -5,6 +5,7 @@
 #   3. apps-only mode (KDE/GNOME/XFCE safe — zero Hyprland/Omarchy edits)
 
 set -euo pipefail
+export OPRO_SKIP_FONT_DOWNLOAD=1
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP_ROOT="$(mktemp -d)"
@@ -240,16 +241,16 @@ if grep -qE 'require, "(hypr\.)?opro"' "$H2/.config/hypr/hyprland.lua"; then
 fi
 grep -q 'monitor=,preferred,auto,1' "$H2/.config/hypr/hyprland.conf" || { echo "FAIL: original hyprland.conf content lost" >&2; exit 1; }
 
-echo "=== [3/5] Testing apps-only auto-detection round-trip (Debian) ==="
+echo "=== [3/5] Testing explicit apps-only mode round-trip (Debian) ==="
 DEB_OS="$TMP_ROOT/debian-os-release"
 printf 'ID=ubuntu\nID_LIKE=debian\nPRETTY_NAME="Ubuntu 24.04 LTS"\n' > "$DEB_OS"
 H3="$TMP_ROOT/apps-only-home"
 mkdir -p "$H3/.config"
 env HOME="$H3" XDG_CONFIG_HOME="$H3/.config" XDG_DATA_HOME="$H3/.local/share" XDG_STATE_HOME="$H3/.local/state" \
-  OPRO_OS_RELEASE="$DEB_OS" OPRO_FORCE_NO_OMARCHY=1 OPRO_THEME_NO_APPLY=1 \
+  OPRO_OS_RELEASE="$DEB_OS" OPRO_MODE=apps-only OPRO_FORCE_NO_OMARCHY=1 OPRO_THEME_NO_APPLY=1 \
   bash "$REPO_DIR/install.sh" --no-build --yes --theme opro-sunset >/dev/null
 
-assert_eq "$(cat "$H3/.local/share/opro/mode")" "apps-only" "apps-only mode persisted"
+assert_eq "$(cat "$H3/.local/share/opro/mode")" "apps-only" "explicit apps-only mode persisted"
 assert_not_exists "$H3/.config/omarchy"
 assert_not_exists "$H3/.config/opro/shell.json"
 assert_not_exists "$H3/.config/opro/plugins"
@@ -270,7 +271,7 @@ for app in opro-settings opro-installer; do
   printf '[Desktop Entry]\nName=%s\n' "$app" > "$BUNDLE/usr/share/applications/$app.desktop"
 done
 env HOME="$H4" XDG_CONFIG_HOME="$H4/.config" XDG_DATA_HOME="$H4/.local/share" XDG_STATE_HOME="$H4/.local/state" \
-  OPRO_OS_RELEASE="$DEB_OS" OPRO_FORCE_NO_OMARCHY=1 OPRO_THEME_NO_APPLY=1 \
+  OPRO_OS_RELEASE="$DEB_OS" OPRO_FORCE_NO_OMARCHY=1 OPRO_THEME_NO_APPLY=1 OPRO_PRESET_NO_RELOAD=1 \
   bash "$REPO_DIR/install.sh" --prebuilt "$BUNDLE" --yes >/dev/null
 assert_eq "$("$H4/.local/bin/opro-settings")" "stub-opro-settings" "prebuilt installs opro-settings binary"
 assert_file "$H4/.local/bin/opro-installer"
@@ -280,31 +281,33 @@ env HOME="$H4" XDG_CONFIG_HOME="$H4/.config" XDG_DATA_HOME="$H4/.local/share" XD
 assert_not_exists "$H4/.local/bin/opro-installer"
 assert_not_exists "$H4/.local/bin/opro-settings"
 
-echo "=== [5/5] Testing multi-distro detection & apps-only coercion (Fedora & Ubuntu) ==="
+echo "=== [5/5] Testing universal standalone auto-detection (Arch, Fedora, Ubuntu, openSUSE) ==="
 FED_OS="$TMP_ROOT/fedora-os-release"
 UBU_OS="$TMP_ROOT/ubuntu-os-release"
-printf 'ID=fedora\nPRETTY_NAME="Fedora Linux 42"\n' > "$FED_OS"
+SUSE_OS="$TMP_ROOT/opensuse-os-release"
+printf 'ID=fedora\nPRETTY_NAME="Fedora Linux 45"\n' > "$FED_OS"
 printf 'ID=ubuntu\nID_LIKE=debian\nPRETTY_NAME="Ubuntu 24.04 LTS"\n' > "$UBU_OS"
+printf 'ID=opensuse-tumbleweed\nID_LIKE="opensuse suse"\nPRETTY_NAME="openSUSE Tumbleweed"\n' > "$SUSE_OS"
 
 (
   # shellcheck source=../lib/opro-platform.sh
   source "$REPO_DIR/lib/opro-platform.sh"
-  export OPRO_FORCE_NO_OMARCHY=1 OPRO_MODE=auto OPRO_FULL_DESKTOP=0
+  export OPRO_FORCE_NO_OMARCHY=1 OPRO_MODE=auto
   NO_HYPR_BIN="$TMP_ROOT/no-hypr-bin"
   mkdir -p "$NO_HYPR_BIN"
   ln -sf "$(command -v awk)" "$NO_HYPR_BIN/awk"
   ln -sf "$(command -v tr)" "$NO_HYPR_BIN/tr"
   export XDG_CURRENT_DESKTOP="" WAYLAND_DISPLAY="" DISPLAY="" HYPRLAND_INSTANCE_SIGNATURE=""
 
-  export OPRO_OS_RELEASE="$FED_OS"
-  assert_eq "$(PATH="$NO_HYPR_BIN" opro_detect_distro)" "fedora" "detects fedora"
-  assert_eq "$(PATH="$NO_HYPR_BIN" opro_detect_mode auto)" "apps-only" "fedora defaults to apps-only"
-  opro_packages fedora apps-only | grep -q "qt6-qtbase-devel" || { echo "FAIL: missing qt6-qtbase-devel for fedora" >&2; exit 1; }
-
-  export OPRO_OS_RELEASE="$UBU_OS"
-  assert_eq "$(PATH="$NO_HYPR_BIN" opro_detect_distro)" "debian" "detects ubuntu as debian family"
-  assert_eq "$(PATH="$NO_HYPR_BIN" opro_detect_mode auto)" "apps-only" "ubuntu defaults to apps-only"
-  opro_packages debian apps-only | grep -q "qt6-base-dev" || { echo "FAIL: missing qt6-base-dev for debian" >&2; exit 1; }
+  for spec in "fedora:$FED_OS:fedora:qt6-qtbase-devel" "ubuntu:$UBU_OS:debian:qt6-base-dev" "opensuse:$SUSE_OS:opensuse:qt6-base-devel" "arch:$ARCH_OS:arch:qt6-base"; do
+    IFS=: read -r label os_file expect_id core_pkg <<< "$spec"
+    export OPRO_OS_RELEASE="$os_file" HOME="$TMP_ROOT/empty-$label" XDG_DATA_HOME="$TMP_ROOT/empty-$label/.local/share"
+    assert_eq "$(PATH="$NO_HYPR_BIN" opro_detect_distro)" "$expect_id" "detects $label as $expect_id"
+    assert_eq "$(PATH="$NO_HYPR_BIN" opro_detect_mode auto)" "standalone" "$label defaults to standalone"
+    opro_packages "$expect_id" standalone | grep -q "^${core_pkg}$" || { echo "FAIL: missing $core_pkg for $label" >&2; exit 1; }
+    opro_packages "$expect_id" standalone | grep -q "^hyprland$" || { echo "FAIL: missing hyprland for $label" >&2; exit 1; }
+    opro_packages "$expect_id" standalone | grep -q "^quickshell$" || { echo "FAIL: missing quickshell for $label" >&2; exit 1; }
+  done
 
   MANJARO_OS="$TMP_ROOT/manjaro-os-release"
   CACHY_OS="$TMP_ROOT/cachy-os-release"
@@ -314,68 +317,29 @@ printf 'ID=ubuntu\nID_LIKE=debian\nPRETTY_NAME="Ubuntu 24.04 LTS"\n' > "$UBU_OS"
   assert_eq "$(opro_detect_distro)" "arch" "detects manjaro as arch family"
   export OPRO_OS_RELEASE="$CACHY_OS"
   assert_eq "$(opro_detect_distro)" "arch" "detects cachyos as arch family"
-
-  # Minimal TTY Vanilla Arch auto-detects standalone.
-  export OPRO_OS_RELEASE="$ARCH_OS" HOME="$TMP_ROOT/empty-arch-home" XDG_DATA_HOME="$TMP_ROOT/empty-arch-home/.local/share"
-  assert_eq "$(PATH="$NO_HYPR_BIN" opro_detect_mode auto)" "standalone" "minimal TTY vanilla arch defaults to standalone"
-  export XDG_CURRENT_DESKTOP="KDE"
-  assert_eq "$(PATH="$NO_HYPR_BIN" opro_detect_mode auto)" "standalone" "arch KDE defaults to standalone"
 )
 
-H5="$TMP_ROOT/fedora-home"
-mkdir -p "$H5/.config"
-H5_BIN="$TMP_ROOT/h5-bin"
-mkdir -p "$H5_BIN"
-for tool in /usr/bin/*; do
-  bn="$(basename "$tool")"
-  case "$bn" in Hyprland|hyprctl|qs|quickshell) continue ;; esac
-  ln -sf "$tool" "$H5_BIN/$bn"
+echo "=== [6/6] Testing Fedora & Ubuntu automatic full standalone desktop round-trip ==="
+for pair in "fedora:$FED_OS" "ubuntu:$UBU_OS"; do
+  IFS=: read -r dname dos <<< "$pair"
+  DH="$TMP_ROOT/${dname}-full-home"
+  mkdir -p "$DH/.config/hypr"
+  env HOME="$DH" XDG_CONFIG_HOME="$DH/.config" XDG_DATA_HOME="$DH/.local/share" XDG_STATE_HOME="$DH/.local/state" \
+    OPRO_OS_RELEASE="$dos" OPRO_FORCE_NO_OMARCHY=1 OPRO_PRESET_NO_RELOAD=1 OPRO_THEME_NO_APPLY=1 \
+    bash "$REPO_DIR/install.sh" --no-build --yes >/dev/null
+  assert_eq "$(cat "$DH/.local/share/opro/mode")" "standalone" "$dname auto-installs standalone mode"
+  assert_eq "$(ls -1 "$DH/.config/opro/plugins" | wc -l)" "28" "$dname standalone installs 28 plugins"
+  assert_file "$DH/.local/share/opro/shell/shell.qml"
+  assert_file "$DH/.config/hypr/hyprland.lua"
+  dstatus="$(env HOME="$DH" XDG_CONFIG_HOME="$DH/.config" XDG_DATA_HOME="$DH/.local/share" XDG_STATE_HOME="$DH/.local/state" \
+    OPRO_OS_RELEASE="$dos" OPRO_FORCE_NO_OMARCHY=1 "$DH/.local/bin/opro" status)"
+  printf '%s\n' "$dstatus" | grep -q "mode: standalone" || { echo "FAIL: $dname standalone opro status: $dstatus" >&2; exit 1; }
+  env HOME="$DH" XDG_CONFIG_HOME="$DH/.config" XDG_DATA_HOME="$DH/.local/share" XDG_STATE_HOME="$DH/.local/state" \
+    OPRO_OS_RELEASE="$dos" OPRO_FORCE_NO_OMARCHY=1 "$DH/.local/bin/opro" doctor >/dev/null
+  env HOME="$DH" XDG_CONFIG_HOME="$DH/.config" XDG_DATA_HOME="$DH/.local/share" XDG_STATE_HOME="$DH/.local/state" \
+    bash "$DH/.local/share/opro/uninstall.sh" --yes --restore-backup >/dev/null
+  assert_not_exists "$DH/.config/opro/plugins"
+  assert_not_exists "$DH/.local/bin/opro"
 done
-env HOME="$H5" XDG_CONFIG_HOME="$H5/.config" XDG_DATA_HOME="$H5/.local/share" XDG_STATE_HOME="$H5/.local/state" \
-  OPRO_OS_RELEASE="$FED_OS" OPRO_FORCE_NO_OMARCHY=1 OPRO_THEME_NO_APPLY=1 OPRO_FULL_DESKTOP=0 \
-  XDG_CURRENT_DESKTOP="" WAYLAND_DISPLAY="" DISPLAY="" HYPRLAND_INSTANCE_SIGNATURE="" \
-  PATH="$H5_BIN" \
-  bash "$REPO_DIR/install.sh" --mode omarchy --no-build --yes >/dev/null
-assert_eq "$(cat "$H5/.local/share/opro/mode")" "apps-only" "legacy --mode flag accepted silently and auto-detects apps-only"
-assert_not_exists "$H5/.config/opro/plugins"
-env HOME="$H5" XDG_CONFIG_HOME="$H5/.config" XDG_DATA_HOME="$H5/.local/share" XDG_STATE_HOME="$H5/.local/state" \
-  bash "$H5/.local/share/opro/uninstall.sh" --yes >/dev/null
-assert_not_exists "$H5/.local/bin/opro"
 
-echo "=== [6/6] Testing Fedora & openSUSE Tumbleweed full standalone desktop mode ==="
-SUSE_OS="$TMP_ROOT/opensuse-os-release"
-printf 'ID=opensuse-tumbleweed\nID_LIKE="opensuse suse"\nPRETTY_NAME="openSUSE Tumbleweed"\n' > "$SUSE_OS"
-(
-  # shellcheck source=../lib/opro-platform.sh
-  source "$REPO_DIR/lib/opro-platform.sh"
-  export OPRO_FORCE_NO_OMARCHY=1 OPRO_MODE=auto OPRO_FULL_DESKTOP=1
-  export HOME="$TMP_ROOT/empty-fed-home" XDG_DATA_HOME="$TMP_ROOT/empty-fed-home/.local/share"
-  export OPRO_OS_RELEASE="$FED_OS"
-  assert_eq "$(opro_detect_mode auto)" "standalone" "fedora with OPRO_FULL_DESKTOP=1 resolves to standalone"
-  opro_packages fedora standalone | grep -q "^hyprland$" || { echo "FAIL: missing hyprland in fedora standalone packages" >&2; exit 1; }
-  opro_packages fedora standalone | grep -q "^quickshell$" || { echo "FAIL: missing quickshell in fedora standalone packages" >&2; exit 1; }
-  export OPRO_OS_RELEASE="$SUSE_OS"
-  assert_eq "$(opro_detect_mode auto)" "standalone" "opensuse with OPRO_FULL_DESKTOP=1 resolves to standalone"
-  opro_packages opensuse standalone | grep -q "^hyprland$" || { echo "FAIL: missing hyprland in opensuse standalone packages" >&2; exit 1; }
-  opro_packages opensuse standalone | grep -q "^quickshell$" || { echo "FAIL: missing quickshell in opensuse standalone packages" >&2; exit 1; }
-)
-H6="$TMP_ROOT/fedora-full-home"
-mkdir -p "$H6/.config/hypr"
-env HOME="$H6" XDG_CONFIG_HOME="$H6/.config" XDG_DATA_HOME="$H6/.local/share" XDG_STATE_HOME="$H6/.local/state" \
-  OPRO_OS_RELEASE="$FED_OS" OPRO_FORCE_NO_OMARCHY=1 OPRO_FULL_DESKTOP=1 OPRO_PRESET_NO_RELOAD=1 OPRO_THEME_NO_APPLY=1 \
-  bash "$REPO_DIR/install.sh" --full-desktop --no-build --yes >/dev/null
-assert_eq "$(cat "$H6/.local/share/opro/mode")" "standalone" "fedora full-desktop persists standalone mode"
-assert_eq "$(ls -1 "$H6/.config/opro/plugins" | wc -l)" "28" "fedora full-desktop installs 28 plugins"
-assert_file "$H6/.local/share/opro/shell/shell.qml"
-assert_file "$H6/.config/hypr/hyprland.lua"
-fed_status_out="$(env HOME="$H6" XDG_CONFIG_HOME="$H6/.config" XDG_DATA_HOME="$H6/.local/share" XDG_STATE_HOME="$H6/.local/state" \
-  OPRO_OS_RELEASE="$FED_OS" OPRO_FORCE_NO_OMARCHY=1 "$H6/.local/bin/opro" status)"
-printf '%s\n' "$fed_status_out" | grep -q "mode: standalone" || { echo "FAIL: fedora standalone opro status: $fed_status_out" >&2; exit 1; }
-env HOME="$H6" XDG_CONFIG_HOME="$H6/.config" XDG_DATA_HOME="$H6/.local/share" XDG_STATE_HOME="$H6/.local/state" \
-  OPRO_OS_RELEASE="$FED_OS" OPRO_FORCE_NO_OMARCHY=1 "$H6/.local/bin/opro" doctor >/dev/null
-env HOME="$H6" XDG_CONFIG_HOME="$H6/.config" XDG_DATA_HOME="$H6/.local/share" XDG_STATE_HOME="$H6/.local/state" \
-  bash "$H6/.local/share/opro/uninstall.sh" --yes --restore-backup >/dev/null
-assert_not_exists "$H6/.config/opro/plugins"
-assert_not_exists "$H6/.local/bin/opro"
-
-echo "PASS: all Opro install modes (omarchy, standalone, apps-only, prebuilt, multi-distro, fedora/opensuse full-desktop) passed round-trip checks."
+echo "PASS: all Opro install modes (omarchy, universal standalone across Arch/Fedora/Ubuntu/openSUSE, explicit apps-only, prebuilt) passed round-trip checks."

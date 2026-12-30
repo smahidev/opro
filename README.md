@@ -6,7 +6,7 @@
 Refined bars, living dock, themes, studio overlays, and 10 native Qt 6 / C++ system applications designed for a cohesive experience from <strong>Windows</strong> and <strong>macOS</strong>.</p>
 
 <p>
-  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.3.0-5e9eff?style=for-the-badge&logo=github" alt="Release v2.3.0" /></a>
+  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.3.1-5e9eff?style=for-the-badge&logo=github" alt="Release v2.3.1" /></a>
   <a href="https://github.com/smahidev/opro/actions/workflows/ci.yml"><img src="https://github.com/smahidev/opro/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
 </p>
 
@@ -174,7 +174,7 @@ In **Opro Settings -> Appearance & Themes** and the fullscreen **Frosted Theme G
 
 You can also generate live `opro-custom` overlays from any hex color, extract an accent directly from your current wallpaper (**Match Wallpaper Accent**), run **Follow-Current Auto Day/Night Theme** (`opro auto-theme enable`, switching only between Light and Dark of your current theme), and schedule **Automatic Day/Night Light** color warmth via `opro nightlight enable` (backed by native `hyprsunset`).
 
-Opro also unifies desktop branding (`Opro 2.3.0`) in **About** (`fastfetch` via `~/.config/fastfetch/config.jsonc`), **Screensaver** (`~/.config/omarchy/branding/`), and the optional **Plymouth Boot Splash** (`plymouth/opro/`, managed with `opro boot-splash`), preserving any custom user branding with automatic `.pre-opro` backups and SHA-256 customization tracking.
+Opro also unifies desktop branding (`Opro 2.3.1`) in **About** (`fastfetch` via `~/.config/fastfetch/config.jsonc`), **Screensaver** (`~/.config/omarchy/branding/`), and the optional **Plymouth Boot Splash** (`plymouth/opro/`, managed with `opro boot-splash`), preserving any custom user branding with automatic `.pre-opro` backups and SHA-256 customization tracking.
 
 ---
 
@@ -266,10 +266,10 @@ curl -fsSL https://raw.githubusercontent.com/smahidev/opro/master/scripts/get-op
 | Distribution | Mode | Package Manager | Notes |
 |---|---|---|---|
 | **Omarchy** | Omarchy Overlay + Apps | `pacman` | Native overlay; zero edits to `/usr/share/omarchy/` |
-| **Arch, CachyOS, EndeavourOS, Garuda, Manjaro** | Full Standalone Desktop *(Hyprland + `opro-shell`)* or Apps-Only | `pacman` | Uses standard `hyprland.conf` + `opro-theme` |
-| **Fedora / Nobara / Bazzite** | Full Standalone Desktop (`--full-desktop` or auto-detected with Hyprland) or Apps-Only *(10 Qt 6 apps + themes)* | `dnf` | Native `.rpm` release asset; COPR hint for `quickshell` |
-| **Ubuntu / Debian / Pop!_OS / Mint** | Apps-Only Suite *(10 Qt 6 apps + themes)* | `apt` | Native `.deb` release asset; leaves your desktop shell untouched |
-| **openSUSE** | Full Standalone Desktop (`--full-desktop` or auto-detected with Hyprland) or Apps-Only *(10 Qt 6 apps + themes)* | `zypper` | Native `.rpm` release asset |
+| **Arch, CachyOS, EndeavourOS, Garuda, Manjaro** | Full Standalone Desktop *(Hyprland + `opro-shell` + 28 plugins + 10 apps)* | `pacman` | Prebuilt `x86_64` bundle; auto-installs AUR deps |
+| **Fedora / Nobara / Bazzite** | Full Standalone Desktop *(Hyprland + `opro-shell` + 28 plugins + 10 apps)* | `dnf` | Native `.rpm` release asset; auto-enables COPR for `quickshell` |
+| **Ubuntu / Debian / Pop!_OS / Mint** | Full Standalone Desktop *(Hyprland + `opro-shell` + 28 plugins + 10 apps)* | `apt` | Native `.deb` release asset; auto-enables Ubuntu PPAs for `quickshell` & `hyprland` |
+| **openSUSE** | Full Standalone Desktop *(Hyprland + `opro-shell` + 28 plugins + 10 apps)* | `zypper` | Native `.rpm` release asset; auto-adds OBS repo for `quickshell` |
 
 > **Opro Store Note:** Supports **Arch (`pacman`)**, **AUR**, **Flatpak/Flathub**, **Snap**, and **Mise** today; native `apt` and `dnf` store providers are planned for a follow-up release.
 
@@ -299,13 +299,11 @@ Re-open the GUI manager anytime with `opro setup` (or `opro setup --uninstall`).
 
 Opro automatically detects your distribution and configures the right setup with no mode flags:
 - **Omarchy:** installs the 28 frosted-glass plugins, 8 themes, presets, unified `omarchy update` hook, and 10 native Qt 6 apps.
-- **Arch Linux & derivatives** (CachyOS, EndeavourOS, Manjaro, Garuda, etc.): installs the full Hyprland + `opro-shell` desktop, frosted login screen, 28 plugins, 8 themes, and 10 native apps.
-- **Fedora, Debian/Ubuntu, openSUSE:** installs the 10 native Qt 6 apps and 8 themes (plus full standalone Hyprland desktop on Fedora/openSUSE with `--full-desktop` or when Hyprland is already installed).
+- **Every other supported Linux distro** (Arch/CachyOS/EndeavourOS/Manjaro, Fedora, Ubuntu/Debian/Mint, openSUSE Tumbleweed): installs the **full standalone Opro desktop** (Hyprland + `opro-shell`, frosted login screen, 28 plugins, 8 themes, and 10 native Qt 6 apps) automatically with zero mode flags, preparing required repos (`AUR`, Fedora `COPR`, Ubuntu `PPA`, openSUSE `OBS`) automatically.
 
 | Flag | Description | Default |
 |---|---|---|
-| `--install-deps` | Install missing packages via `pacman`, `dnf`, `apt`, or `zypper` | Off |
-| `--full-desktop` | Enable full standalone Hyprland + `opro-shell` desktop on Fedora / openSUSE | Auto with Hyprland |
+| `--install-deps` | Install missing packages & repos via `pacman`, `dnf`, `apt`, or `zypper` | Off |
 | `--prebuilt <dir>` | Install precompiled apps from an extracted `opro-bin` bundle | Build from source |
 | `--preset <hybrid\|macos\|windows>` | Initial desktop layout preset | `hybrid` |
 | `--theme <slug>` | Starting theme (`opro-*` or any stock Omarchy theme) | `opro-glass-dark` |
@@ -443,9 +441,9 @@ done
 Build reproducible release archives (`.tar.gz`, `opro-bin`, `.deb`, `.rpm`) with verified `SHA256SUMS`:
 
 ```bash
-bash scripts/package-release.sh v2.3.0 dist
-bash scripts/package-deb.sh v2.3.0 dist
-bash scripts/package-rpm.sh v2.3.0 dist
+bash scripts/package-release.sh v2.3.1 dist
+bash scripts/package-deb.sh v2.3.1 dist
+bash scripts/package-rpm.sh v2.3.1 dist
 ```
 
 Or build an Arch Linux package using [packaging/PKGBUILD](packaging/PKGBUILD).

@@ -171,6 +171,44 @@ resolve_kb_layouts() {
   printf '%s|%s\n' "$out_layouts" "$out_variants"
 }
 
+resolve_greeter_user() {
+  local u
+  for u in greeter greetd _greetd; do
+    if getent passwd "$u" >/dev/null 2>&1; then
+      printf '%s\n' "$u"
+      return 0
+    fi
+  done
+
+  if command -v systemd-sysusers >/dev/null 2>&1; then
+    systemd-sysusers >/dev/null 2>&1 || true
+    for u in greeter greetd _greetd; do
+      if getent passwd "$u" >/dev/null 2>&1; then
+        printf '%s\n' "$u"
+        return 0
+      fi
+    done
+  fi
+
+  if command -v useradd >/dev/null 2>&1; then
+    useradd -r -M -s /usr/sbin/nologin greeter >/dev/null 2>&1 || true
+  elif command -v adduser >/dev/null 2>&1; then
+    adduser --system --no-create-home --shell /usr/sbin/nologin greeter >/dev/null 2>&1 || true
+  fi
+
+  for u in greeter greetd _greetd; do
+    if getent passwd "$u" >/dev/null 2>&1; then
+      printf '%s\n' "$u"
+      return 0
+    fi
+  done
+  return 1
+}
+
+pam_service_exists() {
+  [[ -f "/etc/pam.d/$1" || -f "/usr/lib/pam.d/$1" ]]
+}
+
 other_dm_enabled() {
   local dm
   for dm in sddm gdm lightdm lxdm ly; do
@@ -215,6 +253,9 @@ cmd_status() {
   echo "greetd-enabled: $enabled"
   if [[ -f "$GREETD_CONF" ]] && grep -q "/usr/share/opro/greeter/launch-greeter" "$GREETD_CONF" 2>/dev/null; then
     echo "opro-greeter: configured ($GREETD_CONF)"
+    local g_user
+    g_user="$(awk -F= '/^[[:space:]]*user[[:space:]]*=/{gsub(/["[:space:]]/,"",$2); print $2; exit}' "$GREETD_CONF" 2>/dev/null || true)"
+    [[ -n "$g_user" ]] && echo "greeter-user: $g_user"
   else
     echo "opro-greeter: not configured"
   fi
@@ -242,7 +283,7 @@ cmd_enable() {
   done
 
   if ! command -v greetd >/dev/null 2>&1; then
-    echo "opro-greeter: 'greetd' is not installed. Run: sudo pacman -S --needed greetd" >&2
+    echo "opro-greeter: 'greetd' is not installed. Install the 'greetd' package for your distro first." >&2
     exit 1
   fi
 
@@ -302,12 +343,34 @@ cmd_enable() {
     fi
   done
 
-  if ! getent passwd greeter >/dev/null 2>&1; then
-    echo "Creating 'greeter' system user via systemd-sysusers..."
-    systemd-sysusers
+  local greeter_user
+  greeter_user="$(resolve_greeter_user)" || {
+    echo "opro-greeter: could not locate or create a greetd system user (greeter/greetd/_greetd)" >&2
+    exit 1
+  }
+  local grp
+  for grp in video input render; do
+    if getent group "$grp" >/dev/null 2>&1; then
+      usermod -aG "$grp" "$greeter_user" 2>/dev/null || true
+    fi
+  done
+
+  if ! find /usr/share/fonts /usr/local/share/fonts -maxdepth 4 -iname "JetBrainsMonoNerdFont*.ttf" 2>/dev/null | grep -q .; then
+    local user_font_dir="$target_home/.local/share/fonts/opro-nerd-fonts"
+    if [[ -d "$user_font_dir" ]] && compgen -G "$user_font_dir/*.ttf" >/dev/null 2>&1; then
+      local sys_font_dir="/usr/local/share/fonts/opro-nerd-fonts"
+      install -d -m 755 "$sys_font_dir"
+      install -m 644 "$user_font_dir"/*.ttf "$sys_font_dir/"
+      if command -v restorecon >/dev/null 2>&1; then
+        restorecon -RF "$sys_font_dir" 2>/dev/null || true
+      fi
+      if command -v fc-cache >/dev/null 2>&1; then
+        fc-cache -f "$sys_font_dir" >/dev/null 2>&1 || true
+      fi
+    fi
   fi
 
-  echo "Installing Opro frosted-glass login greeter for user '${target_user}' (keyboard: ${kb_layouts})..."
+  echo "Installing Opro frosted-glass login greeter for user '${target_user}' (greeter user: ${greeter_user}, keyboard: ${kb_layouts})..."
   install -d -m 755 "$GREETER_DEST" /etc/greetd /etc/pam.d
   if [[ "$src" != "$GREETER_DEST" ]]; then
     install -m 644 "$src/greeter.lua" "$GREETER_DEST/greeter.lua"
@@ -337,24 +400,45 @@ ENVEOF
   install -m 644 "$tmp_env" "$GREETER_DEST/login-session.env"
   rm -f "$tmp_env"
 
+  local pam_base="login"
+  if pam_service_exists greetd; then
+    pam_base="greetd"
+  fi
+
   tmp_pam_login="$(mktemp)"
-  cat > "$tmp_pam_login" <<'PAMEOF'
+  cat > "$tmp_pam_login" <<PAMEOF
 #%PAM-1.0
 # Managed by opro-greeter
-auth       include   greetd
-account    include   greetd
+auth       include   ${pam_base}
+account    include   ${pam_base}
 session    required  pam_env.so conffile=/usr/share/opro/greeter/login-session.env readenv=0
-session    include   greetd
+session    include   ${pam_base}
 PAMEOF
   install -m 644 "$tmp_pam_login" "$PAM_LOGIN"
   rm -f "$tmp_pam_login"
 
+  local pam_lock_auth="login"
+  if pam_service_exists system-auth; then
+    pam_lock_auth="system-auth"
+  elif pam_service_exists common-auth; then
+    pam_lock_auth="common-auth"
+  fi
+
+  local pam_lock_acct="login"
+  if pam_service_exists system-local-login; then
+    pam_lock_acct="system-local-login"
+  elif pam_service_exists system-auth; then
+    pam_lock_acct="system-auth"
+  elif pam_service_exists common-account; then
+    pam_lock_acct="common-account"
+  fi
+
   tmp_pam_lock="$(mktemp)"
-  cat > "$tmp_pam_lock" <<'PAMEOF'
+  cat > "$tmp_pam_lock" <<PAMEOF
 #%PAM-1.0
 # Managed by opro-greeter
-auth       include   system-auth
-account    include   system-local-login
+auth       include   ${pam_lock_auth}
+account    include   ${pam_lock_acct}
 PAMEOF
   install -m 644 "$tmp_pam_lock" "$PAM_LOCK"
   rm -f "$tmp_pam_lock"
@@ -375,15 +459,32 @@ service = "opro-login"
 
 [default_session]
 command = "/usr/share/opro/greeter/launch-greeter ${target_user}"
-user = "greeter"
+user = "${greeter_user}"
 TOML
   install -m 644 "$tmp_conf" "$GREETD_CONF"
   rm -f "$tmp_conf"
+
+  if command -v restorecon >/dev/null 2>&1; then
+    restorecon -RF "$GREETER_DEST" /etc/greetd "$PAM_LOGIN" "$PAM_LOCK" 2>/dev/null || true
+  fi
+  if command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled 2>/dev/null && command -v chcon >/dev/null 2>&1; then
+    chcon -t bin_t "$GREETER_DEST/launch-greeter" "$GREETER_DEST/session" 2>/dev/null || true
+  fi
 
   if [[ -n "$existing_dm" && "$force" == true ]]; then
     systemctl disable "${existing_dm}.service" || true
   fi
   systemctl enable greetd.service
+  if command -v systemctl >/dev/null 2>&1; then
+    local def_target
+    def_target="$(systemctl get-default 2>/dev/null || true)"
+    if [[ "$def_target" == "multi-user.target" ]] \
+      && ! systemctl list-dependencies multi-user.target 2>/dev/null | grep -q "greetd\.service" \
+      && systemctl list-dependencies graphical.target 2>/dev/null | grep -q "greetd\.service"; then
+      echo "Switching default systemd target from multi-user.target to graphical.target..."
+      systemctl set-default graphical.target || true
+    fi
+  fi
   echo "Opro GUI login screen enabled! Reboot (or run 'sudo systemctl start greetd') to see it."
 }
 

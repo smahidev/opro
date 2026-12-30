@@ -184,9 +184,7 @@ QString InstallerBackend::recommendedModeFor(const QString &distroId, const QStr
     Q_UNUSED(hasHyprland);
     if (distroId == QLatin1String("omarchy"))
         return QStringLiteral("omarchy");
-    if (distroId == QLatin1String("arch"))
-        return QStringLiteral("standalone");
-    return QStringLiteral("apps-only");
+    return QStringLiteral("standalone");
 }
 
 QString InstallerBackend::setupTitle() const {
@@ -199,10 +197,10 @@ QString InstallerBackend::setupTitle() const {
 
 QString InstallerBackend::setupSummary() const {
     if (m_selectedMode == QLatin1String("omarchy"))
-        return tr("Installs 27 frosted-glass plugins, 8 flagship themes, presets, unified system updates, and 8 native Qt 6 apps.");
+        return tr("Installs 28 frosted-glass plugins, 8 flagship themes, presets, unified system updates, and 10 native Qt 6 apps.");
     if (m_selectedMode == QLatin1String("apps-only"))
-        return tr("Installs the 8 native Qt 6 apps and 8 Opro themes without changing your current desktop bar or window manager.");
-    return tr("Installs Hyprland, opro-shell, frosted login screen, 27 plugins, 8 flagship themes, and 8 native Qt 6 apps.");
+        return tr("Installs the 10 native Qt 6 apps and 8 Opro themes without changing your current desktop bar or window manager.");
+    return tr("Installs Hyprland, opro-shell, frosted login screen, 28 plugins, 8 flagship themes, and 10 native Qt 6 apps.");
 }
 
 QStringList InstallerBackend::requiredPackagesFor(const QString &distroId, const QString &mode) {
@@ -236,7 +234,7 @@ QStringList InstallerBackend::requiredPackagesFor(const QString &distroId, const
         return pkgs;
     }
     if (distroId == QLatin1String("fedora")) {
-        return {
+        QStringList pkgs{
             QStringLiteral("qt6-qtbase-devel"), QStringLiteral("qt6-qtdeclarative-devel"),
             QStringLiteral("qt6-qtsvg-devel"), QStringLiteral("qt6-qtimageformats"),
             QStringLiteral("qt6-qt5compat-devel"), QStringLiteral("qt6-qtwayland"),
@@ -244,9 +242,27 @@ QStringList InstallerBackend::requiredPackagesFor(const QString &distroId, const
             QStringLiteral("cmake"), QStringLiteral("ninja-build"),
             QStringLiteral("gcc-c++")
         };
+        if (mode == QLatin1String("standalone")) {
+            pkgs << QStringLiteral("dnf-plugins-core") << QStringLiteral("hyprland")
+                 << QStringLiteral("quickshell") << QStringLiteral("hyprpaper")
+                 << QStringLiteral("swaybg") << QStringLiteral("foot")
+                 << QStringLiteral("starship") << QStringLiteral("fastfetch")
+                 << QStringLiteral("nautilus") << QStringLiteral("hypridle")
+                 << QStringLiteral("greetd") << QStringLiteral("brightnessctl")
+                 << QStringLiteral("wireplumber") << QStringLiteral("pipewire")
+                 << QStringLiteral("pipewire-pulseaudio") << QStringLiteral("playerctl")
+                 << QStringLiteral("upower") << QStringLiteral("xdg-desktop-portal-hyprland")
+                 << QStringLiteral("xdg-desktop-portal-gtk") << QStringLiteral("grim")
+                 << QStringLiteral("slurp") << QStringLiteral("wl-clipboard")
+                 << QStringLiteral("hyprlock") << QStringLiteral("libnotify")
+                 << QStringLiteral("adwaita-icon-theme") << QStringLiteral("papirus-icon-theme")
+                 << QStringLiteral("google-noto-sans-fonts") << QStringLiteral("google-noto-emoji-fonts")
+                 << QStringLiteral("jetbrains-mono-fonts");
+        }
+        return pkgs;
     }
     if (distroId == QLatin1String("debian")) {
-        return {
+        QStringList pkgs{
             QStringLiteral("qt6-base-dev"), QStringLiteral("qt6-declarative-dev"),
             QStringLiteral("qt6-svg-dev"), QStringLiteral("qt6-image-formats-plugins"),
             QStringLiteral("qt6-5compat-dev"), QStringLiteral("qt6-wayland"),
@@ -257,9 +273,28 @@ QStringList InstallerBackend::requiredPackagesFor(const QString &distroId, const
             QStringLiteral("cmake"), QStringLiteral("ninja-build"),
             QStringLiteral("g++")
         };
+        if (mode == QLatin1String("standalone")) {
+            pkgs << QStringLiteral("software-properties-common") << QStringLiteral("ca-certificates")
+                 << QStringLiteral("gnupg") << QStringLiteral("curl")
+                 << QStringLiteral("hyprland") << QStringLiteral("quickshell")
+                 << QStringLiteral("swaybg") << QStringLiteral("foot")
+                 << QStringLiteral("nautilus") << QStringLiteral("brightnessctl")
+                 << QStringLiteral("wireplumber") << QStringLiteral("pipewire")
+                 << QStringLiteral("pipewire-pulse") << QStringLiteral("playerctl")
+                 << QStringLiteral("upower") << QStringLiteral("xdg-desktop-portal-hyprland")
+                 << QStringLiteral("xdg-desktop-portal-gtk") << QStringLiteral("grim")
+                 << QStringLiteral("slurp") << QStringLiteral("wl-clipboard")
+                 << QStringLiteral("libnotify-bin") << QStringLiteral("greetd")
+                 << QStringLiteral("hyprpaper") << QStringLiteral("hypridle")
+                 << QStringLiteral("hyprlock") << QStringLiteral("fastfetch")
+                 << QStringLiteral("adwaita-icon-theme") << QStringLiteral("papirus-icon-theme")
+                 << QStringLiteral("fonts-noto-core") << QStringLiteral("fonts-noto-color-emoji")
+                 << QStringLiteral("fonts-jetbrains-mono");
+        }
+        return pkgs;
     }
     if (distroId == QLatin1String("opensuse")) {
-        return {
+        QStringList pkgs{
             QStringLiteral("qt6-base-devel"), QStringLiteral("qt6-declarative-devel"),
             QStringLiteral("qt6-svg-devel"), QStringLiteral("qt6-imageformats"),
             QStringLiteral("qt6-qt5compat-devel"), QStringLiteral("qt6-wayland"),
@@ -267,6 +302,23 @@ QStringList InstallerBackend::requiredPackagesFor(const QString &distroId, const
             QStringLiteral("cmake"), QStringLiteral("ninja"),
             QStringLiteral("gcc-c++")
         };
+        if (mode == QLatin1String("standalone")) {
+            pkgs << QStringLiteral("hyprland") << QStringLiteral("quickshell")
+                 << QStringLiteral("hyprpaper") << QStringLiteral("swaybg")
+                 << QStringLiteral("foot") << QStringLiteral("starship")
+                 << QStringLiteral("fastfetch") << QStringLiteral("nautilus")
+                 << QStringLiteral("hypridle") << QStringLiteral("greetd")
+                 << QStringLiteral("brightnessctl") << QStringLiteral("wireplumber")
+                 << QStringLiteral("pipewire") << QStringLiteral("pipewire-pulseaudio-compat")
+                 << QStringLiteral("playerctl") << QStringLiteral("upower")
+                 << QStringLiteral("xdg-desktop-portal-hyprland") << QStringLiteral("xdg-desktop-portal-gtk")
+                 << QStringLiteral("grim") << QStringLiteral("slurp")
+                 << QStringLiteral("wl-clipboard") << QStringLiteral("hyprlock")
+                 << QStringLiteral("libnotify-tools") << QStringLiteral("adwaita-icon-theme")
+                 << QStringLiteral("papirus-icon-theme") << QStringLiteral("noto-sans-fonts")
+                 << QStringLiteral("noto-coloremoji-fonts") << QStringLiteral("jetbrains-mono-fonts");
+        }
+        return pkgs;
     }
     return {};
 }
@@ -531,10 +583,7 @@ void InstallerBackend::setRepoDir(const QString &dir) {
 void InstallerBackend::setSelectedMode(const QString &mode) {
     if (mode != QLatin1String("omarchy") && mode != QLatin1String("standalone") && mode != QLatin1String("apps-only"))
         return;
-    const bool isArchFamily = (m_distroId == QLatin1String("arch") || m_distroId == QLatin1String("omarchy"));
-    const QString effective = (!isArchFamily && mode != QLatin1String("apps-only"))
-        ? QStringLiteral("apps-only")
-        : mode;
+    const QString effective = mode;
     if (m_selectedMode == effective)
         return;
     m_selectedMode = effective;
