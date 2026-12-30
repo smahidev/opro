@@ -1029,7 +1029,7 @@ def _resolve_self_path() -> str:
 
 def _launch_command_for_target(target: str) -> str:
     flag = {"all": "--run-all", "system": "--run-system", "opro": "--run-opro"}[target]
-    return f"{shlex.quote(_resolve_self_path())} {flag} --cli"
+    return f"{shlex.quote(_resolve_self_path())} {flag} --inline"
 
 
 ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_]")
