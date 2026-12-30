@@ -572,9 +572,9 @@ jobs:
             assert.strictEqual(NTMod.trimHistory(Array.from({ length: 60 }, (_, i) => i), 50).length, 50);
 
             const PKMod = require("./plugins/opro.polkit/PolkitModel.js");
-            assert.strictEqual(PKMod.extractProgramName("Authentication is needed to run `/usr/bin/snapper' as the super user"), "snapper");
-            assert.strictEqual(PKMod.matchExpectedLabel("run `/usr/bin/snapper'", { program: "/usr/bin/snapper", label: "Restore snapshot", until: Date.now() + 5000 }, Date.now()), "Restore snapshot");
-            assert.strictEqual(PKMod.matchExpectedLabel("run `/usr/bin/snapper'", { program: "/usr/bin/snapper", label: "Expired", until: 100 }, Date.now()), "");
+            assert.strictEqual(PKMod.extractProgramName("Authentication is needed to run `/usr/bin/snapper\x27 as the super user"), "snapper");
+            assert.strictEqual(PKMod.matchExpectedLabel("run `/usr/bin/snapper\x27", { program: "/usr/bin/snapper", label: "Restore snapshot", until: Date.now() + 5000 }, Date.now()), "Restore snapshot");
+            assert.strictEqual(PKMod.matchExpectedLabel("run `/usr/bin/snapper\x27", { program: "/usr/bin/snapper", label: "Expired", until: 100 }, Date.now()), "");
 
             console.log("All plugin JS model tests passed.");
           '
