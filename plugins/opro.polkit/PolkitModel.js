@@ -43,11 +43,22 @@ function friendlyTitle(message, customLabel, fallbackTitle) {
   return sanitizeLine(fallbackTitle || "Authentication required", 140)
 }
 
+function hasFingerprintPam(raw) {
+  var lines = String(raw || "").split(/\r?\n/)
+  for (var i = 0; i < lines.length; i++) {
+    var ln = lines[i].trim()
+    if (!ln || ln.charAt(0) === "#") continue
+    if (/pam_fprintd\.so\b/.test(ln)) return true
+  }
+  return false
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     sanitizeLine: sanitizeLine,
     extractProgramName: extractProgramName,
     matchExpectedLabel: matchExpectedLabel,
-    friendlyTitle: friendlyTitle
+    friendlyTitle: friendlyTitle,
+    hasFingerprintPam: hasFingerprintPam
   }
 }

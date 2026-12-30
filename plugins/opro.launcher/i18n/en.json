@@ -134,5 +134,7 @@
   "pl.cmdShortcutsTitle": "Keyboard Shortcuts",
   "pl.cmdShortcutsSub": "Interactive frosted cheatsheet of all active desktop and Opro bindings",
   "pl.cmdEmojisTitle": "Emoji & Symbol Studio",
-  "pl.cmdEmojisSub": "Search emojis, math & arrow symbols, macOS glyphs with recents and insert"
+  "pl.cmdEmojisSub": "Search emojis, math & arrow symbols, macOS glyphs with recents and insert",
+  "pl.cmdFilesTitle": "Opro Files",
+  "pl.cmdFilesSub": "Frosted-glass file manager with Spacebar Quick Look, bookmarks & drives"
 }

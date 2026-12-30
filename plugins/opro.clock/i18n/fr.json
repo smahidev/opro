@@ -22,5 +22,14 @@
   "clock.playTip": "Lire le média",
   "clock.pauseTip": "Mettre en pause",
   "clock.nextTrackTip": "Piste suivante",
-  "clock.reminderTip": "Rappel actif · Cliquer pour ouvrir le calendrier"
+  "clock.reminderTip": "Rappel actif · Cliquer pour ouvrir le calendrier",
+  "clock.weatherRefresh": "Actualiser la météo",
+  "clock.wmoClear": "Dégagé",
+  "clock.wmoPartlyCloudy": "Partiellement nuageux",
+  "clock.wmoCloudy": "Nuageux",
+  "clock.wmoFog": "Brouillard",
+  "clock.wmoDrizzle": "Bruine",
+  "clock.wmoRain": "Pluie",
+  "clock.wmoSnow": "Neige",
+  "clock.wmoThunder": "Orage"
 }

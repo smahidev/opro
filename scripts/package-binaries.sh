@@ -14,7 +14,7 @@ NO_BUILD=false
 [[ "${3:-}" == "--no-build" ]] && NO_BUILD=true
 ARCH="${OPRO_BIN_ARCH:-x86_64}"
 ARCHIVE="opro-bin-${VER}-${ARCH}.tar.gz"
-APPS=(opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-installer)
+APPS=(opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-files opro-installer)
 
 STAGE_PARENT="$(mktemp -d)"
 STAGE="$STAGE_PARENT/opro-bin-${VER}"
@@ -32,13 +32,13 @@ done
 
 SHARE="$STAGE/usr/share/opro"
 mkdir -p "$SHARE" "$STAGE/usr/bin"
-for item in bin lib shell greeter presets themes themed plugins extensions branding; do
+for item in bin lib shell greeter plymouth presets themes themed plugins extensions branding; do
   [[ -d "$ROOT_DIR/$item" ]] && cp -a "$ROOT_DIR/$item" "$SHARE/$item"
 done
 find "$SHARE" -name '__pycache__' -prune -exec rm -rf {} + 2>/dev/null || true
 cp "$ROOT_DIR/VERSION" "$SHARE/VERSION"
 cp "$ROOT_DIR/install.sh" "$ROOT_DIR/uninstall.sh" "$SHARE/"
-for tool in opro opro-preset opro-theme opro-theme-helper opro-exec opro-shell opro-shell-ipc opro-ai-quota opro-updates opro-greeter; do
+for tool in opro opro-preset opro-theme opro-theme-helper opro-exec opro-shell opro-shell-ipc opro-ai-quota opro-updates opro-greeter opro-plymouth; do
   [[ -f "$ROOT_DIR/bin/$tool" ]] && install -m755 "$ROOT_DIR/bin/$tool" "$STAGE/usr/bin/$tool"
 done
 

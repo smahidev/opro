@@ -246,7 +246,7 @@ function parseRecentFiles(rawText, nowMs) {
 function shortcutForApp(key) {
   var norm = stripDesktopSuffix(key)
   if (!norm) return ""
-  if (norm === "folio" || norm === "omarchy-files" || norm === "org.gnome.nautilus" || norm === "nautilus" || norm === "dolphin" || norm === "thunar") {
+  if (norm === "opro-files" || norm === "folio" || norm === "omarchy-files" || norm === "org.gnome.nautilus" || norm === "nautilus" || norm === "dolphin" || norm === "thunar") {
     return "Super + E"
   }
   if (norm === "omarchy-browser") return "Super + Shift + B"

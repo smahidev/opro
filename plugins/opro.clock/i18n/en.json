@@ -22,5 +22,14 @@
   "clock.playTip": "Play media",
   "clock.pauseTip": "Pause media",
   "clock.nextTrackTip": "Next track",
-  "clock.reminderTip": "Active reminder · Click to open calendar"
+  "clock.reminderTip": "Active reminder · Click to open calendar",
+  "clock.weatherRefresh": "Refresh weather",
+  "clock.wmoClear": "Clear",
+  "clock.wmoPartlyCloudy": "Partly Cloudy",
+  "clock.wmoCloudy": "Cloudy",
+  "clock.wmoFog": "Fog",
+  "clock.wmoDrizzle": "Drizzle",
+  "clock.wmoRain": "Rain",
+  "clock.wmoSnow": "Snow",
+  "clock.wmoThunder": "Thunderstorm"
 }

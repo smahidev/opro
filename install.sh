@@ -17,7 +17,7 @@ THEME_EXPLICIT=false
 PRESET_EXPLICIT=false
 BUILD_APP=true
 PREBUILT_DIR=""
-OPRO_APP_DIRS="opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-installer"
+OPRO_APP_DIRS="opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-files opro-installer"
 ASSUME_YES=false
 LAUNCH_WELCOME=false
 FASTFETCH_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/config.jsonc"
@@ -238,10 +238,11 @@ Usage: ./install.sh [options]
 
 Options:
   --install-deps                    Install missing system packages (pacman, dnf, apt, or zypper)
+  --full-desktop                    Enable full standalone Hyprland desktop on Fedora / openSUSE
   --preset <hybrid|macos|windows>   Desktop layout preset (default: hybrid)
   --theme <slug>                    Initial theme slug (default: opro-glass-dark)
   --prebuilt <dir>                  Install precompiled apps from an extracted opro-bin tarball (no compiler needed)
-  --no-build                        Skip building/installing standalone apps (opro-settings, opro-store, opro-devices, opro-monitor, opro-backup, opro-network, opro-disks, opro-audio)
+  --no-build                        Skip building/installing standalone apps (opro-settings, opro-store, opro-devices, opro-monitor, opro-backup, opro-network, opro-disks, opro-audio, opro-files)
   --welcome                         Launch the 4-step Welcome Wizard after install
   --yes                             Do not prompt for confirmation
   -h, --help                        Show this help
@@ -253,6 +254,7 @@ while [[ $# -gt 0 ]]; do
     --mode) shift 2 ;;
     --mode=*) shift ;;
     --install-deps) INSTALL_DEPS=true; shift ;;
+    --full-desktop) export OPRO_FULL_DESKTOP=1; shift ;;
     --preset) PRESET="${2:?--preset needs a value}"; PRESET_EXPLICIT=true; shift 2 ;;
     --theme) THEME="${2:?--theme needs a value}"; THEME_EXPLICIT=true; shift 2 ;;
     --prebuilt) PREBUILT_DIR="${2:?--prebuilt needs a directory}"; shift 2 ;;
@@ -493,6 +495,51 @@ if [[ "$INSTALL_DEPS" == true ]]; then
           run_privileged apt-get update -qq
           run_privileged env DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing_pkgs[@]}"
           ;;
+        dnf)
+          dnf_pkgs=()
+          need_quickshell=false
+          for pkg in "${missing_pkgs[@]}"; do
+            if [[ "$pkg" == "quickshell" ]]; then
+              need_quickshell=true
+            else
+              dnf_pkgs+=("$pkg")
+            fi
+          done
+          if (( ${#dnf_pkgs[@]} > 0 )); then
+            run_privileged dnf install -y --skip-unavailable "${dnf_pkgs[@]}"
+          fi
+          if [[ "$need_quickshell" == true ]]; then
+            if run_privileged dnf install -y quickshell 2>/dev/null; then
+              :
+            elif run_privileged dnf copr enable -y errornointernet/quickshell 2>/dev/null \
+              && run_privileged dnf install -y quickshell; then
+              :
+            else
+              echo "Note: could not auto-install quickshell on Fedora. Enable COPR 'errornointernet/quickshell' and run: sudo dnf install quickshell"
+            fi
+          fi
+          ;;
+        zypper)
+          zyp_pkgs=()
+          need_quickshell=false
+          for pkg in "${missing_pkgs[@]}"; do
+            if [[ "$pkg" == "quickshell" ]]; then
+              need_quickshell=true
+            else
+              zyp_pkgs+=("$pkg")
+            fi
+          done
+          if (( ${#zyp_pkgs[@]} > 0 )); then
+            run_privileged zypper --non-interactive install --force-resolution "${zyp_pkgs[@]}"
+          fi
+          if [[ "$need_quickshell" == true ]]; then
+            if run_privileged zypper --non-interactive install --force-resolution quickshell 2>/dev/null; then
+              :
+            else
+              echo "Note: 'quickshell' was not found in your configured zypper repositories. Install it from OBS or build from source to start Opro Shell."
+            fi
+          fi
+          ;;
         *)
           mapfile -t pkg_argv < <(opro_pkg_install_argv "$distro")
           run_privileged "${pkg_argv[@]}" "${missing_pkgs[@]}"
@@ -509,11 +556,15 @@ cp "$REPO_DIR/lib/opro-platform.sh" "$LOCAL_SHARE/lib/opro-platform.sh"
 chmod +x "$LOCAL_SHARE/lib/opro-platform.sh"
 
 # Always install helper CLI tools atomically so a running script keeps its old inode.
-for helper in opro opro-theme opro-exec opro-shell-ipc opro-theme-helper opro-ai-quota opro-updates opro-greeter; do
+for helper in opro opro-theme opro-exec opro-shell-ipc opro-theme-helper opro-ai-quota opro-updates opro-greeter opro-plymouth; do
   if [[ -f "$REPO_DIR/bin/$helper" ]]; then
     atomic_install_bin "$REPO_DIR/bin/$helper" "$LOCAL_BIN/$helper"
   fi
 done
+if [[ -d "$REPO_DIR/plymouth" ]]; then
+  rm -rf "$LOCAL_SHARE/plymouth"
+  cp -a "$REPO_DIR/plymouth" "$LOCAL_SHARE/plymouth"
+fi
 cp "$REPO_DIR/uninstall.sh" "$LOCAL_SHARE/uninstall.sh"
 chmod +x "$LOCAL_SHARE/uninstall.sh"
 [[ -f "$REPO_DIR/VERSION" ]] && cp "$REPO_DIR/VERSION" "$LOCAL_SHARE/VERSION"
@@ -554,7 +605,7 @@ if [[ "$INSTALL_MODE" == "apps-only" ]]; then
 
   echo
   printf '%sOpro installed successfully in %s!%s\n' "$C_OK" "$(opro_elapsed_str)" "$C_RESET"
-  echo "  Manage anytime:   opro status | doctor | settings | store | devices | monitor | backup | network | disks | audio | theme <slug>"
+  echo "  Manage anytime:   opro status | doctor | settings | store | devices | monitor | backup | network | disks | audio | files | theme <slug>"
   echo "  Uninstall anytime: opro uninstall [--restore-backup]"
   exit 0
 fi

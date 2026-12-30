@@ -7,5 +7,6 @@
   "pk.cancel": "Cancelar",
   "pk.failed": "Contraseña incorrecta. Inténtalo de nuevo.",
   "pk.showPassword": "Mostrar contraseña",
-  "pk.hidePassword": "Ocultar contraseña"
+  "pk.hidePassword": "Ocultar contraseña",
+  "pk.touchFingerprint": "Toca el lector de huellas"
 }

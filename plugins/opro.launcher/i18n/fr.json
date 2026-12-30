@@ -134,5 +134,7 @@
   "pl.cmdShortcutsTitle": "Raccourcis clavier",
   "pl.cmdShortcutsSub": "Aide-mémoire interactif de tous les raccourcis actifs du bureau Opro",
   "pl.cmdEmojisTitle": "Studio émojis & symboles",
-  "pl.cmdEmojisSub": "Rechercher des émojis, symboles math, flèches et glyphes macOS avec récents"
+  "pl.cmdEmojisSub": "Rechercher des émojis, symboles math, flèches et glyphes macOS avec récents",
+  "pl.cmdFilesTitle": "Fichiers Opro",
+  "pl.cmdFilesSub": "Gestionnaire de fichiers en verre dépoli avec aperçu rapide, favoris et disques"
 }

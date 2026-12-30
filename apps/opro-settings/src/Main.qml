@@ -811,6 +811,30 @@ ApplicationWindow {
                                     }
                                 }
 
+                                SectionCard {
+                                    Label { Layout.fillWidth: true; text: qsTr("Desktop Widgets"); font.pixelSize: 15; font.bold: true }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("Show frosted clock, weather, CPU/RAM vitals, and quick notes on the wallpaper layer.")
+                                        wrapMode: Text.Wrap
+                                        color: win.mutedText
+                                        font.pixelSize: 12
+                                    }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 12
+                                        Switch {
+                                            checked: backend.desktopWidgetsEnabled
+                                            text: qsTr("Enable Desktop Widgets")
+                                            onToggled: backend.setDesktopWidgetsEnabled(checked)
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                        Label { text: qsTr("Position"); color: win.mutedText; font.pixelSize: 12 }
+                                        ChoiceButton { text: qsTr("Top Right"); activeChoice: backend.desktopWidgetsPosition === "top-right"; onClicked: backend.setDesktopWidgetsPosition("top-right") }
+                                        ChoiceButton { text: qsTr("Top Left"); activeChoice: backend.desktopWidgetsPosition === "top-left"; onClicked: backend.setDesktopWidgetsPosition("top-left") }
+                                    }
+                                }
+
                                 Item { Layout.fillHeight: true }
                             }
                         }
@@ -2764,6 +2788,85 @@ ApplicationWindow {
                                                     text: qsTr("Remove")
                                                     onClicked: backend.removeStartupApp(modelData.id)
                                                 }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Touchpad Gestures Editor
+                                SectionCard {
+                                    Label { Layout.fillWidth: true; text: qsTr("Touchpad Gestures"); font.pixelSize: 15; font.bold: true }
+                                    Label { Layout.fillWidth: true; text: qsTr("Customize multi-finger swipe actions. Changes reload Hyprland live."); color: win.mutedText; font.pixelSize: 12; wrapMode: Text.Wrap }
+
+                                    Repeater {
+                                        model: [
+                                            { slot: "3up", title: qsTr("3-Finger Swipe Up"), current: backend.gesture3Up },
+                                            { slot: "3down", title: qsTr("3-Finger Swipe Down"), current: backend.gesture3Down },
+                                            { slot: "4up", title: qsTr("4-Finger Swipe Up"), current: backend.gesture4Up }
+                                        ]
+                                        delegate: RowLayout {
+                                            required property var modelData
+                                            Layout.fillWidth: true
+                                            spacing: 6
+                                            Label { Layout.preferredWidth: 168; text: modelData.title; color: win.mutedText }
+                                            ChoiceButton { text: qsTr("Overview"); activeChoice: modelData.current === "overview"; onClicked: backend.setGestureAction(modelData.slot, "overview") }
+                                            ChoiceButton { text: qsTr("Launcher"); activeChoice: modelData.current === "launcher"; onClicked: backend.setGestureAction(modelData.slot, "launcher") }
+                                            ChoiceButton { text: qsTr("Drawer"); activeChoice: modelData.current === "drawer"; onClicked: backend.setGestureAction(modelData.slot, "drawer") }
+                                            ChoiceButton { text: qsTr("Capture"); activeChoice: modelData.current === "capture"; onClicked: backend.setGestureAction(modelData.slot, "capture") }
+                                            ChoiceButton { text: qsTr("Off"); activeChoice: modelData.current === "off"; onClicked: backend.setGestureAction(modelData.slot, "off") }
+                                            Item { Layout.fillWidth: true }
+                                        }
+                                    }
+                                }
+
+                                // Custom Shortcuts Editor
+                                SectionCard {
+                                    Label { Layout.fillWidth: true; text: qsTr("Custom Shortcuts"); font.pixelSize: 15; font.bold: true }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        TextField { id: customKeyField; Layout.preferredWidth: 160; placeholderText: qsTr("Super + Shift + C") }
+                                        TextField { id: customLabelField; Layout.preferredWidth: 150; placeholderText: qsTr("Label") }
+                                        TextField { id: customCmdField; Layout.fillWidth: true; placeholderText: qsTr("Command to run…") }
+                                        PrimaryButton {
+                                            text: qsTr("+ Add")
+                                            enabled: customKeyField.text.trim().length > 0 && customCmdField.text.trim().length > 0
+                                            onClicked: {
+                                                backend.addCustomShortcut(customKeyField.text, customLabelField.text, customCmdField.text)
+                                                customKeyField.text = ""
+                                                customLabelField.text = ""
+                                                customCmdField.text = ""
+                                            }
+                                        }
+                                    }
+
+                                    Repeater {
+                                        model: backend.customShortcuts
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            Layout.fillWidth: true
+                                            implicitHeight: 42
+                                            radius: 8
+                                            color: win.surfaceColor
+                                            border.width: 1
+                                            border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.35)
+
+                                            RowLayout {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: 12
+                                                anchors.rightMargin: 10
+                                                spacing: 10
+                                                Label { text: modelData.label || modelData.keys; font.bold: true; Layout.preferredWidth: 150; elide: Text.ElideRight }
+                                                Label { text: modelData.command || ""; font.family: "monospace"; font.pixelSize: 11; color: win.mutedText; Layout.fillWidth: true; elide: Text.ElideRight }
+                                                Rectangle {
+                                                    implicitWidth: ckLbl.implicitWidth + 14
+                                                    implicitHeight: 22
+                                                    radius: 6
+                                                    color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
+                                                    Label { id: ckLbl; anchors.centerIn: parent; text: modelData.keys; font.pixelSize: 11; font.bold: true }
+                                                }
+                                                ChoiceButton { text: qsTr("Remove"); onClicked: backend.removeCustomShortcut(modelData.id) }
                                             }
                                         }
                                     }

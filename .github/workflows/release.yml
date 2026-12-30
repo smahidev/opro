@@ -31,8 +31,45 @@ jobs:
           name: opro-bin
           path: dist/opro-bin-*.tar.gz
 
+  build-deb:
+    name: Build Ubuntu/Debian .deb bundle
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build pkg-config qt6-base-dev qt6-declarative-dev qt6-svg-dev qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window libqt6svg6 dpkg-dev jq python3 curl
+      - uses: actions/checkout@v4
+      - name: Build and package .deb
+        run: |
+          TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v2.3.0' }}"
+          bash scripts/package-deb.sh "$TAG_NAME" dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opro-deb
+          path: dist/opro-apps_*.deb
+
+  build-rpm:
+    name: Build Fedora/openSUSE .rpm bundle
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:latest
+    steps:
+      - name: Install build dependencies
+        run: |
+          dnf install -y gcc-c++ cmake ninja-build make rpm-build qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel jq python3 curl git tar
+      - uses: actions/checkout@v4
+      - name: Build and package .rpm
+        run: |
+          TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v2.3.0' }}"
+          bash scripts/package-rpm.sh "$TAG_NAME" dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opro-rpm
+          path: dist/opro-apps-*.rpm
+
   build-and-publish:
-    needs: build-binaries
+    needs: [build-binaries, build-deb, build-rpm]
     name: Build, Verify & Package Release
     runs-on: ubuntu-latest
     permissions:
@@ -42,7 +79,7 @@ jobs:
 
       - name: Validate scripts, JSON, manifests & i18n parity
         run: |
-          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc bin/opro-greeter greeter/launch-greeter greeter/session scripts/package-release.sh scripts/package-binaries.sh scripts/get-opro.sh packaging/PKGBUILD
+          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc bin/opro-greeter bin/opro-plymouth greeter/launch-greeter greeter/session scripts/package-release.sh scripts/package-binaries.sh scripts/package-deb.sh scripts/package-rpm.sh scripts/get-opro.sh packaging/PKGBUILD
           jq empty presets/*/shell.json plugins/*/manifest.json plugins/*/i18n/*.json apps/*/src/i18n/*.json
           python3 - <<'PY'
           import json, pathlib, re
@@ -71,12 +108,20 @@ jobs:
         with:
           name: opro-bin
           path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: opro-deb
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: opro-rpm
+          path: dist
 
       - name: Package release tarball and SHA256SUMS
         run: |
           TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.16.0' }}"
           bash scripts/package-release.sh "$TAG_NAME" dist
-          (cd dist && sha256sum opro-*.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS)
+          (cd dist && sha256sum opro-*.tar.gz opro-apps_*.deb opro-apps-*.rpm > SHA256SUMS && sha256sum -c SHA256SUMS)
 
       - name: Publish GitHub Release assets
         if: startsWith(github.ref, 'refs/tags/v')
@@ -84,5 +129,7 @@ jobs:
         with:
           files: |
             dist/opro-*.tar.gz
+            dist/opro-apps_*.deb
+            dist/opro-apps-*.rpm
             dist/SHA256SUMS
             scripts/get-opro.sh

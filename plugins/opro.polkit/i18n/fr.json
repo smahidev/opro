@@ -7,5 +7,6 @@
   "pk.cancel": "Annuler",
   "pk.failed": "Mot de passe incorrect. Veuillez réessayer.",
   "pk.showPassword": "Afficher le mot de passe",
-  "pk.hidePassword": "Masquer le mot de passe"
+  "pk.hidePassword": "Masquer le mot de passe",
+  "pk.touchFingerprint": "Touchez le capteur d'empreinte"
 }

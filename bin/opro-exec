@@ -71,6 +71,12 @@ cmd_browser() {
 }
 
 cmd_files() {
+  if [[ -x "${OPRO_LOCAL_BIN:-$HOME/.local/bin}/opro-files" ]]; then
+    exec "${OPRO_LOCAL_BIN:-$HOME/.local/bin}/opro-files" "$@"
+  fi
+  if command -v opro-files >/dev/null 2>&1; then
+    exec opro-files "$@"
+  fi
   if command -v omarchy-launch-files >/dev/null 2>&1; then
     exec omarchy-launch-files "$@"
   fi
@@ -381,6 +387,28 @@ cmd_idle() {
 
 cmd_dnd() {
   local sub="${1:-status}"
+  local ipc=""
+  if ipc="$(find_shell_ipc)"; then
+    case "$sub" in
+      status|--status)
+        local st
+        if st="$("$ipc" notifications isDnd 2>/dev/null)" && [[ -n "$st" ]]; then
+          printf '%s\n' "$st"
+          return 0
+        fi
+        ;;
+      toggle)
+        if "$ipc" notifications toggleDnd >/dev/null 2>&1; then
+          return 0
+        fi
+        ;;
+      dismiss-all)
+        if "$ipc" notifications dismissAll >/dev/null 2>&1; then
+          return 0
+        fi
+        ;;
+    esac
+  fi
   case "$sub" in
     status|--status)
       if command -v makoctl >/dev/null 2>&1 && makoctl mode 2>/dev/null | grep -qx "do-not-disturb"; then
@@ -393,7 +421,7 @@ cmd_dnd() {
       if command -v makoctl >/dev/null 2>&1; then
         makoctl mode -t do-not-disturb >/dev/null 2>&1 || true
       else
-        cmd_notify "Do Not Disturb unavailable" "Install mako to toggle notification silencing." || true
+        cmd_notify "Do Not Disturb unavailable" "Install mako or run opro-shell to toggle notification silencing." || true
       fi
       ;;
     dismiss-all)

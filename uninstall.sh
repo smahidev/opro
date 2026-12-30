@@ -33,7 +33,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ "$ASSUME_YES" != true ]]; then
-  echo "This will remove opro plugins, themes, preset CLI, hypr overrides, Opro Settings, Opro Store, Opro Devices, Opro Monitor, Opro Backup, Opro Network, Opro Disks, and Opro Audio."
+  echo "This will remove opro plugins, themes, preset CLI, hypr overrides, Opro Settings, Opro Store, Opro Devices, Opro Monitor, Opro Backup, Opro Network, Opro Disks, Opro Audio, and Opro Files."
   [[ "$RESTORE_BACKUP" == true ]] && echo "The most recent config backups (*.bak.*) will also be restored."
   read -r -p "Continue? [y/N] " reply
   [[ "$reply" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 0; }
@@ -41,7 +41,7 @@ fi
 
 # 1. Remove opro.* (and any leftover legacy pro.*) plugins from both omarchy and standalone dirs.
 for pdir in "$CONFIG_DIR/plugins" "$OPRO_CONFIG_DIR/plugins"; do
-  for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.ai-quota opro.updates opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis opro.tray opro.notifications opro.polkit \
+  for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.ai-quota opro.updates opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis opro.tray opro.notifications opro.polkit opro.desktop-widgets \
             pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd pro.dock pro.lock pro.launcher pro.switcher pro.overview pro.drawer pro.snap pro.power pro.clipboard; do
     rm -rf "$pdir/$id"
   done
@@ -151,7 +151,7 @@ if [[ "$RESTORE_BACKUP" == true ]]; then
   done
 fi
 
-# 7. Remove opro-settings, opro-store, opro-devices, opro-monitor, opro-backup, opro-network, opro-disks, and opro-audio installed files if present.
+# 7. Remove opro-settings, opro-store, opro-devices, opro-monitor, opro-backup, opro-network, opro-disks, opro-audio, and opro-files installed files if present.
 for manifest in "$REPO_DIR/apps/opro-settings/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-store/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-devices/build/install_manifest.txt" \
@@ -160,6 +160,7 @@ for manifest in "$REPO_DIR/apps/opro-settings/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-network/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-disks/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-audio/build/install_manifest.txt" \
+                "$REPO_DIR/apps/opro-files/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-installer/build/install_manifest.txt"; do
   if [[ -f "$manifest" ]]; then
     while IFS= read -r installed_path; do
@@ -191,6 +192,11 @@ rm -f "$HOME/.local/bin/opro-settings" \
       "$HOME/.local/bin/opro-audio" \
       "$HOME/.local/share/applications/opro-audio.desktop" \
       "$HOME/.local/share/icons/hicolor/scalable/apps/opro-audio.svg" \
+      "$HOME/.local/bin/opro-files" \
+      "$HOME/.local/share/applications/opro-files.desktop" \
+      "$HOME/.local/share/icons/hicolor/scalable/apps/opro-files.svg" \
+      "$OPRO_CONFIG_DIR/files-bookmarks.json" \
+      "$OPRO_CONFIG_DIR/files-prefs.json" \
       "$HOME/.local/bin/opro-installer" \
       "$HOME/.local/share/applications/opro-installer.desktop" \
       "$HOME/.local/share/icons/hicolor/scalable/apps/opro-installer.svg" \
@@ -205,6 +211,7 @@ rm -rf "$HOME/.local/share/licenses/opro-settings" \
        "$HOME/.local/share/licenses/opro-network" \
        "$HOME/.local/share/licenses/opro-disks" \
        "$HOME/.local/share/licenses/opro-audio" \
+       "$HOME/.local/share/licenses/opro-files" \
        "$HOME/.local/share/licenses/opro-installer"
 
 if command -v systemctl >/dev/null 2>&1; then

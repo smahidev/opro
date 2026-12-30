@@ -6,6 +6,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "CalendarModel.js" as Cal
+import "WeatherModel.js" as Weather
 
 BarWidget {
   id: root
@@ -181,9 +182,52 @@ BarWidget {
     }
   }
 
+  property var weatherData: null
+  property string weatherUnit: "C"
+  property bool weatherLoading: false
+  property real weatherLastFetchMs: 0
+
+  function refreshWeather(force) {
+    if (weatherProc.running) return
+    var nowMs = Date.now()
+    if (!force && root.weatherLastFetchMs > 0 && (nowMs - root.weatherLastFetchMs) < 1800000) return
+    root.weatherLoading = true
+    weatherProc.running = true
+  }
+
+  Process {
+    id: weatherProc
+    command: [
+      "bash", "-c",
+      "CACHE=\"${XDG_CACHE_HOME:-$HOME/.cache}/opro/weather.json\"; " +
+      "mkdir -p \"$(dirname \"$CACHE\")\"; " +
+      "GEO=$(curl -fsSL --max-time 5 'https://ipwho.is/' 2>/dev/null || true); " +
+      "LAT=$(printf '%s' \"$GEO\" | jq -r 'if .success==true then .latitude else empty end' 2>/dev/null || true); " +
+      "LON=$(printf '%s' \"$GEO\" | jq -r 'if .success==true then .longitude else empty end' 2>/dev/null || true); " +
+      "CITY=$(printf '%s' \"$GEO\" | jq -r 'if .success==true then (.city // \"\") else \"\" end' 2>/dev/null || true); " +
+      "if [ -n \"$LAT\" ] && [ -n \"$LON\" ]; then " +
+      "  MET=$(curl -fsSL --max-time 5 \"https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,weather_code,is_day,wind_speed_10m\" 2>/dev/null || true); " +
+      "  OUT=$(printf '%s' \"$MET\" | jq -c --arg city \"$CITY\" --argjson ts \"$(date +%s)\" 'if .current then {tempC:.current.temperature_2m,code:.current.weather_code,isDay:(.current.is_day!=0),windKmh:.current.wind_speed_10m,city:$city,updatedAt:$ts} else empty end' 2>/dev/null || true); " +
+      "  if [ -n \"$OUT\" ]; then printf '%s\\n' \"$OUT\" > \"$CACHE\"; printf '%s\\n' \"$OUT\"; exit 0; fi; " +
+      "fi; " +
+      "[ -f \"$CACHE\" ] && cat \"$CACHE\" || true"
+    ]
+    stdout: StdioCollector { id: weatherOut }
+    onExited: {
+      root.weatherLoading = false
+      root.weatherLastFetchMs = Date.now()
+      var parsed = Weather.parseWeatherPayload(String(weatherOut.text || "").trim())
+      if (parsed) root.weatherData = parsed
+    }
+  }
+
   onPopupOpenChanged: {
-    if (popupOpen) jumpToToday()
-    else clearInlineTip(null)
+    if (popupOpen) {
+      jumpToToday()
+      refreshWeather(false)
+    } else {
+      clearInlineTip(null)
+    }
   }
 
   onSettingsChanged: {
@@ -1039,6 +1083,125 @@ BarWidget {
         }
       }
 
+      // Compact Frosted Weather Strip (Open-Meteo, hidden offline when uncached)
+      Rectangle {
+        visible: !!root.weatherData
+        width: parent.width
+        height: Style.space(40)
+        radius: Math.max(Style.space(8), Math.min(Style.cornerRadius, Style.space(10)))
+        color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.05)
+        border.width: 1
+        border.color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.10)
+
+        readonly property var wInfo: root.weatherData ? Weather.wmoInfo(root.weatherData.code, root.weatherData.isDay) : null
+
+        Row {
+          anchors.left: parent.left
+          anchors.leftMargin: Style.space(10)
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: Style.space(8)
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: parent.parent.wInfo ? parent.parent.wInfo.glyph : "\u{F0590}"
+            color: Commons.Color.accent
+            font.family: Style.font.family
+            font.pixelSize: Style.font.heading
+          }
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: root.weatherData ? Weather.formatTemp(root.weatherData.tempC, root.weatherUnit) : "--"
+            color: Commons.Color.popups.text
+            font.family: Style.font.family
+            font.pixelSize: Style.font.subtitle
+            font.bold: true
+          }
+
+          Column {
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 1
+            Text {
+              textFormat: Text.PlainText
+              text: parent.parent.parent.wInfo ? strings.t(parent.parent.parent.wInfo.condKey) : ""
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Math.max(10, Style.font.caption - 1)
+              font.bold: true
+            }
+            Text {
+              visible: !!(root.weatherData && root.weatherData.city)
+              textFormat: Text.PlainText
+              text: root.weatherData ? root.weatherData.city : ""
+              color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.56)
+              font.family: Style.font.family
+              font.pixelSize: Math.max(9, Style.font.caption - 2)
+            }
+          }
+        }
+
+        Row {
+          anchors.right: parent.right
+          anchors.rightMargin: Style.space(8)
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: Style.space(4)
+
+          Rectangle {
+            width: Style.space(28)
+            height: Style.space(22)
+            radius: Style.space(6)
+            color: unitMa.containsMouse
+              ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.22)
+              : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08)
+            Text {
+              anchors.centerIn: parent
+              textFormat: Text.PlainText
+              text: "°" + root.weatherUnit
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Math.max(9, Style.font.caption - 1)
+              font.bold: true
+            }
+            MouseArea {
+              id: unitMa
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: root.weatherUnit = (root.weatherUnit === "C" ? "F" : "C")
+            }
+          }
+
+          Rectangle {
+            id: wRefBtn
+            width: Style.space(24)
+            height: Style.space(22)
+            radius: Style.space(6)
+            color: wRefMa.containsMouse
+              ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14)
+              : "transparent"
+            Text {
+              anchors.centerIn: parent
+              textFormat: Text.PlainText
+              text: "\u{F0450}"
+              color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.72)
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+            }
+            MouseArea {
+              id: wRefMa
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onEntered: root.showInlineTip(wRefBtn, strings.t("clock.weatherRefresh"), "")
+              onExited: root.clearInlineTip(wRefBtn)
+              onClicked: root.refreshWeather(true)
+            }
+          }
+        }
+      }
+
       // Quick Actions Footer: Reminders + 12/24h Toggle + DND
       Column {
         width: parent.width
@@ -1166,7 +1329,7 @@ BarWidget {
               onExited: root.clearInlineTip(dndBtn)
               onClicked: {
                 root.dndOn = !root.dndOn
-                if (root.bar) root.bar.run("omarchy toggle notification silencing")
+                if (root.bar) root.bar.run("omarchy-shell notifications toggleDnd")
               }
             }
           }

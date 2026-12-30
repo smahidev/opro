@@ -7,5 +7,6 @@
   "pk.cancel": "Cancel",
   "pk.failed": "Incorrect password. Please try again.",
   "pk.showPassword": "Show password",
-  "pk.hidePassword": "Hide password"
+  "pk.hidePassword": "Hide password",
+  "pk.touchFingerprint": "Touch fingerprint sensor"
 }

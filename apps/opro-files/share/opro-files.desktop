@@ -1,0 +1,20 @@
+[Desktop Entry]
+Name=Opro Files
+Name[da]=Opro Filer
+Name[fr]=Fichiers Opro
+Name[es]=Archivos Opro
+Name[ar]=ملفات Opro
+Comment=Frosted-glass file manager with Spacebar Quick Look, bookmarks, and mounted drives
+Comment[da]=Filhåndtering med hurtigvisning via mellemrum, bogmærker og monterede drev
+Comment[fr]=Gestionnaire de fichiers en verre dépoli avec aperçu rapide, favoris et disques montés
+Comment[es]=Gestor de archivos de cristal esmerilado con vista rápida, marcadores y unidades montadas
+Comment[ar]=مدير ملفات زجاجي مع معاينة سريعة بزر المسافة وإشارات مرجعية وأقراص موصولة
+Exec=opro-files %U
+Icon=opro-files
+Terminal=false
+Type=Application
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+Keywords=files;folders;explorer;manager;quicklook;preview;trash;bookmarks;
+StartupNotify=true
+StartupWMClass=opro-files

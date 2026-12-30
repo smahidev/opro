@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Opro
+Description=Frosted midnight Opro boot splash with subtle pulse and progress bar
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/opro
+ScriptFile=/usr/share/plymouth/themes/opro/opro.script

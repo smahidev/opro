@@ -569,6 +569,7 @@ void Backend::loadLocalState() {
     loadAutoThemeState();
     loadNightLightState();
     loadFeaturesState();
+    loadGesturesState();
     loadDisplayProfiles();
 
     m_backupScheduleFrequency = QStringLiteral("off");
@@ -601,6 +602,8 @@ void Backend::loadFeaturesState() {
     m_islandRecording = true;
     m_lockShowMedia = true;
     m_powerConfirmSeconds = 5;
+    m_desktopWidgetsEnabled = false;
+    m_desktopWidgetsPosition = "top-right";
 
     QFile f(m_paths.configDir + "/opro-features.json");
     if (!f.open(QIODevice::ReadOnly))
@@ -621,6 +624,13 @@ void Backend::loadFeaturesState() {
         m_lockShowMedia = obj.value("lockShowMedia").toBool(true);
     if (obj.contains("powerConfirmSeconds"))
         m_powerConfirmSeconds = qBound(0, obj.value("powerConfirmSeconds").toInt(5), 15);
+    if (obj.contains("desktopWidgetsEnabled"))
+        m_desktopWidgetsEnabled = obj.value("desktopWidgetsEnabled").toBool(false);
+    if (obj.contains("desktopWidgetsPosition")) {
+        const QString pos = obj.value("desktopWidgetsPosition").toString("top-right");
+        if (pos == "top-left" || pos == "top-right")
+            m_desktopWidgetsPosition = pos;
+    }
 }
 
 bool Backend::saveFeaturesState(const QString &label) {
@@ -632,6 +642,8 @@ bool Backend::saveFeaturesState(const QString &label) {
     obj["islandRecording"] = m_islandRecording;
     obj["lockShowMedia"] = m_lockShowMedia;
     obj["powerConfirmSeconds"] = m_powerConfirmSeconds;
+    obj["desktopWidgetsEnabled"] = m_desktopWidgetsEnabled;
+    obj["desktopWidgetsPosition"] = m_desktopWidgetsPosition;
 
     QString err;
     if (!writeJsonAtomic(m_paths.configDir + "/opro-features.json", obj, &err)) {
@@ -669,6 +681,17 @@ void Backend::setLockShowMedia(bool show) {
 void Backend::setPowerConfirmSeconds(int seconds) {
     m_powerConfirmSeconds = qBound(0, seconds, 15);
     saveFeaturesState(tr("Power HUD confirmation"));
+}
+
+void Backend::setDesktopWidgetsEnabled(bool enabled) {
+    m_desktopWidgetsEnabled = enabled;
+    saveFeaturesState(tr("desktop widgets"));
+}
+
+void Backend::setDesktopWidgetsPosition(const QString &pos) {
+    const QString cleaned = (pos == "top-left") ? QStringLiteral("top-left") : QStringLiteral("top-right");
+    m_desktopWidgetsPosition = cleaned;
+    saveFeaturesState(tr("desktop widgets position"));
 }
 
 void Backend::loadAutoThemeState() {
@@ -4976,6 +4999,191 @@ void Backend::deleteDisplayProfile(const QString &profileName) {
                 setStatus(tr("Deleted display profile '%1'").arg(profileName));
                 emit stateChanged();
             }
+            return;
+        }
+    }
+}
+
+namespace {
+QString gestureLuaCommand(const QString &action, bool hasOmarchy) {
+    const QString ipcPrefix = hasOmarchy
+        ? QStringLiteral("omarchy-shell shell toggle ")
+        : QStringLiteral("\"$HOME/.local/bin/opro-shell-ipc\" shell toggle ");
+    if (action == QLatin1String("overview"))
+        return ipcPrefix + QStringLiteral("opro.overview");
+    if (action == QLatin1String("launcher"))
+        return ipcPrefix + QStringLiteral("opro.launcher");
+    if (action == QLatin1String("drawer"))
+        return ipcPrefix + QStringLiteral("opro.drawer");
+    if (action == QLatin1String("capture"))
+        return ipcPrefix + QStringLiteral("opro.capture");
+    return {};
+}
+
+QString luaQuoteSingle(const QString &s) {
+    QString out = s;
+    out.replace('\\', QStringLiteral("\\\\"));
+    out.replace('"', QStringLiteral("\\\""));
+    out.replace('\n', ' ');
+    out.replace('\r', ' ');
+    return QStringLiteral("\"") + out + QStringLiteral("\"");
+}
+} // namespace
+
+void Backend::loadGesturesState() {
+    m_gesture3Up = QStringLiteral("overview");
+    m_gesture3Down = QStringLiteral("launcher");
+    m_gesture4Up = QStringLiteral("drawer");
+    m_customShortcuts.clear();
+
+    const QString raw = readTrimmed(m_paths.hyprDir + QStringLiteral("/opro-gestures.json"));
+    if (raw.isEmpty())
+        return;
+    const QJsonDocument doc = QJsonDocument::fromJson(raw.toUtf8());
+    if (!doc.isObject())
+        return;
+    const QJsonObject obj = doc.object();
+    const QStringList valid{"overview", "launcher", "drawer", "capture", "off"};
+    const QString g3u = obj.value(QStringLiteral("gesture3Up")).toString();
+    const QString g3d = obj.value(QStringLiteral("gesture3Down")).toString();
+    const QString g4u = obj.value(QStringLiteral("gesture4Up")).toString();
+    if (valid.contains(g3u)) m_gesture3Up = g3u;
+    if (valid.contains(g3d)) m_gesture3Down = g3d;
+    if (valid.contains(g4u)) m_gesture4Up = g4u;
+
+    const QJsonArray arr = obj.value(QStringLiteral("customShortcuts")).toArray();
+    for (const QJsonValue &v : arr) {
+        if (!v.isObject()) continue;
+        const QJsonObject o = v.toObject();
+        const QString id = o.value(QStringLiteral("id")).toString().trimmed();
+        const QString keys = o.value(QStringLiteral("keys")).toString().trimmed();
+        const QString label = o.value(QStringLiteral("label")).toString().trimmed();
+        const QString cmd = o.value(QStringLiteral("command")).toString().trimmed();
+        if (!keys.isEmpty() && !cmd.isEmpty()) {
+            m_customShortcuts.append(QVariantMap{
+                {QStringLiteral("id"), id.isEmpty() ? QStringLiteral("cs-%1").arg(m_customShortcuts.size() + 1) : id},
+                {QStringLiteral("keys"), keys},
+                {QStringLiteral("label"), label.isEmpty() ? keys : label},
+                {QStringLiteral("command"), cmd},
+            });
+        }
+    }
+}
+
+QString Backend::generateGesturesLua() const {
+    QStringList lines;
+    lines << QStringLiteral("-- Generated by Opro Settings -> Input & Shortcuts (do not edit manually)");
+    const QList<std::tuple<int, QString, QString>> slotsList{
+        {3, QStringLiteral("up"), m_gesture3Up},
+        {3, QStringLiteral("down"), m_gesture3Down},
+        {4, QStringLiteral("up"), m_gesture4Up},
+    };
+    for (const auto &entry : slotsList) {
+        const int fingers = std::get<0>(entry);
+        const QString dir = std::get<1>(entry);
+        const QString action = std::get<2>(entry);
+        lines << QStringLiteral("hl.gesture({ fingers = %1, direction = \"%2\", action = \"unset\" })")
+                     .arg(fingers)
+                     .arg(dir);
+        const QString cmd = gestureLuaCommand(action, m_hasOmarchy);
+        if (!cmd.isEmpty()) {
+            lines << QStringLiteral(
+                         "hl.gesture({ fingers = %1, direction = \"%2\", action = function() hl.exec_cmd(%3) end })")
+                         .arg(fingers)
+                         .arg(dir)
+                         .arg(luaQuoteSingle(cmd));
+        }
+    }
+    if (!m_customShortcuts.isEmpty()) {
+        lines << QString();
+        for (const QVariant &v : m_customShortcuts) {
+            const QVariantMap m = v.toMap();
+            const QString keys = m.value(QStringLiteral("keys")).toString().trimmed();
+            const QString cmd = m.value(QStringLiteral("command")).toString().trimmed();
+            if (keys.isEmpty() || cmd.isEmpty())
+                continue;
+            lines << QStringLiteral("hl.bind(%1, hl.dsp.exec_cmd(%2))")
+                         .arg(luaQuoteSingle(keys))
+                         .arg(luaQuoteSingle(cmd));
+        }
+    }
+    return lines.join('\n') + '\n';
+}
+
+bool Backend::saveGesturesAndReload(const QString &label) {
+    QJsonObject obj;
+    obj[QStringLiteral("gesture3Up")] = m_gesture3Up;
+    obj[QStringLiteral("gesture3Down")] = m_gesture3Down;
+    obj[QStringLiteral("gesture4Up")] = m_gesture4Up;
+    QJsonArray arr;
+    for (const QVariant &v : m_customShortcuts) {
+        const QVariantMap m = v.toMap();
+        QJsonObject o;
+        o[QStringLiteral("id")] = m.value(QStringLiteral("id")).toString();
+        o[QStringLiteral("keys")] = m.value(QStringLiteral("keys")).toString();
+        o[QStringLiteral("label")] = m.value(QStringLiteral("label")).toString();
+        o[QStringLiteral("command")] = m.value(QStringLiteral("command")).toString();
+        arr.append(o);
+    }
+    obj[QStringLiteral("customShortcuts")] = arr;
+
+    QDir().mkpath(m_paths.hyprDir);
+    QString err;
+    if (!writeTextAtomic(m_paths.hyprDir + QStringLiteral("/opro-gestures.json"),
+                         QJsonDocument(obj).toJson(QJsonDocument::Indented), &err)
+        || !writeTextAtomic(m_paths.hyprDir + QStringLiteral("/opro-gestures.lua"),
+                            generateGesturesLua().toUtf8(), &err)) {
+        setError(tr("Failed to save %1: %2").arg(label, err));
+        return false;
+    }
+    if (!m_testMode) {
+        runCommand(QStringLiteral("hyprctl"), {QStringLiteral("reload")}, label);
+    } else {
+        setStatus(tr("Updated %1").arg(label));
+    }
+    emit stateChanged();
+    return true;
+}
+
+void Backend::setGestureAction(const QString &slot, const QString &action) {
+    const QString cleanSlot = slot.trimmed().toLower();
+    const QString cleanAct = normalizeChoice(action, {"overview", "launcher", "drawer", "capture", "off"}, "");
+    if (cleanAct.isEmpty())
+        return;
+    if (cleanSlot == QLatin1String("3up"))
+        m_gesture3Up = cleanAct;
+    else if (cleanSlot == QLatin1String("3down"))
+        m_gesture3Down = cleanAct;
+    else if (cleanSlot == QLatin1String("4up"))
+        m_gesture4Up = cleanAct;
+    else
+        return;
+    saveGesturesAndReload(tr("touchpad gestures"));
+}
+
+void Backend::addCustomShortcut(const QString &keys, const QString &label, const QString &command) {
+    const QString k = keys.trimmed();
+    const QString c = command.trimmed();
+    const QString l = label.trimmed().isEmpty() ? k : label.trimmed();
+    if (k.isEmpty() || c.isEmpty()) {
+        setError(tr("Enter both a key combination and a command."));
+        return;
+    }
+    const QString id = QStringLiteral("cs-%1").arg(QDateTime::currentMSecsSinceEpoch());
+    m_customShortcuts.append(QVariantMap{
+        {QStringLiteral("id"), id},
+        {QStringLiteral("keys"), k},
+        {QStringLiteral("label"), l},
+        {QStringLiteral("command"), c},
+    });
+    saveGesturesAndReload(tr("custom shortcuts"));
+}
+
+void Backend::removeCustomShortcut(const QString &id) {
+    for (int i = 0; i < m_customShortcuts.size(); ++i) {
+        if (m_customShortcuts[i].toMap().value(QStringLiteral("id")).toString() == id) {
+            m_customShortcuts.removeAt(i);
+            saveGesturesAndReload(tr("custom shortcuts"));
             return;
         }
     }

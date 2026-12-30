@@ -1,0 +1,11 @@
+<RCC>
+  <qresource prefix="/">
+    <file>Main.qml</file>
+    <file alias="opro-files.svg">../share/opro-files.svg</file>
+    <file>i18n/en.json</file>
+    <file>i18n/da.json</file>
+    <file>i18n/fr.json</file>
+    <file>i18n/es.json</file>
+    <file>i18n/ar.json</file>
+  </qresource>
+</RCC>

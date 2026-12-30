@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# opro-plymouth — Manage Opro's frosted midnight Plymouth boot splash theme.
+set -euo pipefail
+
+LOCAL_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/opro"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+find_theme_src() {
+  for cand in \
+    "$SCRIPT_DIR/../plymouth/opro" \
+    "$LOCAL_SHARE/plymouth/opro" \
+    "/usr/share/opro/plymouth/opro"; do
+    if [[ -f "$cand/opro.plymouth" && -f "$cand/opro.script" && -f "$cand/logo.png" ]]; then
+      printf '%s\n' "$cand"
+      return 0
+    fi
+  done
+  return 1
+}
+
+run_root() {
+  if [[ "$EUID" -eq 0 ]]; then
+    "$@"
+  elif command -v sudo >/dev/null 2>&1; then
+    sudo "$@"
+  elif command -v pkexec >/dev/null 2>&1; then
+    pkexec "$@"
+  else
+    echo "opro-plymouth: root privileges required (install sudo or pkexec)." >&2
+    exit 1
+  fi
+}
+
+rebuild_initramfs() {
+  if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    return 0
+  fi
+  if command -v mkinitcpio >/dev/null 2>&1; then
+    run_root mkinitcpio -P
+  elif command -v dracut >/dev/null 2>&1; then
+    run_root dracut --force
+  elif command -v update-initramfs >/dev/null 2>&1; then
+    run_root update-initramfs -u
+  fi
+}
+
+cmd_status() {
+  local installed="no"
+  [[ -f /usr/share/plymouth/themes/opro/opro.plymouth ]] && installed="yes"
+  local active="none"
+  if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    active="$(plymouth-set-default-theme 2>/dev/null || echo unknown)"
+  fi
+  echo "plymouth_available=$(command -v plymouth >/dev/null 2>&1 && echo yes || echo no)"
+  echo "theme_installed=$installed"
+  echo "active_theme=$active"
+}
+
+cmd_enable() {
+  local src
+  src="$(find_theme_src)" || { echo "opro-plymouth: theme source files not found." >&2; exit 1; }
+  if ! command -v plymouth >/dev/null 2>&1; then
+    echo "opro-plymouth: plymouth is not installed on this system." >&2
+    exit 1
+  fi
+  echo "Installing Opro Plymouth theme from $src..."
+  run_root mkdir -p /usr/share/plymouth/themes/opro
+  run_root cp -f "$src/opro.plymouth" "$src/opro.script" "$src/logo.png" /usr/share/plymouth/themes/opro/
+  run_root chmod 644 /usr/share/plymouth/themes/opro/opro.plymouth /usr/share/plymouth/themes/opro/opro.script /usr/share/plymouth/themes/opro/logo.png
+  if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    run_root plymouth-set-default-theme -R opro
+  else
+    rebuild_initramfs
+  fi
+  echo "Opro Plymouth boot splash enabled!"
+}
+
+cmd_disable() {
+  local fallback="spinner"
+  [[ -d /usr/share/plymouth/themes/bgrt ]] && fallback="bgrt"
+  if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    run_root plymouth-set-default-theme -R "$fallback"
+  else
+    rebuild_initramfs
+  fi
+  echo "Restored Plymouth theme: $fallback"
+}
+
+ACTION="${1:-status}"
+case "$ACTION" in
+  status) cmd_status ;;
+  enable) cmd_enable ;;
+  disable) cmd_disable ;;
+  -h|--help|help)
+    cat <<'EOF'
+Usage: opro-plymouth <status|enable|disable>
+
+Commands:
+  status    Show whether Plymouth and the Opro boot splash theme are installed/active
+  enable    Install and activate the Opro frosted midnight boot splash theme
+  disable   Restore the default system Plymouth theme (bgrt or spinner)
+EOF
+    ;;
+  *)
+    echo "opro-plymouth: unknown command '$ACTION' (expected status|enable|disable)" >&2
+    exit 1
+    ;;
+esac

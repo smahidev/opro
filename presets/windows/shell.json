@@ -38,7 +38,7 @@
     "visibility": "off",
     "background": "glassy",
     "pinned": [
-      "folio",
+      "opro-files",
       "omarchy-browser",
       "omarchy-terminal",
       "opro-settings"
@@ -73,6 +73,7 @@
     { "id": "opro.shortcuts" },
     { "id": "opro.emojis" },
     { "id": "opro.notifications" },
-    { "id": "opro.polkit" }
+    { "id": "opro.polkit" },
+    { "id": "opro.desktop-widgets" }
   ]
 }

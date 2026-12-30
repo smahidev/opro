@@ -69,7 +69,7 @@ hl.animation({ leaf = "workspaces", enabled = true, speed = 2.8, bezier = "proSm
 
 -- Frosted glass blur behind Omarchy shell surfaces
 hl.layer_rule({
-  match = { namespace = "^(omarchy-bar|omarchy-dock|omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-launcher|omarchy-switcher|omarchy-overview|omarchy-drawer|omarchy-snap|omarchy-power|omarchy-polkit|omarchy-reminders|omarchy-clipboard|omarchy-emojis|omarchy-capture|omarchy-shortcuts|omarchy-desktop-menu|omarchy-image-selector|omarchy-keyboard-panel|omarchy-network-qr)$" },
+  match = { namespace = "^(omarchy-bar|omarchy-dock|omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-launcher|omarchy-switcher|omarchy-overview|omarchy-drawer|omarchy-snap|omarchy-power|omarchy-polkit|omarchy-reminders|omarchy-clipboard|omarchy-emojis|omarchy-capture|omarchy-shortcuts|omarchy-desktop-menu|omarchy-image-selector|omarchy-keyboard-panel|omarchy-network-qr|opro-desktop-widgets)$" },
   blur = true,
   ignore_alpha = 0.25,
 })
@@ -108,7 +108,7 @@ o.rebind("SUPER + CTRL + D", "Display Arrangement", { launch = "opro-settings --
 o.rebind("SUPER + CTRL + N", "Opro Network", { launch = "opro-network", focus = "^opro-network$" })
 o.rebind("SUPER + CTRL + H", "Opro Devices", { launch = "opro-devices", focus = "^opro-devices$" })
 o.rebind("SUPER + SHIFT + T", "Opro Monitor", { launch = "opro-monitor", focus = "^opro-monitor$" })
-o.rebind("SUPER + E", "File Explorer", { omarchy = "files" })
+o.rebind("SUPER + E", "Opro Files", { launch = "opro-files", focus = "^opro-files$" })
 o.rebind("SUPER + L", "Lock screen", "omarchy-system-lock")
 o.rebind("SUPER + ALT + L", "Cycle workspace layout", "omarchy-hyprland-workspace-layout-toggle")
 o.rebind("SUPER + UP", "Maximize window", hl.dsp.window.fullscreen({ mode = "maximized" }))
@@ -131,3 +131,6 @@ pcall(require, "hypr.opro-effects")
 
 -- Optional Night Light schedule autostart written by `opro nightlight` / Opro Settings
 pcall(require, "hypr.opro-nightlight")
+
+-- Optional custom touchpad gestures & shortcuts written by Opro Settings -> Input & Shortcuts
+pcall(require, "hypr.opro-gestures")

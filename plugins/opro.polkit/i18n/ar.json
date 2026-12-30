@@ -7,5 +7,6 @@
   "pk.cancel": "إلغاء",
   "pk.failed": "كلمة المرور غير صحيحة. حاول مرة أخرى.",
   "pk.showPassword": "إظهار كلمة المرور",
-  "pk.hidePassword": "إخفاء كلمة المرور"
+  "pk.hidePassword": "إخفاء كلمة المرور",
+  "pk.touchFingerprint": "المس مستشعر البصمة"
 }

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Polkit
 import Quickshell.Wayland
 import qs.Commons
@@ -25,8 +26,10 @@ Item {
   property bool responseVisible: false
   property var expected: null
   property real shakeOffset: 0
+  property bool fingerprintConfigured: false
 
   readonly property bool dialogVisible: Boolean(polkitAgent.isActive && !dismissed)
+  readonly property bool showFingerprintBadge: fingerprintConfigured && dialogVisible && !responseRequired && !submitted && !errorFlash
   readonly property string programBadge: Model.extractProgramName(currentMessage)
   readonly property string headingText: Model.friendlyTitle(currentMessage, currentLabel, strings.t("pk.title"))
 
@@ -121,6 +124,16 @@ Item {
     NumberAnimation { target: root; property: "shakeOffset"; to: 8; duration: Style.duration(50); easing.type: Easing.InOutQuad }
     NumberAnimation { target: root; property: "shakeOffset"; to: -5; duration: Style.duration(40); easing.type: Easing.InOutQuad }
     NumberAnimation { target: root; property: "shakeOffset"; to: 0; duration: Style.duration(45); easing.type: Easing.OutQuad }
+  }
+
+  FileView {
+    id: pamFile
+    path: "/etc/pam.d/polkit-1"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: root.fingerprintConfigured = Model.hasFingerprintPam(String(text() || ""))
+    onLoadFailed: root.fingerprintConfigured = false
   }
 
   PolkitAgent {
@@ -280,6 +293,44 @@ Item {
               color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.80)
               font.family: "monospace"
               font.pixelSize: Math.max(10, Style.font.caption - 1)
+            }
+          }
+
+          Rectangle {
+            visible: root.showFingerprintBadge
+            width: parent.width
+            height: Style.space(52)
+            radius: Style.space(10)
+            color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.14)
+            border.width: 1
+            border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.36)
+
+            Row {
+              anchors.centerIn: parent
+              spacing: Style.space(10)
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: "\u{F0237}"
+                color: Commons.Color.accent
+                font.family: Style.font.family
+                font.pixelSize: Style.space(22)
+                SequentialAnimation on opacity {
+                  running: root.showFingerprintBadge
+                  loops: Animation.Infinite
+                  NumberAnimation { from: 0.45; to: 1.0; duration: Style.duration(900); easing.type: Easing.InOutQuad }
+                  NumberAnimation { from: 1.0; to: 0.45; duration: Style.duration(900); easing.type: Easing.InOutQuad }
+                }
+              }
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: strings.t("pk.touchFingerprint")
+                color: Commons.Color.popups.text
+                font.family: Style.font.family
+                font.pixelSize: Style.font.bodySmall
+                font.weight: Font.DemiBold
+              }
             }
           }
 

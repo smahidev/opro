@@ -226,8 +226,8 @@ Item {
       Util.execArgv(["omarchy-launch-browser"])
       return
     }
-    if (id === "omarchy-files" || id === "folio") {
-      Util.execArgv(["omarchy-launch-files"])
+    if (id === "omarchy-files" || id === "folio" || id === "opro-files") {
+      Util.execArgv(["bash", "-c", "if command -v opro-files >/dev/null 2>&1; then exec opro-files; elif command -v omarchy-launch-files >/dev/null 2>&1; then exec omarchy-launch-files; else exec xdg-open \"$HOME\"; fi"])
       return
     }
     if (id === "opro-settings") {
@@ -341,14 +341,14 @@ Item {
   function openDownloadsFolder() {
     Util.execArgv([
       "bash", "-c",
-      "dl_dir=\"$HOME/Downloads\"; mkdir -p \"$dl_dir\"; if command -v folio >/dev/null 2>&1; then exec setsid uwsm-app -- folio \"$dl_dir\"; else exec xdg-open \"$dl_dir\"; fi"
+      "dl_dir=\"$HOME/Downloads\"; mkdir -p \"$dl_dir\"; if command -v opro-files >/dev/null 2>&1; then exec setsid opro-files \"$dl_dir\"; elif command -v folio >/dev/null 2>&1; then exec setsid uwsm-app -- folio \"$dl_dir\"; else exec xdg-open \"$dl_dir\"; fi"
     ])
   }
 
   function openTrash() {
     Util.execArgv([
       "bash", "-c",
-      "trash_dir=\"${XDG_DATA_HOME:-$HOME/.local/share}/Trash/files\"; mkdir -p \"$trash_dir\"; if command -v folio >/dev/null 2>&1; then exec setsid uwsm-app -- folio \"$trash_dir\"; else exec xdg-open \"$trash_dir\"; fi"
+      "trash_dir=\"${XDG_DATA_HOME:-$HOME/.local/share}/Trash/files\"; mkdir -p \"$trash_dir\"; if command -v opro-files >/dev/null 2>&1; then exec setsid opro-files \"$trash_dir\"; elif command -v folio >/dev/null 2>&1; then exec setsid uwsm-app -- folio \"$trash_dir\"; else exec xdg-open \"$trash_dir\"; fi"
     ])
   }
 

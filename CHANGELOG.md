@@ -2,6 +2,63 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.3.0] - 2026-12-30
+
+### Added
+- **Opro Files (`opro-files`):** Native frosted-glass Qt 6 file manager with List/Grid views, image thumbnails, breadcrumbs, path edit bar (`Ctrl+L`), search (`Ctrl+F`), bookmarks, mounted drives, copy/cut/paste/rename/trash, and **Spacebar Quick Look** (images, UTF-8 text/code, directories, and metadata with Up/Down arrow stepping).
+- **Desktop Widgets (`opro.desktop-widgets`, 28th plugin):** Optional frosted-glass wallpaper layer (`WlrLayer.Bottom`) showing clock & date, cached live weather, CPU/RAM vitals (click opens `opro-monitor`), and quick note preview (click opens `opro.drawer`), toggled live from `Opro Settings → Desktop & Presets` (`Top Right` / `Top Left`).
+- **Fedora & openSUSE Full Desktop Mode:** Added `--full-desktop` flag and automatic detection when Hyprland/Quickshell is present, installing standalone Hyprland desktop dependencies via `dnf` (with COPR hint for `quickshell`) and `zypper`.
+- **Touchpad Gestures & Custom Shortcuts Editor:** Visual customization card in `Opro Settings → Input & Shortcuts` writing `~/.config/hypr/opro-gestures.{json,lua}` with live `hyprctl reload`.
+- **Live Weather Strip (`opro.clock`):** Open-Meteo + `ipwho.is` cached weather strip with `°C`/`°F` toggle and refresh button inside the calendar popup (hidden when offline).
+- **Native Fingerprint UI (`opro.polkit`):** Watches `/etc/pam.d/polkit-1` and displays a pulsing `Touch fingerprint sensor` badge when `pam_fprintd.so` is enabled.
+- **Plymouth Boot Splash:** Added `plymouth/opro/` theme and `bin/opro-plymouth` (`opro boot-splash status|enable|disable`).
+- **Native `.deb` & `.rpm` Release Packaging:** Added `scripts/package-deb.sh`, `scripts/package-rpm.sh`, and `build-deb` / `build-rpm` CI release jobs.
+
+### Changed
+- Routed `opro-exec files`, `SUPER + E`, dock Downloads/Trash actions, launcher (`cmd:opro-files`), and default preset dock pins to prefer `opro-files`.
+- Updated standalone helper parity (`opro-exec dnd`, `opro.drawer` reminders, `opro.clock` DND), `uninstall.sh`, `bin/opro`, `packaging/`, and CI to 28 plugins and 10 Qt 6 apps.
+
+## [2.2.0] - 2026-12-30
+
+### Added
+- **Native Standalone Shell Suite (27 Plugins):**
+  - Added `opro.tray` — frosted-glass system tray with HiDPI symbolic icon tinting, Nerd Font fallback, and nested submenu drill-down.
+  - Added `opro.notifications` — native `org.freedesktop.Notifications` daemon with frosted toast stacks, urgency rails, hover-to-pause timers, inline actions, Clear All, fullscreen direct-scanout compliance, and atomic sync with `opro.drawer`.
+  - Added `opro.polkit` — native frosted-glass PolicyKit authentication dialog (`omarchy.polkit` IPC compatible) with program badges, password toggle, shake feedback, and zero password retention.
+- **Touchpad Gestures & Complete Keybinding Ownership:**
+  - Replaced stock Omarchy gestures across all 3 presets (`3 up` → Overview, `3 down` → Launcher, `4 up` → Drawer) and added full standalone parity.
+  - Overrode all remaining stock Omarchy system hotkeys (`SUPER + ALT + SPACE`, `XF86PowerOff`, `SUPER + CTRL + A/B/D/N/P/C/O/H/E/T/SPACE/W`, `SUPER + SHIFT + T`) and disabled `omarchy.menu`, `omarchy.notifications`, and `omarchy.polkit`.
+
+### Changed
+- Routed Control Center Bluetooth to `opro-devices --bluetooth`, Settings quick panels to `opro-monitor` / `opro.power`, Backup snapshot restore to in-GUI `pkexec` (`snapper` + `limine-snapper-sync`), and AI Quota desktop app launches (`antigravity` / `cursor`) directly without terminals.
+- Removed `mako` autostart from standalone presets and updated `uninstall.sh`, `bin/opro`, `packaging/`, `README.md`, `opro-installer`, and CI to 27 plugins.
+
+## [2.1.10] - 2026-12-30
+
+### Added
+- **Opro Updater & Opro AI Installer GUIs:**
+  - Replaced terminal-based system updates with the native frosted-glass `Opro Updater` (`opro-installer --update-system`) and inline `Opro Settings` updater powered by `opro-updates --gui-stream` (PTY + live progress + password modal + reboot banner).
+  - Added `opro-installer --install-ai <id>` and `opro-ai-quota --install-stream <id>` for in-GUI AI provider installation with `--cli` preserved for terminal users.
+- **Unified Opro Branding:**
+  - Replaced the Omarchy logo glyph (`\ue900`) on the top-left bar widget and popup hero card with the crisp vector `OproEmblem`.
+  - Routed **About This Computer** (`opro.system-menu` & `opro-exec about`) to `opro-settings --about`.
+  - Unified update action labels across widgets, menus, and apps to **Update System & Opro**.
+
+### Fixed
+- Atomic `bin/opro` self-overwrite via `atomic_install_bin()` and `opro_main()` wrapper, preventing bash mid-read errors during in-place self-updates.
+
+## [2.1.9] - 2026-12-30
+
+### Fixed
+- Silently accept legacy `--mode <val>` flags in `install.sh` and `scripts/get-opro.sh` so older installs (`<= v2.1.7`) upgrade smoothly.
+
+## [2.1.8] - 2026-12-29
+
+### Added
+- Zero-option distro auto-detection (`lib/opro-platform.sh`, `get-opro.sh`, `install.sh`, `opro-installer`).
+- Context-aware `Opro Setup`: 4-step Fresh Install vs 3-step Already-Installed Update flow.
+- Merged `omarchy update` post-update hook (`50-opro-update`) and polished `@@OPRO_PROGRESS` telemetry.
+
 ## [2.1.7] - 2026-12-29
 
 ### Fixed

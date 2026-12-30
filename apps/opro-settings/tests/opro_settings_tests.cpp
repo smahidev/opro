@@ -507,12 +507,16 @@ private slots:
         QCOMPARE(backend.islandMedia(), true);
         QCOMPARE(backend.lockShowMedia(), true);
         QCOMPARE(backend.powerConfirmSeconds(), 5);
+        QCOMPARE(backend.desktopWidgetsEnabled(), false);
+        QCOMPARE(backend.desktopWidgetsPosition(), QString("top-right"));
 
         backend.setDockMagnification(2.4); // clamped to 1.5
         backend.setSnapOuterGap(2); // clamped to 4
         backend.setIslandFlags(false, true, false);
         backend.setLockShowMedia(false);
         backend.setPowerConfirmSeconds(3);
+        backend.setDesktopWidgetsEnabled(true);
+        backend.setDesktopWidgetsPosition("top-left");
 
         QCOMPARE(backend.dockMagnification(), 1.5);
         QCOMPARE(backend.snapOuterGap(), 4);
@@ -521,6 +525,8 @@ private slots:
         QCOMPARE(backend.islandRecording(), false);
         QCOMPARE(backend.lockShowMedia(), false);
         QCOMPARE(backend.powerConfirmSeconds(), 3);
+        QCOMPARE(backend.desktopWidgetsEnabled(), true);
+        QCOMPARE(backend.desktopWidgetsPosition(), QString("top-left"));
 
         const QJsonObject fObj = readCatalog(dir.path() + "/config/opro-features.json");
         QCOMPARE(fObj.value("dockMagnification").toDouble(), 1.5);
@@ -528,6 +534,8 @@ private slots:
         QCOMPARE(fObj.value("islandMedia").toBool(), false);
         QCOMPARE(fObj.value("lockShowMedia").toBool(), false);
         QCOMPARE(fObj.value("powerConfirmSeconds").toInt(), 3);
+        QCOMPARE(fObj.value("desktopWidgetsEnabled").toBool(), true);
+        QCOMPARE(fObj.value("desktopWidgetsPosition").toString(), QString("top-left"));
 
         // Verify export -> mutate -> import restores opro-features.json
         backend.exportProfile(dir.path() + "/exports");
@@ -1623,6 +1631,63 @@ private slots:
         QCOMPARE(prog.value("phase").toString(), QString("opro"));
         QCOMPARE(prog.value("percent").toInt(), 72);
         QVERIFY(!Backend::parseUpdateProgressJson("bad").value("ok").toBool());
+    }
+
+    void gesturesAndCustomShortcutsRoundTrip() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QDir(dir.path()).mkpath("config");
+        QDir(dir.path()).mkpath("hypr");
+        QDir(dir.path()).mkpath("state");
+        QDir(dir.path()).mkpath("themes");
+        QDir(dir.path()).mkpath("stock");
+
+        Backend::Paths p;
+        p.configDir = dir.path() + "/config";
+        p.hyprDir = dir.path() + "/hypr";
+        p.stateDir = dir.path() + "/state";
+        p.userThemesDir = dir.path() + "/themes";
+        p.stockThemesDir = dir.path() + "/stock";
+
+        QStringList calls;
+        auto runner = [&](const QString &prog, const QStringList &args, const QString &,
+                          std::function<void(bool, const QString &)> done) {
+            calls << (prog + " " + args.join(' '));
+            done(true, "ok");
+        };
+
+        {
+            Backend b(p, runner);
+            QCOMPARE(b.gesture3Up(), QString("overview"));
+            QCOMPARE(b.gesture3Down(), QString("launcher"));
+            QCOMPARE(b.gesture4Up(), QString("drawer"));
+
+            b.setGestureAction("3down", "capture");
+            QCOMPARE(b.gesture3Down(), QString("capture"));
+            b.setGestureAction("3down", "invalid_action");
+            QCOMPARE(b.gesture3Down(), QString("capture"));
+
+            b.addCustomShortcut("SUPER + SHIFT + X", "Calc", "omacalc");
+            QCOMPARE(b.customShortcuts().size(), 1);
+            const QString id = b.customShortcuts().first().toMap().value("id").toString();
+
+            const QString luaPath = p.hyprDir + "/opro-gestures.lua";
+            QVERIFY(QFileInfo::exists(luaPath));
+            QFile f(luaPath);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            const QString lua = QString::fromUtf8(f.readAll());
+            QVERIFY(lua.contains("opro.capture"));
+            QVERIFY(lua.contains("SUPER + SHIFT + X"));
+            QVERIFY(lua.contains("omacalc"));
+
+            // Reload preserves state
+            Backend b2(p, runner);
+            QCOMPARE(b2.gesture3Down(), QString("capture"));
+            QCOMPARE(b2.customShortcuts().size(), 1);
+
+            b2.removeCustomShortcut(id);
+            QCOMPARE(b2.customShortcuts().size(), 0);
+        }
     }
 };
 

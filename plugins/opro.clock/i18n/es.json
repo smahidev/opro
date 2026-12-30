@@ -22,5 +22,14 @@
   "clock.playTip": "Reproducir",
   "clock.pauseTip": "Pausar",
   "clock.nextTrackTip": "Pista siguiente",
-  "clock.reminderTip": "Recordatorio activo · Clic para abrir calendario"
+  "clock.reminderTip": "Recordatorio activo · Clic para abrir calendario",
+  "clock.weatherRefresh": "Actualizar el tiempo",
+  "clock.wmoClear": "Despejado",
+  "clock.wmoPartlyCloudy": "Parcialmente nublado",
+  "clock.wmoCloudy": "Nublado",
+  "clock.wmoFog": "Niebla",
+  "clock.wmoDrizzle": "Llovizna",
+  "clock.wmoRain": "Lluvia",
+  "clock.wmoSnow": "Nieve",
+  "clock.wmoThunder": "Tormenta"
 }

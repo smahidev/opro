@@ -39,6 +39,8 @@ class Backend : public QObject {
     Q_PROPERTY(bool islandRecording READ islandRecording NOTIFY stateChanged)
     Q_PROPERTY(bool lockShowMedia READ lockShowMedia NOTIFY stateChanged)
     Q_PROPERTY(int powerConfirmSeconds READ powerConfirmSeconds NOTIFY stateChanged)
+    Q_PROPERTY(bool desktopWidgetsEnabled READ desktopWidgetsEnabled NOTIFY stateChanged)
+    Q_PROPERTY(QString desktopWidgetsPosition READ desktopWidgetsPosition NOTIFY stateChanged)
 
     // Effects & Motion (persisted to opro-effects.json + opro-effects.lua)
     Q_PROPERTY(QString animationPreset READ animationPreset NOTIFY stateChanged)
@@ -106,6 +108,10 @@ class Backend : public QObject {
     Q_PROPERTY(QString defaultEditor READ defaultEditor NOTIFY stateChanged)
     Q_PROPERTY(QVariantList startupApps READ startupApps NOTIFY stateChanged)
     Q_PROPERTY(QVariantList fileAssociations READ fileAssociations NOTIFY stateChanged)
+    Q_PROPERTY(QString gesture3Up READ gesture3Up NOTIFY stateChanged)
+    Q_PROPERTY(QString gesture3Down READ gesture3Down NOTIFY stateChanged)
+    Q_PROPERTY(QString gesture4Up READ gesture4Up NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList customShortcuts READ customShortcuts NOTIFY stateChanged)
     Q_PROPERTY(QString oproVersion READ oproVersion CONSTANT)
     Q_PROPERTY(bool hasOmarchy READ hasOmarchy NOTIFY stateChanged)
     Q_PROPERTY(QString platformLabel READ platformLabel NOTIFY stateChanged)
@@ -193,6 +199,8 @@ public:
     bool islandRecording() const { return m_islandRecording; }
     bool lockShowMedia() const { return m_lockShowMedia; }
     int powerConfirmSeconds() const { return m_powerConfirmSeconds; }
+    bool desktopWidgetsEnabled() const { return m_desktopWidgetsEnabled; }
+    QString desktopWidgetsPosition() const { return m_desktopWidgetsPosition; }
 
     QString animationPreset() const { return m_animationPreset; }
     bool blurEnabled() const { return m_blurEnabled; }
@@ -257,6 +265,10 @@ public:
     QString defaultEditor() const { return m_defaultEditor; }
     QVariantList startupApps() const { return m_startupApps; }
     QVariantList fileAssociations() const { return m_fileAssociations; }
+    QString gesture3Up() const { return m_gesture3Up; }
+    QString gesture3Down() const { return m_gesture3Down; }
+    QString gesture4Up() const { return m_gesture4Up; }
+    QVariantList customShortcuts() const { return m_customShortcuts; }
     QString oproVersion() const;
     bool hasOmarchy() const { return m_hasOmarchy; }
     QString platformLabel() const;
@@ -331,6 +343,8 @@ public:
     Q_INVOKABLE void setIslandFlags(bool media, bool reminders, bool recording);
     Q_INVOKABLE void setLockShowMedia(bool show);
     Q_INVOKABLE void setPowerConfirmSeconds(int seconds);
+    Q_INVOKABLE void setDesktopWidgetsEnabled(bool enabled);
+    Q_INVOKABLE void setDesktopWidgetsPosition(const QString &pos);
     Q_INVOKABLE void setWindowCorners(const QString &mode);
     Q_INVOKABLE void setWindowTransparency(const QString &mode);
     Q_INVOKABLE void setWorkspaceLayout(const QString &layout);
@@ -356,6 +370,9 @@ public:
     Q_INVOKABLE void addCustomStartupApp(const QString &name, const QString &command, const QString &comment = QString());
     Q_INVOKABLE void removeStartupApp(const QString &id);
     Q_INVOKABLE void setFileAssociation(const QString &categoryId, const QString &desktopFile);
+    Q_INVOKABLE void setGestureAction(const QString &slot, const QString &action);
+    Q_INVOKABLE void addCustomShortcut(const QString &keys, const QString &label, const QString &command);
+    Q_INVOKABLE void removeCustomShortcut(const QString &id);
 
     Q_INVOKABLE void setLanguage(const QString &code);
     Q_INVOKABLE void toggleKeyboardLayout(const QString &layout);
@@ -431,6 +448,9 @@ private:
     void loadAutoThemeState();
     void loadNightLightState();
     void loadFeaturesState();
+    void loadGesturesState();
+    bool saveGesturesAndReload(const QString &label);
+    QString generateGesturesLua() const;
     void loadDisplayProfiles();
     bool saveDisplayProfilesFile(const QString &label);
     void updateMonitorDerivedFlags();
@@ -484,6 +504,8 @@ private:
     bool m_islandRecording = true;
     bool m_lockShowMedia = true;
     int m_powerConfirmSeconds = 5;
+    bool m_desktopWidgetsEnabled = false;
+    QString m_desktopWidgetsPosition = "top-right";
 
     QString m_animationPreset = "fluid";
     bool m_blurEnabled = true;
@@ -511,6 +533,10 @@ private:
     QVariantList m_availableLanguages;
     QStringList m_keyboardLayouts = {"us"};
     QString m_keyboardSwitchOption = "grp:alt_shift_toggle";
+    QString m_gesture3Up = "overview";
+    QString m_gesture3Down = "launcher";
+    QString m_gesture4Up = "drawer";
+    QVariantList m_customShortcuts;
     QString m_lastExportPath;
 
     QString m_windowCorners = "rounded";

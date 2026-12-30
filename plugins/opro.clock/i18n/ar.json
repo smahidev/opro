@@ -22,5 +22,14 @@
   "clock.playTip": "تشغيل الوسائط",
   "clock.pauseTip": "إيقاف مؤقت",
   "clock.nextTrackTip": "المقطع التالي",
-  "clock.reminderTip": "تذكير نشط · انقر لفتح التقويم"
+  "clock.reminderTip": "تذكير نشط · انقر لفتح التقويم",
+  "clock.weatherRefresh": "تحديث الطقس",
+  "clock.wmoClear": "صحو",
+  "clock.wmoPartlyCloudy": "غائم جزئياً",
+  "clock.wmoCloudy": "غائم",
+  "clock.wmoFog": "ضباب",
+  "clock.wmoDrizzle": "رذاذ",
+  "clock.wmoRain": "مطر",
+  "clock.wmoSnow": "ثلج",
+  "clock.wmoThunder": "عاصفة رعدية"
 }

@@ -180,6 +180,11 @@ cmd_status() {
   else
     echo "opro-audio: not built"
   fi
+  if command -v opro-files >/dev/null 2>&1 || [[ -x "$LOCAL_BIN/opro-files" ]]; then
+    echo "opro-files: installed"
+  else
+    echo "opro-files: not built"
+  fi
 
   if [[ -f "$CONFIG_DIR/opro-auto-theme.json" ]] && command -v jq >/dev/null 2>&1; then
     local at_en at_mode at_day at_night at_dh at_nh
@@ -282,6 +287,11 @@ cmd_doctor() {
   else
     echo "[WARN] opro-audio not built (run install.sh without --no-build)"
   fi
+  if [[ -x "$LOCAL_BIN/opro-files" ]] || command -v opro-files >/dev/null 2>&1; then
+    pass "binary opro-files"
+  else
+    echo "[WARN] opro-files not built (run install.sh without --no-build)"
+  fi
 
   if [[ "${OPRO_ACTIVE_MODE:-omarchy}" == "apps-only" ]]; then
     if [[ -x "$LOCAL_BIN/opro-theme" ]] || command -v opro-theme >/dev/null 2>&1; then
@@ -310,7 +320,7 @@ cmd_doctor() {
     fi
   fi
 
-  for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.ai-quota opro.updates opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis opro.tray opro.notifications opro.polkit; do
+  for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.ai-quota opro.updates opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis opro.tray opro.notifications opro.polkit opro.desktop-widgets; do
     if [[ -d "$CONFIG_DIR/plugins/$id" ]]; then
       if [[ "${OPRO_ACTIVE_MODE:-omarchy}" == "omarchy" ]] && command -v omarchy >/dev/null 2>&1; then
         if omarchy plugin validate "$CONFIG_DIR/plugins/$id" >/dev/null 2>&1; then
@@ -1026,6 +1036,11 @@ case "${1:-status}" in
     up_bin="$(resolve_bin opro-updates || printf '%s' "$LOCAL_BIN/opro-updates")"
     exec "$up_bin" "$@"
     ;;
+  boot-splash)
+    shift || true
+    pl_bin="$(resolve_bin opro-plymouth || printf '%s' "$LOCAL_BIN/opro-plymouth")"
+    exec "$pl_bin" "$@"
+    ;;
   auto-theme) shift || true; cmd_auto_theme "$@" ;;
   nightlight) shift || true; cmd_nightlight "$@" ;;
   settings)
@@ -1072,6 +1087,11 @@ case "${1:-status}" in
     shift || true
     if [[ -x "${LOCAL_BIN}/opro-audio" ]]; then exec "${LOCAL_BIN}/opro-audio" "$@"; fi
     exec opro-audio "$@"
+    ;;
+  files)
+    shift || true
+    if [[ -x "${LOCAL_BIN}/opro-files" ]]; then exec "${LOCAL_BIN}/opro-files" "$@"; fi
+    exec opro-files "$@"
     ;;
   setup)
     shift || true

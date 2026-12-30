@@ -134,5 +134,7 @@
   "pl.cmdShortcutsTitle": "Atajos de teclado",
   "pl.cmdShortcutsSub": "Guía interactiva de todos los atajos activos del escritorio y Opro",
   "pl.cmdEmojisTitle": "Estudio de emojis y símbolos",
-  "pl.cmdEmojisSub": "Buscar emojis, flechas, símbolos matemáticos y glifos con recientes e inserción"
+  "pl.cmdEmojisSub": "Buscar emojis, flechas, símbolos matemáticos y glifos con recientes e inserción",
+  "pl.cmdFilesTitle": "Archivos Opro",
+  "pl.cmdFilesSub": "Gestor de archivos de cristal esmerilado con vista rápida, marcadores y unidades"
 }

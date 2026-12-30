@@ -65,8 +65,8 @@ BarWidget {
       glyph: "\u{F024B}",
       tip: strings.t("tb.files"),
       shortcut: "Super + E",
-      cmd: "omarchy-launch-files",
-      desktopIds: ["folio", "org.gnome.Nautilus", "nautilus", "dolphin", "thunar"]
+      cmd: "opro-exec files",
+      desktopIds: ["opro-files", "folio", "org.gnome.Nautilus", "nautilus", "dolphin", "thunar"]
     },
     {
       glyph: "\u{F059F}",

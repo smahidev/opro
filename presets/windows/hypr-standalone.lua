@@ -157,7 +157,7 @@ hl.bind("SUPER + CTRL + ALT + comma", hl.dsp.exec_cmd(local_bin .. "/opro-shell-
 hl.bind("CTRL + SHIFT + ESCAPE", hl.dsp.exec_cmd(local_bin .. "/opro-monitor"))
 
 -- Generated theme accent colors, effects, and night light overrides
-for _, mod in ipairs({ "opro-colors", "opro-effects", "opro-nightlight" }) do
+for _, mod in ipairs({ "opro-colors", "opro-effects", "opro-nightlight", "opro-gestures" }) do
   package.loaded[mod] = nil
   pcall(require, mod)
 end

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "opro.desktop-widgets",
+  "name": "Opro Desktop Widgets",
+  "version": "1.0.0",
+  "author": "opro",
+  "description": "Optional frosted-glass wallpaper layer widgets for clock, weather, CPU/RAM vitals, and quick notes.",
+  "kinds": [
+    "panel"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "panel": "DesktopWidgets.qml"
+  }
+}

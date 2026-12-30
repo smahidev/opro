@@ -414,7 +414,11 @@ Item {
         Util.execArgv(["omarchy-shell", "notifications", "toggleDnd"])
       }
       onStartFocusRequested: {
-        Util.execArgv(["omarchy", "reminder", "25", strings.t("dr.focusDoneMsg")])
+        Util.execArgv([
+          "bash", "-c",
+          "if command -v omarchy >/dev/null 2>&1; then exec omarchy reminder 25 \"$1\"; elif [ -x \"$HOME/.local/bin/opro-exec\" ]; then exec \"$HOME/.local/bin/opro-exec\" reminder 25 \"$1\"; else exec opro-exec reminder 25 \"$1\"; fi",
+          "bash", strings.t("dr.focusDoneMsg")
+        ])
         root.pollNow()
       }
       onNotesEdited: function(nextText) {
@@ -434,7 +438,10 @@ Item {
       }
       onClearRemindersRequested: {
         root.remindersList = []
-        Util.execArgv(["omarchy", "reminder", "clear"])
+        Util.execArgv([
+          "bash", "-c",
+          "if command -v omarchy >/dev/null 2>&1; then exec omarchy reminder clear; elif [ -x \"$HOME/.local/bin/opro-exec\" ]; then exec \"$HOME/.local/bin/opro-exec\" reminder clear; else exec opro-exec reminder clear; fi"
+        ])
       }
       onClearNotificationsRequested: {
         root.notificationItems = []

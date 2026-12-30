@@ -744,6 +744,16 @@ function builtinCommands(tFn) {
       command: "opro-disks --flasher"
     },
     {
+      id: "cmd:opro-files",
+      title: tr("pl.cmdFilesTitle", "Opro Files"),
+      subtitle: tr("pl.cmdFilesSub", "Frosted-glass file manager with Spacebar Quick Look, bookmarks & drives"),
+      badge: tr("pl.badgeCommand", "Command"),
+      badgeAccent: true,
+      glyph: "\u{F024B}",
+      keywords: "opro files folder explorer manager quicklook preview trash",
+      command: "opro-files"
+    },
+    {
       id: "cmd:opro-audio",
       title: tr("pl.cmdAudioTitle", "Opro Audio Mixer & Studio"),
       subtitle: tr("pl.cmdAudioSub", "PipeWire per-app volume, stream routing, mic meter, Bluetooth codecs & quantum tuning"),
@@ -1245,6 +1255,7 @@ function buildResults(opts) {
     var matchedOproNetworkApp = false
     var matchedOproDisksApp = false
     var matchedOproAudioApp = false
+    var matchedOproFilesApp = false
     for (var chk = 0; chk < items.length; chk++) {
       if (items[chk].kind === "app" && items[chk].payload) {
         var chkAppId = String(items[chk].payload.id || "").toLowerCase()
@@ -1256,6 +1267,7 @@ function buildResults(opts) {
         if (chkAppId === "opro-network") matchedOproNetworkApp = true
         if (chkAppId === "opro-disks") matchedOproDisksApp = true
         if (chkAppId === "opro-audio") matchedOproAudioApp = true
+        if (chkAppId === "opro-files") matchedOproFilesApp = true
       }
     }
     if (cat === "all" || cat === "commands") {
@@ -1270,6 +1282,7 @@ function buildResults(opts) {
         if (cat === "all" && matchedOproNetworkApp && cmd.id === "cmd:opro-network") continue
         if (cat === "all" && matchedOproDisksApp && cmd.id === "cmd:opro-disks") continue
         if (cat === "all" && matchedOproAudioApp && cmd.id === "cmd:opro-audio") continue
+        if (cat === "all" && matchedOproFilesApp && cmd.id === "cmd:opro-files") continue
         var cScore = term
           ? scoreMatch(term, cmd.title, cmd.subtitle, cmd.keywords, 0)
           : (cat === "commands" ? 40 - ci * 0.01 : 20 - ci * 0.01)
