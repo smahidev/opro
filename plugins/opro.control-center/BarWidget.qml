@@ -212,21 +212,36 @@ BarWidget {
     id: statusProc
     command: [
       "bash", "-c",
+      "if [ -x \"$HOME/.local/bin/opro-probe\" ]; then exec \"$HOME/.local/bin/opro-probe\" control-center; " +
+      "elif command -v opro-probe >/dev/null 2>&1; then exec opro-probe control-center; fi; " +
       "exec_bin=\"$HOME/.local/bin/opro-exec\"; " +
-      "printf 'nl=%s\\n' \"$(if command -v omarchy >/dev/null 2>&1; then omarchy toggle nightlight --status 2>/dev/null; elif [ -x \"$exec_bin\" ]; then \"$exec_bin\" nightlight status 2>/dev/null; fi || echo off)\"; " +
-      "printf 'sa=%s\\n' \"$(if command -v omarchy >/dev/null 2>&1; then omarchy toggle idle status 2>/dev/null; elif [ -x \"$exec_bin\" ]; then \"$exec_bin\" idle status 2>/dev/null; fi || echo allow-idle)\"; " +
-      "printf 'dnd=%s\\n' \"$(if [ -x \"$exec_bin\" ]; then \"$exec_bin\" dnd status 2>/dev/null; elif command -v makoctl >/dev/null 2>&1 && makoctl mode 2>/dev/null | grep -qx do-not-disturb; then echo on; else echo off; fi)\"; " +
-      "printf 'vol=%s\\n' \"$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || echo 'Volume: 0.65')\"; " +
-      "printf 'bri=%s\\n' \"$(if command -v omarchy >/dev/null 2>&1; then omarchy brightness display 2>/dev/null | tr -dc '0-9' | head -c 3; elif command -v brightnessctl >/dev/null 2>&1; then brightnessctl -m 2>/dev/null | awk -F, '{gsub(/%/,\"\",$4); print $4; exit}'; fi || true)\"; " +
-      "printf 'prf=%s\\n' \"$(powerprofilesctl get 2>/dev/null || true)\"; " +
-      "printf 'wifie=%s\\n' \"$(nmcli -t -f WIFI g 2>/dev/null | head -n1 || true)\"; " +
-      "printf 'wifis=%s\\n' \"$(nmcli -t -f active,ssid dev wifi 2>/dev/null | awk -F: '$1==\"yes\"{print $2; exit}' || true)\"; " +
-      "printf 'bte=%s\\n' \"$(bluetoothctl show 2>/dev/null | awk '/Powered:/{print $2; exit}' || true)\"; " +
-      "printf 'btd=%s\\n' \"$(bluetoothctl devices Connected 2>/dev/null | head -n1 | cut -d' ' -f3- || true)\"; " +
-      "printf -- '---VPN---\\n'; " +
-      "nmcli -t -f NAME,TYPE,UUID,DEVICE connection show 2>/dev/null || true; " +
-      "printf -- '---TS---\\n'; " +
-      "if command -v tailscale >/dev/null 2>&1; then tailscale status --json 2>/dev/null || true; fi; " +
+      "t=\"$(mktemp -d)\"; trap 'rm -rf \"$t\"' EXIT; " +
+      "to() { if command -v timeout >/dev/null 2>&1; then timeout 1.5s \"$@\"; else \"$@\"; fi; }; " +
+      "(if command -v omarchy >/dev/null 2>&1; then to omarchy toggle nightlight --status 2>/dev/null; elif [ -x \"$exec_bin\" ]; then to \"$exec_bin\" nightlight status 2>/dev/null; fi >\"$t/nl\" || true) & " +
+      "(if command -v omarchy >/dev/null 2>&1; then to omarchy toggle idle status 2>/dev/null; elif [ -x \"$exec_bin\" ]; then to \"$exec_bin\" idle status 2>/dev/null; fi >\"$t/sa\" || true) & " +
+      "(if [ -x \"$exec_bin\" ]; then to \"$exec_bin\" dnd status 2>/dev/null; elif command -v makoctl >/dev/null 2>&1 && to makoctl mode 2>/dev/null | grep -qx do-not-disturb; then echo on; else echo off; fi >\"$t/dnd\" || true) & " +
+      "(to wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null >\"$t/vol\" || true) & " +
+      "(if command -v omarchy >/dev/null 2>&1; then to omarchy brightness display 2>/dev/null | tr -dc '0-9' | head -c 3; elif command -v brightnessctl >/dev/null 2>&1; then to brightnessctl -m 2>/dev/null | awk -F, '{gsub(/%/,\"\",$4); print $4; exit}'; fi >\"$t/bri\" || true) & " +
+      "(to powerprofilesctl get 2>/dev/null >\"$t/prf\" || true) & " +
+      "(to nmcli -t -f WIFI g 2>/dev/null | head -n1 >\"$t/wifie\" || true) & " +
+      "(to nmcli -t -f NAME,TYPE,UUID,DEVICE connection show --active 2>/dev/null >\"$t/nma\" || true) & " +
+      "(to nmcli -t -f NAME,TYPE,UUID,DEVICE connection show 2>/dev/null >\"$t/nmall\" || true) & " +
+      "(to bluetoothctl show 2>/dev/null | awk '/Powered:/{print $2; exit}' >\"$t/bte\" || true) & " +
+      "(to bluetoothctl devices Connected 2>/dev/null | head -n1 | cut -d' ' -f3- >\"$t/btd\" || true) & " +
+      "(if command -v tailscale >/dev/null 2>&1; then to tailscale status --json 2>/dev/null; fi >\"$t/ts\" || true) & " +
+      "wait; " +
+      "printf 'nl=%s\\n' \"$(cat \"$t/nl\" 2>/dev/null || echo off)\"; " +
+      "printf 'sa=%s\\n' \"$(cat \"$t/sa\" 2>/dev/null || echo allow-idle)\"; " +
+      "printf 'dnd=%s\\n' \"$(cat \"$t/dnd\" 2>/dev/null || echo off)\"; " +
+      "printf 'vol=%s\\n' \"$(cat \"$t/vol\" 2>/dev/null || echo 'Volume: 0.65')\"; " +
+      "printf 'bri=%s\\n' \"$(cat \"$t/bri\" 2>/dev/null || true)\"; " +
+      "printf 'prf=%s\\n' \"$(cat \"$t/prf\" 2>/dev/null || true)\"; " +
+      "printf 'wifie=%s\\n' \"$(cat \"$t/wifie\" 2>/dev/null || true)\"; " +
+      "printf 'wifis=%s\\n' \"$(awk -F: '$2==\"802-11-wireless\"{print $1; exit}' \"$t/nma\" 2>/dev/null || true)\"; " +
+      "printf 'bte=%s\\n' \"$(cat \"$t/bte\" 2>/dev/null || true)\"; " +
+      "printf 'btd=%s\\n' \"$(cat \"$t/btd\" 2>/dev/null || true)\"; " +
+      "printf -- '---VPN---\\n'; cat \"$t/nmall\" 2>/dev/null || true; " +
+      "printf -- '---TS---\\n'; cat \"$t/ts\" 2>/dev/null || true; " +
       "printf -- '---UFW---\\n'; " +
       "command -v ufw >/dev/null 2>&1 && echo 'installed=1' || echo 'installed=0'; " +
       "grep -E '^ENABLED=' /etc/ufw/ufw.conf 2>/dev/null || true"

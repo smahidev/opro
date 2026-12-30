@@ -29,6 +29,12 @@ for app in "${APPS[@]}"; do
   fi
   cmake --install "$dir/build" --prefix "$STAGE/usr" >/dev/null
 done
+if [[ -d "$ROOT_DIR/apps/opro-probe" ]]; then
+  if [[ "$NO_BUILD" != true ]]; then
+    (cd "$ROOT_DIR/apps/opro-probe" && ./bin/build)
+  fi
+  cmake --install "$ROOT_DIR/apps/opro-probe/build" --prefix "$STAGE/usr" >/dev/null
+fi
 
 SHARE="$STAGE/usr/share/opro"
 mkdir -p "$SHARE" "$STAGE/usr/bin"

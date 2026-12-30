@@ -29,6 +29,12 @@ for app in "${APPS[@]}"; do
   fi
   cmake --install "$dir/build" --prefix "$STAGE/usr" >/dev/null
 done
+if [[ -d "$ROOT_DIR/apps/opro-probe" ]]; then
+  if [[ "$NO_BUILD" != true ]]; then
+    (cd "$ROOT_DIR/apps/opro-probe" && ./bin/build)
+  fi
+  cmake --install "$ROOT_DIR/apps/opro-probe/build" --prefix "$STAGE/usr" >/dev/null
+fi
 
 for item in lib themes themed branding plymouth; do
   [[ -d "$ROOT_DIR/$item" ]] && cp -a "$ROOT_DIR/$item" "$STAGE/usr/share/opro/$item"

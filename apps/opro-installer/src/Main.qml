@@ -29,7 +29,14 @@ ApplicationWindow {
     readonly property color dangerColor: theme.colors.red ? theme.colors.red : "#f7768e"
 
     property bool logExpanded: false
+    property bool autoScrollLog: true
     property bool copiedNotice: false
+
+    function scrollLogToBottom() {
+        if (!logFlick)
+            return
+        logFlick.contentY = Math.max(0, logFlick.contentHeight - logFlick.height)
+    }
 
     function fmtGiB(bytes) {
         const gib = Number(bytes) / (1024 * 1024 * 1024)
@@ -908,7 +915,19 @@ ApplicationWindow {
                                     OproOutlineButton {
                                         visible: backend.liveLogText.length > 0
                                         text: win.logExpanded ? qsTr("Hide details") : qsTr("Show details")
-                                        onClicked: win.logExpanded = !win.logExpanded
+                                        onClicked: {
+                                            win.logExpanded = !win.logExpanded
+                                            if (win.logExpanded && win.autoScrollLog)
+                                                Qt.callLater(win.scrollLogToBottom)
+                                        }
+                                    }
+                                    OproOutlineButton {
+                                        visible: win.logExpanded && !win.autoScrollLog && backend.liveLogText.length > 0
+                                        text: qsTr("Follow output")
+                                        onClicked: {
+                                            win.autoScrollLog = true
+                                            win.scrollLogToBottom()
+                                        }
                                     }
                                     OproOutlineButton {
                                         visible: win.logExpanded && backend.liveLogText.length > 0
@@ -922,22 +941,88 @@ ApplicationWindow {
                                     Item { Layout.fillWidth: true }
                                 }
 
-                                ScrollView {
+                                Rectangle {
                                     visible: win.logExpanded
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 145
-                                    TextArea {
-                                        readOnly: true
-                                        wrapMode: TextArea.WrapAnywhere
-                                        text: backend.liveLogText
-                                        font.family: "monospace"
-                                        font.pixelSize: 11
-                                        color: theme.foreground
-                                        background: Rectangle {
-                                            color: Qt.alpha(theme.background, 0.75)
-                                            radius: 6
-                                            border.width: 1
-                                            border.color: win.borderColor
+                                    Layout.preferredHeight: 155
+                                    color: Qt.alpha(theme.background, 0.75)
+                                    radius: 6
+                                    border.width: 1
+                                    border.color: win.borderColor
+                                    clip: true
+
+                                    Flickable {
+                                        id: logFlick
+                                        anchors.fill: parent
+                                        anchors.margins: 1
+                                        clip: true
+                                        boundsBehavior: Flickable.StopAtBounds
+                                        contentWidth: width
+                                        contentHeight: Math.max(height, logArea.implicitHeight)
+                                        ScrollBar.vertical: ScrollBar {
+                                            id: logScrollBar
+                                            policy: ScrollBar.AsNeeded
+                                        }
+
+                                        onMovementEnded: {
+                                            win.autoScrollLog = (contentHeight <= height)
+                                                || (contentY >= contentHeight - height - 24)
+                                        }
+
+                                        onContentHeightChanged: {
+                                            if (win.autoScrollLog)
+                                                Qt.callLater(win.scrollLogToBottom)
+                                        }
+
+                                        WheelHandler {
+                                            onWheel: function(event) {
+                                                const dy = event.angleDelta.y
+                                                if (dy > 0) {
+                                                    win.autoScrollLog = false
+                                                } else if (dy < 0) {
+                                                    Qt.callLater(function() {
+                                                        win.autoScrollLog = (logFlick.contentHeight <= logFlick.height)
+                                                            || (logFlick.contentY >= logFlick.contentHeight - logFlick.height - 24)
+                                                    })
+                                                }
+                                                event.accepted = false
+                                            }
+                                        }
+
+                                        TextArea {
+                                            id: logArea
+                                            width: logFlick.width
+                                            readOnly: true
+                                            selectByMouse: true
+                                            wrapMode: TextArea.WrapAnywhere
+                                            leftPadding: 10
+                                            rightPadding: 14
+                                            topPadding: 8
+                                            bottomPadding: 8
+                                            font.family: "monospace"
+                                            font.pixelSize: 11
+                                            color: theme.foreground
+                                            background: null
+                                            Component.onCompleted: {
+                                                if (backend.liveLogText.length > 0) {
+                                                    logArea.text = backend.liveLogText
+                                                    Qt.callLater(win.scrollLogToBottom)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Connections {
+                                        target: backend
+                                        function onLogCleared() {
+                                            logArea.clear()
+                                            win.autoScrollLog = true
+                                            logFlick.contentY = 0
+                                        }
+                                        function onLogLineAppended(line) {
+                                            logArea.append(line)
+                                            if (win.autoScrollLog)
+                                                Qt.callLater(win.scrollLogToBottom)
                                         }
                                     }
                                 }
@@ -994,7 +1079,7 @@ ApplicationWindow {
                             }
 
                             Rectangle {
-                                visible: backend.lastAction !== "uninstall" && !backend.aiInstallMode && backend.selectedMode === "standalone" && backend.session !== "hyprland"
+                                visible: backend.lastAction !== "uninstall" && !backend.aiInstallMode && backend.selectedMode === "standalone" && backend.session !== "hyprland" && !backend.rebootRequired
                                 Layout.fillWidth: true
                                 implicitHeight: sessionTipText.implicitHeight + 24
                                 radius: 10
@@ -1019,9 +1104,9 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 implicitHeight: rebootRow.implicitHeight + 24
                                 radius: 10
-                                color: Qt.alpha(win.warnColor, 0.12)
+                                color: Qt.alpha(backend.lastAction === "install" ? theme.accent : win.warnColor, 0.12)
                                 border.width: 1
-                                border.color: Qt.alpha(win.warnColor, 0.42)
+                                border.color: Qt.alpha(backend.lastAction === "install" ? theme.accent : win.warnColor, 0.42)
 
                                 RowLayout {
                                     id: rebootRow
@@ -1031,14 +1116,18 @@ ApplicationWindow {
 
                                     Text {
                                         Layout.fillWidth: true
-                                        text: qsTr("A system reboot is recommended to finish applying kernel or compositor updates.")
+                                        text: (backend.lastAction === "install" && backend.selectedMode === "standalone" && backend.session !== "hyprland")
+                                            ? qsTr("Reboot to start Opro's frosted login screen and Hyprland desktop.")
+                                            : qsTr("A system reboot is recommended to finish applying kernel or compositor updates.")
                                         color: theme.foreground
                                         font.pixelSize: 12
                                         wrapMode: Text.WordWrap
                                     }
 
                                     OproAccentButton {
-                                        text: qsTr("Reboot Now")
+                                        text: (backend.lastAction === "install" && backend.selectedMode === "standalone" && backend.session !== "hyprland")
+                                            ? qsTr("Reboot to Opro")
+                                            : qsTr("Reboot Now")
                                         onClicked: backend.rebootSystem()
                                     }
                                 }
@@ -1047,7 +1136,12 @@ ApplicationWindow {
                             RowLayout {
                                 spacing: 10
                                 OproAccentButton {
-                                    visible: backend.lastAction !== "uninstall" && !backend.aiInstallMode
+                                    visible: backend.lastAction !== "uninstall" && !backend.aiInstallMode && !(backend.rebootRequired && backend.lastAction === "install")
+                                    text: qsTr("Open Opro Settings")
+                                    onClicked: backend.launchSettings()
+                                }
+                                OproOutlineButton {
+                                    visible: backend.lastAction !== "uninstall" && !backend.aiInstallMode && backend.rebootRequired && backend.lastAction === "install"
                                     text: qsTr("Open Opro Settings")
                                     onClicked: backend.launchSettings()
                                 }

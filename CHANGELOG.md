@@ -2,6 +2,20 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.3.2] - 2026-12-30
+
+### Added
+- **`opro-probe` Fast Native Helper (`apps/opro-probe`):** Zero-dependency C++20 helper reading `/proc/stat`, `/proc/meminfo`, `statvfs("/")`, `/sys/class/backlight`, `/etc/ufw/ufw.conf`, backup manifests, store status, and serial ports via direct Linux syscalls (~4–5 ms) with parallel bounded-timeout (`1200 ms`) POSIX `fork`/`pipe`/`poll` daemon polling, packaged across `opro-bin`, `.deb`, `.rpm`, and AUR.
+- **Async & Single-Batch Package Probing:** `lib/opro-platform.sh` now performs one batch query (`pacman -Qq` / `rpm -qa` / `dpkg-query -W`) instead of 35+ forks, and `opro-installer` probes packages asynchronously on a background `QProcess` for 0 ms UI blocking.
+- **Reboot-to-Opro Completion Action:** Installing standalone Opro from a non-Hyprland desktop (XFCE, GNOME, KDE, X11) now shows a prominent **`Reboot to Opro`** CTA on Step 3.
+
+### Changed
+- **Parallel & Split Quickshell Polling:** `opro.control-center` now uses `opro-probe control-center` with non-scanning `nmcli connection show --active` (no active Wi-Fi scans on popup open), `opro.drawer` splits 2 s fast vitals from 10 s slow daemon checks, and `opro.desktop-widgets` uses `opro-probe desktop-vitals`.
+
+### Fixed
+- **Automatic Greeter Activation Across Existing Display Managers:** `opro-greeter enable --force` disables all competing DMs (`sddm`, `gdm`, `lightdm`, `lxdm`, `ly`), runs `systemctl enable --force greetd.service` to atomically update `display-manager.service`, and `install.sh` passes `--force` automatically in standalone installs so rebooting always lands on Opro's frosted login screen instead of a TTY.
+- **Auto-Scrolling Details Log in `opro-installer`:** Replaced the reactive `TextArea.text` binding with incremental `logCleared` / `logLineAppended` signals and a `Flickable` viewer that follows new output automatically, pauses auto-scroll when scrolled up, and provides a **`Follow output`** button.
+
 ## [2.3.1] - 2026-12-30
 
 ### Added

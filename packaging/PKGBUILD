@@ -1,6 +1,6 @@
 # Maintainer: opro contributors
 pkgname=opro
-pkgver=2.3.1
+pkgver=2.3.2
 pkgrel=1
 pkgdesc="Opro — premium frosted-glass desktop override suite (28 Quickshell plugins, themes, presets, Opro Settings, Opro Store, Opro Devices, Opro Monitor, Opro Backup, Opro Network, Opro Disks, Opro Audio, Opro Files, and the Opro Setup installer) for Omarchy and Arch Linux"
 arch=('x86_64')
@@ -27,7 +27,7 @@ sha256sums=('aee19bead3987d4304baa1f12d803ed1016c582dc07de9ffc3e2b6f8c0a5566e')
 
 build() {
   cd "${srcdir}/${pkgname}-${pkgver}"
-  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-files opro-installer; do
+  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-files opro-installer opro-probe; do
     cmake -S "apps/${app_dir}" -B "apps/${app_dir}/build" \
       -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=/usr
@@ -37,7 +37,7 @@ build() {
 
 check() {
   cd "${srcdir}/${pkgname}-${pkgver}"
-  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-files opro-installer; do
+  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-files opro-installer opro-probe; do
     QT_QPA_PLATFORM=offscreen ctest --test-dir "apps/${app_dir}/build" --output-on-failure
   done
 }
@@ -55,6 +55,7 @@ package() {
   DESTDIR="${pkgdir}" cmake --install apps/opro-audio/build
   DESTDIR="${pkgdir}" cmake --install apps/opro-files/build
   DESTDIR="${pkgdir}" cmake --install apps/opro-installer/build
+  DESTDIR="${pkgdir}" cmake --install apps/opro-probe/build
 
   install -Dm755 bin/opro "${pkgdir}/usr/bin/opro"
   install -Dm755 bin/opro-preset "${pkgdir}/usr/bin/opro-preset"

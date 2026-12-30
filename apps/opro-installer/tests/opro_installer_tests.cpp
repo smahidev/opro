@@ -180,6 +180,21 @@ void OproInstallerTests::distroDetectionAndRecommendations() {
     InstallerBackend debBackend(debDeps, nullptr);
     QCOMPARE(debBackend.packageManager(), QStringLiteral("apt"));
     QVERIFY(debBackend.missingPackages().contains(QStringLiteral("qt6-base-dev")));
+
+    // Batch package probe parsing across pacman, rpm (dnf/zypper), and dpkg-query (apt)
+    const QStringList req{QStringLiteral("hyprland"), QStringLiteral("quickshell"), QStringLiteral("jq")};
+    QCOMPARE(
+        InstallerBackend::computeMissingFromBatchOutput(QStringLiteral("pacman"), req, QStringLiteral("hyprland\njq\n")),
+        QStringList{QStringLiteral("quickshell")});
+    QCOMPARE(
+        InstallerBackend::computeMissingFromBatchOutput(QStringLiteral("dnf"), req, QStringLiteral("quickshell\njq\n")),
+        QStringList{QStringLiteral("hyprland")});
+    QCOMPARE(
+        InstallerBackend::computeMissingFromBatchOutput(
+            QStringLiteral("apt"),
+            req,
+            QStringLiteral("install ok installed\thyprland\nunknown ok not-installed\tquickshell\ndeinstall ok config-files\tjq\n")),
+        (QStringList{QStringLiteral("quickshell"), QStringLiteral("jq")}));
 }
 
 void OproInstallerTests::commandBuildersReflectOptions() {
@@ -259,6 +274,11 @@ void OproInstallerTests::streamingInstallParsesProgressAndCompletes() {
     };
 
     InstallerBackend backend(deps, nullptr);
+    int clearedCount = 0;
+    QStringList streamedLines;
+    QObject::connect(&backend, &InstallerBackend::logCleared, &backend, [&] { ++clearedCount; });
+    QObject::connect(&backend, &InstallerBackend::logLineAppended, &backend, [&](const QString &l) { streamedLines << l; });
+
     backend.startInstall();
     QVERIFY(!backend.busy());
     QVERIFY(backend.operationFinished());
@@ -267,8 +287,30 @@ void OproInstallerTests::streamingInstallParsesProgressAndCompletes() {
     QCOMPARE(backend.progress(), 1.0);
     QVERIFY(backend.liveLogText().contains(QStringLiteral("Installing shell plugins...")));
     QVERIFY(!backend.liveLogText().contains(QStringLiteral("@@OPRO_PROGRESS")));
+    QVERIFY(clearedCount >= 1);
+    QVERIFY(streamedLines.contains(QStringLiteral("[3/6] Installing shell plugins...")));
     QVERIFY(!backend.progressPhases().isEmpty());
     QCOMPARE(backend.progressPhases().last().toMap().value(QStringLiteral("state")).toString(), QStringLiteral("done"));
+
+    // Standalone install from non-Hyprland session (e.g. XFCE/GNOME) requests reboot
+    InstallerBackend::Dependencies xfceDeps = deps;
+    xfceDeps.autoProbe = true;
+    xfceDeps.xdgDesktopEnv = QStringLiteral("XFCE");
+    InstallerBackend xfceBackend(xfceDeps, nullptr);
+    xfceBackend.setSelectedMode(QStringLiteral("standalone"));
+    xfceBackend.startInstall();
+    QVERIFY(xfceBackend.operationSuccess());
+    QVERIFY(xfceBackend.rebootRequired());
+
+    // Standalone install already inside Hyprland does not require reboot
+    InstallerBackend::Dependencies hyprDeps = deps;
+    hyprDeps.autoProbe = true;
+    hyprDeps.xdgDesktopEnv = QStringLiteral("Hyprland");
+    InstallerBackend hyprBackend(hyprDeps, nullptr);
+    hyprBackend.setSelectedMode(QStringLiteral("standalone"));
+    hyprBackend.startInstall();
+    QVERIFY(hyprBackend.operationSuccess());
+    QVERIFY(!hyprBackend.rebootRequired());
 }
 
 void OproInstallerTests::englishCatalogListsEveryString() {

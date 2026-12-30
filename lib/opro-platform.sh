@@ -223,10 +223,41 @@ opro_missing_packages() {
   local pm
   pm="$(opro_pkg_manager "$distro")"
   [[ -n "$pm" ]] && command -v "$pm" >/dev/null 2>&1 || [[ "$distro" == "debian" && -n "$(command -v dpkg)" ]] || return 0
+
+  local -a required=()
   while IFS= read -r pkg; do
-    [[ -z "$pkg" ]] && continue
-    opro_pkg_is_installed "$distro" "$pkg" || printf '%s\n' "$pkg"
+    [[ -n "$pkg" ]] && required+=("$pkg")
   done < <(opro_packages "$distro" "$mode")
+  (( ${#required[@]} > 0 )) || return 0
+
+  local batch_out=""
+  case "$distro" in
+    arch|omarchy)
+      command -v pacman >/dev/null 2>&1 && batch_out="$(pacman -Qq 2>/dev/null || true)"
+      ;;
+    fedora|opensuse)
+      command -v rpm >/dev/null 2>&1 && batch_out="$(rpm -qa --qf '%{NAME}\n' 2>/dev/null || true)"
+      ;;
+    debian)
+      command -v dpkg-query >/dev/null 2>&1 && batch_out="$(dpkg-query -W -f='${Status}\t${Package}\n' 2>/dev/null | awk -F'\t' '$1 ~ / installed$/{print $2}' || true)"
+      ;;
+  esac
+
+  if [[ -n "$batch_out" ]]; then
+    declare -A installed=()
+    local line
+    while IFS= read -r line; do
+      [[ -n "$line" ]] && installed["$line"]=1
+    done <<< "$batch_out"
+    for pkg in "${required[@]}"; do
+      [[ -n "${installed[$pkg]:-}" ]] || printf '%s\n' "$pkg"
+    done
+    return 0
+  fi
+
+  for pkg in "${required[@]}"; do
+    opro_pkg_is_installed "$distro" "$pkg" || printf '%s\n' "$pkg"
+  done
 }
 
 # Backward-compatible wrappers.

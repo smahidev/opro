@@ -10,6 +10,7 @@
 #include <QJsonObject>
 #include <QProcessEnvironment>
 #include <QRegularExpression>
+#include <QSet>
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <algorithm>
@@ -71,6 +72,7 @@ InstallerBackend::Dependencies InstallerBackend::defaultDependencies() {
     d.xdgDesktopEnv = qEnvironmentVariable("XDG_CURRENT_DESKTOP");
     d.hyprlandSig = qEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE");
     d.waylandDisplay = qEnvironmentVariable("WAYLAND_DISPLAY");
+    d.useAsyncPackageProbe = true;
     d.findExecutable = [](const QString &name) { return QStandardPaths::findExecutable(name); };
     d.freeSpaceQuery = [](const QString &path) -> qint64 {
         const QStorageInfo info(QFileInfo::exists(path) ? path : QDir::homePath());
@@ -423,6 +425,12 @@ InstallerBackend::InstallerBackend(const Dependencies &deps, QObject *parent)
 }
 
 InstallerBackend::~InstallerBackend() {
+    if (m_pkgProbeProcess) {
+        m_pkgProbeProcess->disconnect(this);
+        m_pkgProbeProcess->kill();
+        m_pkgProbeProcess->waitForFinished(300);
+        m_pkgProbeProcess = nullptr;
+    }
     cancelOperation();
 }
 
@@ -524,10 +532,98 @@ void InstallerBackend::probeSystem() {
     }
 }
 
+QStringList InstallerBackend::computeMissingFromBatchOutput(const QString &packageManager, const QStringList &required, const QString &stdoutText) {
+    QSet<QString> installed;
+    const QStringList lines = stdoutText.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    if (packageManager == QLatin1String("apt")) {
+        for (const QString &line : lines) {
+            const int tab = line.indexOf(QLatin1Char('\t'));
+            if (tab <= 0)
+                continue;
+            const QString status = line.left(tab).trimmed();
+            const QString pkg = line.mid(tab + 1).trimmed();
+            if (!pkg.isEmpty() && status.endsWith(QLatin1String("installed"))
+                && !status.contains(QLatin1String("not-installed"))
+                && !status.contains(QLatin1String("deinstall"))) {
+                installed.insert(pkg);
+            }
+        }
+    } else {
+        for (const QString &line : lines) {
+            const QString pkg = line.trimmed();
+            if (!pkg.isEmpty())
+                installed.insert(pkg);
+        }
+    }
+
+    QStringList missing;
+    for (const QString &pkg : required) {
+        if (!installed.contains(pkg))
+            missing << pkg;
+    }
+    return missing;
+}
+
 void InstallerBackend::refreshMissingPackages() {
+    if (m_pkgProbeProcess) {
+        m_pkgProbeProcess->disconnect(this);
+        m_pkgProbeProcess->kill();
+        m_pkgProbeProcess->deleteLater();
+        m_pkgProbeProcess = nullptr;
+    }
     m_missingPackages.clear();
     const QStringList required = requiredPackagesFor(m_distroId, m_selectedMode);
-    if (required.isEmpty() || m_packageManager.isEmpty() || !m_deps.runSync)
+    if (required.isEmpty() || m_packageManager.isEmpty())
+        return;
+
+    if (m_deps.useAsyncPackageProbe) {
+        QString batchTool;
+        QStringList batchArgs;
+        if (m_packageManager == QLatin1String("pacman")) {
+            batchTool = QStringLiteral("pacman");
+            batchArgs = {QStringLiteral("-Qq")};
+        } else if (m_packageManager == QLatin1String("dnf") || m_packageManager == QLatin1String("zypper")) {
+            batchTool = QStringLiteral("rpm");
+            batchArgs = {QStringLiteral("-qa"), QStringLiteral("--qf"), QStringLiteral("%{NAME}\n")};
+        } else if (m_packageManager == QLatin1String("apt")) {
+            batchTool = QStringLiteral("dpkg-query");
+            batchArgs = {QStringLiteral("-W"), QStringLiteral("-f=${Status}\t${Package}\n")};
+        } else {
+            return;
+        }
+
+        const QString resolvedTool = m_deps.findExecutable(batchTool);
+        if (resolvedTool.isEmpty())
+            return;
+
+        auto *proc = new QProcess(this);
+        m_pkgProbeProcess = proc;
+        const QString pm = m_packageManager;
+        connect(proc, &QProcess::finished, this,
+                [this, proc, pm, required](int exitCode, QProcess::ExitStatus exitStatus) {
+                    if (m_pkgProbeProcess != proc) {
+                        proc->deleteLater();
+                        return;
+                    }
+                    const QString out = QString::fromUtf8(proc->readAllStandardOutput());
+                    m_pkgProbeProcess = nullptr;
+                    proc->deleteLater();
+                    if (exitStatus == QProcess::NormalExit && exitCode == 0 && !out.trimmed().isEmpty()) {
+                        m_missingPackages = computeMissingFromBatchOutput(pm, required, out);
+                        m_installDeps = !m_missingPackages.isEmpty();
+                        emit stateChanged();
+                    }
+                });
+        connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError) {
+            if (m_pkgProbeProcess == proc)
+                m_pkgProbeProcess = nullptr;
+            proc->deleteLater();
+        });
+        proc->start(resolvedTool, batchArgs);
+        return;
+    }
+
+    if (!m_deps.runSync)
         return;
 
     QString queryTool;
@@ -734,6 +830,7 @@ void InstallerBackend::startAiInstall() {
     initPhases(QStringLiteral("ai-install"));
     startElapsedTimer();
     m_liveLogText.clear();
+    emit logCleared();
     m_statusBanner.clear();
     m_statusBannerError = false;
     m_step = 2;
@@ -863,6 +960,7 @@ void InstallerBackend::startSystemUpdate() {
     initPhases(QStringLiteral("system-update"));
     startElapsedTimer();
     m_liveLogText.clear();
+    emit logCleared();
     m_statusBanner.clear();
     m_statusBannerError = false;
     m_step = 2;
@@ -1077,6 +1175,7 @@ void InstallerBackend::startOnlineUpdate() {
     initPhases(QStringLiteral("update"));
     startElapsedTimer();
     m_liveLogText.clear();
+    emit logCleared();
     m_statusBanner.clear();
     m_statusBannerError = false;
     m_step = 2;
@@ -1189,6 +1288,7 @@ void InstallerBackend::startSmartUpdate() {
     initPhases(QStringLiteral("install"));
     startElapsedTimer();
     m_liveLogText.clear();
+    emit logCleared();
     m_statusBanner.clear();
     m_statusBannerError = false;
     m_step = 2;
@@ -1365,6 +1465,7 @@ void InstallerBackend::appendLogLine(const QString &line) {
     if (!m_liveLogText.isEmpty())
         m_liveLogText.append(QLatin1Char('\n'));
     m_liveLogText.append(clean);
+    emit logLineAppended(clean);
     QString stepLabel;
     const double p = parseInstallProgressLine(clean, &stepLabel);
     if (p >= 0.0) {
@@ -1391,6 +1492,7 @@ void InstallerBackend::startInstall() {
     m_busy = true;
     m_operationFinished = false;
     m_operationSuccess = false;
+    m_rebootRequired = false;
     m_lastAction = QStringLiteral("install");
     m_progress = 0.04;
     m_currentStepLabel = tr("Starting Opro installation…");
@@ -1398,6 +1500,7 @@ void InstallerBackend::startInstall() {
     initPhases(QStringLiteral("install"));
     startElapsedTimer();
     m_liveLogText.clear();
+    emit logCleared();
     m_statusBanner.clear();
     m_statusBannerError = false;
     emit operationChanged();
@@ -1423,8 +1526,14 @@ void InstallerBackend::startInstall() {
             m_operationSuccess = true;
             m_currentStepLabel = tr("Installation complete");
             m_currentSubstep.clear();
+            const bool needRebootForStandalone = (m_selectedMode == QLatin1String("standalone")
+                                                  && m_session != QLatin1String("hyprland"));
+            m_rebootRequired = needRebootForStandalone;
             setBanner(tr("Opro installed successfully."), false);
             probeSystem();
+            if (needRebootForStandalone)
+                m_rebootRequired = true;
+            emit operationChanged();
             setStep(3);
         } else {
             finishPhases(false);
@@ -1488,6 +1597,7 @@ void InstallerBackend::startUninstall() {
     initPhases(QStringLiteral("uninstall"));
     startElapsedTimer();
     m_liveLogText.clear();
+    emit logCleared();
     m_statusBanner.clear();
     m_statusBannerError = false;
     emit operationChanged();
@@ -1575,6 +1685,7 @@ void InstallerBackend::copyLogToClipboard() {
 
 void InstallerBackend::clearLog() {
     m_liveLogText.clear();
+    emit logCleared();
     emit operationChanged();
 }
 

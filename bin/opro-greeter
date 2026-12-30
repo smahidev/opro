@@ -471,16 +471,22 @@ TOML
     chcon -t bin_t "$GREETER_DEST/launch-greeter" "$GREETER_DEST/session" 2>/dev/null || true
   fi
 
-  if [[ -n "$existing_dm" && "$force" == true ]]; then
-    systemctl disable "${existing_dm}.service" || true
+  if [[ "$force" == true ]]; then
+    local dm
+    for dm in sddm gdm lightdm lxdm ly; do
+      if systemctl is-enabled "${dm}.service" >/dev/null 2>&1; then
+        systemctl disable "${dm}.service" || true
+      fi
+    done
   fi
-  systemctl enable greetd.service
+  systemctl enable --force greetd.service
   if command -v systemctl >/dev/null 2>&1; then
     local def_target
     def_target="$(systemctl get-default 2>/dev/null || true)"
     if [[ "$def_target" == "multi-user.target" ]] \
       && ! systemctl list-dependencies multi-user.target 2>/dev/null | grep -q "greetd\.service" \
-      && systemctl list-dependencies graphical.target 2>/dev/null | grep -q "greetd\.service"; then
+      && (systemctl list-dependencies graphical.target 2>/dev/null | grep -q "greetd\.service" \
+          || systemctl list-dependencies graphical.target 2>/dev/null | grep -q "display-manager\.service"); then
       echo "Switching default systemd target from multi-user.target to graphical.target..."
       systemctl set-default graphical.target || true
     fi

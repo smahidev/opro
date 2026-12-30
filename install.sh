@@ -718,6 +718,33 @@ for helper in opro opro-theme opro-exec opro-shell-ipc opro-theme-helper opro-ai
     atomic_install_bin "$REPO_DIR/bin/$helper" "$LOCAL_BIN/$helper"
   fi
 done
+
+install_probe_helper() {
+  local pre_root="$PREBUILT_DIR"
+  if [[ -z "$pre_root" && ! -d "$REPO_DIR/apps/opro-probe" && -x "$REPO_DIR/../../bin/opro-probe" ]]; then
+    pre_root="$(cd "$REPO_DIR/../.." && pwd)"
+  fi
+  if [[ -n "$pre_root" ]]; then
+    [[ -d "$pre_root/usr" ]] && pre_root="$pre_root/usr"
+    if [[ -x "$pre_root/bin/opro-probe" ]]; then
+      atomic_install_bin "$pre_root/bin/opro-probe" "$LOCAL_BIN/opro-probe"
+      return 0
+    fi
+  fi
+  if [[ "${OPRO_FORCE_BUILD:-0}" != "1" && -x /usr/bin/opro-probe ]]; then
+    return 0
+  fi
+  if [[ "$BUILD_APP" != true ]]; then
+    return 0
+  fi
+  if [[ -d "$REPO_DIR/apps/opro-probe" ]] && command -v cmake >/dev/null 2>&1 \
+    && (command -v g++ >/dev/null 2>&1 || command -v c++ >/dev/null 2>&1 || command -v clang++ >/dev/null 2>&1); then
+    printf '  %s→ Building opro-probe fast helper...%s\n' "$C_DIM" "$C_RESET"
+    (cd "$REPO_DIR/apps/opro-probe" && ./bin/build && cmake --install build --prefix "$HOME/.local") >/dev/null 2>&1 \
+      || echo "Note: could not build optional opro-probe helper; shell will use parallel fallback."
+  fi
+}
+install_probe_helper
 if [[ -d "$REPO_DIR/plymouth" ]]; then
   rm -rf "$LOCAL_SHARE/plymouth"
   cp -a "$REPO_DIR/plymouth" "$LOCAL_SHARE/plymouth"
@@ -1270,8 +1297,10 @@ else
   OPRO_MODE="$INSTALL_MODE" "$LOCAL_BIN/opro-theme" sync-current >/dev/null 2>&1 || true
   echo "  Preserved active theme: $ACTIVE_THEME"
 fi
-if [[ "$INSTALL_MODE" == "standalone" && "$INSTALL_DEPS" == true && -x "$LOCAL_BIN/opro-greeter" ]] && command -v greetd >/dev/null 2>&1; then
-  "$LOCAL_BIN/opro-greeter" enable "${USER:-}" || echo "Note: enable Opro login screen later with: opro greeter enable"
+if [[ "$INSTALL_MODE" == "standalone" && "${OPRO_SKIP_GREETER:-0}" != "1" && "${OPRO_PRESET_NO_RELOAD:-0}" != "1" && -x "$LOCAL_BIN/opro-greeter" ]] && command -v greetd >/dev/null 2>&1; then
+  if [[ "$INSTALL_DEPS" == true || ! -f /etc/greetd/config.toml ]] || ! grep -q "/usr/share/opro/greeter/launch-greeter" /etc/greetd/config.toml 2>/dev/null; then
+    "$LOCAL_BIN/opro-greeter" enable "${USER:-}" --force || echo "Note: enable Opro login screen later with: opro greeter enable --force"
+  fi
 fi
 if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
   if hyprctl reload >/dev/null 2>&1; then

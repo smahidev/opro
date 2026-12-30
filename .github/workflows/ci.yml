@@ -840,6 +840,12 @@ jobs:
           ./bin/build
           ./bin/test -V
 
+      - name: Build and test opro-probe fast helper
+        run: |
+          cd apps/opro-probe
+          ./bin/build
+          ctest --test-dir build --output-on-failure
+
       - name: Build and run Opro Settings QtTest suite (Qt 6.4 check)
         if: matrix.expected_distro == 'debian'
         run: |
@@ -917,6 +923,12 @@ jobs:
           cd apps/opro-installer
           ./bin/build
           ./bin/test -V
+
+      - name: Build and test opro-probe fast helper
+        run: |
+          cd apps/opro-probe
+          ./bin/build
+          ctest --test-dir build --output-on-failure
 
       - name: Build and run Opro Settings QtTest suite (Qt 6.4 check)
         if: matrix.expected_distro == 'debian'

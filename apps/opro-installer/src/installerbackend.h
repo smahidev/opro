@@ -97,6 +97,7 @@ public:
         QString hyprlandSig;
         QString waylandDisplay;
         bool autoProbe = true;
+        bool useAsyncPackageProbe = false;
         std::function<QString(const QString &)> findExecutable;
         std::function<qint64(const QString &path)> freeSpaceQuery;
         SyncRunner runSync;
@@ -111,6 +112,7 @@ public:
     static QString detectSessionName(const QString &xdgDesktop, const QString &hyprSig, const QString &waylandDisplay);
     static QString recommendedModeFor(const QString &distroId, const QString &session, bool hasHyprland);
     static QStringList requiredPackagesFor(const QString &distroId, const QString &mode);
+    static QStringList computeMissingFromBatchOutput(const QString &packageManager, const QStringList &required, const QString &stdoutText);
     static double parseInstallProgressLine(const QString &line, QString *labelOut = nullptr);
     static bool parseProgressEventLine(const QString &line, double *progressOut, QString *phaseOut = nullptr, QString *labelOut = nullptr);
     static bool isVersionNewer(const QString &candidate, const QString &current);
@@ -221,6 +223,8 @@ public:
 signals:
     void stateChanged();
     void operationChanged();
+    void logCleared();
+    void logLineAppended(const QString &line);
 
 private:
     void initCatalogs();
@@ -287,6 +291,7 @@ private:
     QString m_statusBanner;
     bool m_statusBannerError = false;
     QPointer<QProcess> m_activeProcess;
+    QPointer<QProcess> m_pkgProbeProcess;
     bool m_cancelled = false;
     bool m_onlineUpdateAvailable = false;
     QString m_onlineLatestVersion;

@@ -125,7 +125,7 @@ Item {
 
   Process {
     id: vitalsProc
-    command: ["sh", "-c", "head -n 1 /proc/stat; echo '---'; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo"]
+    command: ["sh", "-c", "if [ -x \"$HOME/.local/bin/opro-probe\" ]; then exec \"$HOME/.local/bin/opro-probe\" desktop-vitals; elif command -v opro-probe >/dev/null 2>&1; then exec opro-probe desktop-vitals; fi; head -n 1 /proc/stat; echo '---'; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo"]
     stdout: StdioCollector {
       onStreamFinished: {
         var chunks = String(text || "").split("---")

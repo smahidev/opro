@@ -141,106 +141,161 @@ Item {
     }
   }
 
+  function applyVitalsOutput(raw, includeSlow) {
+    var memSplit = String(raw || "").split("---MEM---\n")
+    var cpuLine = (memSplit[0] || "").trim()
+    if (cpuLine.indexOf("cpu") === 0) {
+      if (root.prevCpuLine) {
+        var cpuPct = Model.computeCpuPercent(root.prevCpuLine, cpuLine)
+        root.cpuPercent = cpuPct
+        root.sparklinePoints = Model.pushSparkline(root.sparklinePoints, cpuPct, 18)
+      }
+      root.prevCpuLine = cpuLine
+    }
+    var rest1 = memSplit[1] || ""
+    var diskSplit = rest1.split("---DISK---\n")
+    if (diskSplit[0]) {
+      var mem = Model.parseMeminfo(diskSplit[0])
+      if (Number(mem.totalGb) > 0) {
+        root.memPercent = mem.percent
+        root.memSubText = mem.usedGb + " / " + mem.totalGb + " GB"
+      }
+    }
+    var rest2 = diskSplit[1] || ""
+    var remSplit = rest2.split("---REM---\n")
+    var diskVal = parseInt(String(remSplit[0] || "").trim(), 10)
+    if (!isNaN(diskVal) && diskVal >= 0 && diskVal <= 100) {
+      root.diskPercent = diskVal
+    }
+    var remAndSuite = String(remSplit[1] || "").split("---SUITE---\n")
+    if (includeSlow && remAndSuite[0]) {
+      try {
+        var remJson = JSON.parse(String(remAndSuite[0]).trim() || "{}")
+        if (remJson && Array.isArray(remJson.reminders)) {
+          root.remindersList = remJson.reminders
+        }
+      } catch (e) {
+      }
+    }
+    if (remAndSuite[1] !== undefined) {
+      if (!includeSlow) {
+        var ufwSplitFast = String(remAndSuite[1] || "").split("---UFW---\n")
+        var suiteLinesFast = String(ufwSplitFast[0] || "").trim().split(/\r?\n/)
+        var bkPartsFast = String(suiteLinesFast[1] || "0 0").trim().split(/\s+/)
+        var suiteFast = Model.parseSuiteStatus(suiteLinesFast[0] || "{}", bkPartsFast[0] || 0, bkPartsFast[1] || 0, suiteLinesFast[2] || 0, Date.now())
+        root.storeUpdatesCount = suiteFast.updatesCount
+        root.storeHasUpdatesCache = suiteFast.hasUpdatesCache
+        root.backupLastAge = suiteFast.backupAge
+        root.backupArchiveCount = suiteFast.backupCount
+        root.serialPortCount = suiteFast.serialCount
+        return
+      }
+      var vpnParts = String(remAndSuite[1] || "").split("---VPN---\n")
+      var suiteLines = String(vpnParts[0] || "").trim().split(/\r?\n/)
+      var bkParts = String(suiteLines[1] || "0 0").trim().split(/\s+/)
+      var suite = Model.parseSuiteStatus(suiteLines[0] || "{}", bkParts[0] || 0, bkParts[1] || 0, suiteLines[2] || 0, Date.now())
+      root.storeUpdatesCount = suite.updatesCount
+      root.storeHasUpdatesCache = suite.hasUpdatesCache
+      root.backupLastAge = suite.backupAge
+      root.backupArchiveCount = suite.backupCount
+      root.serialPortCount = suite.serialCount
+
+      var tsParts = String(vpnParts[1] || "").split("---TS---\n")
+      var ufwParts = String(tsParts[1] || "").split("---UFW---\n")
+      var audioParts = String(ufwParts[1] || "").split("---AUDIO---\n")
+      var ufwRaw = String(audioParts[0] || "")
+      var ufwInstalled = /(?:^|\n)installed=1(?:\r?\n|$)/.test(ufwRaw)
+      var sec = Model.parseNetworkSecurityStatus(tsParts[0] || "", ufwParts[0] || "", ufwRaw, ufwInstalled)
+      root.vpnActive = sec.vpnActive
+      root.vpnName = sec.vpnName
+      root.ufwState = sec.ufwState
+
+      var aud = Model.parseAudioVolumeLine(audioParts[1] || "")
+      root.audioAvailable = aud.available
+      if (aud.available) root.audioPercent = aud.percent
+      root.audioMuted = aud.muted
+    }
+  }
+
   Process {
-    id: vitalsProc
+    id: fastVitalsProc
     command: [
       "bash", "-c",
+      "if [ -x \"$HOME/.local/bin/opro-probe\" ]; then exec \"$HOME/.local/bin/opro-probe\" drawer-vitals --fast-only; " +
+      "elif command -v opro-probe >/dev/null 2>&1; then exec opro-probe drawer-vitals --fast-only; fi; " +
       "head -n 1 /proc/stat 2>/dev/null || true; " +
       "echo '---MEM---'; grep -E '^(MemTotal|MemAvailable|MemFree):' /proc/meminfo 2>/dev/null || true; " +
       "echo '---DISK---'; df -P / 2>/dev/null | awk 'NR==2{gsub(/%/,\"\",$5); print $5}' || true; " +
-      "echo '---REM---'; if command -v omarchy >/dev/null 2>&1; then omarchy reminder show --json 2>/dev/null; elif [ -x \"$HOME/.local/bin/opro-exec\" ]; then \"$HOME/.local/bin/opro-exec\" reminder show --json 2>/dev/null; else echo '{}'; fi; " +
+      "echo '---REM---'; echo '{}'; " +
       "echo '---SUITE---'; " +
       "cat \"${OPRO_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/omarchy}/opro-store-status.json\" 2>/dev/null | tr -d '\\n' || echo '{}'; echo; " +
       "stat -c '%Y' \"${XDG_DATA_HOME:-$HOME/.local/share}/opro/backups\"/*.manifest.json 2>/dev/null | sort -rn | awk 'NR==1{m=$1} END{print (m+0)\" \"NR}'; " +
       "ls -1 /dev/ttyUSB* /dev/ttyACM* 2>/dev/null | wc -l; " +
-      "echo '---VPN---'; " +
-      "nmcli -t -f NAME,TYPE,UUID,DEVICE connection show 2>/dev/null || true; " +
-      "echo '---TS---'; " +
-      "if command -v tailscale >/dev/null 2>&1; then tailscale status --json 2>/dev/null || true; fi; " +
+      "echo '---UFW---'; " +
+      "command -v ufw >/dev/null 2>&1 && echo 'installed=1' || echo 'installed=0'; " +
+      "grep -E '^ENABLED=' /etc/ufw/ufw.conf 2>/dev/null || true"
+    ]
+    stdout: StdioCollector { id: fastVitalsOut }
+    onExited: root.applyVitalsOutput(fastVitalsOut.text, false)
+  }
+
+  Process {
+    id: vitalsProc
+    command: [
+      "bash", "-c",
+      "if [ -x \"$HOME/.local/bin/opro-probe\" ]; then exec \"$HOME/.local/bin/opro-probe\" drawer-vitals --with-slow; " +
+      "elif command -v opro-probe >/dev/null 2>&1; then exec opro-probe drawer-vitals --with-slow; fi; " +
+      "t=\"$(mktemp -d)\"; trap 'rm -rf \"$t\"' EXIT; " +
+      "to() { if command -v timeout >/dev/null 2>&1; then timeout 1.5s \"$@\"; else \"$@\"; fi; }; " +
+      "(if command -v omarchy >/dev/null 2>&1; then to omarchy reminder show --json 2>/dev/null; elif [ -x \"$HOME/.local/bin/opro-exec\" ]; then to \"$HOME/.local/bin/opro-exec\" reminder show --json 2>/dev/null; else echo '{}'; fi >\"$t/rem\" || true) & " +
+      "(to nmcli -t -f NAME,TYPE,UUID,DEVICE connection show 2>/dev/null >\"$t/nm\" || true) & " +
+      "(if command -v tailscale >/dev/null 2>&1; then to tailscale status --json 2>/dev/null; fi >\"$t/ts\" || true) & " +
+      "(to wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null >\"$t/audio\" || true) & " +
+      "head -n 1 /proc/stat 2>/dev/null || true; " +
+      "echo '---MEM---'; grep -E '^(MemTotal|MemAvailable|MemFree):' /proc/meminfo 2>/dev/null || true; " +
+      "echo '---DISK---'; df -P / 2>/dev/null | awk 'NR==2{gsub(/%/,\"\",$5); print $5}' || true; " +
+      "wait; " +
+      "echo '---REM---'; cat \"$t/rem\" 2>/dev/null || echo '{}'; " +
+      "echo '---SUITE---'; " +
+      "cat \"${OPRO_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/omarchy}/opro-store-status.json\" 2>/dev/null | tr -d '\\n' || echo '{}'; echo; " +
+      "stat -c '%Y' \"${XDG_DATA_HOME:-$HOME/.local/share}/opro/backups\"/*.manifest.json 2>/dev/null | sort -rn | awk 'NR==1{m=$1} END{print (m+0)\" \"NR}'; " +
+      "ls -1 /dev/ttyUSB* /dev/ttyACM* 2>/dev/null | wc -l; " +
+      "echo '---VPN---'; cat \"$t/nm\" 2>/dev/null || true; " +
+      "echo '---TS---'; cat \"$t/ts\" 2>/dev/null || true; " +
       "echo '---UFW---'; " +
       "command -v ufw >/dev/null 2>&1 && echo 'installed=1' || echo 'installed=0'; " +
       "grep -E '^ENABLED=' /etc/ufw/ufw.conf 2>/dev/null || true; " +
-      "echo '---AUDIO---'; " +
-      "wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || true"
+      "echo '---AUDIO---'; cat \"$t/audio\" 2>/dev/null || true"
     ]
     stdout: StdioCollector { id: vitalsOut }
-    onExited: {
-      var raw = String(vitalsOut.text || "")
-      var memSplit = raw.split("---MEM---\n")
-      var cpuLine = (memSplit[0] || "").trim()
-      if (cpuLine.indexOf("cpu") === 0) {
-        if (root.prevCpuLine) {
-          var cpuPct = Model.computeCpuPercent(root.prevCpuLine, cpuLine)
-          root.cpuPercent = cpuPct
-          root.sparklinePoints = Model.pushSparkline(root.sparklinePoints, cpuPct, 18)
-        }
-        root.prevCpuLine = cpuLine
-      }
-      var rest1 = memSplit[1] || ""
-      var diskSplit = rest1.split("---DISK---\n")
-      if (diskSplit[0]) {
-        var mem = Model.parseMeminfo(diskSplit[0])
-        if (Number(mem.totalGb) > 0) {
-          root.memPercent = mem.percent
-          root.memSubText = mem.usedGb + " / " + mem.totalGb + " GB"
-        }
-      }
-      var rest2 = diskSplit[1] || ""
-      var remSplit = rest2.split("---REM---\n")
-      var diskVal = parseInt(String(remSplit[0] || "").trim(), 10)
-      if (!isNaN(diskVal) && diskVal >= 0 && diskVal <= 100) {
-        root.diskPercent = diskVal
-      }
-      var remAndSuite = String(remSplit[1] || "").split("---SUITE---\n")
-      if (remAndSuite[0]) {
-        try {
-          var remJson = JSON.parse(String(remAndSuite[0]).trim() || "{}")
-          if (remJson && Array.isArray(remJson.reminders)) {
-            root.remindersList = remJson.reminders
-          }
-        } catch (e) {
-        }
-      }
-      if (remAndSuite[1] !== undefined) {
-        var vpnParts = String(remAndSuite[1] || "").split("---VPN---\n")
-        var suiteLines = String(vpnParts[0] || "").trim().split(/\r?\n/)
-        var bkParts = String(suiteLines[1] || "0 0").trim().split(/\s+/)
-        var suite = Model.parseSuiteStatus(suiteLines[0] || "{}", bkParts[0] || 0, bkParts[1] || 0, suiteLines[2] || 0, Date.now())
-        root.storeUpdatesCount = suite.updatesCount
-        root.storeHasUpdatesCache = suite.hasUpdatesCache
-        root.backupLastAge = suite.backupAge
-        root.backupArchiveCount = suite.backupCount
-        root.serialPortCount = suite.serialCount
-
-        var tsParts = String(vpnParts[1] || "").split("---TS---\n")
-        var ufwParts = String(tsParts[1] || "").split("---UFW---\n")
-        var audioParts = String(ufwParts[1] || "").split("---AUDIO---\n")
-        var ufwRaw = String(audioParts[0] || "")
-        var ufwInstalled = /(?:^|\n)installed=1(?:\r?\n|$)/.test(ufwRaw)
-        var sec = Model.parseNetworkSecurityStatus(tsParts[0] || "", ufwParts[0] || "", ufwRaw, ufwInstalled)
-        root.vpnActive = sec.vpnActive
-        root.vpnName = sec.vpnName
-        root.ufwState = sec.ufwState
-
-        var aud = Model.parseAudioVolumeLine(audioParts[1] || "")
-        root.audioAvailable = aud.available
-        if (aud.available) root.audioPercent = aud.percent
-        root.audioMuted = aud.muted
-      }
-    }
+    onExited: root.applyVitalsOutput(vitalsOut.text, true)
   }
 
   function pollNow() {
+    if (!fastVitalsProc.running) fastVitalsProc.running = true
     if (!vitalsProc.running) vitalsProc.running = true
   }
 
-  // Strictly runs ONLY while the drawer is open (zero idle CPU)
+  // Fast direct-syscall vitals every 2s while open (<2 ms with opro-probe)
   Timer {
-    id: vitalsTimer
+    id: fastVitalsTimer
     interval: 2000
     running: root.opened
     repeat: true
-    onTriggered: root.pollNow()
+    onTriggered: {
+      if (!fastVitalsProc.running) fastVitalsProc.running = true
+    }
+  }
+
+  // Slow daemon checks (VPN/Tailscale/audio/reminders) only every 10s while open
+  Timer {
+    id: vitalsTimer
+    interval: 10000
+    running: root.opened
+    repeat: true
+    onTriggered: {
+      if (!vitalsProc.running) vitalsProc.running = true
+    }
   }
 
   function open(payloadJson) {

@@ -15,6 +15,8 @@ apps/opro-disks/build/
 apps/opro-disks/CMakeFiles/
 apps/opro-audio/build/
 apps/opro-audio/CMakeFiles/
+apps/opro-probe/build/
+apps/opro-probe/CMakeFiles/
 dist/
 
 # Backups and temporary files
