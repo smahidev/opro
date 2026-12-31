@@ -845,12 +845,12 @@ Item {
 
   Process {
     id: wakeProcess
-    command: ["bash", "-c", "if command -v hyprctl >/dev/null 2>&1; then hyprctl dispatch dpms on >/dev/null 2>&1 || true; fi"]
+    command: ["bash", "-c", "if command -v hyprctl >/dev/null 2>&1; then hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })' >/dev/null 2>&1 || true; fi"]
   }
 
   Process {
     id: blankProcess
-    command: ["bash", "-c", "if command -v hyprctl >/dev/null 2>&1; then hyprctl dispatch dpms off >/dev/null 2>&1 || true; fi"]
+    command: ["bash", "-c", "if command -v hyprctl >/dev/null 2>&1; then hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })' >/dev/null 2>&1 || true; fi"]
   }
 
   Timer {

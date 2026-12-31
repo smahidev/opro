@@ -972,7 +972,7 @@ BarWidget {
             iconGlyph: "\uF030"
             labelText: strings.t("menu.capture")
             tipText: strings.t("menu.captureTip")
-            shortcutHint: root.isMacos ? "Super + Shift + 5" : "Super + Shift + S"
+            shortcutHint: "Super + Shift + S"
             onTriggered: root.runAndClose("opro-shell-ipc shell toggle opro.capture")
           }
           MenuActionRow {

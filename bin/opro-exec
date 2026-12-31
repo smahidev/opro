@@ -77,24 +77,154 @@ cmd_terminal() {
   esac
 }
 
-cmd_browser() {
-  local configured_browser
-  configured_browser="$(read_default_app browser)"
-  if [[ -n "$configured_browser" ]]; then
-    if command -v "$configured_browser" >/dev/null 2>&1; then
-      exec "$configured_browser" "$@"
-    elif command -v gtk-launch >/dev/null 2>&1; then
-      exec gtk-launch "${configured_browser%.desktop}" "$@"
+browser_desktop_binary() {
+  local desktop_id="${1%.desktop}.desktop"
+  local data_dir entry line exec_line
+  local -a data_dirs parts
+  IFS=: read -ra data_dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+  for data_dir in "${data_dirs[@]}"; do
+    entry="$data_dir/applications/$desktop_id"
+    [[ -f "$entry" ]] || continue
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      line="${line%$'\r'}"
+      if [[ "$line" == Exec=* ]]; then
+        exec_line="${line#Exec=}"
+        break
+      fi
+    done < "$entry"
+    break
+  done
+  [[ -n "${exec_line:-}" ]] || return 1
+  exec_line="$(printf '%s' "$exec_line" | sed -E 's/ %[fFuUdDnNickvm]//g; s/%%/%/g')"
+  read -ra parts <<<"$exec_line"
+  local tok
+  for tok in "${parts[@]}"; do
+    case "$tok" in
+      env|/usr/bin/env|*=*) continue ;;
+      *)
+        tok="${tok#\"}"; tok="${tok%\"}"
+        [[ -n "$tok" ]] || continue
+        printf '%s\n' "$tok"
+        return 0
+        ;;
+    esac
+  done
+  return 1
+}
+
+browser_candidates_for() {
+  case "${1,,}" in
+    chrome|google-chrome|google_chrome|google-chrome-stable)
+      printf '%s\n' google-chrome-stable google-chrome google-chrome-beta chromium chromium-browser ;;
+    chromium|chromium-browser)
+      printf '%s\n' chromium chromium-browser google-chrome-stable google-chrome ;;
+    brave|brave-browser)
+      printf '%s\n' brave-browser brave brave-browser-stable ;;
+    firefox)
+      printf '%s\n' firefox firefox-esr ;;
+    zen|zen-browser)
+      printf '%s\n' zen-browser zen ;;
+    edge|microsoft-edge)
+      printf '%s\n' microsoft-edge-stable microsoft-edge ;;
+    vivaldi)
+      printf '%s\n' vivaldi-stable vivaldi ;;
+    librewolf|waterfox|floorp|epiphany|falkon)
+      printf '%s\n' "${1,,}" ;;
+    *)
+      printf '%s\n' "${1,,}" ;;
+  esac
+}
+
+browser_find_binary() {
+  local wanted="$1" cand
+  if [[ -n "$wanted" ]]; then
+    if command -v "$wanted" >/dev/null 2>&1; then
+      printf '%s\n' "$wanted"
+      return 0
+    fi
+    while IFS= read -r cand; do
+      if command -v "$cand" >/dev/null 2>&1; then
+        printf '%s\n' "$cand"
+        return 0
+      fi
+    done < <(browser_candidates_for "${wanted%.desktop}")
+    if [[ -f "$wanted" && -x "$wanted" ]]; then
+      printf '%s\n' "$wanted"
+      return 0
+    fi
+    if cand="$(browser_desktop_binary "$wanted" 2>/dev/null)" && command -v "$cand" >/dev/null 2>&1; then
+      printf '%s\n' "$cand"
+      return 0
     fi
   fi
-  if command -v xdg-open >/dev/null 2>&1 && [[ $# -gt 0 ]]; then
-    exec xdg-open "$1"
+  local desktop_id=""
+  if command -v xdg-settings >/dev/null 2>&1; then
+    desktop_id="$(xdg-settings get default-web-browser 2>/dev/null || true)"
   fi
-  for cand in chromium google-chrome firefox brave librewolf zen-browser; do
+  if [[ -z "$desktop_id" ]] && command -v xdg-mime >/dev/null 2>&1; then
+    desktop_id="$(xdg-mime query default x-scheme-handler/https 2>/dev/null || true)"
+  fi
+  if [[ -n "$desktop_id" ]]; then
+    if cand="$(browser_desktop_binary "$desktop_id" 2>/dev/null)" && command -v "$cand" >/dev/null 2>&1; then
+      printf '%s\n' "$cand"
+      return 0
+    fi
+    if command -v "${desktop_id%.desktop}" >/dev/null 2>&1; then
+      printf '%s\n' "${desktop_id%.desktop}"
+      return 0
+    fi
+  fi
+  for cand in google-chrome-stable google-chrome chromium chromium-browser brave-browser brave firefox firefox-esr librewolf zen-browser zen waterfox floorp microsoft-edge-stable vivaldi-stable epiphany falkon; do
     if command -v "$cand" >/dev/null 2>&1; then
-      exec "$cand" "$@"
+      printf '%s\n' "$cand"
+      return 0
     fi
   done
+  return 1
+}
+
+browser_private_flag() {
+  case "${1,,}" in
+    *ladybird*) printf '%s' "--temporary-profile" ;;
+    *firefox*|*librewolf*|*waterfox*|*floorp*|*zen*) printf '%s' "--private-window" ;;
+    *edge*) printf '%s' "--inprivate" ;;
+    *) printf '%s' "--incognito" ;;
+  esac
+}
+
+cmd_browser() {
+  local configured_browser="" target="" arg
+  configured_browser="$(read_default_app browser)"
+  local -a launch_args=()
+  local private=false
+  for arg in "$@"; do
+    if [[ "$arg" == "--private" ]]; then
+      private=true
+    else
+      launch_args+=("$arg")
+    fi
+  done
+
+  if target="$(browser_find_binary "$configured_browser" 2>/dev/null)" && [[ -n "$target" ]]; then
+    if [[ "$private" == true ]]; then
+      launch_args=("$(browser_private_flag "$target")" "${launch_args[@]}")
+    fi
+    exec "$target" "${launch_args[@]}"
+  fi
+
+  # A configured desktop entry that has no discoverable binary can still be
+  # launched through gtk-launch (for example a Flatpak browser).
+  if [[ -n "$configured_browser" ]] && command -v gtk-launch >/dev/null 2>&1 \
+    && browser_desktop_binary "${configured_browser%.desktop}" >/dev/null 2>&1; then
+    if [[ "$private" == true ]]; then
+      launch_args=("$(browser_private_flag "$configured_browser")" "${launch_args[@]}")
+    fi
+    exec gtk-launch "${configured_browser%.desktop}" "${launch_args[@]}"
+  fi
+
+  if command -v xdg-open >/dev/null 2>&1 && (( ${#launch_args[@]} > 0 )); then
+    exec xdg-open "${launch_args[0]}"
+  fi
   cmd_notify "No web browser found" "Install Firefox or Chromium from Opro Store to open links." || true
   echo "opro-exec: no web browser found" >&2
   exit 1
@@ -304,30 +434,117 @@ cmd_capture() {
   esac
 }
 
-cmd_layout_toggle() {
-  command -v hyprctl >/dev/null 2>&1 || exit 0
-  local cur="dwindle"
-  if command -v jq >/dev/null 2>&1; then
-    cur="$(hyprctl -j getoption general:layout 2>/dev/null | jq -r '.str // "dwindle"' || echo "dwindle")"
+layout_state_dir() {
+  printf '%s/workspace-layouts\n' "${OPRO_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/opro}"
+}
+
+layout_current_mode() {
+  local ws="$1" mode="" state_dir
+  state_dir="$(layout_state_dir)"
+  if [[ "$ws" =~ ^[0-9]+$ && "$ws" -ge 1 && -f "$state_dir/$ws.mode" ]]; then
+    mode="$(tr -d '[:space:]' < "$state_dir/$ws.mode" 2>/dev/null || true)"
+    case "$mode" in
+      dwindle|floating|scrolling) printf '%s\n' "$mode"; return 0 ;;
+    esac
   fi
-  if [[ "$cur" == "master" ]]; then
-    hyprctl keyword general:layout dwindle >/dev/null 2>&1 || true
+  if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+    mode="$(hyprctl workspaces -j 2>/dev/null | jq -r --arg id "$ws" 'first(.[] | select((.id | tostring) == $id) | .tiledLayout) // empty' 2>/dev/null || true)"
+    case "$mode" in
+      dwindle|scrolling) printf '%s\n' "$mode"; return 0 ;;
+    esac
+  fi
+  printf '%s\n' "dwindle"
+}
+
+layout_write_config() {
+  local state_dir hypr_dir tmp f mode ws
+  state_dir="$(layout_state_dir)"
+  hypr_dir="${OPRO_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}"
+  mkdir -p "$hypr_dir"
+  tmp="$(mktemp "$hypr_dir/.opro-workspace-layouts.XXXXXX")"
+  {
+    printf '%s\n' '-- Generated by opro-exec layout-toggle'
+    if [[ -d "$state_dir" ]]; then
+      for f in "$state_dir"/*.mode; do
+        [[ -f "$f" ]] || continue
+        ws="$(basename "$f" .mode)"
+        [[ "$ws" =~ ^[0-9]+$ && "$ws" -ge 1 ]] || continue
+        mode="$(tr -d '[:space:]' < "$f" 2>/dev/null || true)"
+        case "$mode" in
+          floating)
+            printf 'hl.window_rule({ name = "opro-floating-%s", enabled = true, match = { workspace = "%s" }, float = true })\n' "$ws" "$ws"
+            ;;
+          dwindle|scrolling)
+            printf 'hl.workspace_rule({ workspace = "%s", layout = "%s" })\n' "$ws" "$mode"
+            ;;
+        esac
+      done
+    fi
+  } > "$tmp"
+  chmod 0644 "$tmp"
+  mv -f "$tmp" "$hypr_dir/opro-workspace-layouts.lua"
+}
+
+layout_apply_mode() {
+  local ws="$1" mode="$2" code
+  command -v hyprctl >/dev/null 2>&1 || return 0
+  case "$mode" in
+    floating)
+      code="hl.window_rule({ name = \"opro-floating-$ws\", enabled = true, match = { workspace = \"$ws\" }, float = true }); for _, w in ipairs(hl.get_workspace_windows(\"$ws\")) do if not w.floating and (w.fullscreen or 0) == 0 then hl.dispatch(hl.dsp.window.float({ action = \"on\", window = w })); hl.dispatch(hl.dsp.window.tag({ tag = \"+opro-mode-floated\", window = w })) end end"
+      ;;
+    dwindle|scrolling)
+      code="hl.window_rule({ name = \"opro-floating-$ws\", enabled = false }); hl.workspace_rule({ workspace = \"$ws\", layout = \"$mode\" }); for _, w in ipairs(hl.get_windows({ tag = \"opro-mode-floated\" })) do if w.workspace and tostring(w.workspace.id) == \"$ws\" then hl.dispatch(hl.dsp.window.float({ action = \"off\", window = w })); hl.dispatch(hl.dsp.window.tag({ tag = \"-opro-mode-floated\", window = w })) end end"
+      ;;
+    *) return 1 ;;
+  esac
+  hyprctl eval "$code" >/dev/null 2>&1 || return 1
+}
+
+cmd_layout_toggle() {
+  local target="${1:-next}" ws cur new state_dir ipc
+  case "$target" in
+    next|back|dwindle|floating|scrolling) ;;
+    *) echo "Usage: opro-exec layout-toggle [next|back|dwindle|floating|scrolling]" >&2; return 2 ;;
+  esac
+  command -v hyprctl >/dev/null 2>&1 || exit 0
+  command -v jq >/dev/null 2>&1 || exit 0
+  ws="$(hyprctl activeworkspace -j 2>/dev/null | jq -r '.id // empty' 2>/dev/null || true)"
+  [[ "$ws" =~ ^[0-9]+$ && "$ws" -ge 1 ]] || return 0
+  cur="$(layout_current_mode "$ws")"
+  if [[ "$target" == "next" ]]; then
+    case "$cur" in
+      dwindle) new="floating" ;;
+      floating) new="scrolling" ;;
+      *) new="dwindle" ;;
+    esac
+  elif [[ "$target" == "back" ]]; then
+    case "$cur" in
+      dwindle) new="scrolling" ;;
+      scrolling) new="floating" ;;
+      *) new="dwindle" ;;
+    esac
   else
-    hyprctl keyword general:layout master >/dev/null 2>&1 || true
+    new="$target"
+  fi
+  [[ "$new" == "$cur" ]] && return 0
+  layout_apply_mode "$ws" "$new" || true
+  state_dir="$(layout_state_dir)"
+  mkdir -p "$state_dir"
+  printf '%s\n' "$new" > "$state_dir/$ws.mode"
+  layout_write_config
+  if ipc="$(find_shell_ipc 2>/dev/null)"; then
+    "$ipc" -q opro.workspaces refresh || true
+    "$ipc" -q opro.dock refresh || true
   fi
 }
 
 cmd_layout_current() {
-  if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
-    local cur
-    cur="$(hyprctl -j getoption general:layout 2>/dev/null | jq -r '.str // "dwindle"' || echo "dwindle")"
-    case "$cur" in
-      scrolling|scroll) printf '%s\n' "scroll" ;;
-      *) printf '%s\n' "tile" ;;
-    esac
-    return 0
+  local ws="${1:-}"
+  if [[ -z "$ws" ]] && command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+    ws="$(hyprctl activeworkspace -j 2>/dev/null | jq -r '.id // empty' 2>/dev/null || true)"
   fi
-  printf '%s\n' "tile"
+  [[ "$ws" =~ ^[0-9]+$ ]] || { printf '%s\n' "dwindle"; return 0; }
+  layout_current_mode "$ws"
 }
 
 monitor_details() {
@@ -337,7 +554,7 @@ monitor_details() {
   command -v jq >/dev/null 2>&1 || { echo "opro-exec: jq not installed" >&2; return 1; }
   monitors="$(hyprctl -j monitors all)" || return 1
   printf '%s' "$monitors" | jq -er --arg name "$name" '
-    [ .[] | select(.name == $name) ] | if length == 0 then error("monitor not found") else .[0] |
+    [ .[] | select(.name == $name) ] | if length == 0 then error("monitor not found") else .[0] end |
     [(.width // 0), (.height // 0), (.refreshRate // 60), (.x // 0), (.y // 0), (.scale // 1), (.transform // 0)] | @tsv
   '
 }
@@ -349,7 +566,7 @@ monitor_apply() {
   [[ "$pos" =~ ^-?[0-9]+x-?[0-9]+$ ]] || { echo "opro-exec: invalid monitor position" >&2; return 2; }
   [[ "$scale" =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo "opro-exec: invalid monitor scale" >&2; return 2; }
   [[ "$transform" =~ ^[0-7]$ ]] || { echo "opro-exec: invalid monitor transform" >&2; return 2; }
-  hyprctl keyword monitor "$name,$mode,$pos,$scale,transform,$transform"
+  hyprctl eval "hl.monitor({ output = \"$name\", disabled = false, mirror = \"\", mode = \"$mode\", position = \"$pos\", scale = $scale, transform = $transform })"
 }
 
 cmd_monitor() {
@@ -390,7 +607,7 @@ cmd_monitor() {
       name="${1:-}"; local state="${2:-}"
       [[ -n "$name" && ( "$state" == "on" || "$state" == "off" ) ]] || { echo "Usage: opro-exec monitor internal <name> <on|off>" >&2; exit 2; }
       if [[ "$state" == "off" ]]; then
-        hyprctl keyword monitor "$name,disable"
+        hyprctl eval "hl.monitor({ output = \"$name\", disabled = true })"
       else
         row="$(monitor_details "$name")" || exit $?
         IFS=$'\t' read -r width height rate x y scale transform <<< "$row"
@@ -407,7 +624,7 @@ cmd_monitor() {
         IFS=$'\t' read -r width height rate x y scale transform <<< "$row"
         mode="preferred"
         [[ "$width" =~ ^[0-9]+$ && "$height" =~ ^[0-9]+$ && "$width" -gt 0 && "$height" -gt 0 ]] && mode="${width}x${height}@${rate}"
-        hyprctl keyword monitor "$target,$mode,0x0,$scale,transform,$transform,mirror,$source"
+        hyprctl eval "hl.monitor({ output = \"$target\", disabled = false, mode = \"$mode\", position = \"0x0\", scale = $scale, transform = $transform, mirror = \"$source\" })"
       else
         row="$(monitor_details "$target")" || exit $?
         IFS=$'\t' read -r width height rate x y scale transform <<< "$row"
@@ -424,7 +641,9 @@ cmd_system() {
   local sub="${1:-}"
   case "$sub" in
     logout)
-      command -v hyprctl >/dev/null 2>&1 && exec hyprctl dispatch exit
+      if command -v hyprctl >/dev/null 2>&1 && hyprctl dispatch 'hl.dsp.exit()' >/dev/null 2>&1; then
+        exit 0
+      fi
       command -v loginctl >/dev/null 2>&1 && exec loginctl terminate-user "${USER:-$(id -un)}"
       ;;
     reboot)
@@ -447,9 +666,10 @@ cmd_minimize() {
   command -v hyprctl >/dev/null 2>&1 || exit 0
   local addr="${1:-}"
   if [[ -n "$addr" ]]; then
-    exec hyprctl dispatch movetoworkspacesilent "special:minimized,address:$addr"
+    [[ "$addr" == 0x* ]] || addr="0x$addr"
+    exec hyprctl dispatch "hl.dsp.window.move({ workspace = \"special:minimized\", follow = false, window = \"address:$addr\" })"
   else
-    exec hyprctl dispatch movetoworkspacesilent "special:minimized"
+    exec hyprctl dispatch 'hl.dsp.window.move({ workspace = "special:minimized", follow = false })'
   fi
 }
 

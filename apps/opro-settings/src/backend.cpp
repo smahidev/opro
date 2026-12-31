@@ -2301,8 +2301,7 @@ void Backend::setWorkspaceLayout(const QString &layout) {
         return;
     m_workspaceLayout = clean;
     emit stateChanged();
-    const QString hyprLayout = clean == QLatin1String("scrolling") ? QStringLiteral("master") : QStringLiteral("dwindle");
-    runCommand(QStringLiteral("hyprctl"), {QStringLiteral("keyword"), QStringLiteral("general:layout"), hyprLayout}, tr("workspace mode"));
+    runCommand(QStringLiteral("opro-exec"), {QStringLiteral("layout-toggle"), clean}, tr("workspace mode"));
 }
 
 void Backend::toggleAnimations() {

@@ -2,6 +2,17 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.3.8] - 2026-12-31
+
+### Fixed
+- **Standalone keybindings:** Workspace switching/moving now uses layout-independent physical keycodes (`code:10`–`code:19`), fixing AZERTY/QWERTZ layouts; existing generated `hyprland.lua`/`hyprland.conf` files are migrated on update.
+- **Browser shortcuts:** Added `Super+Shift+Return`, `Super+Shift+B`, and `Super+Shift+Alt+B` (private window); `opro-exec browser` now resolves Settings aliases (`chrome` → `google-chrome-stable`, etc.), reads default desktop entries, and passes the correct private flag per browser family.
+- **Window shortcuts:** `Super+M` now minimizes to the dock instead of exiting Hyprland; `Super+Alt+F` maximizes; the Windows preset overrides focus-up with maximize; removed `Super+Shift+5` capture because it collided with moving a window to workspace 5.
+- **Hyprland 0.57 compatibility:** Replaced legacy `hyprctl keyword`/string `hyprctl dispatch` calls with Lua dispatchers (`hl.monitor`, `hl.dsp.*`, `hl.workspace_rule`, `hl.window_rule`) in monitor settings, minimize, logout, lockscreen/Hypridle DPMS, and Opro Settings.
+- **Workspace layouts:** Restored the 3-mode `dwindle`/`floating`/`scrolling` layout toggle with persisted per-workspace modes loaded at startup; fixed the monitor details lookup jq filter.
+- **Clipboard shortcuts:** `Super+C`/`Super+V` forward native copy/paste chords with `hl.dsp.send_shortcut`, including terminal `Ctrl+Shift+C`/`V`.
+- **Updater & greeter:** `opro update` fails loudly when root-owned greeter assets/PAM are stale, refreshes the greeter PAM stack on every standalone install, warns when booted from a Snapshot overlay root, and repairs legacy nightlight Lua.
+
 ## [2.3.7] - 2026-12-31
 
 ### Fixed

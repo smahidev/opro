@@ -439,6 +439,53 @@ print(json.dumps({
 PY
 }
 
+# Follow `session include`/`substack` chains to see whether a PAM stack loads
+# pam_systemd.so. Without it greetd's session has no XDG_RUNTIME_DIR and
+# start-hyprland exits immediately, looping back to the login screen.
+_opro_pam_has_systemd() {
+  local stack="$1" pam_dir="$2" seen="$3" line inc
+  [[ "$seen" == *" $stack "* ]] && return 1
+  [[ -f "$pam_dir/$stack" ]] || return 1
+  seen+="$stack "
+  grep -qF 'pam_systemd.so' "$pam_dir/$stack" && return 0
+  while IFS= read -r line; do
+    [[ "$line" =~ ^[[:space:]]*-?session[[:space:]]+(include|substack)[[:space:]]+([^[:space:]]+) ]] || continue
+    _opro_pam_has_systemd "${BASH_REMATCH[2]}" "$pam_dir" "$seen" && return 0
+  done < "$pam_dir/$stack"
+  return 1
+}
+
+# Verify root-owned greeter assets after an update. If sudo/pkexec failed or
+# was skipped, ~/.local gets the new version while /etc and /usr stay stale,
+# silently breaking the next login. Fail loudly instead.
+_opro_verify_root_greeter() {
+  local greetd_conf="${OPRO_GREETD_CONF:-/etc/greetd/config.toml}"
+  local greeter_dest="${OPRO_GREETER_DEST:-/usr/share/opro/greeter}"
+  local pam_dir="${OPRO_PAM_D:-/etc/pam.d}"
+  [[ -f "$greetd_conf" ]] || return 0
+  grep -qF "/usr/share/opro/greeter/launch-greeter" "$greetd_conf" 2>/dev/null || return 0
+
+  local ok=true
+  if [[ ! -f "$greeter_dest/session" ]] || ! cmp -s "$LOCAL_SHARE/greeter/session" "$greeter_dest/session"; then
+    echo "opro update: $greeter_dest/session is missing or outdated." >&2
+    ok=false
+  fi
+  if [[ ! -f "$greeter_dest/login-session.env" ]] || ! grep -q 'XDG_SESSION_CLASS DEFAULT=user' "$greeter_dest/login-session.env" 2>/dev/null; then
+    echo "opro update: $greeter_dest/login-session.env is missing or outdated." >&2
+    ok=false
+  fi
+  if [[ -f "$pam_dir/opro-login" ]] && grep -q '# Managed by opro-greeter' "$pam_dir/opro-login" \
+    && ! _opro_pam_has_systemd "opro-login" "$pam_dir" " "; then
+    echo "opro update: $pam_dir/opro-login lacks pam_systemd.so; login may loop back to the greeter." >&2
+    ok=false
+  fi
+  if [[ "$ok" != true ]]; then
+    echo "opro update: root-owned login screen files did not update (privileged step failed)." >&2
+    echo "  Fix with: sudo -v && sudo opro greeter enable --force" >&2
+    return 1
+  fi
+}
+
 cmd_update() {
   local no_build=false
   local no_pull=false
@@ -542,6 +589,7 @@ cmd_update() {
     [[ "$no_build" == true ]] && args+=(--no-build)
     echo "Updating opro (preset=${cur_preset:-hybrid}, preserving custom effects and themes)..."
     bash "$repo/install.sh" "${args[@]}"
+    _opro_verify_root_greeter || return 1
     return 0
   fi
 
@@ -640,6 +688,8 @@ cmd_update() {
       "$LOCAL_BIN/opro-shell" restart >/dev/null 2>&1 || true
     fi
   fi
+
+  _opro_verify_root_greeter || return 1
 
   local _upd_elapsed=$(( $(date +%s) - _upd_start_ts ))
   if [[ -x "$LOCAL_BIN/opro-exec" ]]; then

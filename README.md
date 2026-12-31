@@ -6,7 +6,7 @@
 Refined bars, living dock, themes, studio overlays, and 10 native Qt 6 / C++ system applications designed for a cohesive experience from <strong>Windows</strong> and <strong>macOS</strong>.</p>
 
 <p>
-  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.3.7-5e9eff?style=for-the-badge&logo=github" alt="Release v2.3.7" /></a>
+  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.3.8-5e9eff?style=for-the-badge&logo=github" alt="Release v2.3.8" /></a>
   <a href="https://github.com/smahidev/opro/actions/workflows/ci.yml"><img src="https://github.com/smahidev/opro/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
 </p>
 
@@ -174,7 +174,7 @@ In **Opro Settings -> Appearance & Themes** and the fullscreen **Frosted Theme G
 
 You can also generate live `opro-custom` overlays from any hex color, extract an accent directly from your current wallpaper (**Match Wallpaper Accent**), run **Follow-Current Auto Day/Night Theme** (`opro auto-theme enable`, switching only between Light and Dark of your current theme), and schedule **Automatic Day/Night Light** color warmth via `opro nightlight enable` (backed by native `hyprsunset`).
 
-Opro also unifies desktop branding (`Opro 2.3.7`) in **About** (`fastfetch` via `~/.config/fastfetch/config.jsonc`) and the optional **Plymouth Boot Splash** (`plymouth/opro/`, managed with `opro boot-splash`), preserving custom user configs.
+Opro also unifies desktop branding (`Opro 2.3.8`) in **About** (`fastfetch` via `~/.config/fastfetch/config.jsonc`) and the optional **Plymouth Boot Splash** (`plymouth/opro/`, managed with `opro boot-splash`), preserving custom user configs.
 
 ---
 
@@ -214,7 +214,7 @@ All `opro.*` plugins are validated JSON manifests and configured via clean `~/.c
 | Plugin | Trigger | Highlights |
 |---|---|---|
 | `opro.image-picker` | `Super + Ctrl + T` / `Ctrl + Space` | Fullscreen frosted Theme & Wallpaper Studio with miniature desktop mockups, palette strips, resolution badges (`5K`/`4K`/`QHD`), and custom theme deletion |
-| `opro.capture` | `Super + Shift + S` / `Shift + 5` | 7-mode Screenshot & Screen-Recording Studio HUD (Region, Window, Screen, Recording + Audio/Mic/Webcam, OCR, QR, Color Picker) |
+| `opro.capture` | `Super + Shift + S` | 7-mode Screenshot & Screen-Recording Studio HUD (Region, Window, Screen, Recording + Audio/Mic/Webcam, OCR, QR, Color Picker) |
 | `opro.emojis` | `Super + .` / `Ctrl + E` | Categorized Unicode emoji, arrows, math, and technical symbols studio with persistent recents and direct insert or copy |
 | `opro.shortcuts` | `Super + /` / `Super + K` | Preset-aware searchable visual shortcuts cheatsheet with keycap badges and click-to-run actions |
 | `opro.desktop-menu` | Desktop right-click | Clamped `WlrLayer.Bottom` context menu for wallpapers, themes, capture, terminal, files, displays, settings, shortcuts, and lock |
@@ -364,7 +364,7 @@ Presets bind consistent ergonomics inside `presets/*/hypr-preset.lua`:
 | `Super + Z` | Snap Layouts HUD |
 | `Super + Esc` | Power & Session HUD |
 | `Super + Ctrl + V` / `Super + Shift + V` | Visual Clipboard Manager |
-| `Super + Shift + S` / `Super + Shift + 5` | Capture & Screen-Recording Studio |
+| `Super + Shift + S` | Capture & Screen-Recording Studio |
 | `Super + /` / `Super + K` | Visual Keyboard Shortcuts Cheatsheet |
 | `Super + .` / `Super + Ctrl + E` | Emoji & Symbol Studio |
 | `Super + Ctrl + T` / `Super + Ctrl + Space` | Frosted Themes / Wallpapers Gallery |
@@ -438,9 +438,9 @@ done
 Build reproducible release archives (`.tar.gz`, `opro-bin`, `.deb`, `.rpm`) with verified `SHA256SUMS`:
 
 ```bash
-bash scripts/package-release.sh v2.3.7 dist
-bash scripts/package-deb.sh v2.3.7 dist
-bash scripts/package-rpm.sh v2.3.7 dist
+bash scripts/package-release.sh v2.3.8 dist
+bash scripts/package-deb.sh v2.3.8 dist
+bash scripts/package-rpm.sh v2.3.8 dist
 ```
 
 Or build an Arch Linux package using [packaging/PKGBUILD](packaging/PKGBUILD).

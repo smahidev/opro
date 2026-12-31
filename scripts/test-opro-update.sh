@@ -100,8 +100,9 @@ export OPRO_OS_RELEASE="$TMP/fake-os-release"
 export OPRO_API_BASE="http://127.0.0.1:$PORT"
 export OPRO_DL_BASE="http://127.0.0.1:$PORT"
 export OPRO_REPO_SLUG="smahidev/opro"
+export OPRO_GREETD_CONF="$TMP/etc/greetd/config.toml"
 
-echo "[1/4] Checking update detection JSON (v2.1.3 -> v9.9.9)..."
+echo "[1/6] Checking update detection JSON (v2.1.3 -> v9.9.9)..."
 CHECK_OUT="$("$FAKE_HOME/.local/bin/opro" update --check --json)"
 python3 - "$CHECK_OUT" <<'PY'
 import json, sys
@@ -112,7 +113,7 @@ assert d["updateAvailable"] is True, d
 assert d["releaseNotes"], d
 PY
 
-echo "[2/4] Running in-place update from mock release server..."
+echo "[2/6] Running in-place update from mock release server..."
 UPD_OUT="$(OPRO_PROGRESS_EVENTS=1 "$FAKE_HOME/.local/bin/opro" update --from-release --no-build --yes)"
 grep -q "Opro updated cleanly to v9.9.9" <<<"$UPD_OUT"
 grep -q "@@OPRO_PROGRESS 100 refresh" <<<"$UPD_OUT"
@@ -120,7 +121,7 @@ grep -q "@@OPRO_PROGRESS 100 refresh" <<<"$UPD_OUT"
 [[ "$(tr -d '[:space:]' < "$FAKE_HOME/.config/opro/opro-preset")" == "macos" ]]
 [[ "$(tr -d '[:space:]' < "$FAKE_HOME/.local/state/opro/current/theme.name")" == "opro-aurora" ]]
 
-echo "[3/4] Confirming check now reports up to date..."
+echo "[3/6] Confirming check now reports up to date..."
 CHECK_AFTER="$("$FAKE_HOME/.local/bin/opro" update --check --json)"
 python3 - "$CHECK_AFTER" <<'PY'
 import json, sys
@@ -129,7 +130,22 @@ assert d["currentVersion"] == "9.9.9", d
 assert d["updateAvailable"] is False, d
 PY
 
-echo "[4/4] Confirming tampered SHA256SUMS is rejected..."
+echo "[4/6] Confirming updates fail when configured root greeter files are stale..."
+mkdir -p "$(dirname "$OPRO_GREETD_CONF")"
+printf '[default_session]\ncommand = "/usr/share/opro/greeter/launch-greeter"\n' > "$OPRO_GREETD_CONF"
+export OPRO_GREETER_DEST="$TMP/greeter"
+set +e
+VERIFY_OUT="$("$FAKE_HOME/.local/bin/opro" update --from-release --force --no-build --yes 2>&1)"
+VERIFY_RC=$?
+set -e
+[[ $VERIFY_RC -ne 0 ]] || { echo "FAIL: stale root greeter files should fail opro update"; exit 1; }
+grep -q "root-owned login screen files did not update" <<<"$VERIFY_OUT" || {
+  echo "FAIL: missing stale greeter failure: $VERIFY_OUT"
+  exit 1
+}
+rm -f "$OPRO_GREETD_CONF"
+
+echo "[5/6] Confirming tampered SHA256SUMS is rejected..."
 printf '0000000000000000000000000000000000000000000000000000000000000000  opro-9.9.9.tar.gz\n' > "$REL_ROOT/SHA256SUMS"
 set +e
 BAD_OUT="$("$FAKE_HOME/.local/bin/opro" update --from-release --force --no-build --yes 2>&1)"
@@ -138,7 +154,7 @@ set -e
 [[ $BAD_RC -ne 0 ]] || { echo "FAIL: tampered archive should fail!"; exit 1; }
 grep -qi "checksum" <<<"$BAD_OUT" || { echo "FAIL: missing checksum error: $BAD_OUT"; exit 1; }
 
-echo "[5/5] Testing opro-updates --gui-stream PTY password prompt & progress..."
+echo "[6/6] Testing opro-updates --gui-stream PTY password prompt & progress..."
 MOCK_BIN="$TMP/mock-bin"
 ARCH_OS="$TMP/arch-os-release"
 mkdir -p "$MOCK_BIN"
@@ -171,4 +187,4 @@ d = json.load(open(sys.argv[1], encoding="utf-8"))
 assert d["running"] is False and d["phase"] == "done" and d["percent"] == 100, d
 PROG_EOF
 
-echo "PASS: Opro self-updater checks, atomically swaps bin/opro, verifies SHA-256, handles GUI PTY auth without leaking password, and rejects tampered downloads."
+echo "PASS: Opro self-updater checks, atomically swaps bin/opro, detects stale greeter files, verifies SHA-256, handles GUI PTY auth without leaking password, and rejects tampered downloads."

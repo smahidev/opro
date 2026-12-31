@@ -481,7 +481,7 @@ jobs:
             const macSc = SCMod.getShortcuts("macos");
             const winSc = SCMod.getShortcuts("windows");
             assert.strictEqual(macSc.find(x => x.id === "sc:settings").keys, "Super + ,");
-            assert.strictEqual(macSc.find(x => x.id === "sc:capture").keys, "Super + Shift + 5");
+            assert.strictEqual(macSc.find(x => x.id === "sc:capture").keys, "Super + Shift + S");
             assert.strictEqual(winSc.find(x => x.id === "sc:settings").keys, "Super + I");
             assert.strictEqual(winSc.find(x => x.id === "sc:max").keys, "Super + Up");
             assert.strictEqual(winSc.find(x => x.id === "sc:capture").keys, "Super + Shift + S");

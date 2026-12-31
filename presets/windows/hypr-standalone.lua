@@ -93,23 +93,7 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("command -v hypridle >/dev/null 2>&1 && (pgrep -x hypridle >/dev/null || hypridle)")
 end)
 
--- Opro unified touchpad gestures.
--- Hyprland 0.57 rejects a second gesture on the same fingers/direction. When Opro
--- is layered over a config that already loaded Omarchy's default gestures, clear
--- the overlapping ones first so reloading never logs shadowing errors.
-if package.loaded["default.hypr.gestures"] then
-  for _, spec in ipairs({
-    { fingers = 3, direction = "left" },
-    { fingers = 3, direction = "right" },
-    { fingers = 3, direction = "up" },
-    { fingers = 3, direction = "down" },
-    { fingers = 4, direction = "left" },
-    { fingers = 4, direction = "right" },
-    { fingers = 4, direction = "down" },
-  }) do
-    hl.gesture({ fingers = spec.fingers, direction = spec.direction, action = "unset" })
-  end
-end
+-- Opro's standalone gesture map.
 hl.gesture({ fingers = 3, direction = "left", action = function() hl.dispatch(hl.dsp.focus({ workspace = "r-1" })) end })
 hl.gesture({ fingers = 3, direction = "right", action = function() hl.dispatch(hl.dsp.focus({ workspace = "r+1" })) end })
 hl.gesture({ fingers = 3, direction = "up", action = function() hl.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.overview") end })
@@ -120,14 +104,61 @@ hl.gesture({ fingers = 4, direction = "up", action = function() hl.exec_cmd(loca
 hl.gesture({ fingers = 4, direction = "down", action = "fullscreen" })
 
 -- Windows 11-inspired shortcuts
+-- Workspace switching uses physical number-row keycodes so it works on
+-- non-US layouts (AZERTY etc.) where "1".."0" need Shift. Clear legacy
+-- keysym and generated keycode binds first so each key runs only once.
+for i = 1, 10 do
+  local num = i % 10
+  local code = "code:" .. tostring(i + 9)
+  hl.unbind("SUPER + " .. num)
+  hl.unbind("SUPER + SHIFT + " .. num)
+  hl.unbind("SUPER + " .. code)
+  hl.unbind("SUPER + SHIFT + " .. code)
+  hl.bind("SUPER + " .. code, hl.dsp.focus({ workspace = i }))
+  hl.bind("SUPER + SHIFT + " .. code, hl.dsp.window.move({ workspace = i }))
+end
+
+-- Super+M is advertised as minimize-to-dock; replace the base exit bind.
+hl.unbind("SUPER + M")
+hl.bind("SUPER + M", hl.dsp.exec_cmd(local_bin .. "/opro-exec minimize"))
+
+-- Map familiar Super clipboard shortcuts to native Ctrl shortcuts.
+-- Clear overlapping base binds first so each key runs only once.
+hl.unbind("SUPER + Return")
+hl.unbind("SUPER + Q")
+hl.unbind("SUPER + V")
+
+local opro_terminal_classes = {
+  foot = true, footex = true, kitty = true, alacritty = true,
+  ghostty = true, ["com.mitchellh.ghostty"] = true, wezterm = true,
+  ["org.wezfurlong.wezterm"] = true, konsole = true,
+  ["gnome-terminal"] = true, ["xfce4-terminal"] = true, tilix = true,
+  terminator = true, xterm = true, urxvt = true,
+}
+local function opro_active_is_terminal()
+  local window = hl.get_active_window()
+  return window ~= nil and opro_terminal_classes[string.lower(window.class or "")] == true
+end
+local function opro_send_clipboard_shortcut(key)
+  return function()
+    local mods = opro_active_is_terminal() and "CTRL SHIFT" or "CTRL"
+    hl.dispatch(hl.dsp.send_shortcut({ mods = mods, key = key }))
+  end
+end
+hl.bind("SUPER + C", opro_send_clipboard_shortcut("C"))
+hl.bind("SUPER + V", opro_send_clipboard_shortcut("V"))
+
 hl.bind("SUPER + Return", hl.dsp.exec_cmd(local_bin .. "/opro-exec terminal"))
 hl.bind("SUPER + W", hl.dsp.window.close())
 hl.bind("SUPER + Q", hl.dsp.window.close())
 hl.bind("SUPER + F", hl.dsp.window.fullscreen())
+hl.bind("SUPER + ALT + F", hl.dsp.window.fullscreen({ mode = "maximized" }))
 hl.bind("SUPER + T", hl.dsp.window.float({ action = "toggle" }))
 hl.bind("SUPER + J", hl.dsp.layout("togglesplit"))
 hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd(local_bin .. "/opro-exec files"))
+hl.bind("SUPER + SHIFT + Return", hl.dsp.exec_cmd(local_bin .. "/opro-exec browser"))
 hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd(local_bin .. "/opro-exec browser"))
+hl.bind("SUPER + SHIFT + ALT + B", hl.dsp.exec_cmd(local_bin .. "/opro-exec browser --private"))
 hl.bind("SUPER + SHIFT + left", hl.dsp.window.swap({ direction = "l" }))
 hl.bind("SUPER + SHIFT + right", hl.dsp.window.swap({ direction = "r" }))
 hl.bind("SUPER + SHIFT + up", hl.dsp.window.swap({ direction = "u" }))
@@ -155,9 +186,9 @@ hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd(local_bin .. "/opro-monitor"))
 hl.bind("SUPER + E", hl.dsp.exec_cmd(local_bin .. "/opro-exec files"))
 hl.bind("SUPER + L", hl.dsp.exec_cmd(local_bin .. "/opro-exec lock"))
 hl.bind("SUPER + ALT + L", hl.dsp.exec_cmd(local_bin .. "/opro-exec layout-toggle"))
+hl.unbind("SUPER + up")
 hl.bind("SUPER + UP", hl.dsp.window.fullscreen({ mode = "maximized" }))
 hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.capture"))
-hl.bind("SUPER + SHIFT + 5", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.capture"))
 hl.bind("SUPER + CTRL + C", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.capture"))
 hl.bind("PRINT", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.capture"))
 hl.bind("ALT + PRINT", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.capture"))
@@ -173,7 +204,7 @@ hl.bind("SUPER + CTRL + ALT + comma", hl.dsp.exec_cmd(local_bin .. "/opro-shell-
 hl.bind("CTRL + SHIFT + ESCAPE", hl.dsp.exec_cmd(local_bin .. "/opro-monitor"))
 
 -- Generated theme accent colors, effects, and night light overrides
-for _, mod in ipairs({ "opro-colors", "opro-effects", "opro-nightlight", "opro-gestures" }) do
+for _, mod in ipairs({ "opro-colors", "opro-effects", "opro-nightlight", "opro-gestures", "opro-workspace-layouts" }) do
   package.loaded[mod] = nil
   pcall(require, mod)
 end

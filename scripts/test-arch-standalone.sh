@@ -87,8 +87,12 @@ assert_file "$H2/.config/hypr/opro.conf"
 assert_file "$H2/.config/hypr/opro-colors.conf"
 assert_file "$H2/.config/hypr/opro-effects.conf"
 grep -q 'pcall(require, "opro")' "$H2/.config/hypr/hyprland.lua" || { echo "FAIL: missing opro require hook in hyprland.lua" >&2; exit 1; }
-# Standalone opro.lua must clear Omarchy default gestures when layered over an existing config
-grep -q 'package.loaded\["default.hypr.gestures"\]' "$H2/.config/hypr/opro.lua" || { echo "FAIL: opro.lua missing Omarchy gesture guard" >&2; exit 1; }
+# Standalone opro.lua must define its own gestures without Omarchy dependencies
+grep -q 'hl.gesture({ fingers = 3, direction = "left"' "$H2/.config/hypr/opro.lua" || { echo "FAIL: opro.lua is missing Opro gestures" >&2; exit 1; }
+if grep -q 'default\.hypr\|Omarchy' "$H2/.config/hypr/opro.lua"; then
+  echo "FAIL: opro.lua still depends on Omarchy defaults" >&2
+  exit 1
+fi
 # Greeter PAM must provide pam_systemd (XDG_RUNTIME_DIR) and session fallback
 grep -q 'pam_systemd.so' "$REPO_DIR/bin/opro-greeter" || { echo "FAIL: opro-greeter missing pam_systemd handling" >&2; exit 1; }
 grep -q 'XDG_SESSION_CLASS DEFAULT=user' "$REPO_DIR/bin/opro-greeter" || { echo "FAIL: opro-greeter missing XDG_SESSION_CLASS" >&2; exit 1; }
@@ -214,6 +218,51 @@ for p in hybrid macos windows; do
   env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
     OPRO_OS_RELEASE="$ARCH_OS" OPRO_MODE=standalone OPRO_PRESET_NO_RELOAD=1 \
     "$H2/.local/bin/opro-preset" apply "$p" >/dev/null
+  standalone_preset="$H2/.config/hypr/opro.lua"
+  for key in Return C V; do
+    [[ "$(grep -cF "hl.bind(\"SUPER + $key\"" "$standalone_preset")" -eq 1 ]] || {
+      echo "FAIL: $p preset must define SUPER+$key exactly once" >&2
+      exit 1
+    }
+  done
+  grep -qF 'hl.dsp.send_shortcut({ mods = mods, key = key })' "$standalone_preset" || {
+    echo "FAIL: $p preset does not forward clipboard shortcuts with Hyprland send_shortcut" >&2
+    exit 1
+  }
+  if grep -q 'send_key_state\|default\.hypr\|o\.rebind' "$standalone_preset"; then
+    echo "FAIL: $p standalone preset still depends on legacy or manual key injection" >&2
+    exit 1
+  fi
+  # Workspace switching must use physical keycodes so it works on AZERTY/QWERTZ.
+  grep -qF 'local code = "code:" .. tostring(i + 9)' "$standalone_preset" || {
+    echo "FAIL: $p preset does not bind layout-independent workspace keycodes" >&2
+    exit 1
+  }
+  grep -qF 'hl.unbind("SUPER + " .. num)' "$standalone_preset" || {
+    echo "FAIL: $p preset does not clear legacy keysym workspace binds" >&2
+    exit 1
+  }
+  grep -qF 'hl.bind("SUPER + M", hl.dsp.exec_cmd(local_bin .. "/opro-exec minimize"))' "$standalone_preset" || {
+    echo "FAIL: $p preset does not bind SUPER+M to minimize" >&2
+    exit 1
+  }
+  if grep -qF 'hl.dsp.exit()' "$standalone_preset"; then
+    echo "FAIL: $p preset binds SUPER+M to compositor exit" >&2
+    exit 1
+  fi
+  for binding in \
+    'hl.bind("SUPER + SHIFT + Return", hl.dsp.exec_cmd(local_bin .. "/opro-exec browser"))' \
+    'hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd(local_bin .. "/opro-exec browser"))' \
+    'hl.bind("SUPER + SHIFT + ALT + B", hl.dsp.exec_cmd(local_bin .. "/opro-exec browser --private"))'; do
+    grep -qF "$binding" "$standalone_preset" || {
+      echo "FAIL: $p preset missing browser binding: $binding" >&2
+      exit 1
+    }
+  done
+  grep -qF '"opro-workspace-layouts"' "$standalone_preset" || {
+    echo "FAIL: $p preset does not load saved workspace layouts" >&2
+    exit 1
+  }
   if command -v Hyprland >/dev/null 2>&1; then
     env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_RUNTIME_DIR="/tmp" \
       Hyprland --verify-config -c "$H2/.config/hypr/hyprland.lua" >/tmp/opro-hypr-verify.log 2>&1 || {
@@ -227,36 +276,6 @@ done
 grep -q "SUPER, UP, fullscreen, 1" "$H2/.config/hypr/opro.conf" || { echo "FAIL: windows preset not applied to opro.conf" >&2; exit 1; }
 grep -q 'fullscreen({ mode = "maximized" })' "$H2/.config/hypr/opro.lua" || { echo "FAIL: windows preset not applied to opro.lua" >&2; exit 1; }
 
-# Verify presets don't log gesture-shadowing errors when layered over Omarchy defaults
-if command -v Hyprland >/dev/null 2>&1; then
-  OVERLAY="$TMP_ROOT/gesture-overlay"
-  mkdir -p "$OVERLAY/.config/default/hypr" "$OVERLAY/.config/hypr"
-  cat > "$OVERLAY/.config/default/hypr/gestures.lua" <<'LUA'
-hl.gesture({ fingers = 3, direction = "left", action = function() end })
-hl.gesture({ fingers = 3, direction = "right", action = function() end })
-hl.gesture({ fingers = 3, direction = "up", action = "special", workspace_name = "qconsole" })
-hl.gesture({ fingers = 3, direction = "down", action = function() end })
-hl.gesture({ fingers = 4, direction = "left", action = function() end })
-hl.gesture({ fingers = 4, direction = "right", action = function() end })
-hl.gesture({ fingers = 4, direction = "down", action = "fullscreen" })
-LUA
-  cat > "$OVERLAY/.config/hypr/hyprland.lua" <<'LUA'
-package.path = os.getenv("HOME") .. "/.config/?.lua;" .. package.path
-require("default.hypr.gestures")
-require("hypr.opro")
-LUA
-  for p in hybrid macos windows; do
-    cp "$REPO_DIR/presets/$p/hypr-standalone.lua" "$OVERLAY/.config/hypr/opro.lua"
-    env HOME="$OVERLAY" XDG_CONFIG_HOME="$OVERLAY/.config" XDG_RUNTIME_DIR="/tmp" \
-      Hyprland --verify-config -c "$OVERLAY/.config/hypr/hyprland.lua" >/tmp/opro-overlay-verify.log 2>&1 || {
-        echo "FAIL: Hyprland gesture-overlay verify failed for preset $p:" >&2
-        cat /tmp/opro-overlay-verify.log >&2
-        exit 1
-      }
-    grep -q "config ok" /tmp/opro-overlay-verify.log || { echo "FAIL: gesture-overlay config not ok for preset $p" >&2; exit 1; }
-  done
-fi
-
 # Verify fresh standalone install creates clean hyprland.lua (no autogenerated)
 H2_FRESH="$TMP_ROOT/standalone-fresh"
 mkdir -p "$H2_FRESH"
@@ -268,6 +287,45 @@ if grep -q 'autogenerated' "$H2_FRESH/.config/hypr/hyprland.lua"; then
   echo "FAIL: fresh hyprland.lua contains autogenerated" >&2
   exit 1
 fi
+grep -qF 'local key = "code:" .. tostring(i + 9)' "$H2_FRESH/.config/hypr/hyprland.lua" || {
+  echo "FAIL: fresh hyprland.lua does not use layout-independent workspace keycodes" >&2
+  exit 1
+}
+if grep -qF 'hl.bind("SUPER + M", hl.dsp.exit())' "$H2_FRESH/.config/hypr/hyprland.lua"; then
+  echo "FAIL: fresh hyprland.lua still exits Hyprland on SUPER+M" >&2
+  exit 1
+fi
+grep -qF 'opro-exec minimize' "$H2_FRESH/.config/hypr/hyprland.lua" || {
+  echo "FAIL: fresh hyprland.lua does not minimize on SUPER+M" >&2
+  exit 1
+}
+
+# Browser aliases from Settings (e.g. "chrome") must resolve to real binaries.
+BROWSER_TMP="$TMP_ROOT/browser-test"
+mkdir -p "$BROWSER_TMP/bin" "$BROWSER_TMP/cfg/opro"
+cat > "$BROWSER_TMP/bin/google-chrome-stable" <<'SH'
+#!/bin/sh
+echo "chrome:$*"
+SH
+cat > "$BROWSER_TMP/bin/chromium" <<'SH'
+#!/bin/sh
+echo "chromium:$*"
+SH
+cat > "$BROWSER_TMP/bin/firefox" <<'SH'
+#!/bin/sh
+echo "firefox:$*"
+SH
+chmod 755 "$BROWSER_TMP/bin/google-chrome-stable" "$BROWSER_TMP/bin/chromium" "$BROWSER_TMP/bin/firefox"
+run_browser() {
+  env PATH="$BROWSER_TMP/bin:/usr/bin:/bin" HOME="$H2" XDG_CONFIG_HOME="$BROWSER_TMP/cfg" \
+    OPRO_CONFIG_DIR="$BROWSER_TMP/cfg/opro" "$H2/.local/bin/opro-exec" browser "$@"
+}
+printf '{"browser":"chrome"}\n' > "$BROWSER_TMP/cfg/opro/opro-defaults.json"
+assert_eq "$(run_browser --private https://example.com)" "chrome:--incognito https://example.com" "chrome alias resolves to google-chrome-stable"
+printf '{"browser":"chromium"}\n' > "$BROWSER_TMP/cfg/opro/opro-defaults.json"
+assert_eq "$(run_browser https://example.com)" "chromium:https://example.com" "chromium alias launches chromium"
+printf '{"browser":"firefox"}\n' > "$BROWSER_TMP/cfg/opro/opro-defaults.json"
+assert_eq "$(run_browser --private https://example.com)" "firefox:--private-window https://example.com" "firefox private flag uses --private-window"
 if command -v Hyprland >/dev/null 2>&1; then
   env HOME="$H2_FRESH" XDG_CONFIG_HOME="$H2_FRESH/.config" XDG_RUNTIME_DIR="/tmp" \
     Hyprland --verify-config -c "$H2_FRESH/.config/hypr/hyprland.lua" >/tmp/opro-hypr-verify-fresh.log 2>&1 || {
@@ -276,6 +334,89 @@ if command -v Hyprland >/dev/null 2>&1; then
       exit 1
     }
 fi
+
+# Hyprland 0.57 requires Lua dispatchers: legacy keyword/dispatch strings are rejected.
+for f in "$REPO_DIR/bin/opro-exec" "$REPO_DIR/plugins/opro.lock/Service.qml" "$REPO_DIR/install.sh"; do
+  if grep -qE 'hyprctl (keyword|dispatch (exit|movetoworkspacesilent|dpms))' "$f"; then
+    echo "FAIL: $f still uses a Hyprland 0.57-incompatible hyprctl command" >&2
+    exit 1
+  fi
+done
+grep -qF 'hl.monitor({ output' "$REPO_DIR/bin/opro-exec" || { echo "FAIL: monitor commands do not use hl.monitor" >&2; exit 1; }
+grep -qF 'hl.dsp.window.move' "$REPO_DIR/bin/opro-exec" || { echo "FAIL: minimize does not use hl.dsp.window.move" >&2; exit 1; }
+grep -qF 'hl.dsp.dpms' "$REPO_DIR/plugins/opro.lock/Service.qml" || { echo "FAIL: lockscreen DPMS does not use hl.dsp.dpms" >&2; exit 1; }
+
+LAYOUT_TMP="$TMP_ROOT/hypr-api-test"
+mkdir -p "$LAYOUT_TMP/bin" "$LAYOUT_TMP/.local/bin" "$LAYOUT_TMP/.config" "$LAYOUT_TMP/.local/state"
+cat > "$LAYOUT_TMP/monitors.json" <<'JSON'
+[{"name":"DP-1","width":1920,"height":1080,"refreshRate":60,"x":0,"y":0,"scale":1.5,"transform":0}]
+JSON
+cat > "$LAYOUT_TMP/bin/hyprctl" <<SH
+#!/bin/bash
+printf '%s\n' "\$*" >> "$LAYOUT_TMP/hyprctl.calls"
+case " \$* " in
+  *" activeworkspace -j "*) printf '%s\n' '{"id":1}' ;;
+  *" workspaces -j "*) printf '%s\n' '[{"id":1,"tiledLayout":"dwindle"}]' ;;
+  *" monitors all "*|*" -j monitors all "*) cat "$LAYOUT_TMP/monitors.json" ;;
+  *) printf '%s\n' ok ;;
+esac
+SH
+cat > "$LAYOUT_TMP/.local/bin/opro-shell-ipc" <<'SH'
+#!/bin/sh
+exit 0
+SH
+chmod 755 "$LAYOUT_TMP/bin/hyprctl" "$LAYOUT_TMP/.local/bin/opro-shell-ipc"
+run_hypr_exec() {
+  env HOME="$LAYOUT_TMP" XDG_CONFIG_HOME="$LAYOUT_TMP/.config" XDG_STATE_HOME="$LAYOUT_TMP/.local/state" \
+    XDG_DATA_HOME="$LAYOUT_TMP/.local/share" \
+    OPRO_CONFIG_DIR="$LAYOUT_TMP/.config/opro" OPRO_STATE_DIR="$LAYOUT_TMP/.local/state/opro" \
+    OPRO_HYPR_DIR="$LAYOUT_TMP/.config/hypr" OPRO_LOCAL_BIN="$LAYOUT_TMP/.local/bin" \
+    OPRO_LOCAL_SHARE="$LAYOUT_TMP/.local/share/opro" OPRO_SHELL_DIR="$LAYOUT_TMP/.local/share/opro/shell" \
+    PATH="$LAYOUT_TMP/bin:/usr/bin:/bin" "$H2/.local/bin/opro-exec" "$@"
+}
+run_hypr_exec layout-toggle
+assert_eq "$(cat "$LAYOUT_TMP/.local/state/opro/workspace-layouts/1.mode")" "floating" "layout-toggle cycles dwindle -> floating"
+grep -qF 'opro-floating-1' "$LAYOUT_TMP/.config/hypr/opro-workspace-layouts.lua" || {
+  echo "FAIL: layout-toggle did not persist floating rule" >&2
+  exit 1
+}
+assert_eq "$(run_hypr_exec layout-current 1)" "floating" "layout-current reports floating"
+run_hypr_exec layout-toggle
+assert_eq "$(cat "$LAYOUT_TMP/.local/state/opro/workspace-layouts/1.mode")" "scrolling" "layout-toggle cycles floating -> scrolling"
+grep -qF 'layout = "scrolling"' "$LAYOUT_TMP/.config/hypr/opro-workspace-layouts.lua" || {
+  echo "FAIL: layout-toggle did not persist scrolling workspace rule" >&2
+  exit 1
+}
+assert_eq "$(run_hypr_exec layout-current 1)" "scrolling" "layout-current reports scrolling"
+grep -qF 'hl.get_workspace_windows("1")' "$LAYOUT_TMP/hyprctl.calls" || {
+  echo "FAIL: floating mode did not float workspace windows" >&2
+  exit 1
+}
+
+: > "$LAYOUT_TMP/hyprctl.calls"
+run_hypr_exec monitor resolution DP-1 2560x1440@60
+grep -qF 'eval hl.monitor({ output = "DP-1", disabled = false, mirror = "", mode = "2560x1440@60"' "$LAYOUT_TMP/hyprctl.calls" || {
+  echo "FAIL: monitor resolution did not use hl.monitor:" >&2
+  cat "$LAYOUT_TMP/hyprctl.calls" >&2
+  exit 1
+}
+run_hypr_exec monitor internal DP-1 off
+grep -qF 'disabled = true' "$LAYOUT_TMP/hyprctl.calls" || {
+  echo "FAIL: monitor disable did not use hl.monitor disabled" >&2
+  exit 1
+}
+: > "$LAYOUT_TMP/hyprctl.calls"
+run_hypr_exec minimize 0x1234
+grep -qF 'dispatch hl.dsp.window.move({ workspace = "special:minimized", follow = false, window = "address:0x1234" })' "$LAYOUT_TMP/hyprctl.calls" || {
+  echo "FAIL: minimize did not use hl.dsp.window.move:" >&2
+  cat "$LAYOUT_TMP/hyprctl.calls" >&2
+  exit 1
+}
+run_hypr_exec system logout
+grep -qF 'dispatch hl.dsp.exit()' "$LAYOUT_TMP/hyprctl.calls" || {
+  echo "FAIL: logout did not use hl.dsp.exit" >&2
+  exit 1
+}
 
 # Uninstall and verify original hyprland.conf & hyprland.lua are restored cleanly
 env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \

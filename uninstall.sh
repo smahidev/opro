@@ -89,7 +89,7 @@ rm -rf "$LOCAL_SHARE"
 
 # 5. Remove hypr overrides and guarded require/source lines from hyprland.lua / hyprland.conf.
 rm -f "$HYPR_DIR/opro.lua" "$HYPR_DIR/opro-colors.lua" "$HYPR_DIR/opro-effects.lua" "$HYPR_DIR/opro-effects.json" "$HYPR_DIR/opro-nightlight.lua" \
-      "$HYPR_DIR/opro.conf" "$HYPR_DIR/opro-colors.conf" "$HYPR_DIR/opro-effects.conf"
+      "$HYPR_DIR/opro.conf" "$HYPR_DIR/opro-colors.conf" "$HYPR_DIR/opro-effects.conf" "$HYPR_DIR/opro-workspace-layouts.lua"
 if [[ -f "$HYPR_DIR/hyprland.lua" ]]; then
   sed -i '/-- opro overrides/d;/package\.loaded\["opro"\] = nil/d;/pcall(require, "opro")/d;/pcall(require, "hypr\.opro")/d' "$HYPR_DIR/hyprland.lua"
 fi

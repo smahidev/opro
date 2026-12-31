@@ -36,7 +36,7 @@ function getShortcuts(preset) {
     { id: "sc:wsLayout", cat: "workspaces", keys: "Super + Alt + L", titleKey: "sc.wsLayout", subKey: "sc.wsLayoutSub", argv: ["opro-exec", "layout-toggle"] },
 
     // Capture & Appearance
-    { id: "sc:capture", cat: "capture", keys: mode === "macos" ? "Super + Shift + 5" : "Super + Shift + S", titleKey: "sc.capture", subKey: "sc.captureSub", argv: ["opro-shell-ipc", "shell", "toggle", "opro.capture"] },
+    { id: "sc:capture", cat: "capture", keys: "Super + Shift + S", titleKey: "sc.capture", subKey: "sc.captureSub", argv: ["opro-shell-ipc", "shell", "toggle", "opro.capture"] },
     { id: "sc:themes", cat: "capture", keys: "Super + Ctrl + T", titleKey: "sc.themes", subKey: "sc.themesSub", argv: ["opro-shell-ipc", "shell", "summon", "opro.image-picker", "{\"source\":\"themes\"}"] },
     { id: "sc:wallpapers", cat: "capture", keys: "Super + Ctrl + Space", titleKey: "sc.wallpapers", subKey: "sc.wallpapersSub", argv: ["opro-shell-ipc", "shell", "summon", "opro.image-picker", "{\"source\":\"backgrounds\"}"] },
     { id: "sc:shortcuts", cat: "capture", keys: "Super + /", titleKey: "sc.shortcuts", subKey: "sc.shortcutsSub", argv: [] },

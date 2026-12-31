@@ -113,7 +113,6 @@ o.rebind("SUPER + E", "Opro Files", { launch = "opro-files", focus = "^opro-file
 o.rebind("SUPER + L", "Lock screen", "opro-exec lock")
 o.rebind("SUPER + ALT + L", "Cycle workspace layout", "opro-exec layout-toggle")
 o.rebind("SUPER + SHIFT + S", "Capture Studio", "opro-shell-ipc shell toggle opro.capture")
-o.bind("SUPER + SHIFT + 5", "Capture Studio", "opro-shell-ipc shell toggle opro.capture")
 o.rebind("SUPER + CTRL + C", "Capture Studio", "opro-shell-ipc shell toggle opro.capture")
 o.rebind("ALT + PRINT", "Capture Studio", "opro-shell-ipc shell toggle opro.capture")
 o.rebind("SUPER + " .. kb_key("SLASH"), "Keyboard Shortcuts", "opro-shell-ipc shell toggle opro.shortcuts")
