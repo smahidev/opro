@@ -93,7 +93,23 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("command -v hypridle >/dev/null 2>&1 && (pgrep -x hypridle >/dev/null || hypridle)")
 end)
 
--- Opro unified touchpad gestures
+-- Opro unified touchpad gestures.
+-- Hyprland 0.57 rejects a second gesture on the same fingers/direction. When Opro
+-- is layered over a config that already loaded Omarchy's default gestures, clear
+-- the overlapping ones first so reloading never logs shadowing errors.
+if package.loaded["default.hypr.gestures"] then
+  for _, spec in ipairs({
+    { fingers = 3, direction = "left" },
+    { fingers = 3, direction = "right" },
+    { fingers = 3, direction = "up" },
+    { fingers = 3, direction = "down" },
+    { fingers = 4, direction = "left" },
+    { fingers = 4, direction = "right" },
+    { fingers = 4, direction = "down" },
+  }) do
+    hl.gesture({ fingers = spec.fingers, direction = spec.direction, action = "unset" })
+  end
+end
 hl.gesture({ fingers = 3, direction = "left", action = function() hl.dispatch(hl.dsp.focus({ workspace = "r-1" })) end })
 hl.gesture({ fingers = 3, direction = "right", action = function() hl.dispatch(hl.dsp.focus({ workspace = "r+1" })) end })
 hl.gesture({ fingers = 3, direction = "up", action = function() hl.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.overview") end })

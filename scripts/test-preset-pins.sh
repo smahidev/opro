@@ -2,6 +2,7 @@
 # Regression tests for opro-preset pin & idle preservation across preset switches.
 
 set -euo pipefail
+export OPRO_NO_LIVE_SESSION=1
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CLI="$ROOT_DIR/bin/opro-preset"

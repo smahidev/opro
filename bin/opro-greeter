@@ -209,6 +209,32 @@ pam_service_exists() {
   [[ -f "/etc/pam.d/$1" || -f "/usr/lib/pam.d/$1" ]]
 }
 
+pam_systemd_module_exists() {
+  local dir
+  for dir in /usr/lib/security /usr/lib64/security /lib/security /lib64/security \
+    /usr/lib/x86_64-linux-gnu/security /usr/lib/aarch64-linux-gnu/security; do
+    [[ -f "$dir/pam_systemd.so" ]] && return 0
+  done
+  return 1
+}
+
+# Checks whether a PAM stack (following include/substack chains) already loads
+# a module, so we don't register pam_systemd twice on Debian/Ubuntu/Fedora.
+pam_stack_has_module() {
+  local stack="$1" needle="$2" pam_dir="${3:-${OPRO_PAM_D:-/etc/pam.d}}" line inc
+  [[ -n "${PAM_STACK_SEEN:-}" ]] || PAM_STACK_SEEN=" "
+  [[ "$PAM_STACK_SEEN" == *" $stack "* ]] && return 1
+  PAM_STACK_SEEN+="$stack "
+  [[ -f "$pam_dir/$stack" ]] || return 1
+  grep -qF "$needle" "$pam_dir/$stack" && return 0
+  while IFS= read -r line; do
+    [[ "$line" =~ ^[[:space:]]*-?session[[:space:]]+(include|substack)[[:space:]]+([^[:space:]]+) ]] || continue
+    inc="${BASH_REMATCH[2]}"
+    pam_stack_has_module "$inc" "$needle" "$pam_dir" && return 0
+  done < "$pam_dir/$stack"
+  return 1
+}
+
 other_dm_enabled() {
   local dm
   for dm in sddm gdm lightdm lxdm ly; do
@@ -394,6 +420,7 @@ KBEOF
 
   tmp_env="$(mktemp)"
   cat > "$tmp_env" <<'ENVEOF'
+XDG_SESSION_CLASS DEFAULT=user
 XDG_SESSION_TYPE DEFAULT=wayland
 XDG_SESSION_DESKTOP DEFAULT=Hyprland
 ENVEOF
@@ -414,6 +441,17 @@ ENVEOF
     pam_service_exists common-session && pam_session="common-session"
   fi
 
+  # On Arch, system-auth does not load pam_systemd.so (it lives in system-login),
+  # so without this greetd's session has no XDG_RUNTIME_DIR and start-hyprland
+  # exits immediately, looping back to the greeter after a reboot.
+  local pam_systemd=""
+  if pam_systemd_module_exists; then
+    PAM_STACK_SEEN=" "
+    if ! pam_stack_has_module "$pam_session" pam_systemd.so "${OPRO_PAM_D:-/etc/pam.d}"; then
+      pam_systemd=$'\n-session    optional  pam_systemd.so'
+    fi
+  fi
+
   tmp_pam_login="$(mktemp)"
   cat > "$tmp_pam_login" <<PAMEOF
 #%PAM-1.0
@@ -421,7 +459,7 @@ ENVEOF
 auth       include   ${pam_auth}
 account    include   ${pam_account}
 session    required  pam_env.so conffile=/usr/share/opro/greeter/login-session.env readenv=0
-session    include   ${pam_session}
+session    include   ${pam_session}${pam_systemd}
 PAMEOF
   install -m 644 "$tmp_pam_login" "$PAM_LOGIN"
   rm -f "$tmp_pam_login"

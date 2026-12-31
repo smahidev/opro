@@ -28,6 +28,9 @@ find_qs() {
 }
 
 cmd_start() {
+  # Isolated test installs with a fake HOME must never launch a shell on the
+  # real desktop session (which shares HYPRLAND_INSTANCE_SIGNATURE / WAYLAND_DISPLAY).
+  [[ "${OPRO_NO_LIVE_SESSION:-0}" != "1" ]] || return 0
   local qs_bin
   qs_bin="$(find_qs)" || { echo "opro-shell: quickshell (qs) is not installed" >&2; exit 1; }
   [[ -f "$SHELL_DIR/shell.qml" ]] || { echo "opro-shell: shell.qml not found in $SHELL_DIR" >&2; exit 1; }

@@ -2,6 +2,13 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.3.7] - 2026-12-31
+
+### Fixed
+- **Greeter login loop:** `opro-greeter` now ensures `pam_systemd.so` is loaded in `/etc/pam.d/opro-login` (Arch's `system-auth` omits it), sets `XDG_SESSION_CLASS=user`, and `greeter/session` falls back to `/run/user/<uid>` so `start-hyprland` no longer exits with "XDG_RUNTIME_DIR is not set" and loops back to the login screen after reboot.
+- **Gesture config errors on Omarchy upgrades:** Standalone presets clear overlapping default 3/4-finger gestures before registering Opro's own when layered over an existing config that loaded Omarchy's gestures, eliminating Hyprland "Gesture will be overshadowed" errors from `~/.config/hypr/opro.lua`.
+- **Isolated test installs:** Added `OPRO_NO_LIVE_SESSION=1` so fake-`HOME` installs and regression suites never launch a Quickshell or run `hyprctl reload` on the live desktop.
+
 ## [2.3.6] - 2026-12-31
 
 ### Changed

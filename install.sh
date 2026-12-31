@@ -1157,7 +1157,7 @@ if [[ "$INSTALL_MODE" == "standalone" && "${OPRO_SKIP_GREETER:-0}" != "1" && "${
     "$LOCAL_BIN/opro-greeter" enable "${USER:-}" --force || echo "Note: enable Opro login screen later with: opro greeter enable --force"
   fi
 fi
-if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+if [[ "${OPRO_NO_LIVE_SESSION:-0}" != "1" ]] && command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
   if hyprctl reload >/dev/null 2>&1; then
     errs="$(hyprctl configerrors 2>/dev/null || true)"
     if [[ -n "$(printf '%s' "$errs" | tr -d '[:space:]')" ]]; then

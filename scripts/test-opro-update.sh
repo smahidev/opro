@@ -3,6 +3,7 @@
 # in-place upgrade preserving preset & theme, and tampered checksum rejection).
 
 set -euo pipefail
+export OPRO_NO_LIVE_SESSION=1
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"

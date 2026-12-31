@@ -282,7 +282,7 @@ cmd_apply() {
   printf '%s\n' "$preset" > "$PRESET_STATE"
 
   if [[ "${OPRO_PRESET_NO_RELOAD:-0}" != "1" ]]; then
-    if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+    if [[ "${OPRO_NO_LIVE_SESSION:-0}" != "1" ]] && command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
       hyprctl reload >/dev/null 2>&1 || true
     fi
     if [[ -x "${HOME}/.local/bin/opro-shell-ipc" ]]; then

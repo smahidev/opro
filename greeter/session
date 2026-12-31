@@ -6,6 +6,12 @@ export XDG_SESSION_TYPE=wayland
 export XDG_CURRENT_DESKTOP=Hyprland
 export PATH="$HOME/.local/bin:$PATH"
 
+# pam_systemd normally provides XDG_RUNTIME_DIR; fall back if a distro's PAM
+# stack skipped it so start-hyprland doesn't abort on login.
+if [[ -z "${XDG_RUNTIME_DIR:-}" && -d "/run/user/$(id -u)" ]]; then
+  export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+fi
+
 if command -v start-hyprland >/dev/null 2>&1; then
   if command -v systemd-cat >/dev/null 2>&1; then
     exec systemd-cat --identifier=opro-session start-hyprland

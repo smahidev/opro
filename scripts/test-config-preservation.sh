@@ -2,6 +2,7 @@
 # End-to-end regression suite for Opro config preservation, theme pairing, auto-theme, and nightlight.
 
 set -euo pipefail
+export OPRO_NO_LIVE_SESSION=1
 export OPRO_SKIP_FONT_DOWNLOAD=1
 export OPRO_SKIP_QUICKSHELL_APPIMAGE=1
 
