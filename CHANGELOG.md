@@ -2,6 +2,12 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.3.5] - 2026-12-31
+
+### Fixed
+- **Ubuntu installer dependencies:** apt waits for active package-manager locks, and Ubuntu PPAs with unusable package indexes are removed so optional desktop packages do not block installation.
+- **Installer language picker:** Exposed `setSelectedLanguage` to QML so selecting a language no longer raises a `TypeError`.
+
 ## [2.3.4] - 2026-12-31
 
 ### Fixed
