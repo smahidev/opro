@@ -498,7 +498,9 @@ if [[ "$INSTALL_DEPS" == true ]]; then
           fi
           ;;
         apt)
-          run_privileged apt-get update -qq
+          # Ubuntu cloud images may still be running apt-daily after first boot.
+          # Ask apt to wait for its locks instead of failing immediately.
+          run_privileged apt-get -o DPkg::Lock::Timeout=300 update -qq
           apt_prep=()
           for p in software-properties-common ca-certificates gnupg curl; do
             if apt-cache show "$p" >/dev/null 2>&1; then
@@ -516,7 +518,13 @@ if [[ "$INSTALL_DEPS" == true ]]; then
             if ! apt-cache show quickshell >/dev/null 2>&1; then
               echo "Enabling Ubuntu PPA for Quickshell (ppa:duxlabs/dux-repo)..."
               if run_privileged env DEBIAN_FRONTEND=noninteractive add-apt-repository -y ppa:duxlabs/dux-repo; then
-                apt_repo_added=true
+                if run_privileged apt-get -o DPkg::Lock::Timeout=300 update -qq; then
+                  apt_repo_added=true
+                else
+                  echo "Note: ppa:duxlabs/dux-repo has no usable package index for this Ubuntu release; removing it and continuing."
+                  run_privileged env DEBIAN_FRONTEND=noninteractive add-apt-repository -r -y ppa:duxlabs/dux-repo >/dev/null 2>&1 || true
+                  run_privileged rm -f /etc/apt/sources.list.d/*duxlabs*dux-repo* 2>/dev/null || true
+                fi
               else
                 echo "Note: ppa:duxlabs/dux-repo is unavailable for this Ubuntu release; removing repo entry and continuing."
                 run_privileged env DEBIAN_FRONTEND=noninteractive add-apt-repository -r -y ppa:duxlabs/dux-repo >/dev/null 2>&1 || true
@@ -526,15 +534,18 @@ if [[ "$INSTALL_DEPS" == true ]]; then
             if ! apt-cache show hyprland >/dev/null 2>&1; then
               echo "Enabling Ubuntu PPA for Hyprland (ppa:cppiber/hyprland)..."
               if run_privileged env DEBIAN_FRONTEND=noninteractive add-apt-repository -y ppa:cppiber/hyprland; then
-                apt_repo_added=true
+                if run_privileged apt-get -o DPkg::Lock::Timeout=300 update -qq; then
+                  apt_repo_added=true
+                else
+                  echo "Note: ppa:cppiber/hyprland has no usable package index for this Ubuntu release; removing it and continuing."
+                  run_privileged env DEBIAN_FRONTEND=noninteractive add-apt-repository -r -y ppa:cppiber/hyprland >/dev/null 2>&1 || true
+                  run_privileged rm -f /etc/apt/sources.list.d/*cppiber*hyprland* 2>/dev/null || true
+                fi
               else
                 echo "Note: could not enable ppa:cppiber/hyprland; removing repo entry and continuing."
                 run_privileged env DEBIAN_FRONTEND=noninteractive add-apt-repository -r -y ppa:cppiber/hyprland >/dev/null 2>&1 || true
                 run_privileged rm -f /etc/apt/sources.list.d/*cppiber*hyprland* 2>/dev/null || true
               fi
-            fi
-            if [[ "$apt_repo_added" == true ]]; then
-              run_privileged apt-get update -qq || true
             fi
           fi
           apt_avail=()
@@ -547,7 +558,7 @@ if [[ "$INSTALL_DEPS" == true ]]; then
             fi
           done
           if (( ${#apt_avail[@]} > 0 )); then
-            run_privileged env DEBIAN_FRONTEND=noninteractive apt-get install -y "${apt_avail[@]}"
+            run_privileged env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y "${apt_avail[@]}"
           fi
           if (( ${#apt_unavail[@]} > 0 )); then
             echo "Note: skipped optional package(s) unavailable in configured apt repos: ${apt_unavail[*]}"

@@ -181,6 +181,7 @@ public:
     QVariantList availableThemes() const { return m_availableThemes; }
     QVariantList availableLanguages() const { return m_availableLanguages; }
     QString selectedLanguage() const { return m_selectedLanguage; }
+    Q_INVOKABLE
     void setSelectedLanguage(const QString &lang);
     QString appliedLanguage() const { return m_appliedLanguage; }
     QString appliedPreset() const { return m_appliedPreset; }
