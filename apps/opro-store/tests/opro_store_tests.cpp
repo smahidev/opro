@@ -931,6 +931,13 @@ private slots:
             const QPoint pt = item->mapToScene(QPointF(item->width() / 2.0, item->height() / 2.0)).toPoint();
             QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, pt);
         };
+        // Lazily loaded pages: visit each section once so its items exist.
+        for (int section = 0; section < 5; ++section) {
+            window->setProperty("section", section);
+            QTest::qWait(20);
+        }
+        window->setProperty("section", 0);
+        QTest::qWait(20);
 
         auto *discoverRepeater = findItem(window->contentItem(), "discoverRepeater");
         auto *searchList = findItem(window->contentItem(), "searchList");
@@ -1257,6 +1264,12 @@ private slots:
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         QVERIFY(window);
         QVERIFY(QTest::qWaitForWindowExposed(window));
+        for (int section = 0; section < 5; ++section) {
+            window->setProperty("section", section);
+            QTest::qWait(20);
+        }
+        window->setProperty("section", 0);
+        QTest::qWait(20);
 
         auto *catalogRepeater = findItem(window->contentItem(), "catalogRepeater");
         auto *catalogFilterField = findItem(window->contentItem(), "catalogFilterField");

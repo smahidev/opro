@@ -5,6 +5,22 @@ import QtQuick.Layouts
 import OproUi 1.0
 
 ApplicationWindow {
+    readonly property QtObject oproDummyControl: QtObject {
+        property bool activeFocus: false
+        property bool checked: false
+        property string text: ""
+        function forceActiveFocus() {}
+        function selectAll() {}
+    }
+
+    QtObject {
+        id: oproControls
+        property var portSearchField: null
+        property var processSearchField: null
+        property var serviceSearchField: null
+        property var startupSearchField: null
+    }
+
     id: win
     objectName: "mainWindow"
     width: 1180
@@ -99,13 +115,13 @@ ApplicationWindow {
 
     function focusSearchField() {
         if (backend.activeTab === "processes")
-            processSearchField.forceActiveFocus()
+            (oproControls.processSearchField || win.oproDummyControl).forceActiveFocus();
         else if (backend.activeTab === "services")
-            serviceSearchField.forceActiveFocus()
+            (oproControls.serviceSearchField || win.oproDummyControl).forceActiveFocus();
         else if (backend.activeTab === "ports")
-            portSearchField.forceActiveFocus()
+            (oproControls.portSearchField || win.oproDummyControl).forceActiveFocus();
         else if (backend.activeTab === "startup")
-            startupSearchField.forceActiveFocus()
+            (oproControls.startupSearchField || win.oproDummyControl).forceActiveFocus();
     }
 
     function openSignalConfirm(pid, name, forceKill) {
@@ -551,304 +567,815 @@ ApplicationWindow {
                     // =====================================================
                     // PAGE 0: PERFORMANCE TELEMETRY
                     // =====================================================
-                    Item {
-                        Flickable {
-                            anchors.fill: parent
-                            contentWidth: width
-                            contentHeight: perfCol.implicitHeight + 36
-                            clip: true
-                            ScrollBar.vertical: ScrollBar {}
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 0 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
+                                Flickable {
+                                    anchors.fill: parent
+                                    contentWidth: width
+                                    contentHeight: perfCol.implicitHeight + 36
+                                    clip: true
+                                    ScrollBar.vertical: ScrollBar {}
 
-                            ColumnLayout {
-                                id: perfCol
-                                width: parent.width - 36
-                                x: 18
-                                y: 18
-                                spacing: 14
-
-                                // Top Header Row
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 12
                                     ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-                                        Label {
+                                        id: perfCol
+                                        width: parent.width - 36
+                                        x: 18
+                                        y: 18
+                                        spacing: 14
+
+                                        // Top Header Row
+                                        RowLayout {
                                             Layout.fillWidth: true
-                                            text: qsTr("Live System Telemetry")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 20
-                                            font.weight: Font.DemiBold
-                                            horizontalAlignment: Text.AlignLeft
+                                            spacing: 12
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 2
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Live System Telemetry")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 20
+                                                    font.weight: Font.DemiBold
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: backend.cpuModel.length > 0
+                                                        ? qsTr("%1 · %2 cores · Load %3").arg(backend.cpuModel).arg(win.fmtInt(backend.cpuCores, translator.language)).arg(backend.loadAverage)
+                                                        : qsTr("%1 cores · Load %2").arg(win.fmtInt(backend.cpuCores, translator.language)).arg(backend.loadAverage)
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedColor
+                                                    horizontalAlignment: Text.AlignLeft
+                                                    elide: Text.ElideRight
+                                                }
+                                            }
+                                            PillBadge {
+                                                labelText: backend.paused ? qsTr("Paused") : qsTr("Live · %1 ms").arg(win.fmtInt(backend.intervalMs, translator.language))
+                                                badgeColor: backend.paused ? Qt.alpha(win.warnColor, 0.20) : Qt.alpha(win.okColor, 0.18)
+                                                textColor: backend.paused ? win.warnColor : win.okColor
+                                            }
                                         }
-                                        Label {
+
+                                        // 4 Summary KPI Cards
+                                        GridLayout {
                                             Layout.fillWidth: true
-                                            text: backend.cpuModel.length > 0
-                                                ? qsTr("%1 · %2 cores · Load %3").arg(backend.cpuModel).arg(win.fmtInt(backend.cpuCores, translator.language)).arg(backend.loadAverage)
-                                                : qsTr("%1 cores · Load %2").arg(win.fmtInt(backend.cpuCores, translator.language)).arg(backend.loadAverage)
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.mutedColor
-                                            horizontalAlignment: Text.AlignLeft
-                                            elide: Text.ElideRight
+                                            columns: 4
+                                            columnSpacing: 10
+                                            rowSpacing: 10
+
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                implicitHeight: 90
+                                                radius: Math.min(8, theme.radius)
+                                                color: win.cardColor
+                                                border.width: 1
+                                                border.color: win.borderColor
+                                                ColumnLayout {
+                                                    anchors.fill: parent
+                                                    anchors.margins: 12
+                                                    spacing: 4
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("CPU Utilization")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: win.fmtNum(backend.cpuUsage, 1, translator.language) + "%"
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 22
+                                                        font.weight: Font.Bold
+                                                        color: theme.accent
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: backend.cpuFreqGhz > 0
+                                                            ? qsTr("%1 GHz avg").arg(win.fmtNum(backend.cpuFreqGhz, 2, translator.language))
+                                                            : qsTr("%1 logical CPUs").arg(win.fmtInt(backend.cpuCores, translator.language))
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                implicitHeight: 90
+                                                radius: Math.min(8, theme.radius)
+                                                color: win.cardColor
+                                                border.width: 1
+                                                border.color: win.borderColor
+                                                ColumnLayout {
+                                                    anchors.fill: parent
+                                                    anchors.margins: 12
+                                                    spacing: 4
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Memory Used")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: win.fmtBytes(backend.memUsedBytes, translator.language)
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 22
+                                                        font.weight: Font.Bold
+                                                        color: win.memSeriesColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("of %1 (%2%)").arg(win.fmtBytes(backend.memTotalBytes, translator.language)).arg(win.fmtNum(backend.memPercent, 1, translator.language))
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                implicitHeight: 90
+                                                radius: Math.min(8, theme.radius)
+                                                color: win.cardColor
+                                                border.width: 1
+                                                border.color: win.borderColor
+                                                ColumnLayout {
+                                                    anchors.fill: parent
+                                                    anchors.margins: 12
+                                                    spacing: 4
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: backend.netInterface.length > 0
+                                                            ? qsTr("Network (%1)").arg(backend.netInterface)
+                                                            : qsTr("Network")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                        elide: Text.ElideRight
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: "↓ " + win.fmtRate(backend.netRxBps, translator.language)
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 20
+                                                        font.weight: Font.Bold
+                                                        color: win.secondarySeriesColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: "↑ " + win.fmtRate(backend.netTxBps, translator.language)
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                implicitHeight: 90
+                                                radius: Math.min(8, theme.radius)
+                                                color: win.cardColor
+                                                border.width: 1
+                                                border.color: win.borderColor
+                                                ColumnLayout {
+                                                    anchors.fill: parent
+                                                    anchors.margins: 12
+                                                    spacing: 4
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Disk Throughput")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("R %1").arg(win.fmtRate(backend.diskReadBps, translator.language))
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 20
+                                                        font.weight: Font.Bold
+                                                        color: win.diskSeriesColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("W %1").arg(win.fmtRate(backend.diskWriteBps, translator.language))
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                            }
                                         }
-                                    }
-                                    PillBadge {
-                                        labelText: backend.paused ? qsTr("Paused") : qsTr("Live · %1 ms").arg(win.fmtInt(backend.intervalMs, translator.language))
-                                        badgeColor: backend.paused ? Qt.alpha(win.warnColor, 0.20) : Qt.alpha(win.okColor, 0.18)
-                                        textColor: backend.paused ? win.warnColor : win.okColor
+
+                                        // Dual Graph Grid (CPU & Memory, Network & Disk)
+                                        GridLayout {
+                                            Layout.fillWidth: true
+                                            columns: 2
+                                            columnSpacing: 12
+                                            rowSpacing: 12
+
+                                            // CPU Graph + Per-Core Bars
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                implicitHeight: cpuPanelCol.implicitHeight + 24
+                                                radius: Math.min(8, theme.radius)
+                                                color: win.cardColor
+                                                border.width: 1
+                                                border.color: win.borderColor
+
+                                                ColumnLayout {
+                                                    id: cpuPanelCol
+                                                    anchors.fill: parent
+                                                    anchors.margins: 12
+                                                    spacing: 8
+                                                    RowLayout {
+                                                        Layout.fillWidth: true
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: qsTr("CPU History (60 samples)")
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 13
+                                                            font.weight: Font.DemiBold
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                        Label {
+                                                            text: win.fmtNum(backend.cpuUsage, 1, translator.language) + "%"
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 13
+                                                            font.weight: Font.DemiBold
+                                                            color: theme.accent
+                                                        }
+                                                    }
+                                                    PerfGraph {
+                                                        Layout.fillWidth: true
+                                                        implicitHeight: 118
+                                                        values: backend.cpuHistory
+                                                        primaryColor: theme.accent
+                                                        autoScale: false
+                                                        maxValue: 100
+                                                    }
+                                                    GridLayout {
+                                                        Layout.fillWidth: true
+                                                        columns: 4
+                                                        columnSpacing: 6
+                                                        rowSpacing: 6
+                                                        Repeater {
+                                                            model: backend.perCoreUsage
+                                                            delegate: Rectangle {
+                                                                required property int index
+                                                                required property real modelData
+                                                                Layout.fillWidth: true
+                                                                implicitHeight: 24
+                                                                radius: Math.min(4, theme.radius)
+                                                                color: Qt.alpha(theme.foreground, 0.05)
+                                                                RowLayout {
+                                                                    anchors.fill: parent
+                                                                    anchors.leftMargin: 6
+                                                                    anchors.rightMargin: 6
+                                                                    spacing: 4
+                                                                    Label {
+                                                                        text: "C" + index
+                                                                        textFormat: Text.PlainText
+                                                                        font.pixelSize: 10
+                                                                        color: win.mutedColor
+                                                                    }
+                                                                    Label {
+                                                                        Layout.fillWidth: true
+                                                                        text: win.fmtInt(Math.round(modelData), translator.language) + "%"
+                                                                        textFormat: Text.PlainText
+                                                                        font.pixelSize: 10
+                                                                        font.weight: Font.Medium
+                                                                        horizontalAlignment: Text.AlignLeft
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            // Memory & Swap Graph
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                implicitHeight: memPanelCol.implicitHeight + 24
+                                                radius: Math.min(8, theme.radius)
+                                                color: win.cardColor
+                                                border.width: 1
+                                                border.color: win.borderColor
+
+                                                ColumnLayout {
+                                                    id: memPanelCol
+                                                    anchors.fill: parent
+                                                    anchors.margins: 12
+                                                    spacing: 8
+                                                    RowLayout {
+                                                        Layout.fillWidth: true
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: qsTr("Memory & Swap")
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 13
+                                                            font.weight: Font.DemiBold
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                        Label {
+                                                            text: win.fmtNum(backend.memPercent, 1, translator.language) + "%"
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 13
+                                                            font.weight: Font.DemiBold
+                                                            color: win.memSeriesColor
+                                                        }
+                                                    }
+                                                    PerfGraph {
+                                                        Layout.fillWidth: true
+                                                        implicitHeight: 118
+                                                        values: backend.memHistory
+                                                        primaryColor: win.memSeriesColor
+                                                        autoScale: false
+                                                        maxValue: 100
+                                                    }
+                                                    RowLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 12
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: qsTr("Available: %1").arg(win.fmtBytes(backend.memAvailableBytes, translator.language))
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            color: win.mutedColor
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                        Label {
+                                                            text: backend.swapTotalBytes > 0
+                                                                ? qsTr("Swap: %1 / %2").arg(win.fmtBytes(backend.swapUsedBytes, translator.language)).arg(win.fmtBytes(backend.swapTotalBytes, translator.language))
+                                                                : qsTr("Swap: inactive")
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            color: win.mutedColor
+                                                        }
+                                                    }
+                                                    Item { Layout.fillHeight: true }
+                                                }
+                                            }
+
+                                            // Network RX/TX Graph
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                implicitHeight: 186
+                                                radius: Math.min(8, theme.radius)
+                                                color: win.cardColor
+                                                border.width: 1
+                                                border.color: win.borderColor
+
+                                                ColumnLayout {
+                                                    anchors.fill: parent
+                                                    anchors.margins: 12
+                                                    spacing: 8
+                                                    RowLayout {
+                                                        Layout.fillWidth: true
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: qsTr("Network Traffic (RX / TX)")
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 13
+                                                            font.weight: Font.DemiBold
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                        Label {
+                                                            text: "↓ " + win.fmtRate(backend.netRxBps, translator.language)
+                                                                + "  ↑ " + win.fmtRate(backend.netTxBps, translator.language)
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            color: win.secondarySeriesColor
+                                                        }
+                                                    }
+                                                    PerfGraph {
+                                                        Layout.fillWidth: true
+                                                        Layout.fillHeight: true
+                                                        values: backend.netRxHistory
+                                                        secondaryValues: backend.netTxHistory
+                                                        primaryColor: win.secondarySeriesColor
+                                                        secondaryColor: theme.accent
+                                                        autoScale: true
+                                                    }
+                                                }
+                                            }
+
+                                            // Disk Read/Write Graph
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                implicitHeight: 186
+                                                radius: Math.min(8, theme.radius)
+                                                color: win.cardColor
+                                                border.width: 1
+                                                border.color: win.borderColor
+
+                                                ColumnLayout {
+                                                    anchors.fill: parent
+                                                    anchors.margins: 12
+                                                    spacing: 8
+                                                    RowLayout {
+                                                        Layout.fillWidth: true
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: qsTr("Disk I/O (Read / Write)")
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 13
+                                                            font.weight: Font.DemiBold
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                        Label {
+                                                            text: qsTr("R %1").arg(win.fmtRate(backend.diskReadBps, translator.language))
+                                                                + "  " + qsTr("W %1").arg(win.fmtRate(backend.diskWriteBps, translator.language))
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            color: win.diskSeriesColor
+                                                        }
+                                                    }
+                                                    PerfGraph {
+                                                        Layout.fillWidth: true
+                                                        Layout.fillHeight: true
+                                                        values: backend.diskReadHistory
+                                                        secondaryValues: backend.diskWriteHistory
+                                                        primaryColor: win.diskSeriesColor
+                                                        secondaryColor: win.memSeriesColor
+                                                        autoScale: true
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // GPU & Hardware Sensors Strip
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            implicitHeight: sensorsCol.implicitHeight + 24
+                                            radius: Math.min(8, theme.radius)
+                                            color: win.cardColor
+                                            border.width: 1
+                                            border.color: win.borderColor
+
+                                            ColumnLayout {
+                                                id: sensorsCol
+                                                anchors.fill: parent
+                                                anchors.margins: 12
+                                                spacing: 8
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("GPU & Thermal Sensors")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 13
+                                                        font.weight: Font.DemiBold
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        visible: backend.gpuAvailable
+                                                        text: backend.gpuMaxFreqMhz > 0
+                                                            ? qsTr("%1 · %2% · %3 / %4 MHz")
+                                                                .arg(backend.gpuName)
+                                                                .arg(win.fmtNum(backend.gpuUsagePercent, 0, translator.language))
+                                                                .arg(win.fmtInt(backend.gpuFreqMhz, translator.language))
+                                                                .arg(win.fmtInt(backend.gpuMaxFreqMhz, translator.language))
+                                                            : qsTr("%1 · %2%").arg(backend.gpuName).arg(win.fmtNum(backend.gpuUsagePercent, 0, translator.language))
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: theme.accent
+                                                    }
+                                                }
+                                                Flow {
+                                                    Layout.fillWidth: true
+                                                    spacing: 8
+                                                    Repeater {
+                                                        model: backend.sensors
+                                                        delegate: PillBadge {
+                                                            required property var modelData
+                                                            labelText: modelData.label + ": " + win.fmtNum(modelData.tempC, 1, translator.language) + " °C"
+                                                            badgeColor: modelData.tempC >= 80
+                                                                ? Qt.alpha(win.dangerColor, 0.22)
+                                                                : Qt.alpha(theme.foreground, 0.08)
+                                                            textColor: modelData.tempC >= 80 ? win.dangerColor : theme.foreground
+                                                        }
+                                                    }
+                                                    Label {
+                                                        visible: backend.sensors.length === 0 && !backend.gpuAvailable
+                                                        text: qsTr("No hwmon or DRM GPU sensors reported by the kernel.")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
+                            }
+                    }
+                }
 
-                                // 4 Summary KPI Cards
-                                GridLayout {
-                                    Layout.fillWidth: true
-                                    columns: 4
-                                    columnSpacing: 10
-                                    rowSpacing: 10
+                    // =====================================================
+                    // PAGE 1: PROCESSES / TASK MANAGER
+                    // =====================================================
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 1 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 18
+                                    spacing: 12
 
-                                    Rectangle {
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        implicitHeight: 90
-                                        radius: Math.min(8, theme.radius)
-                                        color: win.cardColor
-                                        border.width: 1
-                                        border.color: win.borderColor
+                                        spacing: 10
                                         ColumnLayout {
-                                            anchors.fill: parent
-                                            anchors.margins: 12
-                                            spacing: 4
+                                            Layout.fillWidth: true
+                                            spacing: 2
                                             Label {
                                                 Layout.fillWidth: true
-                                                text: qsTr("CPU Utilization")
+                                                text: qsTr("Processes")
                                                 textFormat: Text.PlainText
-                                                font.pixelSize: 12
-                                                color: win.mutedColor
+                                                font.pixelSize: 20
+                                                font.weight: Font.DemiBold
                                                 horizontalAlignment: Text.AlignLeft
                                             }
                                             Label {
                                                 Layout.fillWidth: true
-                                                text: win.fmtNum(backend.cpuUsage, 1, translator.language) + "%"
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 22
-                                                font.weight: Font.Bold
-                                                color: theme.accent
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: backend.cpuFreqGhz > 0
-                                                    ? qsTr("%1 GHz avg").arg(win.fmtNum(backend.cpuFreqGhz, 2, translator.language))
-                                                    : qsTr("%1 logical CPUs").arg(win.fmtInt(backend.cpuCores, translator.language))
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        implicitHeight: 90
-                                        radius: Math.min(8, theme.radius)
-                                        color: win.cardColor
-                                        border.width: 1
-                                        border.color: win.borderColor
-                                        ColumnLayout {
-                                            anchors.fill: parent
-                                            anchors.margins: 12
-                                            spacing: 4
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("Memory Used")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 12
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: win.fmtBytes(backend.memUsedBytes, translator.language)
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 22
-                                                font.weight: Font.Bold
-                                                color: win.memSeriesColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("of %1 (%2%)").arg(win.fmtBytes(backend.memTotalBytes, translator.language)).arg(win.fmtNum(backend.memPercent, 1, translator.language))
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        implicitHeight: 90
-                                        radius: Math.min(8, theme.radius)
-                                        color: win.cardColor
-                                        border.width: 1
-                                        border.color: win.borderColor
-                                        ColumnLayout {
-                                            anchors.fill: parent
-                                            anchors.margins: 12
-                                            spacing: 4
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: backend.netInterface.length > 0
-                                                    ? qsTr("Network (%1)").arg(backend.netInterface)
-                                                    : qsTr("Network")
+                                                text: qsTr("Inspect running tasks, reprioritize nice level, or send TERM / KILL signals")
                                                 textFormat: Text.PlainText
                                                 font.pixelSize: 12
                                                 color: win.mutedColor
                                                 horizontalAlignment: Text.AlignLeft
                                                 elide: Text.ElideRight
                                             }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: "↓ " + win.fmtRate(backend.netRxBps, translator.language)
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 20
-                                                font.weight: Font.Bold
-                                                color: win.secondarySeriesColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: "↑ " + win.fmtRate(backend.netTxBps, translator.language)
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
+                                        }
+                                        PillBadge {
+                                            labelText: qsTr("%Ln processes", "", backend.filteredProcessCount)
                                         }
                                     }
 
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        TextField {
+                                            id: processSearchField
+                                            objectName: "processSearchField"
+                                            Component.onCompleted: oproControls.processSearchField = processSearchField
+                                            Layout.fillWidth: true
+                                            placeholderText: qsTr("Filter by name, command, user, or PID…")
+                                            text: backend.processFilter
+                                            onTextChanged: backend.processFilter = text
+                                        }
+                                        OutlineButton {
+                                            text: backend.onlyMyProcesses ? qsTr("My Tasks") : qsTr("All Users")
+                                            onClicked: backend.onlyMyProcesses = !backend.onlyMyProcesses
+                                        }
+                                        ComboBox {
+                                            implicitWidth: 165
+                                            model: [
+                                                { key: "cpu", label: qsTr("Sort: CPU %") },
+                                                { key: "memory", label: qsTr("Sort: Memory") },
+                                                { key: "pid", label: qsTr("Sort: PID") },
+                                                { key: "name", label: qsTr("Sort: Name") }
+                                            ]
+                                            textRole: "label"
+                                            currentIndex: {
+                                                if (backend.processSortBy === "memory") return 1
+                                                if (backend.processSortBy === "pid") return 2
+                                                if (backend.processSortBy === "name") return 3
+                                                return 0
+                                            }
+                                            onActivated: function(idx) { backend.processSortBy = model[idx].key }
+                                        }
+                                        OutlineButton {
+                                            text: backend.processSortDesc ? "↓" : "↑"
+                                            implicitWidth: 38
+                                            leftPadding: 6
+                                            rightPadding: 6
+                                            onClicked: backend.processSortDesc = !backend.processSortDesc
+                                        }
+                                    }
+
+                                    // Table Container
                                     Rectangle {
                                         Layout.fillWidth: true
-                                        implicitHeight: 90
+                                        Layout.fillHeight: true
                                         radius: Math.min(8, theme.radius)
                                         color: win.cardColor
                                         border.width: 1
                                         border.color: win.borderColor
-                                        ColumnLayout {
-                                            anchors.fill: parent
-                                            anchors.margins: 12
-                                            spacing: 4
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("Disk Throughput")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 12
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("R %1").arg(win.fmtRate(backend.diskReadBps, translator.language))
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 20
-                                                font.weight: Font.Bold
-                                                color: win.diskSeriesColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("W %1").arg(win.fmtRate(backend.diskWriteBps, translator.language))
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Dual Graph Grid (CPU & Memory, Network & Disk)
-                                GridLayout {
-                                    Layout.fillWidth: true
-                                    columns: 2
-                                    columnSpacing: 12
-                                    rowSpacing: 12
-
-                                    // CPU Graph + Per-Core Bars
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        implicitHeight: cpuPanelCol.implicitHeight + 24
-                                        radius: Math.min(8, theme.radius)
-                                        color: win.cardColor
-                                        border.width: 1
-                                        border.color: win.borderColor
+                                        clip: true
 
                                         ColumnLayout {
-                                            id: cpuPanelCol
                                             anchors.fill: parent
-                                            anchors.margins: 12
-                                            spacing: 8
-                                            RowLayout {
+                                            spacing: 0
+
+                                            // Column Header
+                                            Rectangle {
                                                 Layout.fillWidth: true
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: qsTr("CPU History (60 samples)")
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 13
-                                                    font.weight: Font.DemiBold
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                                Label {
-                                                    text: win.fmtNum(backend.cpuUsage, 1, translator.language) + "%"
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 13
-                                                    font.weight: Font.DemiBold
-                                                    color: theme.accent
-                                                }
-                                            }
-                                            PerfGraph {
-                                                Layout.fillWidth: true
-                                                implicitHeight: 118
-                                                values: backend.cpuHistory
-                                                primaryColor: theme.accent
-                                                autoScale: false
-                                                maxValue: 100
-                                            }
-                                            GridLayout {
-                                                Layout.fillWidth: true
-                                                columns: 4
-                                                columnSpacing: 6
-                                                rowSpacing: 6
-                                                Repeater {
-                                                    model: backend.perCoreUsage
-                                                    delegate: Rectangle {
-                                                        required property int index
-                                                        required property real modelData
+                                                implicitHeight: 34
+                                                color: Qt.alpha(theme.foreground, 0.05)
+                                                RowLayout {
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: 12
+                                                    anchors.rightMargin: 12
+                                                    spacing: 10
+                                                    Label {
+                                                        Layout.preferredWidth: 68
+                                                        text: qsTr("PID")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        font.weight: Font.DemiBold
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
                                                         Layout.fillWidth: true
-                                                        implicitHeight: 24
-                                                        radius: Math.min(4, theme.radius)
-                                                        color: Qt.alpha(theme.foreground, 0.05)
-                                                        RowLayout {
-                                                            anchors.fill: parent
-                                                            anchors.leftMargin: 6
-                                                            anchors.rightMargin: 6
-                                                            spacing: 4
+                                                        text: qsTr("Process")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        font.weight: Font.DemiBold
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.preferredWidth: 96
+                                                        text: qsTr("User")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        font.weight: Font.DemiBold
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.preferredWidth: 72
+                                                        text: qsTr("CPU %")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        font.weight: Font.DemiBold
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.preferredWidth: 96
+                                                        text: qsTr("Memory")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        font.weight: Font.DemiBold
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.preferredWidth: 48
+                                                        text: qsTr("Nice")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        font.weight: Font.DemiBold
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                            }
+
+                                            ListView {
+                                                id: processList
+                                                objectName: "processList"
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                clip: true
+                                                model: backend.processes
+                                                ScrollBar.vertical: ScrollBar {}
+
+                                                delegate: Item {
+                                                    id: procRow
+                                                    required property var modelData
+                                                    required property int index
+                                                    readonly property bool isSel: modelData.pid === backend.selectedPid
+                                                    width: processList.width
+                                                    height: 46
+                                                    clip: true
+
+                                                    Rectangle {
+                                                        anchors.fill: parent
+                                                        color: procRow.isSel
+                                                            ? Qt.alpha(theme.accent, theme.light ? 0.16 : 0.22)
+                                                            : (procMouse.containsMouse
+                                                                ? Qt.alpha(theme.foreground, 0.05)
+                                                                : (procRow.index % 2 === 1 ? Qt.alpha(theme.foreground, 0.02) : "transparent"))
+                                                    }
+
+                                                    RowLayout {
+                                                        anchors.fill: parent
+                                                        anchors.leftMargin: 12
+                                                        anchors.rightMargin: 12
+                                                        spacing: 10
+                                                        Label {
+                                                            Layout.preferredWidth: 68
+                                                            text: String(procRow.modelData.pid)
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            color: win.mutedColor
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                        ColumnLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 1
                                                             Label {
-                                                                text: "C" + index
+                                                                Layout.fillWidth: true
+                                                                text: procRow.modelData.name
                                                                 textFormat: Text.PlainText
-                                                                font.pixelSize: 10
-                                                                color: win.mutedColor
+                                                                font.pixelSize: 13
+                                                                font.weight: Font.Medium
+                                                                maximumLineCount: 1
+                                                                horizontalAlignment: Text.AlignLeft
+                                                                elide: Text.ElideRight
                                                             }
                                                             Label {
                                                                 Layout.fillWidth: true
-                                                                text: win.fmtInt(Math.round(modelData), translator.language) + "%"
+                                                                text: procRow.modelData.command
                                                                 textFormat: Text.PlainText
-                                                                font.pixelSize: 10
-                                                                font.weight: Font.Medium
+                                                                font.pixelSize: 11
+                                                                color: win.mutedColor
+                                                                maximumLineCount: 1
                                                                 horizontalAlignment: Text.AlignLeft
+                                                                elide: Text.ElideRight
                                                             }
+                                                        }
+                                                        Label {
+                                                            Layout.preferredWidth: 96
+                                                            text: procRow.modelData.user
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            color: procRow.modelData.isMine ? theme.foreground : win.mutedColor
+                                                            horizontalAlignment: Text.AlignLeft
+                                                            elide: Text.ElideRight
+                                                        }
+                                                        Label {
+                                                            Layout.preferredWidth: 72
+                                                            text: win.fmtNum(procRow.modelData.cpuPercent, 1, translator.language) + "%"
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            font.weight: procRow.modelData.cpuPercent >= 20 ? Font.DemiBold : Font.Normal
+                                                            color: procRow.modelData.cpuPercent >= 50 ? win.dangerColor : theme.foreground
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                        Label {
+                                                            Layout.preferredWidth: 96
+                                                            text: win.fmtBytes(procRow.modelData.memBytes, translator.language)
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                        Label {
+                                                            Layout.preferredWidth: 48
+                                                            text: String(procRow.modelData.nice)
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            color: win.mutedColor
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                    }
+
+                                                    MouseArea {
+                                                        id: procMouse
+                                                        anchors.fill: parent
+                                                        hoverEnabled: true
+                                                        onClicked: backend.selectedPid = procRow.modelData.pid
+                                                        onDoubleClicked: {
+                                                            backend.selectedPid = procRow.modelData.pid
+                                                            processDialog.open()
                                                         }
                                                     }
                                                 }
@@ -856,1188 +1383,731 @@ ApplicationWindow {
                                         }
                                     }
 
-                                    // Memory & Swap Graph
-                                    Rectangle {
+                                    // Bottom Process Action Bar
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        implicitHeight: memPanelCol.implicitHeight + 24
-                                        radius: Math.min(8, theme.radius)
-                                        color: win.cardColor
-                                        border.width: 1
-                                        border.color: win.borderColor
-
-                                        ColumnLayout {
-                                            id: memPanelCol
-                                            anchors.fill: parent
-                                            anchors.margins: 12
-                                            spacing: 8
-                                            RowLayout {
-                                                Layout.fillWidth: true
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: qsTr("Memory & Swap")
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 13
-                                                    font.weight: Font.DemiBold
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                                Label {
-                                                    text: win.fmtNum(backend.memPercent, 1, translator.language) + "%"
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 13
-                                                    font.weight: Font.DemiBold
-                                                    color: win.memSeriesColor
-                                                }
-                                            }
-                                            PerfGraph {
-                                                Layout.fillWidth: true
-                                                implicitHeight: 118
-                                                values: backend.memHistory
-                                                primaryColor: win.memSeriesColor
-                                                autoScale: false
-                                                maxValue: 100
-                                            }
-                                            RowLayout {
-                                                Layout.fillWidth: true
-                                                spacing: 12
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: qsTr("Available: %1").arg(win.fmtBytes(backend.memAvailableBytes, translator.language))
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    color: win.mutedColor
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                                Label {
-                                                    text: backend.swapTotalBytes > 0
-                                                        ? qsTr("Swap: %1 / %2").arg(win.fmtBytes(backend.swapUsedBytes, translator.language)).arg(win.fmtBytes(backend.swapTotalBytes, translator.language))
-                                                        : qsTr("Swap: inactive")
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    color: win.mutedColor
-                                                }
-                                            }
-                                            Item { Layout.fillHeight: true }
-                                        }
-                                    }
-
-                                    // Network RX/TX Graph
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        implicitHeight: 186
-                                        radius: Math.min(8, theme.radius)
-                                        color: win.cardColor
-                                        border.width: 1
-                                        border.color: win.borderColor
-
-                                        ColumnLayout {
-                                            anchors.fill: parent
-                                            anchors.margins: 12
-                                            spacing: 8
-                                            RowLayout {
-                                                Layout.fillWidth: true
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: qsTr("Network Traffic (RX / TX)")
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 13
-                                                    font.weight: Font.DemiBold
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                                Label {
-                                                    text: "↓ " + win.fmtRate(backend.netRxBps, translator.language)
-                                                        + "  ↑ " + win.fmtRate(backend.netTxBps, translator.language)
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    color: win.secondarySeriesColor
-                                                }
-                                            }
-                                            PerfGraph {
-                                                Layout.fillWidth: true
-                                                Layout.fillHeight: true
-                                                values: backend.netRxHistory
-                                                secondaryValues: backend.netTxHistory
-                                                primaryColor: win.secondarySeriesColor
-                                                secondaryColor: theme.accent
-                                                autoScale: true
-                                            }
-                                        }
-                                    }
-
-                                    // Disk Read/Write Graph
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        implicitHeight: 186
-                                        radius: Math.min(8, theme.radius)
-                                        color: win.cardColor
-                                        border.width: 1
-                                        border.color: win.borderColor
-
-                                        ColumnLayout {
-                                            anchors.fill: parent
-                                            anchors.margins: 12
-                                            spacing: 8
-                                            RowLayout {
-                                                Layout.fillWidth: true
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: qsTr("Disk I/O (Read / Write)")
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 13
-                                                    font.weight: Font.DemiBold
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                                Label {
-                                                    text: qsTr("R %1").arg(win.fmtRate(backend.diskReadBps, translator.language))
-                                                        + "  " + qsTr("W %1").arg(win.fmtRate(backend.diskWriteBps, translator.language))
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    color: win.diskSeriesColor
-                                                }
-                                            }
-                                            PerfGraph {
-                                                Layout.fillWidth: true
-                                                Layout.fillHeight: true
-                                                values: backend.diskReadHistory
-                                                secondaryValues: backend.diskWriteHistory
-                                                primaryColor: win.diskSeriesColor
-                                                secondaryColor: win.memSeriesColor
-                                                autoScale: true
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // GPU & Hardware Sensors Strip
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    implicitHeight: sensorsCol.implicitHeight + 24
-                                    radius: Math.min(8, theme.radius)
-                                    color: win.cardColor
-                                    border.width: 1
-                                    border.color: win.borderColor
-
-                                    ColumnLayout {
-                                        id: sensorsCol
-                                        anchors.fill: parent
-                                        anchors.margins: 12
                                         spacing: 8
-                                        RowLayout {
+                                        readonly property bool hasSel: backend.selectedProcess && backend.selectedProcess.pid > 0
+                                        readonly property bool canSignal: hasSel && backend.selectedProcess.pid > 1
+
+                                        Label {
                                             Layout.fillWidth: true
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("GPU & Thermal Sensors")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 13
-                                                font.weight: Font.DemiBold
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                visible: backend.gpuAvailable
-                                                text: backend.gpuMaxFreqMhz > 0
-                                                    ? qsTr("%1 · %2% · %3 / %4 MHz")
-                                                        .arg(backend.gpuName)
-                                                        .arg(win.fmtNum(backend.gpuUsagePercent, 0, translator.language))
-                                                        .arg(win.fmtInt(backend.gpuFreqMhz, translator.language))
-                                                        .arg(win.fmtInt(backend.gpuMaxFreqMhz, translator.language))
-                                                    : qsTr("%1 · %2%").arg(backend.gpuName).arg(win.fmtNum(backend.gpuUsagePercent, 0, translator.language))
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 12
-                                                color: theme.accent
-                                            }
+                                            text: parent.hasSel
+                                                ? qsTr("Selected: %1 (PID %2 · %3)")
+                                                    .arg(backend.selectedProcess.name)
+                                                    .arg(String(backend.selectedProcess.pid))
+                                                    .arg(backend.selectedProcess.user)
+                                                : qsTr("Select a process row to inspect or manage it.")
+                                            textFormat: Text.PlainText
+                                            font.pixelSize: 12
+                                            color: win.mutedColor
+                                            horizontalAlignment: Text.AlignLeft
+                                            elide: Text.ElideRight
                                         }
-                                        Flow {
-                                            Layout.fillWidth: true
-                                            spacing: 8
-                                            Repeater {
-                                                model: backend.sensors
-                                                delegate: PillBadge {
-                                                    required property var modelData
-                                                    labelText: modelData.label + ": " + win.fmtNum(modelData.tempC, 1, translator.language) + " °C"
-                                                    badgeColor: modelData.tempC >= 80
-                                                        ? Qt.alpha(win.dangerColor, 0.22)
-                                                        : Qt.alpha(theme.foreground, 0.08)
-                                                    textColor: modelData.tempC >= 80 ? win.dangerColor : theme.foreground
-                                                }
-                                            }
-                                            Label {
-                                                visible: backend.sensors.length === 0 && !backend.gpuAvailable
-                                                text: qsTr("No hwmon or DRM GPU sensors reported by the kernel.")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 12
-                                                color: win.mutedColor
-                                            }
+                                        OutlineButton {
+                                            enabled: parent.hasSel
+                                            text: qsTr("Inspect & Nice")
+                                            onClicked: processDialog.open()
+                                        }
+                                        OutlineButton {
+                                            enabled: parent.canSignal && !backend.actionBusy
+                                            text: qsTr("End (TERM)")
+                                            onClicked: win.openSignalConfirm(backend.selectedProcess.pid, backend.selectedProcess.name, false)
+                                        }
+                                        AccentButton {
+                                            enabled: parent.canSignal && !backend.actionBusy
+                                            text: qsTr("Kill (KILL)")
+                                            onClicked: win.openSignalConfirm(backend.selectedProcess.pid, backend.selectedProcess.name, true)
                                         }
                                     }
                                 }
                             }
-                        }
                     }
-
-                    // =====================================================
-                    // PAGE 1: PROCESSES / TASK MANAGER
-                    // =====================================================
-                    Item {
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 18
-                            spacing: 12
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Processes")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 20
-                                        font.weight: Font.DemiBold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Inspect running tasks, reprioritize nice level, or send TERM / KILL signals")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
-                                        horizontalAlignment: Text.AlignLeft
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                                PillBadge {
-                                    labelText: qsTr("%Ln processes", "", backend.filteredProcessCount)
-                                }
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-                                TextField {
-                                    id: processSearchField
-                                    objectName: "processSearchField"
-                                    Layout.fillWidth: true
-                                    placeholderText: qsTr("Filter by name, command, user, or PID…")
-                                    text: backend.processFilter
-                                    onTextChanged: backend.processFilter = text
-                                }
-                                OutlineButton {
-                                    text: backend.onlyMyProcesses ? qsTr("My Tasks") : qsTr("All Users")
-                                    onClicked: backend.onlyMyProcesses = !backend.onlyMyProcesses
-                                }
-                                ComboBox {
-                                    implicitWidth: 165
-                                    model: [
-                                        { key: "cpu", label: qsTr("Sort: CPU %") },
-                                        { key: "memory", label: qsTr("Sort: Memory") },
-                                        { key: "pid", label: qsTr("Sort: PID") },
-                                        { key: "name", label: qsTr("Sort: Name") }
-                                    ]
-                                    textRole: "label"
-                                    currentIndex: {
-                                        if (backend.processSortBy === "memory") return 1
-                                        if (backend.processSortBy === "pid") return 2
-                                        if (backend.processSortBy === "name") return 3
-                                        return 0
-                                    }
-                                    onActivated: function(idx) { backend.processSortBy = model[idx].key }
-                                }
-                                OutlineButton {
-                                    text: backend.processSortDesc ? "↓" : "↑"
-                                    implicitWidth: 38
-                                    leftPadding: 6
-                                    rightPadding: 6
-                                    onClicked: backend.processSortDesc = !backend.processSortDesc
-                                }
-                            }
-
-                            // Table Container
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                radius: Math.min(8, theme.radius)
-                                color: win.cardColor
-                                border.width: 1
-                                border.color: win.borderColor
-                                clip: true
-
-                                ColumnLayout {
-                                    anchors.fill: parent
-                                    spacing: 0
-
-                                    // Column Header
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        implicitHeight: 34
-                                        color: Qt.alpha(theme.foreground, 0.05)
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 12
-                                            anchors.rightMargin: 12
-                                            spacing: 10
-                                            Label {
-                                                Layout.preferredWidth: 68
-                                                text: qsTr("PID")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                font.weight: Font.DemiBold
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("Process")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                font.weight: Font.DemiBold
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.preferredWidth: 96
-                                                text: qsTr("User")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                font.weight: Font.DemiBold
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.preferredWidth: 72
-                                                text: qsTr("CPU %")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                font.weight: Font.DemiBold
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.preferredWidth: 96
-                                                text: qsTr("Memory")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                font.weight: Font.DemiBold
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.preferredWidth: 48
-                                                text: qsTr("Nice")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                font.weight: Font.DemiBold
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                        }
-                                    }
-
-                                    ListView {
-                                        id: processList
-                                        objectName: "processList"
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        clip: true
-                                        model: backend.processes
-                                        ScrollBar.vertical: ScrollBar {}
-
-                                        delegate: Item {
-                                            id: procRow
-                                            required property var modelData
-                                            required property int index
-                                            readonly property bool isSel: modelData.pid === backend.selectedPid
-                                            width: processList.width
-                                            height: 46
-                                            clip: true
-
-                                            Rectangle {
-                                                anchors.fill: parent
-                                                color: procRow.isSel
-                                                    ? Qt.alpha(theme.accent, theme.light ? 0.16 : 0.22)
-                                                    : (procMouse.containsMouse
-                                                        ? Qt.alpha(theme.foreground, 0.05)
-                                                        : (procRow.index % 2 === 1 ? Qt.alpha(theme.foreground, 0.02) : "transparent"))
-                                            }
-
-                                            RowLayout {
-                                                anchors.fill: parent
-                                                anchors.leftMargin: 12
-                                                anchors.rightMargin: 12
-                                                spacing: 10
-                                                Label {
-                                                    Layout.preferredWidth: 68
-                                                    text: String(procRow.modelData.pid)
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    color: win.mutedColor
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                                ColumnLayout {
-                                                    Layout.fillWidth: true
-                                                    spacing: 1
-                                                    Label {
-                                                        Layout.fillWidth: true
-                                                        text: procRow.modelData.name
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 13
-                                                        font.weight: Font.Medium
-                                                        maximumLineCount: 1
-                                                        horizontalAlignment: Text.AlignLeft
-                                                        elide: Text.ElideRight
-                                                    }
-                                                    Label {
-                                                        Layout.fillWidth: true
-                                                        text: procRow.modelData.command
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 11
-                                                        color: win.mutedColor
-                                                        maximumLineCount: 1
-                                                        horizontalAlignment: Text.AlignLeft
-                                                        elide: Text.ElideRight
-                                                    }
-                                                }
-                                                Label {
-                                                    Layout.preferredWidth: 96
-                                                    text: procRow.modelData.user
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    color: procRow.modelData.isMine ? theme.foreground : win.mutedColor
-                                                    horizontalAlignment: Text.AlignLeft
-                                                    elide: Text.ElideRight
-                                                }
-                                                Label {
-                                                    Layout.preferredWidth: 72
-                                                    text: win.fmtNum(procRow.modelData.cpuPercent, 1, translator.language) + "%"
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    font.weight: procRow.modelData.cpuPercent >= 20 ? Font.DemiBold : Font.Normal
-                                                    color: procRow.modelData.cpuPercent >= 50 ? win.dangerColor : theme.foreground
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                                Label {
-                                                    Layout.preferredWidth: 96
-                                                    text: win.fmtBytes(procRow.modelData.memBytes, translator.language)
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                                Label {
-                                                    Layout.preferredWidth: 48
-                                                    text: String(procRow.modelData.nice)
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    color: win.mutedColor
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                            }
-
-                                            MouseArea {
-                                                id: procMouse
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                onClicked: backend.selectedPid = procRow.modelData.pid
-                                                onDoubleClicked: {
-                                                    backend.selectedPid = procRow.modelData.pid
-                                                    processDialog.open()
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Bottom Process Action Bar
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-                                readonly property bool hasSel: backend.selectedProcess && backend.selectedProcess.pid > 0
-                                readonly property bool canSignal: hasSel && backend.selectedProcess.pid > 1
-
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: parent.hasSel
-                                        ? qsTr("Selected: %1 (PID %2 · %3)")
-                                            .arg(backend.selectedProcess.name)
-                                            .arg(String(backend.selectedProcess.pid))
-                                            .arg(backend.selectedProcess.user)
-                                        : qsTr("Select a process row to inspect or manage it.")
-                                    textFormat: Text.PlainText
-                                    font.pixelSize: 12
-                                    color: win.mutedColor
-                                    horizontalAlignment: Text.AlignLeft
-                                    elide: Text.ElideRight
-                                }
-                                OutlineButton {
-                                    enabled: parent.hasSel
-                                    text: qsTr("Inspect & Nice")
-                                    onClicked: processDialog.open()
-                                }
-                                OutlineButton {
-                                    enabled: parent.canSignal && !backend.actionBusy
-                                    text: qsTr("End (TERM)")
-                                    onClicked: win.openSignalConfirm(backend.selectedProcess.pid, backend.selectedProcess.name, false)
-                                }
-                                AccentButton {
-                                    enabled: parent.canSignal && !backend.actionBusy
-                                    text: qsTr("Kill (KILL)")
-                                    onClicked: win.openSignalConfirm(backend.selectedProcess.pid, backend.selectedProcess.name, true)
-                                }
-                            }
-                        }
-                    }
+                }
 
                     // =====================================================
                     // PAGE 2: SYSTEMD SERVICES & JOURNAL
                     // =====================================================
-                    Item {
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 18
-                            spacing: 12
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 2 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
                                 ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Systemd Services")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 20
-                                        font.weight: Font.DemiBold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Start, stop, restart units and inspect recent journalctl logs")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
-                                        horizontalAlignment: Text.AlignLeft
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                                PillBadge {
-                                    visible: backend.failedServiceCount > 0
-                                    labelText: qsTr("%Ln failed", "", backend.failedServiceCount)
-                                    badgeColor: Qt.alpha(win.dangerColor, 0.20)
-                                    textColor: win.dangerColor
-                                }
-                                PillBadge {
-                                    labelText: qsTr("%Ln services", "", backend.filteredServiceCount)
-                                }
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-                                TextField {
-                                    id: serviceSearchField
-                                    objectName: "serviceSearchField"
-                                    Layout.fillWidth: true
-                                    placeholderText: qsTr("Filter service unit or description…")
-                                    text: backend.serviceFilter
-                                    onTextChanged: backend.serviceFilter = text
-                                }
-                                ComboBox {
-                                    implicitWidth: 155
-                                    model: [
-                                        { key: "all", label: qsTr("All Scopes") },
-                                        { key: "user", label: qsTr("User Scope") },
-                                        { key: "system", label: qsTr("System Scope") }
-                                    ]
-                                    textRole: "label"
-                                    currentIndex: backend.serviceScope === "user" ? 1 : (backend.serviceScope === "system" ? 2 : 0)
-                                    onActivated: function(idx) { backend.serviceScope = model[idx].key }
-                                }
-                                ComboBox {
-                                    implicitWidth: 145
-                                    model: [
-                                        { key: "all", label: qsTr("All States") },
-                                        { key: "active", label: qsTr("Active") },
-                                        { key: "failed", label: qsTr("Failed") },
-                                        { key: "inactive", label: qsTr("Inactive") }
-                                    ]
-                                    textRole: "label"
-                                    currentIndex: {
-                                        if (backend.serviceStateFilter === "active") return 1
-                                        if (backend.serviceStateFilter === "failed") return 2
-                                        if (backend.serviceStateFilter === "inactive") return 3
-                                        return 0
-                                    }
-                                    onActivated: function(idx) { backend.serviceStateFilter = model[idx].key }
-                                }
-                            }
-
-                            Rectangle {
-                                visible: backend.serviceNotice.length > 0
-                                Layout.fillWidth: true
-                                implicitHeight: noticeSvcLbl.implicitHeight + 16
-                                radius: Math.min(6, theme.radius)
-                                color: Qt.alpha(win.warnColor, 0.14)
-                                Label {
-                                    id: noticeSvcLbl
                                     anchors.fill: parent
-                                    anchors.margins: 8
-                                    text: backend.serviceNotice
-                                    textFormat: Text.PlainText
-                                    wrapMode: Text.Wrap
-                                    font.pixelSize: 12
-                                    color: win.warnColor
-                                    horizontalAlignment: Text.AlignLeft
-                                }
-                            }
+                                    anchors.margins: 18
+                                    spacing: 12
 
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                radius: Math.min(8, theme.radius)
-                                color: win.cardColor
-                                border.width: 1
-                                border.color: win.borderColor
-                                clip: true
-
-                                ListView {
-                                    id: serviceList
-                                    anchors.fill: parent
-                                    clip: true
-                                    model: backend.services
-                                    ScrollBar.vertical: ScrollBar {}
-
-                                    delegate: Item {
-                                        id: svcRow
-                                        required property var modelData
-                                        required property int index
-                                        readonly property bool isSel: backend.selectedServiceUnit === modelData.unit
-                                            && backend.selectedServiceScope === modelData.scope
-                                        width: serviceList.width
-                                        height: 54
-
-                                        Rectangle {
-                                            anchors.fill: parent
-                                            color: svcRow.isSel
-                                                ? Qt.alpha(theme.accent, theme.light ? 0.16 : 0.22)
-                                                : (svcMouse.containsMouse
-                                                    ? Qt.alpha(theme.foreground, 0.05)
-                                                    : (svcRow.index % 2 === 1 ? Qt.alpha(theme.foreground, 0.02) : "transparent"))
-                                        }
-
-                                        MouseArea {
-                                            id: svcMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            onClicked: backend.selectService(svcRow.modelData.unit, svcRow.modelData.scope)
-                                        }
-
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 12
-                                            anchors.rightMargin: 12
-                                            spacing: 10
-
-                                            ColumnLayout {
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label {
                                                 Layout.fillWidth: true
-                                                spacing: 2
-                                                RowLayout {
-                                                    Layout.fillWidth: true
-                                                    spacing: 8
-                                                    Label {
-                                                        text: svcRow.modelData.unit
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 13
-                                                        font.weight: Font.Medium
-                                                        horizontalAlignment: Text.AlignLeft
-                                                    }
-                                                    PillBadge {
-                                                        labelText: svcRow.modelData.scope
-                                                    }
-                                                    PillBadge {
-                                                        labelText: svcRow.modelData.active + " (" + svcRow.modelData.sub + ")"
-                                                        badgeColor: svcRow.modelData.isFailed
-                                                            ? Qt.alpha(win.dangerColor, 0.22)
-                                                            : (svcRow.modelData.active === "active"
-                                                                ? Qt.alpha(win.okColor, 0.18)
-                                                                : Qt.alpha(theme.foreground, 0.08))
-                                                        textColor: svcRow.modelData.isFailed
-                                                            ? win.dangerColor
-                                                            : (svcRow.modelData.active === "active" ? win.okColor : win.mutedColor)
-                                                    }
-                                                }
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: svcRow.modelData.description
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 11
-                                                    color: win.mutedColor
-                                                    horizontalAlignment: Text.AlignLeft
-                                                    elide: Text.ElideRight
-                                                }
+                                                text: qsTr("Systemd Services")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 20
+                                                font.weight: Font.DemiBold
+                                                horizontalAlignment: Text.AlignLeft
                                             }
-
-                                            OutlineButton {
-                                                text: qsTr("Logs")
-                                                onClicked: {
-                                                    backend.selectService(svcRow.modelData.unit, svcRow.modelData.scope)
-                                                    journalDialog.open()
-                                                }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Start, stop, restart units and inspect recent journalctl logs")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 12
+                                                color: win.mutedColor
+                                                horizontalAlignment: Text.AlignLeft
+                                                elide: Text.ElideRight
                                             }
-                                            OutlineButton {
-                                                enabled: !backend.actionBusy && svcRow.modelData.active !== "active"
-                                                text: qsTr("Start")
-                                                onClicked: backend.controlService(svcRow.modelData.unit, svcRow.modelData.scope, "start")
-                                            }
-                                            OutlineButton {
-                                                enabled: !backend.actionBusy && svcRow.modelData.active === "active"
-                                                text: qsTr("Stop")
-                                                onClicked: backend.controlService(svcRow.modelData.unit, svcRow.modelData.scope, "stop")
-                                            }
-                                            OutlineButton {
-                                                enabled: !backend.actionBusy
-                                                text: qsTr("Restart")
-                                                onClicked: backend.controlService(svcRow.modelData.unit, svcRow.modelData.scope, "restart")
-                                            }
+                                        }
+                                        PillBadge {
+                                            visible: backend.failedServiceCount > 0
+                                            labelText: qsTr("%Ln failed", "", backend.failedServiceCount)
+                                            badgeColor: Qt.alpha(win.dangerColor, 0.20)
+                                            textColor: win.dangerColor
+                                        }
+                                        PillBadge {
+                                            labelText: qsTr("%Ln services", "", backend.filteredServiceCount)
                                         }
                                     }
 
-                                    OproEmptyState {
-                                        anchors.centerIn: parent
-                                        width: Math.min(parent.width - 32, 420)
-                                        visible: !backend.servicesBusy && backend.filteredServiceCount === 0
-                                        titleText: qsTr("No matching systemd services found.")
-                                        surfaceColor: win.cardColor
-                                        borderColor: win.borderColor
-                                        mutedColor: win.mutedColor
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        TextField {
+                                            id: serviceSearchField
+                                            objectName: "serviceSearchField"
+                                            Component.onCompleted: oproControls.serviceSearchField = serviceSearchField
+                                            Layout.fillWidth: true
+                                            placeholderText: qsTr("Filter service unit or description…")
+                                            text: backend.serviceFilter
+                                            onTextChanged: backend.serviceFilter = text
+                                        }
+                                        ComboBox {
+                                            implicitWidth: 155
+                                            model: [
+                                                { key: "all", label: qsTr("All Scopes") },
+                                                { key: "user", label: qsTr("User Scope") },
+                                                { key: "system", label: qsTr("System Scope") }
+                                            ]
+                                            textRole: "label"
+                                            currentIndex: backend.serviceScope === "user" ? 1 : (backend.serviceScope === "system" ? 2 : 0)
+                                            onActivated: function(idx) { backend.serviceScope = model[idx].key }
+                                        }
+                                        ComboBox {
+                                            implicitWidth: 145
+                                            model: [
+                                                { key: "all", label: qsTr("All States") },
+                                                { key: "active", label: qsTr("Active") },
+                                                { key: "failed", label: qsTr("Failed") },
+                                                { key: "inactive", label: qsTr("Inactive") }
+                                            ]
+                                            textRole: "label"
+                                            currentIndex: {
+                                                if (backend.serviceStateFilter === "active") return 1
+                                                if (backend.serviceStateFilter === "failed") return 2
+                                                if (backend.serviceStateFilter === "inactive") return 3
+                                                return 0
+                                            }
+                                            onActivated: function(idx) { backend.serviceStateFilter = model[idx].key }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        visible: backend.serviceNotice.length > 0
+                                        Layout.fillWidth: true
+                                        implicitHeight: noticeSvcLbl.implicitHeight + 16
+                                        radius: Math.min(6, theme.radius)
+                                        color: Qt.alpha(win.warnColor, 0.14)
+                                        Label {
+                                            id: noticeSvcLbl
+                                            anchors.fill: parent
+                                            anchors.margins: 8
+                                            text: backend.serviceNotice
+                                            textFormat: Text.PlainText
+                                            wrapMode: Text.Wrap
+                                            font.pixelSize: 12
+                                            color: win.warnColor
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        radius: Math.min(8, theme.radius)
+                                        color: win.cardColor
+                                        border.width: 1
+                                        border.color: win.borderColor
+                                        clip: true
+
+                                        ListView {
+                                            id: serviceList
+                                            anchors.fill: parent
+                                            clip: true
+                                            model: backend.services
+                                            ScrollBar.vertical: ScrollBar {}
+
+                                            delegate: Item {
+                                                id: svcRow
+                                                required property var modelData
+                                                required property int index
+                                                readonly property bool isSel: backend.selectedServiceUnit === modelData.unit
+                                                    && backend.selectedServiceScope === modelData.scope
+                                                width: serviceList.width
+                                                height: 54
+
+                                                Rectangle {
+                                                    anchors.fill: parent
+                                                    color: svcRow.isSel
+                                                        ? Qt.alpha(theme.accent, theme.light ? 0.16 : 0.22)
+                                                        : (svcMouse.containsMouse
+                                                            ? Qt.alpha(theme.foreground, 0.05)
+                                                            : (svcRow.index % 2 === 1 ? Qt.alpha(theme.foreground, 0.02) : "transparent"))
+                                                }
+
+                                                MouseArea {
+                                                    id: svcMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    onClicked: backend.selectService(svcRow.modelData.unit, svcRow.modelData.scope)
+                                                }
+
+                                                RowLayout {
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: 12
+                                                    anchors.rightMargin: 12
+                                                    spacing: 10
+
+                                                    ColumnLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 2
+                                                        RowLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 8
+                                                            Label {
+                                                                text: svcRow.modelData.unit
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 13
+                                                                font.weight: Font.Medium
+                                                                horizontalAlignment: Text.AlignLeft
+                                                            }
+                                                            PillBadge {
+                                                                labelText: svcRow.modelData.scope
+                                                            }
+                                                            PillBadge {
+                                                                labelText: svcRow.modelData.active + " (" + svcRow.modelData.sub + ")"
+                                                                badgeColor: svcRow.modelData.isFailed
+                                                                    ? Qt.alpha(win.dangerColor, 0.22)
+                                                                    : (svcRow.modelData.active === "active"
+                                                                        ? Qt.alpha(win.okColor, 0.18)
+                                                                        : Qt.alpha(theme.foreground, 0.08))
+                                                                textColor: svcRow.modelData.isFailed
+                                                                    ? win.dangerColor
+                                                                    : (svcRow.modelData.active === "active" ? win.okColor : win.mutedColor)
+                                                            }
+                                                        }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: svcRow.modelData.description
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 11
+                                                            color: win.mutedColor
+                                                            horizontalAlignment: Text.AlignLeft
+                                                            elide: Text.ElideRight
+                                                        }
+                                                    }
+
+                                                    OutlineButton {
+                                                        text: qsTr("Logs")
+                                                        onClicked: {
+                                                            backend.selectService(svcRow.modelData.unit, svcRow.modelData.scope)
+                                                            journalDialog.open()
+                                                        }
+                                                    }
+                                                    OutlineButton {
+                                                        enabled: !backend.actionBusy && svcRow.modelData.active !== "active"
+                                                        text: qsTr("Start")
+                                                        onClicked: backend.controlService(svcRow.modelData.unit, svcRow.modelData.scope, "start")
+                                                    }
+                                                    OutlineButton {
+                                                        enabled: !backend.actionBusy && svcRow.modelData.active === "active"
+                                                        text: qsTr("Stop")
+                                                        onClicked: backend.controlService(svcRow.modelData.unit, svcRow.modelData.scope, "stop")
+                                                    }
+                                                    OutlineButton {
+                                                        enabled: !backend.actionBusy
+                                                        text: qsTr("Restart")
+                                                        onClicked: backend.controlService(svcRow.modelData.unit, svcRow.modelData.scope, "restart")
+                                                    }
+                                                }
+                                            }
+
+                                            OproEmptyState {
+                                                anchors.centerIn: parent
+                                                width: Math.min(parent.width - 32, 420)
+                                                visible: !backend.servicesBusy && backend.filteredServiceCount === 0
+                                                titleText: qsTr("No matching systemd services found.")
+                                                surfaceColor: win.cardColor
+                                                borderColor: win.borderColor
+                                                mutedColor: win.mutedColor
+                                            }
+                                        }
                                     }
                                 }
                             }
-                        }
                     }
+                }
 
                     // =====================================================
                     // PAGE 3: PORTS & NETWORK SOCKETS
                     // =====================================================
-                    Item {
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 18
-                            spacing: 12
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Listening Ports & Sockets")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 20
-                                        font.weight: Font.DemiBold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Active TCP and UDP listeners reported by ss -tulnp")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
-                                        horizontalAlignment: Text.AlignLeft
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                                PillBadge {
-                                    visible: backend.netInterface.length > 0
-                                    labelText: backend.netInterface + " ↓" + win.fmtRate(backend.netRxBps, translator.language)
-                                        + " ↑" + win.fmtRate(backend.netTxBps, translator.language)
-                                    badgeColor: Qt.alpha(win.secondarySeriesColor, 0.16)
-                                    textColor: win.secondarySeriesColor
-                                }
-                                PillBadge {
-                                    labelText: qsTr("%Ln sockets", "", backend.filteredPortCount)
-                                }
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-                                TextField {
-                                    id: portSearchField
-                                    objectName: "portSearchField"
-                                    Layout.fillWidth: true
-                                    placeholderText: qsTr("Filter by port, local address, or process…")
-                                    text: backend.portFilter
-                                    onTextChanged: backend.portFilter = text
-                                }
-                                ComboBox {
-                                    implicitWidth: 168
-                                    model: [
-                                        { key: "all", label: qsTr("All Protocols") },
-                                        { key: "tcp", label: qsTr("TCP Only") },
-                                        { key: "udp", label: qsTr("UDP Only") }
-                                    ]
-                                    textRole: "label"
-                                    currentIndex: backend.portProtoFilter === "tcp" ? 1 : (backend.portProtoFilter === "udp" ? 2 : 0)
-                                    onActivated: function(idx) { backend.portProtoFilter = model[idx].key }
-                                }
-                            }
-
-                            Rectangle {
-                                visible: backend.portNotice.length > 0
-                                Layout.fillWidth: true
-                                implicitHeight: noticePortLbl.implicitHeight + 16
-                                radius: Math.min(6, theme.radius)
-                                color: Qt.alpha(win.warnColor, 0.14)
-                                Label {
-                                    id: noticePortLbl
-                                    anchors.fill: parent
-                                    anchors.margins: 8
-                                    text: backend.portNotice
-                                    textFormat: Text.PlainText
-                                    wrapMode: Text.Wrap
-                                    font.pixelSize: 12
-                                    color: win.warnColor
-                                    horizontalAlignment: Text.AlignLeft
-                                }
-                            }
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                radius: Math.min(8, theme.radius)
-                                color: win.cardColor
-                                border.width: 1
-                                border.color: win.borderColor
-                                clip: true
-
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 3 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    spacing: 0
+                                    anchors.margins: 18
+                                    spacing: 12
 
-                                    Rectangle {
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        implicitHeight: 34
-                                        color: Qt.alpha(theme.foreground, 0.05)
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 12
-                                            anchors.rightMargin: 12
-                                            spacing: 10
+                                        spacing: 10
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
                                             Label {
-                                                Layout.preferredWidth: 70
-                                                text: qsTr("Proto")
+                                                Layout.fillWidth: true
+                                                text: qsTr("Listening Ports & Sockets")
                                                 textFormat: Text.PlainText
-                                                font.pixelSize: 11
+                                                font.pixelSize: 20
                                                 font.weight: Font.DemiBold
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.preferredWidth: 88
-                                                text: qsTr("State")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                font.weight: Font.DemiBold
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.preferredWidth: 84
-                                                text: qsTr("Port")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                font.weight: Font.DemiBold
-                                                color: win.mutedColor
                                                 horizontalAlignment: Text.AlignLeft
                                             }
                                             Label {
                                                 Layout.fillWidth: true
-                                                text: qsTr("Local Address")
+                                                text: qsTr("Active TCP and UDP listeners reported by ss -tulnp")
                                                 textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                font.weight: Font.DemiBold
+                                                font.pixelSize: 12
                                                 color: win.mutedColor
                                                 horizontalAlignment: Text.AlignLeft
+                                                elide: Text.ElideRight
                                             }
-                                            Label {
-                                                Layout.preferredWidth: 200
-                                                text: qsTr("Process")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                font.weight: Font.DemiBold
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
+                                        }
+                                        PillBadge {
+                                            visible: backend.netInterface.length > 0
+                                            labelText: backend.netInterface + " ↓" + win.fmtRate(backend.netRxBps, translator.language)
+                                                + " ↑" + win.fmtRate(backend.netTxBps, translator.language)
+                                            badgeColor: Qt.alpha(win.secondarySeriesColor, 0.16)
+                                            textColor: win.secondarySeriesColor
+                                        }
+                                        PillBadge {
+                                            labelText: qsTr("%Ln sockets", "", backend.filteredPortCount)
                                         }
                                     }
 
-                                    ListView {
-                                        id: portList
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        TextField {
+                                            id: portSearchField
+                                            objectName: "portSearchField"
+                                            Component.onCompleted: oproControls.portSearchField = portSearchField
+                                            Layout.fillWidth: true
+                                            placeholderText: qsTr("Filter by port, local address, or process…")
+                                            text: backend.portFilter
+                                            onTextChanged: backend.portFilter = text
+                                        }
+                                        ComboBox {
+                                            implicitWidth: 168
+                                            model: [
+                                                { key: "all", label: qsTr("All Protocols") },
+                                                { key: "tcp", label: qsTr("TCP Only") },
+                                                { key: "udp", label: qsTr("UDP Only") }
+                                            ]
+                                            textRole: "label"
+                                            currentIndex: backend.portProtoFilter === "tcp" ? 1 : (backend.portProtoFilter === "udp" ? 2 : 0)
+                                            onActivated: function(idx) { backend.portProtoFilter = model[idx].key }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        visible: backend.portNotice.length > 0
+                                        Layout.fillWidth: true
+                                        implicitHeight: noticePortLbl.implicitHeight + 16
+                                        radius: Math.min(6, theme.radius)
+                                        color: Qt.alpha(win.warnColor, 0.14)
+                                        Label {
+                                            id: noticePortLbl
+                                            anchors.fill: parent
+                                            anchors.margins: 8
+                                            text: backend.portNotice
+                                            textFormat: Text.PlainText
+                                            wrapMode: Text.Wrap
+                                            font.pixelSize: 12
+                                            color: win.warnColor
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                    }
+
+                                    Rectangle {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
+                                        radius: Math.min(8, theme.radius)
+                                        color: win.cardColor
+                                        border.width: 1
+                                        border.color: win.borderColor
                                         clip: true
-                                        model: backend.ports
-                                        ScrollBar.vertical: ScrollBar {}
 
-                                        delegate: Item {
-                                            id: portRow
-                                            required property var modelData
-                                            required property int index
-                                            width: portList.width
-                                            height: 44
+                                        ColumnLayout {
+                                            anchors.fill: parent
+                                            spacing: 0
 
                                             Rectangle {
-                                                anchors.fill: parent
-                                                color: portMouse.containsMouse
-                                                    ? Qt.alpha(theme.foreground, 0.05)
-                                                    : (portRow.index % 2 === 1 ? Qt.alpha(theme.foreground, 0.02) : "transparent")
-                                            }
-                                            MouseArea {
-                                                id: portMouse
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                            }
-                                            RowLayout {
-                                                anchors.fill: parent
-                                                anchors.leftMargin: 12
-                                                anchors.rightMargin: 12
-                                                spacing: 10
-                                                PillBadge {
-                                                    Layout.preferredWidth: 70
-                                                    labelText: portRow.modelData.proto.toUpperCase()
-                                                    badgeColor: portRow.modelData.proto.indexOf("tcp") === 0
-                                                        ? Qt.alpha(theme.accent, 0.16)
-                                                        : Qt.alpha(win.secondarySeriesColor, 0.16)
-                                                    textColor: portRow.modelData.proto.indexOf("tcp") === 0
-                                                        ? theme.accent
-                                                        : win.secondarySeriesColor
-                                                }
-                                                Label {
-                                                    Layout.preferredWidth: 88
-                                                    text: portRow.modelData.state
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    color: win.mutedColor
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                                Label {
-                                                    Layout.preferredWidth: 84
-                                                    text: portRow.modelData.portText
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 13
-                                                    font.weight: Font.DemiBold
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: portRow.modelData.address
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    horizontalAlignment: Text.AlignLeft
-                                                    elide: Text.ElideRight
-                                                }
-                                                Label {
-                                                    Layout.preferredWidth: 128
-                                                    text: portRow.modelData.process.length > 0
-                                                        ? portRow.modelData.process + " (" + portRow.modelData.pid + ")"
-                                                        : qsTr("root / hidden")
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    color: portRow.modelData.pid > 0 ? theme.foreground : win.mutedColor
-                                                    horizontalAlignment: Text.AlignLeft
-                                                    elide: Text.ElideRight
-                                                }
-                                                OutlineButton {
-                                                    visible: portRow.modelData.pid > 0
-                                                    text: qsTr("Task")
-                                                    onClicked: {
-                                                        backend.selectedPid = portRow.modelData.pid
-                                                        backend.activeTab = "processes"
+                                                Layout.fillWidth: true
+                                                implicitHeight: 34
+                                                color: Qt.alpha(theme.foreground, 0.05)
+                                                RowLayout {
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: 12
+                                                    anchors.rightMargin: 12
+                                                    spacing: 10
+                                                    Label {
+                                                        Layout.preferredWidth: 70
+                                                        text: qsTr("Proto")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        font.weight: Font.DemiBold
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.preferredWidth: 88
+                                                        text: qsTr("State")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        font.weight: Font.DemiBold
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.preferredWidth: 84
+                                                        text: qsTr("Port")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        font.weight: Font.DemiBold
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Local Address")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        font.weight: Font.DemiBold
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.preferredWidth: 200
+                                                        text: qsTr("Process")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        font.weight: Font.DemiBold
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
                                                     }
                                                 }
                                             }
-                                        }
 
-                                        Label {
-                                            anchors.centerIn: parent
-                                            visible: !backend.portsBusy && backend.filteredPortCount === 0
-                                            text: qsTr("No matching listening sockets found.")
-                                            textFormat: Text.PlainText
-                                            color: win.mutedColor
+                                            ListView {
+                                                id: portList
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                clip: true
+                                                model: backend.ports
+                                                ScrollBar.vertical: ScrollBar {}
+
+                                                delegate: Item {
+                                                    id: portRow
+                                                    required property var modelData
+                                                    required property int index
+                                                    width: portList.width
+                                                    height: 44
+
+                                                    Rectangle {
+                                                        anchors.fill: parent
+                                                        color: portMouse.containsMouse
+                                                            ? Qt.alpha(theme.foreground, 0.05)
+                                                            : (portRow.index % 2 === 1 ? Qt.alpha(theme.foreground, 0.02) : "transparent")
+                                                    }
+                                                    MouseArea {
+                                                        id: portMouse
+                                                        anchors.fill: parent
+                                                        hoverEnabled: true
+                                                    }
+                                                    RowLayout {
+                                                        anchors.fill: parent
+                                                        anchors.leftMargin: 12
+                                                        anchors.rightMargin: 12
+                                                        spacing: 10
+                                                        PillBadge {
+                                                            Layout.preferredWidth: 70
+                                                            labelText: portRow.modelData.proto.toUpperCase()
+                                                            badgeColor: portRow.modelData.proto.indexOf("tcp") === 0
+                                                                ? Qt.alpha(theme.accent, 0.16)
+                                                                : Qt.alpha(win.secondarySeriesColor, 0.16)
+                                                            textColor: portRow.modelData.proto.indexOf("tcp") === 0
+                                                                ? theme.accent
+                                                                : win.secondarySeriesColor
+                                                        }
+                                                        Label {
+                                                            Layout.preferredWidth: 88
+                                                            text: portRow.modelData.state
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            color: win.mutedColor
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                        Label {
+                                                            Layout.preferredWidth: 84
+                                                            text: portRow.modelData.portText
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 13
+                                                            font.weight: Font.DemiBold
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: portRow.modelData.address
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            horizontalAlignment: Text.AlignLeft
+                                                            elide: Text.ElideRight
+                                                        }
+                                                        Label {
+                                                            Layout.preferredWidth: 128
+                                                            text: portRow.modelData.process.length > 0
+                                                                ? portRow.modelData.process + " (" + portRow.modelData.pid + ")"
+                                                                : qsTr("root / hidden")
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            color: portRow.modelData.pid > 0 ? theme.foreground : win.mutedColor
+                                                            horizontalAlignment: Text.AlignLeft
+                                                            elide: Text.ElideRight
+                                                        }
+                                                        OutlineButton {
+                                                            visible: portRow.modelData.pid > 0
+                                                            text: qsTr("Task")
+                                                            onClicked: {
+                                                                backend.selectedPid = portRow.modelData.pid
+                                                                backend.activeTab = "processes"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+
+                                                Label {
+                                                    anchors.centerIn: parent
+                                                    visible: !backend.portsBusy && backend.filteredPortCount === 0
+                                                    text: qsTr("No matching listening sockets found.")
+                                                    textFormat: Text.PlainText
+                                                    color: win.mutedColor
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
                     }
+                }
 
                     // =====================================================
                     // PAGE 4: STARTUP UNITS
                     // =====================================================
-                    Item {
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 18
-                            spacing: 12
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 4 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
                                 ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Boot Units (systemd)")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 20
-                                        font.weight: Font.DemiBold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Enable or disable systemd service auto-start on boot and user login")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
-                                        horizontalAlignment: Text.AlignLeft
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                                OutlineButton {
-                                    text: qsTr("Login Apps")
-                                    onClicked: backend.openLoginStartupApps()
-                                }
-                                PillBadge {
-                                    labelText: qsTr("%Ln unit files", "", backend.filteredStartupCount)
-                                }
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-                                TextField {
-                                    id: startupSearchField
-                                    objectName: "startupSearchField"
-                                    Layout.fillWidth: true
-                                    placeholderText: qsTr("Filter unit file name or state…")
-                                    text: backend.startupFilter
-                                    onTextChanged: backend.startupFilter = text
-                                }
-                                ComboBox {
-                                    implicitWidth: 155
-                                    model: [
-                                        { key: "all", label: qsTr("All Scopes") },
-                                        { key: "user", label: qsTr("User Scope") },
-                                        { key: "system", label: qsTr("System Scope") }
-                                    ]
-                                    textRole: "label"
-                                    currentIndex: backend.startupScope === "user" ? 1 : (backend.startupScope === "system" ? 2 : 0)
-                                    onActivated: function(idx) { backend.startupScope = model[idx].key }
-                                }
-                                ComboBox {
-                                    implicitWidth: 145
-                                    model: [
-                                        { key: "all", label: qsTr("All States") },
-                                        { key: "enabled", label: qsTr("Enabled") },
-                                        { key: "disabled", label: qsTr("Disabled") }
-                                    ]
-                                    textRole: "label"
-                                    currentIndex: backend.startupStateFilter === "enabled" ? 1 : (backend.startupStateFilter === "disabled" ? 2 : 0)
-                                    onActivated: function(idx) { backend.startupStateFilter = model[idx].key }
-                                }
-                            }
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                radius: Math.min(8, theme.radius)
-                                color: win.cardColor
-                                border.width: 1
-                                border.color: win.borderColor
-                                clip: true
-
-                                ListView {
-                                    id: startupList
                                     anchors.fill: parent
-                                    clip: true
-                                    model: backend.startupUnits
-                                    ScrollBar.vertical: ScrollBar {}
+                                    anchors.margins: 18
+                                    spacing: 12
 
-                                    delegate: Item {
-                                        id: stRow
-                                        required property var modelData
-                                        required property int index
-                                        width: startupList.width
-                                        height: 48
-
-                                        Rectangle {
-                                            anchors.fill: parent
-                                            color: stMouse.containsMouse
-                                                ? Qt.alpha(theme.foreground, 0.05)
-                                                : (stRow.index % 2 === 1 ? Qt.alpha(theme.foreground, 0.02) : "transparent")
-                                        }
-                                        MouseArea {
-                                            id: stMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                        }
-
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 12
-                                            anchors.rightMargin: 12
-                                            spacing: 10
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
                                             Label {
                                                 Layout.fillWidth: true
-                                                text: stRow.modelData.unit
+                                                text: qsTr("Boot Units (systemd)")
                                                 textFormat: Text.PlainText
-                                                font.pixelSize: 13
-                                                font.weight: Font.Medium
+                                                font.pixelSize: 20
+                                                font.weight: Font.DemiBold
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Enable or disable systemd service auto-start on boot and user login")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 12
+                                                color: win.mutedColor
                                                 horizontalAlignment: Text.AlignLeft
                                                 elide: Text.ElideRight
                                             }
-                                            PillBadge {
-                                                labelText: stRow.modelData.scope
-                                            }
-                                            PillBadge {
-                                                labelText: stRow.modelData.state
-                                                badgeColor: stRow.modelData.enabled
-                                                    ? Qt.alpha(win.okColor, 0.18)
-                                                    : Qt.alpha(theme.foreground, 0.08)
-                                                textColor: stRow.modelData.enabled ? win.okColor : win.mutedColor
-                                            }
-                                            OutlineButton {
-                                                readonly property bool isTemplate: stRow.modelData.unit.indexOf("@.") >= 0
-                                                enabled: !backend.actionBusy && stRow.modelData.toggleable && !isTemplate
-                                                text: isTemplate
-                                                    ? qsTr("Template")
-                                                    : (stRow.modelData.toggleable
-                                                        ? (stRow.modelData.enabled ? qsTr("Disable") : qsTr("Enable"))
-                                                        : stRow.modelData.state)
-                                                onClicked: backend.setStartupEnabled(
-                                                    stRow.modelData.unit,
-                                                    stRow.modelData.scope,
-                                                    !stRow.modelData.enabled)
-                                            }
+                                        }
+                                        OutlineButton {
+                                            text: qsTr("Login Apps")
+                                            onClicked: backend.openLoginStartupApps()
+                                        }
+                                        PillBadge {
+                                            labelText: qsTr("%Ln unit files", "", backend.filteredStartupCount)
                                         }
                                     }
 
-                                    Label {
-                                        anchors.centerIn: parent
-                                        visible: !backend.startupBusy && backend.filteredStartupCount === 0
-                                        text: qsTr("No matching systemd unit files found.")
-                                        textFormat: Text.PlainText
-                                        color: win.mutedColor
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        TextField {
+                                            id: startupSearchField
+                                            objectName: "startupSearchField"
+                                            Component.onCompleted: oproControls.startupSearchField = startupSearchField
+                                            Layout.fillWidth: true
+                                            placeholderText: qsTr("Filter unit file name or state…")
+                                            text: backend.startupFilter
+                                            onTextChanged: backend.startupFilter = text
+                                        }
+                                        ComboBox {
+                                            implicitWidth: 155
+                                            model: [
+                                                { key: "all", label: qsTr("All Scopes") },
+                                                { key: "user", label: qsTr("User Scope") },
+                                                { key: "system", label: qsTr("System Scope") }
+                                            ]
+                                            textRole: "label"
+                                            currentIndex: backend.startupScope === "user" ? 1 : (backend.startupScope === "system" ? 2 : 0)
+                                            onActivated: function(idx) { backend.startupScope = model[idx].key }
+                                        }
+                                        ComboBox {
+                                            implicitWidth: 145
+                                            model: [
+                                                { key: "all", label: qsTr("All States") },
+                                                { key: "enabled", label: qsTr("Enabled") },
+                                                { key: "disabled", label: qsTr("Disabled") }
+                                            ]
+                                            textRole: "label"
+                                            currentIndex: backend.startupStateFilter === "enabled" ? 1 : (backend.startupStateFilter === "disabled" ? 2 : 0)
+                                            onActivated: function(idx) { backend.startupStateFilter = model[idx].key }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        radius: Math.min(8, theme.radius)
+                                        color: win.cardColor
+                                        border.width: 1
+                                        border.color: win.borderColor
+                                        clip: true
+
+                                        ListView {
+                                            id: startupList
+                                            anchors.fill: parent
+                                            clip: true
+                                            model: backend.startupUnits
+                                            ScrollBar.vertical: ScrollBar {}
+
+                                            delegate: Item {
+                                                id: stRow
+                                                required property var modelData
+                                                required property int index
+                                                width: startupList.width
+                                                height: 48
+
+                                                Rectangle {
+                                                    anchors.fill: parent
+                                                    color: stMouse.containsMouse
+                                                        ? Qt.alpha(theme.foreground, 0.05)
+                                                        : (stRow.index % 2 === 1 ? Qt.alpha(theme.foreground, 0.02) : "transparent")
+                                                }
+                                                MouseArea {
+                                                    id: stMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                }
+
+                                                RowLayout {
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: 12
+                                                    anchors.rightMargin: 12
+                                                    spacing: 10
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: stRow.modelData.unit
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 13
+                                                        font.weight: Font.Medium
+                                                        horizontalAlignment: Text.AlignLeft
+                                                        elide: Text.ElideRight
+                                                    }
+                                                    PillBadge {
+                                                        labelText: stRow.modelData.scope
+                                                    }
+                                                    PillBadge {
+                                                        labelText: stRow.modelData.state
+                                                        badgeColor: stRow.modelData.enabled
+                                                            ? Qt.alpha(win.okColor, 0.18)
+                                                            : Qt.alpha(theme.foreground, 0.08)
+                                                        textColor: stRow.modelData.enabled ? win.okColor : win.mutedColor
+                                                    }
+                                                    OutlineButton {
+                                                        readonly property bool isTemplate: stRow.modelData.unit.indexOf("@.") >= 0
+                                                        enabled: !backend.actionBusy && stRow.modelData.toggleable && !isTemplate
+                                                        text: isTemplate
+                                                            ? qsTr("Template")
+                                                            : (stRow.modelData.toggleable
+                                                                ? (stRow.modelData.enabled ? qsTr("Disable") : qsTr("Enable"))
+                                                                : stRow.modelData.state)
+                                                        onClicked: backend.setStartupEnabled(
+                                                            stRow.modelData.unit,
+                                                            stRow.modelData.scope,
+                                                            !stRow.modelData.enabled)
+                                                    }
+                                                }
+                                            }
+
+                                            Label {
+                                                anchors.centerIn: parent
+                                                visible: !backend.startupBusy && backend.filteredStartupCount === 0
+                                                text: qsTr("No matching systemd unit files found.")
+                                                textFormat: Text.PlainText
+                                                color: win.mutedColor
+                                            }
+                                        }
                                     }
                                 }
                             }
-                        }
                     }
+                }
                 }
             }
         }

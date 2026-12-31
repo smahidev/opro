@@ -701,7 +701,7 @@ ApplicationWindow {
                                         visible: modelData.thumbnailUrl !== ""
                                         source: modelData.thumbnailUrl
                                         fillMode: Image.PreserveAspectCrop
-                                        asynchronous: true
+                                        asynchronous: false
                                         sourceSize.width: 128
                                         sourceSize.height: 96
                                     }
@@ -894,7 +894,7 @@ ApplicationWindow {
                         visible: backend.quickLookData.kind === "image"
                         source: backend.quickLookData.imageUrl || ""
                         fillMode: Image.PreserveAspectFit
-                        asynchronous: true
+                        asynchronous: false
                     }
 
                     // Text / Code Preview

@@ -5,6 +5,20 @@ import QtQuick.Layouts
 import OproUi 1.0
 
 ApplicationWindow {
+    readonly property QtObject oproDummyControl: QtObject {
+        property bool activeFocus: false
+        property bool checked: false
+        property string text: ""
+        function forceActiveFocus() {}
+        function selectAll() {}
+    }
+
+    QtObject {
+        id: oproControls
+        property var analyzerFilterField: null
+        property var driveSearchField: null
+    }
+
     id: win
     objectName: "mainWindow"
     width: 1180
@@ -67,9 +81,9 @@ ApplicationWindow {
 
     function focusSearchField() {
         if (backend.activeTab === "analyzer")
-            analyzerFilterField.forceActiveFocus()
+            (oproControls.analyzerFilterField || win.oproDummyControl).forceActiveFocus();
         else if (backend.activeTab === "drives")
-            driveSearchField.forceActiveFocus()
+            (oproControls.driveSearchField || win.oproDummyControl).forceActiveFocus();
     }
 
     function segmentColorFor(part, index) {
@@ -353,1299 +367,1353 @@ ApplicationWindow {
                     // =========================================================
                     // TAB 0: OVERVIEW
                     // =========================================================
-                    ScrollView {
-                        contentWidth: availableWidth
-                        ColumnLayout {
-                            width: parent.width
-                            spacing: 16
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 0 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            ScrollView {
+                                contentWidth: availableWidth
+                                ColumnLayout {
+                                    width: parent.width
+                                    spacing: 16
 
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.margins: 20
-                                Layout.bottomMargin: 24
-                                spacing: 16
-
-                                OproSectionHeader {
-                                    titleText: qsTr("Disks & Storage Overview")
-                                    subtitleText: qsTr("Inspect physical drives, manage LUKS & mounts, analyze disk usage, check SMART health, and flash USB ISOs")
-                                    badgeVisible: backend.busy || backend.analyzerScanning
-                                    badgeText: qsTr("Working...")
-                                    mutedColor: win.mutedColor
-                                }
-
-                                // 4 Metric Summary Cards
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 12
-
-                                    OproCard {
-                                        Layout.fillHeight: true
-                                        Layout.alignment: Qt.AlignTop
-                                        Label { text: qsTr("Root Storage"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: win.fmtInt(backend.rootUsedPercent, translator.language) + "%"
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 20
-                                            font.weight: Font.Bold
-                                            color: backend.rootUsedPercent >= 88 ? win.dangerColor : theme.accent
-                                            elide: Text.ElideRight
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: backend.rootSummaryText.length > 0 ? backend.rootSummaryText : qsTr("Scanning...")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.mutedColor
-                                            wrapMode: Text.Wrap
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Item { Layout.fillHeight: true }
-                                    }
-
-                                    OproCard {
-                                        Layout.fillHeight: true
-                                        Layout.alignment: Qt.AlignTop
-                                        Label { text: qsTr("Physical Drives"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("%Ln drives", "", backend.driveCount)
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 20
-                                            font.weight: Font.Bold
-                                            color: win.okColor
-                                            elide: Text.ElideRight
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("%Ln volumes", "", backend.mountedVolumeCount)
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.mutedColor
-                                            elide: Text.ElideRight
-                                        }
-                                        Item { Layout.fillHeight: true }
-                                    }
-
-                                    OproCard {
-                                        Layout.fillHeight: true
-                                        Layout.alignment: Qt.AlignTop
-                                        Label { text: qsTr("Drive Thermal"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: backend.hottestDriveTempC > 0
-                                                ? qsTr("%1 °C").arg(win.fmtInt(backend.hottestDriveTempC, translator.language))
-                                                : qsTr("N/A")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 20
-                                            font.weight: Font.Bold
-                                            color: backend.hottestDriveTempC >= 70 ? win.dangerColor : win.accentAltColor
-                                            elide: Text.ElideRight
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: backend.smartctlAvailable ? qsTr("smartctl ready") : qsTr("NVMe sysfs telemetry")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.mutedColor
-                                            elide: Text.ElideRight
-                                        }
-                                        Item { Layout.fillHeight: true }
-                                    }
-
-                                    OproCard {
-                                        Layout.fillHeight: true
-                                        Layout.alignment: Qt.AlignTop
-                                        Label { text: qsTr("Removable USB"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: win.fmtInt(backend.removableCount, translator.language)
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 20
-                                            font.weight: Font.Bold
-                                            color: backend.removableCount > 0 ? win.okColor : win.mutedColor
-                                            elide: Text.ElideRight
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: backend.removableCount > 0 ? qsTr("Ready to flash or eject") : qsTr("No USB media attached")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.mutedColor
-                                            elide: Text.ElideRight
-                                        }
-                                        Item { Layout.fillHeight: true }
-                                    }
-                                }
-
-                                // Quick Actions Card
-                                OproCard {
-                                    Label {
-                                        text: qsTr("Quick Actions")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 14
-                                        font.weight: Font.DemiBold
-                                    }
-                                    Flow {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 8
-                                        AccentButton {
-                                            text: qsTr("Manage Partitions")
-                                            onClicked: backend.activeTab = "drives"
-                                        }
-                                        OutlineButton {
-                                            text: qsTr("Analyze Storage")
-                                            onClicked: backend.activeTab = "analyzer"
-                                        }
-                                        OutlineButton {
-                                            text: qsTr("Health & TRIM")
-                                            onClicked: backend.activeTab = "health"
-                                        }
-                                        OutlineButton {
-                                            text: qsTr("Flash USB ISO")
-                                            onClicked: backend.activeTab = "flasher"
-                                        }
-                                    }
-                                }
+                                        Layout.margins: 20
+                                        Layout.bottomMargin: 24
+                                        spacing: 16
 
-                                // Physical Drives Summary Card
-                                OproCard {
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Connected Drives")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 14
-                                            font.weight: Font.DemiBold
-                                            horizontalAlignment: Text.AlignLeft
+                                        OproSectionHeader {
+                                            titleText: qsTr("Disks & Storage Overview")
+                                            subtitleText: qsTr("Inspect physical drives, manage LUKS & mounts, analyze disk usage, check SMART health, and flash USB ISOs")
+                                            badgeVisible: backend.busy || backend.analyzerScanning
+                                            badgeText: qsTr("Working...")
+                                            mutedColor: win.mutedColor
                                         }
-                                        OutlineButton {
-                                            text: qsTr("Inspect All")
-                                            onClicked: backend.activeTab = "drives"
-                                        }
-                                    }
-                                    Repeater {
-                                        model: backend.drives
-                                        delegate: Rectangle {
-                                            required property var modelData
-                                            Layout.fillWidth: true
-                                            implicitHeight: ovDrvRow.implicitHeight + 16
-                                            radius: Math.min(8, theme.radius)
-                                            color: win.cardColor
-                                            border.width: 1
-                                            border.color: win.borderColor
 
-                                            RowLayout {
-                                                id: ovDrvRow
-                                                anchors.fill: parent
-                                                anchors.margins: 10
-                                                spacing: 12
-                                                ColumnLayout {
+                                        // 4 Metric Summary Cards
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 12
+
+                                            OproCard {
+                                                Layout.fillHeight: true
+                                                Layout.alignment: Qt.AlignTop
+                                                Label { text: qsTr("Root Storage"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
+                                                Label {
                                                     Layout.fillWidth: true
-                                                    spacing: 2
-                                                    Label {
-                                                        Layout.fillWidth: true
-                                                        text: modelData.model + " (" + modelData.path + ")"
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 13
-                                                        font.weight: Font.DemiBold
-                                                        elide: Text.ElideRight
-                                                        horizontalAlignment: Text.AlignLeft
-                                                    }
-                                                    Label {
-                                                        Layout.fillWidth: true
-                                                        text: modelData.mediaKind + " · " + modelData.sizeText
-                                                            + " · " + qsTr("%Ln partitions", "", modelData.partitionCount)
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 12
-                                                        color: win.mutedColor
-                                                        elide: Text.ElideRight
-                                                        horizontalAlignment: Text.AlignLeft
-                                                    }
+                                                    text: win.fmtInt(backend.rootUsedPercent, translator.language) + "%"
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 20
+                                                    font.weight: Font.Bold
+                                                    color: backend.rootUsedPercent >= 88 ? win.dangerColor : theme.accent
+                                                    elide: Text.ElideRight
                                                 }
-                                                PillBadge {
-                                                    visible: modelData.tempC > 0
-                                                    labelText: qsTr("%1 °C").arg(win.fmtInt(modelData.tempC, translator.language))
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: backend.rootSummaryText.length > 0 ? backend.rootSummaryText : qsTr("Scanning...")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedColor
+                                                    wrapMode: Text.Wrap
+                                                    horizontalAlignment: Text.AlignLeft
                                                 }
-                                                PillBadge {
-                                                    readonly property bool emptyRemovable: modelData.removable && Number(modelData.sizeBytes || 0) === 0
-                                                    labelText: modelData.hasSystemMount
-                                                        ? qsTr("System")
-                                                        : (emptyRemovable
-                                                            ? qsTr("Empty Slot")
-                                                            : (modelData.removable ? qsTr("Removable") : qsTr("Internal")))
-                                                    badgeColor: modelData.hasSystemMount
-                                                        ? Qt.alpha(theme.accent, 0.20)
-                                                        : (emptyRemovable
-                                                            ? Qt.alpha(theme.foreground, 0.08)
-                                                            : Qt.alpha(win.okColor, 0.20))
-                                                    textColor: modelData.hasSystemMount
-                                                        ? theme.accent
-                                                        : (emptyRemovable ? win.mutedColor : win.okColor)
+                                                Item { Layout.fillHeight: true }
+                                            }
+
+                                            OproCard {
+                                                Layout.fillHeight: true
+                                                Layout.alignment: Qt.AlignTop
+                                                Label { text: qsTr("Physical Drives"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("%Ln drives", "", backend.driveCount)
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 20
+                                                    font.weight: Font.Bold
+                                                    color: win.okColor
+                                                    elide: Text.ElideRight
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("%Ln volumes", "", backend.mountedVolumeCount)
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedColor
+                                                    elide: Text.ElideRight
+                                                }
+                                                Item { Layout.fillHeight: true }
+                                            }
+
+                                            OproCard {
+                                                Layout.fillHeight: true
+                                                Layout.alignment: Qt.AlignTop
+                                                Label { text: qsTr("Drive Thermal"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: backend.hottestDriveTempC > 0
+                                                        ? qsTr("%1 °C").arg(win.fmtInt(backend.hottestDriveTempC, translator.language))
+                                                        : qsTr("N/A")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 20
+                                                    font.weight: Font.Bold
+                                                    color: backend.hottestDriveTempC >= 70 ? win.dangerColor : win.accentAltColor
+                                                    elide: Text.ElideRight
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: backend.smartctlAvailable ? qsTr("smartctl ready") : qsTr("NVMe sysfs telemetry")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedColor
+                                                    elide: Text.ElideRight
+                                                }
+                                                Item { Layout.fillHeight: true }
+                                            }
+
+                                            OproCard {
+                                                Layout.fillHeight: true
+                                                Layout.alignment: Qt.AlignTop
+                                                Label { text: qsTr("Removable USB"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: win.fmtInt(backend.removableCount, translator.language)
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 20
+                                                    font.weight: Font.Bold
+                                                    color: backend.removableCount > 0 ? win.okColor : win.mutedColor
+                                                    elide: Text.ElideRight
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: backend.removableCount > 0 ? qsTr("Ready to flash or eject") : qsTr("No USB media attached")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedColor
+                                                    elide: Text.ElideRight
+                                                }
+                                                Item { Layout.fillHeight: true }
+                                            }
+                                        }
+
+                                        // Quick Actions Card
+                                        OproCard {
+                                            Label {
+                                                text: qsTr("Quick Actions")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 14
+                                                font.weight: Font.DemiBold
+                                            }
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                AccentButton {
+                                                    text: qsTr("Manage Partitions")
+                                                    onClicked: backend.activeTab = "drives"
                                                 }
                                                 OutlineButton {
-                                                    text: qsTr("Open")
-                                                    onClicked: {
-                                                        backend.selectDrive(modelData.path)
-                                                        backend.activeTab = "drives"
-                                                    }
+                                                    text: qsTr("Analyze Storage")
+                                                    onClicked: backend.activeTab = "analyzer"
+                                                }
+                                                OutlineButton {
+                                                    text: qsTr("Health & TRIM")
+                                                    onClicked: backend.activeTab = "health"
+                                                }
+                                                OutlineButton {
+                                                    text: qsTr("Flash USB ISO")
+                                                    onClicked: backend.activeTab = "flasher"
                                                 }
                                             }
                                         }
-                                    }
-                                    Label {
-                                        visible: backend.driveCount === 0
-                                        text: qsTr("No block storage devices detected.")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
+
+                                        // Physical Drives Summary Card
+                                        OproCard {
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Connected Drives")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 14
+                                                    font.weight: Font.DemiBold
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                OutlineButton {
+                                                    text: qsTr("Inspect All")
+                                                    onClicked: backend.activeTab = "drives"
+                                                }
+                                            }
+                                            Repeater {
+                                                model: backend.drives
+                                                delegate: Rectangle {
+                                                    required property var modelData
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: ovDrvRow.implicitHeight + 16
+                                                    radius: Math.min(8, theme.radius)
+                                                    color: win.cardColor
+                                                    border.width: 1
+                                                    border.color: win.borderColor
+
+                                                    RowLayout {
+                                                        id: ovDrvRow
+                                                        anchors.fill: parent
+                                                        anchors.margins: 10
+                                                        spacing: 12
+                                                        ColumnLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 2
+                                                            Label {
+                                                                Layout.fillWidth: true
+                                                                text: modelData.model + " (" + modelData.path + ")"
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 13
+                                                                font.weight: Font.DemiBold
+                                                                elide: Text.ElideRight
+                                                                horizontalAlignment: Text.AlignLeft
+                                                            }
+                                                            Label {
+                                                                Layout.fillWidth: true
+                                                                text: modelData.mediaKind + " · " + modelData.sizeText
+                                                                    + " · " + qsTr("%Ln partitions", "", modelData.partitionCount)
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 12
+                                                                color: win.mutedColor
+                                                                elide: Text.ElideRight
+                                                                horizontalAlignment: Text.AlignLeft
+                                                            }
+                                                        }
+                                                        PillBadge {
+                                                            visible: modelData.tempC > 0
+                                                            labelText: qsTr("%1 °C").arg(win.fmtInt(modelData.tempC, translator.language))
+                                                        }
+                                                        PillBadge {
+                                                            readonly property bool emptyRemovable: modelData.removable && Number(modelData.sizeBytes || 0) === 0
+                                                            labelText: modelData.hasSystemMount
+                                                                ? qsTr("System")
+                                                                : (emptyRemovable
+                                                                    ? qsTr("Empty Slot")
+                                                                    : (modelData.removable ? qsTr("Removable") : qsTr("Internal")))
+                                                            badgeColor: modelData.hasSystemMount
+                                                                ? Qt.alpha(theme.accent, 0.20)
+                                                                : (emptyRemovable
+                                                                    ? Qt.alpha(theme.foreground, 0.08)
+                                                                    : Qt.alpha(win.okColor, 0.20))
+                                                            textColor: modelData.hasSystemMount
+                                                                ? theme.accent
+                                                                : (emptyRemovable ? win.mutedColor : win.okColor)
+                                                        }
+                                                        OutlineButton {
+                                                            text: qsTr("Open")
+                                                            onClicked: {
+                                                                backend.selectDrive(modelData.path)
+                                                                backend.activeTab = "drives"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            Label {
+                                                visible: backend.driveCount === 0
+                                                text: qsTr("No block storage devices detected.")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 12
+                                                color: win.mutedColor
+                                            }
+                                        }
                                     }
                                 }
                             }
-                        }
                     }
+                }
 
                     // =========================================================
                     // TAB 1: DRIVES & PARTITIONS
                     // =========================================================
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        spacing: 12
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Layout.margins: 20
-                            spacing: 12
-
-                            RowLayout {
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 1 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                spacing: 10
+                                Layout.fillHeight: true
+                                spacing: 12
+
                                 ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: 2
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Drives & Partitions")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 22
-                                        font.weight: Font.Bold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Inspect partition layout, mounts, LUKS encryption, or non-system volumes")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 13
-                                        color: win.mutedColor
-                                        wrapMode: Text.Wrap
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                }
-                                TextField {
-                                    id: driveSearchField
-                                    Layout.preferredWidth: 230
-                                    placeholderText: qsTr("Filter drives...")
-                                    text: win.driveFilter
-                                    onTextChanged: win.driveFilter = text
-                                }
-                            }
+                                    Layout.fillHeight: true
+                                    Layout.margins: 20
+                                    spacing: 12
 
-                            // Drive Selector Strip
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
-                                Repeater {
-                                    model: win.matchingDrives()
-                                    delegate: Rectangle {
-                                        required property var modelData
-                                        readonly property bool isSel: backend.selectedDrivePath === modelData.path
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        implicitHeight: drvBtnCol.implicitHeight + 20
-                                        radius: Math.min(8, theme.radius)
-                                        color: isSel ? Qt.alpha(theme.accent, theme.light ? 0.14 : 0.18) : win.panelColor
-                                        border.width: 1
-                                        border.color: isSel ? theme.accent : win.borderColor
-
+                                        spacing: 10
                                         ColumnLayout {
-                                            id: drvBtnCol
-                                            anchors.fill: parent
-                                            anchors.margins: 10
-                                            spacing: 4
-                                            RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label {
                                                 Layout.fillWidth: true
-                                                spacing: 6
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: modelData.model
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 13
-                                                    font.weight: Font.DemiBold
-                                                    color: isSel ? theme.accent : theme.foreground
-                                                    elide: Text.ElideRight
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                                PillBadge {
-                                                    labelText: modelData.noMedia ? qsTr("No Media") : modelData.sizeText
-                                                }
+                                                text: qsTr("Drives & Partitions")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 22
+                                                font.weight: Font.Bold
+                                                horizontalAlignment: Text.AlignLeft
                                             }
-                                            RowLayout {
+                                            Label {
                                                 Layout.fillWidth: true
-                                                spacing: 6
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: modelData.path + " · " + modelData.mediaKind
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 11
-                                                    color: win.mutedColor
-                                                    elide: Text.ElideRight
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                                OutlineButton {
-                                                    visible: (modelData.removable || modelData.hotplug || modelData.transport === "usb")
-                                                        && !modelData.hasSystemMount && !modelData.noMedia
-                                                    buttonHeight: 26
-                                                    leftPadding: 10
-                                                    rightPadding: 10
-                                                    text: qsTr("Eject")
-                                                    onClicked: backend.ejectDrive(modelData.path)
-                                                }
+                                                text: qsTr("Inspect partition layout, mounts, LUKS encryption, or non-system volumes")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 13
+                                                color: win.mutedColor
+                                                wrapMode: Text.Wrap
+                                                horizontalAlignment: Text.AlignLeft
                                             }
                                         }
-
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            z: -1
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: backend.selectDrive(modelData.path)
+                                        TextField {
+                                            id: driveSearchField
+                                            objectName: "driveSearchField"
+                                            Component.onCompleted: oproControls.driveSearchField = driveSearchField
+                                            Layout.preferredWidth: 230
+                                            placeholderText: qsTr("Filter drives...")
+                                            text: win.driveFilter
+                                            onTextChanged: win.driveFilter = text
                                         }
                                     }
-                                }
-                            }
 
-                            // Proportional Partition Map Card
-                            OproCard {
-                                visible: backend.selectedDrivePath.length > 0
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    Label {
+                                    // Drive Selector Strip
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        text: qsTr("Partition Map: %1").arg(backend.selectedDrive.path || "")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 14
-                                        font.weight: Font.DemiBold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Label {
-                                        text: backend.selectedDrive.sizeText || ""
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
-                                    }
-                                }
+                                        spacing: 10
+                                        Repeater {
+                                            model: win.matchingDrives()
+                                            delegate: Rectangle {
+                                                required property var modelData
+                                                readonly property bool isSel: backend.selectedDrivePath === modelData.path
+                                                Layout.fillWidth: true
+                                                implicitHeight: drvBtnCol.implicitHeight + 20
+                                                radius: Math.min(8, theme.radius)
+                                                color: isSel ? Qt.alpha(theme.accent, theme.light ? 0.14 : 0.18) : win.panelColor
+                                                border.width: 1
+                                                border.color: isSel ? theme.accent : win.borderColor
 
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 44
-                                    spacing: 4
-                                    Repeater {
+                                                ColumnLayout {
+                                                    id: drvBtnCol
+                                                    anchors.fill: parent
+                                                    anchors.margins: 10
+                                                    spacing: 4
+                                                    RowLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 6
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: modelData.model
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 13
+                                                            font.weight: Font.DemiBold
+                                                            color: isSel ? theme.accent : theme.foreground
+                                                            elide: Text.ElideRight
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                        PillBadge {
+                                                            labelText: modelData.noMedia ? qsTr("No Media") : modelData.sizeText
+                                                        }
+                                                    }
+                                                    RowLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 6
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: modelData.path + " · " + modelData.mediaKind
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 11
+                                                            color: win.mutedColor
+                                                            elide: Text.ElideRight
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                        OutlineButton {
+                                                            visible: (modelData.removable || modelData.hotplug || modelData.transport === "usb")
+                                                                && !modelData.hasSystemMount && !modelData.noMedia
+                                                            buttonHeight: 26
+                                                            leftPadding: 10
+                                                            rightPadding: 10
+                                                            text: qsTr("Eject")
+                                                            onClicked: backend.ejectDrive(modelData.path)
+                                                        }
+                                                    }
+                                                }
+
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    z: -1
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: backend.selectDrive(modelData.path)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Proportional Partition Map Card
+                                    OproCard {
+                                        visible: backend.selectedDrivePath.length > 0
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Partition Map: %1").arg(backend.selectedDrive.path || "")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 14
+                                                font.weight: Font.DemiBold
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                            Label {
+                                                text: backend.selectedDrive.sizeText || ""
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 12
+                                                color: win.mutedColor
+                                            }
+                                        }
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 44
+                                            spacing: 4
+                                            Repeater {
+                                                model: backend.selectedDrive.partitions || []
+                                                delegate: Rectangle {
+                                                    required property var modelData
+                                                    required property int index
+                                                    readonly property real driveTotal: Math.max(1, Number(backend.selectedDrive.sizeBytes || 1))
+                                                    readonly property real ratio: Math.max(0.11, Number(modelData.sizeBytes || 0) / driveTotal)
+                                                    readonly property bool selectedPart: backend.selectedPartitionPath === modelData.path
+                                                    visible: !modelData.isCrypt
+                                                    Layout.fillHeight: true
+                                                    Layout.fillWidth: true
+                                                    Layout.preferredWidth: Math.max(40, Math.round(ratio * 1000))
+                                                    radius: Math.min(6, theme.radius)
+                                                    color: Qt.alpha(win.segmentColorFor(modelData, index), selectedPart ? 0.34 : 0.18)
+                                                    border.width: selectedPart ? 2 : 1
+                                                    border.color: selectedPart ? theme.accent : win.segmentColorFor(modelData, index)
+
+                                                    ColumnLayout {
+                                                        anchors.fill: parent
+                                                        anchors.margins: 5
+                                                        spacing: 1
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: modelData.name
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 11
+                                                            font.weight: Font.DemiBold
+                                                            elide: Text.ElideRight
+                                                            horizontalAlignment: Text.AlignHCenter
+                                                        }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: (modelData.fstype || "raw") + " · " + modelData.sizeText
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 10
+                                                            color: win.mutedColor
+                                                            elide: Text.ElideRight
+                                                            horizontalAlignment: Text.AlignHCenter
+                                                        }
+                                                    }
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: backend.selectPartition(modelData.path)
+                                                    }
+                                                }
+                                            }
+                                            Label {
+                                                visible: !backend.selectedDrive.partitions || backend.selectedDrive.partitions.length === 0
+                                                text: qsTr("No partitions on this device.")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 12
+                                                color: win.mutedColor
+                                            }
+                                        }
+                                    }
+
+                                    // Partitions List + Actions
+                                    ListView {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        clip: true
+                                        spacing: 8
                                         model: backend.selectedDrive.partitions || []
+
                                         delegate: Rectangle {
                                             required property var modelData
-                                            required property int index
-                                            readonly property real driveTotal: Math.max(1, Number(backend.selectedDrive.sizeBytes || 1))
-                                            readonly property real ratio: Math.max(0.11, Number(modelData.sizeBytes || 0) / driveTotal)
                                             readonly property bool selectedPart: backend.selectedPartitionPath === modelData.path
-                                            visible: !modelData.isCrypt
-                                            Layout.fillHeight: true
-                                            Layout.fillWidth: true
-                                            Layout.preferredWidth: Math.max(40, Math.round(ratio * 1000))
-                                            radius: Math.min(6, theme.radius)
-                                            color: Qt.alpha(win.segmentColorFor(modelData, index), selectedPart ? 0.34 : 0.18)
-                                            border.width: selectedPart ? 2 : 1
-                                            border.color: selectedPart ? theme.accent : win.segmentColorFor(modelData, index)
+                                            width: ListView.view.width
+                                            implicitHeight: partCol.implicitHeight + 20
+                                            radius: Math.min(8, theme.radius)
+                                            color: selectedPart ? Qt.alpha(theme.accent, theme.light ? 0.08 : 0.12) : win.panelColor
+                                            border.width: 1
+                                            border.color: selectedPart ? theme.accent : win.borderColor
 
                                             ColumnLayout {
+                                                id: partCol
                                                 anchors.fill: parent
-                                                anchors.margins: 5
-                                                spacing: 1
-                                                Label {
+                                                anchors.margins: 12
+                                                spacing: 8
+
+                                                RowLayout {
                                                     Layout.fillWidth: true
-                                                    text: modelData.name
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 11
-                                                    font.weight: Font.DemiBold
-                                                    elide: Text.ElideRight
-                                                    horizontalAlignment: Text.AlignHCenter
+                                                    spacing: 10
+                                                    ColumnLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 2
+                                                        RowLayout {
+                                                            spacing: 8
+                                                            Label {
+                                                                text: (modelData.isCrypt ? "↳ " : "") + modelData.path
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 13
+                                                                font.weight: Font.DemiBold
+                                                            }
+                                                            PillBadge {
+                                                                visible: (modelData.fstype || "").length > 0
+                                                                labelText: modelData.fstype
+                                                            }
+                                                            PillBadge {
+                                                                visible: (modelData.label || "").length > 0
+                                                                labelText: modelData.label
+                                                            }
+                                                            PillBadge {
+                                                                visible: modelData.isSystem
+                                                                labelText: qsTr("System Protected")
+                                                                badgeColor: Qt.alpha(theme.accent, 0.20)
+                                                                textColor: theme.accent
+                                                            }
+                                                            PillBadge {
+                                                                visible: modelData.mounted
+                                                                labelText: modelData.mountpoint
+                                                                badgeColor: Qt.alpha(win.okColor, 0.18)
+                                                                textColor: win.okColor
+                                                            }
+                                                        }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: modelData.sizeText
+                                                                + (modelData.usagePercent > 0
+                                                                    ? (" · " + qsTr("%1 used (%2%)").arg(modelData.usedText).arg(win.fmtInt(modelData.usagePercent, translator.language)))
+                                                                    : "")
+                                                                + (modelData.uuid ? (" · UUID " + modelData.uuid) : "")
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 11
+                                                            color: win.mutedColor
+                                                            elide: Text.ElideRight
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                    }
+
+                                                    // Partition Controls
+                                                    RowLayout {
+                                                        spacing: 6
+                                                        OutlineButton {
+                                                            visible: modelData.mounted && modelData.mountpoint !== "[SWAP]"
+                                                            text: qsTr("Open")
+                                                            onClicked: backend.openMountpoint(modelData.mountpoint)
+                                                        }
+                                                        AccentButton {
+                                                            visible: !modelData.mounted && !modelData.isLuks && modelData.sizeBytes > 0
+                                                            text: qsTr("Mount")
+                                                            onClicked: backend.mountPartition(modelData.path)
+                                                        }
+                                                        OutlineButton {
+                                                            visible: modelData.mounted && !modelData.isSystem
+                                                            text: qsTr("Unmount")
+                                                            onClicked: backend.unmountPartition(modelData.path)
+                                                        }
+                                                        AccentButton {
+                                                            visible: modelData.isLuks && !modelData.luksUnlocked
+                                                            text: qsTr("Unlock LUKS")
+                                                            onClicked: {
+                                                                luksDialog.targetDevice = modelData.path
+                                                                luksDialog.open()
+                                                            }
+                                                        }
+                                                        OutlineButton {
+                                                            visible: modelData.isLuks && modelData.luksUnlocked && !modelData.isSystem
+                                                            text: qsTr("Lock LUKS")
+                                                            onClicked: backend.lockLuks(modelData.path)
+                                                        }
+                                                        OutlineButton {
+                                                            visible: !modelData.mounted && !modelData.isSystem && !modelData.luksUnlocked && !modelData.isCrypt
+                                                            destructive: true
+                                                            text: qsTr("Format...")
+                                                            onClicked: {
+                                                                formatDialog.targetDevice = modelData.path
+                                                                formatDialog.targetShortName = modelData.name
+                                                                formatDialog.open()
+                                                            }
+                                                        }
+                                                    }
                                                 }
-                                                Label {
+
+                                                Rectangle {
+                                                    visible: modelData.usagePercent > 0
                                                     Layout.fillWidth: true
-                                                    text: (modelData.fstype || "raw") + " · " + modelData.sizeText
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 10
-                                                    color: win.mutedColor
-                                                    elide: Text.ElideRight
-                                                    horizontalAlignment: Text.AlignHCenter
+                                                    Layout.preferredHeight: 6
+                                                    radius: 3
+                                                    color: Qt.alpha(theme.foreground, 0.10)
+                                                    Rectangle {
+                                                        width: Math.max(6, Math.round(parent.width * Math.min(100, modelData.usagePercent) / 100.0))
+                                                        height: parent.height
+                                                        radius: 3
+                                                        color: modelData.usagePercent >= 88 ? win.dangerColor : theme.accent
+                                                    }
                                                 }
                                             }
+
                                             MouseArea {
                                                 anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
+                                                z: -1
                                                 onClicked: backend.selectPartition(modelData.path)
                                             }
                                         }
                                     }
-                                    Label {
-                                        visible: !backend.selectedDrive.partitions || backend.selectedDrive.partitions.length === 0
-                                        text: qsTr("No partitions on this device.")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
-                                    }
                                 }
                             }
-
-                            // Partitions List + Actions
-                            ListView {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                clip: true
-                                spacing: 8
-                                model: backend.selectedDrive.partitions || []
-
-                                delegate: Rectangle {
-                                    required property var modelData
-                                    readonly property bool selectedPart: backend.selectedPartitionPath === modelData.path
-                                    width: ListView.view.width
-                                    implicitHeight: partCol.implicitHeight + 20
-                                    radius: Math.min(8, theme.radius)
-                                    color: selectedPart ? Qt.alpha(theme.accent, theme.light ? 0.08 : 0.12) : win.panelColor
-                                    border.width: 1
-                                    border.color: selectedPart ? theme.accent : win.borderColor
-
-                                    ColumnLayout {
-                                        id: partCol
-                                        anchors.fill: parent
-                                        anchors.margins: 12
-                                        spacing: 8
-
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 10
-                                            ColumnLayout {
-                                                Layout.fillWidth: true
-                                                spacing: 2
-                                                RowLayout {
-                                                    spacing: 8
-                                                    Label {
-                                                        text: (modelData.isCrypt ? "↳ " : "") + modelData.path
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 13
-                                                        font.weight: Font.DemiBold
-                                                    }
-                                                    PillBadge {
-                                                        visible: (modelData.fstype || "").length > 0
-                                                        labelText: modelData.fstype
-                                                    }
-                                                    PillBadge {
-                                                        visible: (modelData.label || "").length > 0
-                                                        labelText: modelData.label
-                                                    }
-                                                    PillBadge {
-                                                        visible: modelData.isSystem
-                                                        labelText: qsTr("System Protected")
-                                                        badgeColor: Qt.alpha(theme.accent, 0.20)
-                                                        textColor: theme.accent
-                                                    }
-                                                    PillBadge {
-                                                        visible: modelData.mounted
-                                                        labelText: modelData.mountpoint
-                                                        badgeColor: Qt.alpha(win.okColor, 0.18)
-                                                        textColor: win.okColor
-                                                    }
-                                                }
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: modelData.sizeText
-                                                        + (modelData.usagePercent > 0
-                                                            ? (" · " + qsTr("%1 used (%2%)").arg(modelData.usedText).arg(win.fmtInt(modelData.usagePercent, translator.language)))
-                                                            : "")
-                                                        + (modelData.uuid ? (" · UUID " + modelData.uuid) : "")
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 11
-                                                    color: win.mutedColor
-                                                    elide: Text.ElideRight
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                            }
-
-                                            // Partition Controls
-                                            RowLayout {
-                                                spacing: 6
-                                                OutlineButton {
-                                                    visible: modelData.mounted && modelData.mountpoint !== "[SWAP]"
-                                                    text: qsTr("Open")
-                                                    onClicked: backend.openMountpoint(modelData.mountpoint)
-                                                }
-                                                AccentButton {
-                                                    visible: !modelData.mounted && !modelData.isLuks && modelData.sizeBytes > 0
-                                                    text: qsTr("Mount")
-                                                    onClicked: backend.mountPartition(modelData.path)
-                                                }
-                                                OutlineButton {
-                                                    visible: modelData.mounted && !modelData.isSystem
-                                                    text: qsTr("Unmount")
-                                                    onClicked: backend.unmountPartition(modelData.path)
-                                                }
-                                                AccentButton {
-                                                    visible: modelData.isLuks && !modelData.luksUnlocked
-                                                    text: qsTr("Unlock LUKS")
-                                                    onClicked: {
-                                                        luksDialog.targetDevice = modelData.path
-                                                        luksDialog.open()
-                                                    }
-                                                }
-                                                OutlineButton {
-                                                    visible: modelData.isLuks && modelData.luksUnlocked && !modelData.isSystem
-                                                    text: qsTr("Lock LUKS")
-                                                    onClicked: backend.lockLuks(modelData.path)
-                                                }
-                                                OutlineButton {
-                                                    visible: !modelData.mounted && !modelData.isSystem && !modelData.luksUnlocked && !modelData.isCrypt
-                                                    destructive: true
-                                                    text: qsTr("Format...")
-                                                    onClicked: {
-                                                        formatDialog.targetDevice = modelData.path
-                                                        formatDialog.targetShortName = modelData.name
-                                                        formatDialog.open()
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        Rectangle {
-                                            visible: modelData.usagePercent > 0
-                                            Layout.fillWidth: true
-                                            Layout.preferredHeight: 6
-                                            radius: 3
-                                            color: Qt.alpha(theme.foreground, 0.10)
-                                            Rectangle {
-                                                width: Math.max(6, Math.round(parent.width * Math.min(100, modelData.usagePercent) / 100.0))
-                                                height: parent.height
-                                                radius: 3
-                                                color: modelData.usagePercent >= 88 ? win.dangerColor : theme.accent
-                                            }
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        z: -1
-                                        onClicked: backend.selectPartition(modelData.path)
-                                    }
-                                }
-                            }
-                        }
                     }
+                }
 
                     // =========================================================
                     // TAB 2: STORAGE ANALYZER
                     // =========================================================
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        spacing: 12
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Layout.margins: 20
-                            spacing: 12
-
-                            RowLayout {
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 2 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                spacing: 10
+                                Layout.fillHeight: true
+                                spacing: 12
+
                                 ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: 2
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Storage Usage Analyzer")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 22
-                                        font.weight: Font.Bold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Explore largest folders and caches on disk with safe move-to-Trash cleanup")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 13
-                                        color: win.mutedColor
-                                        elide: Text.ElideRight
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                }
-                                OutlineButton {
-                                    text: qsTr("Browse Folder...")
-                                    onClicked: filePicker.pickDirectory("pickAnalyzeDir", qsTr("Choose Folder to Analyze"), backend.analyzerPath)
-                                }
-                                OutlineButton {
-                                    text: qsTr("Up")
-                                    enabled: backend.analyzerPath !== "/"
-                                    onClicked: backend.navigateUp()
-                                }
-                                AccentButton {
-                                    visible: !backend.analyzerScanning
-                                    text: qsTr("Rescan")
-                                    onClicked: backend.scanDirectory(backend.analyzerPath)
-                                }
-                                OutlineButton {
-                                    visible: backend.analyzerScanning
-                                    destructive: true
-                                    text: qsTr("Cancel")
-                                    onClicked: backend.cancelScan()
-                                }
-                            }
+                                    Layout.fillHeight: true
+                                    Layout.margins: 20
+                                    spacing: 12
 
-                            // Breadcrumb + Filter Bar
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-                                Flow {
-                                    Layout.fillWidth: true
-                                    spacing: 6
-                                    Repeater {
-                                        model: backend.analyzerBreadcrumbs
-                                        delegate: OutlineButton {
-                                            required property var modelData
-                                            buttonHeight: 28
-                                            leftPadding: 10
-                                            rightPadding: 10
-                                            text: modelData.label
-                                            onClicked: backend.scanDirectory(modelData.path)
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Storage Usage Analyzer")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 22
+                                                font.weight: Font.Bold
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Explore largest folders and caches on disk with safe move-to-Trash cleanup")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 13
+                                                color: win.mutedColor
+                                                elide: Text.ElideRight
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                        }
+                                        OutlineButton {
+                                            text: qsTr("Browse Folder...")
+                                            onClicked: filePicker.pickDirectory("pickAnalyzeDir", qsTr("Choose Folder to Analyze"), backend.analyzerPath)
+                                        }
+                                        OutlineButton {
+                                            text: qsTr("Up")
+                                            enabled: backend.analyzerPath !== "/"
+                                            onClicked: backend.navigateUp()
+                                        }
+                                        AccentButton {
+                                            visible: !backend.analyzerScanning
+                                            text: qsTr("Rescan")
+                                            onClicked: backend.scanDirectory(backend.analyzerPath)
+                                        }
+                                        OutlineButton {
+                                            visible: backend.analyzerScanning
+                                            destructive: true
+                                            text: qsTr("Cancel")
+                                            onClicked: backend.cancelScan()
                                         }
                                     }
-                                }
-                                PillBadge {
-                                    labelText: backend.analyzerTotalText.length > 0 ? backend.analyzerTotalText : "0 B"
-                                    badgeColor: Qt.alpha(theme.accent, 0.20)
-                                    textColor: theme.accent
-                                }
-                                TextField {
-                                    id: analyzerFilterField
-                                    Layout.preferredWidth: 220
-                                    placeholderText: qsTr("Filter folders...")
-                                    text: backend.analyzerFilter
-                                    onTextChanged: backend.analyzerFilter = text
-                                }
-                            }
 
-                            // Cache & Cleanup Insights Strip
-                            OproCard {
-                                visible: backend.cacheInsights.length > 0
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    Label {
+                                    // Breadcrumb + Filter Bar
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        text: qsTr("System & User Caches")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 13
-                                        font.weight: Font.DemiBold
-                                    }
-                                    Label {
-                                        text: qsTr("Quick cleanup entry points")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 11
-                                        color: win.mutedColor
-                                    }
-                                }
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 8
-                                    Repeater {
-                                        model: backend.cacheInsights
-                                        delegate: Rectangle {
-                                            required property var modelData
+                                        spacing: 8
+                                        Flow {
                                             Layout.fillWidth: true
-                                            implicitHeight: cCol.implicitHeight + 16
-                                            radius: Math.min(8, theme.radius)
-                                            color: win.cardColor
-                                            border.width: 1
-                                            border.color: win.borderColor
-
-                                            ColumnLayout {
-                                                id: cCol
-                                                anchors.fill: parent
-                                                anchors.margins: 8
-                                                spacing: 4
-                                                Label {
-                                                    Layout.fillWidth: true
+                                            spacing: 6
+                                            Repeater {
+                                                model: backend.analyzerBreadcrumbs
+                                                delegate: OutlineButton {
+                                                    required property var modelData
+                                                    buttonHeight: 28
+                                                    leftPadding: 10
+                                                    rightPadding: 10
                                                     text: modelData.label
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    font.weight: Font.DemiBold
-                                                    elide: Text.ElideRight
+                                                    onClicked: backend.scanDirectory(modelData.path)
                                                 }
-                                                RowLayout {
+                                            }
+                                        }
+                                        PillBadge {
+                                            labelText: backend.analyzerTotalText.length > 0 ? backend.analyzerTotalText : "0 B"
+                                            badgeColor: Qt.alpha(theme.accent, 0.20)
+                                            textColor: theme.accent
+                                        }
+                                        TextField {
+                                            id: analyzerFilterField
+                                            objectName: "analyzerFilterField"
+                                            Component.onCompleted: oproControls.analyzerFilterField = analyzerFilterField
+                                            Layout.preferredWidth: 220
+                                            placeholderText: qsTr("Filter folders...")
+                                            text: backend.analyzerFilter
+                                            onTextChanged: backend.analyzerFilter = text
+                                        }
+                                    }
+
+                                    // Cache & Cleanup Insights Strip
+                                    OproCard {
+                                        visible: backend.cacheInsights.length > 0
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("System & User Caches")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 13
+                                                font.weight: Font.DemiBold
+                                            }
+                                            Label {
+                                                text: qsTr("Quick cleanup entry points")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 11
+                                                color: win.mutedColor
+                                            }
+                                        }
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            Repeater {
+                                                model: backend.cacheInsights
+                                                delegate: Rectangle {
+                                                    required property var modelData
                                                     Layout.fillWidth: true
-                                                    Label {
-                                                        Layout.fillWidth: true
-                                                        text: modelData.sizeText
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 13
-                                                        font.weight: Font.Bold
-                                                        color: theme.accent
-                                                    }
-                                                    OutlineButton {
-                                                        buttonHeight: 26
-                                                        leftPadding: 8
-                                                        rightPadding: 8
-                                                        text: modelData.kind === "store" ? qsTr("Clean") : qsTr("Explore")
-                                                        onClicked: {
-                                                            if (modelData.kind === "store")
-                                                                backend.openStoreForCleanup()
-                                                            else
-                                                                backend.scanDirectory(modelData.path)
+                                                    implicitHeight: cCol.implicitHeight + 16
+                                                    radius: Math.min(8, theme.radius)
+                                                    color: win.cardColor
+                                                    border.width: 1
+                                                    border.color: win.borderColor
+
+                                                    ColumnLayout {
+                                                        id: cCol
+                                                        anchors.fill: parent
+                                                        anchors.margins: 8
+                                                        spacing: 4
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: modelData.label
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            font.weight: Font.DemiBold
+                                                            elide: Text.ElideRight
+                                                        }
+                                                        RowLayout {
+                                                            Layout.fillWidth: true
+                                                            Label {
+                                                                Layout.fillWidth: true
+                                                                text: modelData.sizeText
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 13
+                                                                font.weight: Font.Bold
+                                                                color: theme.accent
+                                                            }
+                                                            OutlineButton {
+                                                                buttonHeight: 26
+                                                                leftPadding: 8
+                                                                rightPadding: 8
+                                                                text: modelData.kind === "store" ? qsTr("Clean") : qsTr("Explore")
+                                                                onClicked: {
+                                                                    if (modelData.kind === "store")
+                                                                        backend.openStoreForCleanup()
+                                                                    else
+                                                                        backend.scanDirectory(modelData.path)
+                                                                }
+                                                            }
                                                         }
                                                     }
                                                 }
                                             }
                                         }
                                     }
-                                }
-                            }
 
-                            // Directory Entries List
-                            ListView {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                clip: true
-                                spacing: 6
-                                model: backend.analyzerEntries
+                                    // Directory Entries List
+                                    ListView {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        clip: true
+                                        spacing: 6
+                                        model: backend.analyzerEntries
 
-                                delegate: Rectangle {
-                                    required property var modelData
-                                    width: ListView.view.width
-                                    implicitHeight: anRow.implicitHeight + 16
-                                    radius: Math.min(8, theme.radius)
-                                    color: win.panelColor
-                                    border.width: 1
-                                    border.color: win.borderColor
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            width: ListView.view.width
+                                            implicitHeight: anRow.implicitHeight + 16
+                                            radius: Math.min(8, theme.radius)
+                                            color: win.panelColor
+                                            border.width: 1
+                                            border.color: win.borderColor
 
-                                    RowLayout {
-                                        id: anRow
-                                        anchors.fill: parent
-                                        anchors.margins: 10
-                                        spacing: 12
-
-                                        PillBadge {
-                                            Layout.preferredWidth: 54
-                                            labelText: win.fmtInt(modelData.percent, translator.language) + "%"
-                                            badgeColor: modelData.percent >= 35
-                                                ? Qt.alpha(win.warnColor, 0.22)
-                                                : Qt.alpha(theme.accent, 0.18)
-                                            textColor: modelData.percent >= 35 ? win.warnColor : theme.accent
-                                        }
-
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 4
                                             RowLayout {
-                                                Layout.fillWidth: true
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: modelData.name
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 13
-                                                    font.weight: Font.DemiBold
-                                                    elide: Text.ElideRight
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                                Label {
-                                                    text: modelData.sizeText
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 13
-                                                    font.weight: Font.Bold
-                                                    color: theme.foreground
-                                                }
-                                            }
-                                            Rectangle {
-                                                Layout.fillWidth: true
-                                                Layout.preferredHeight: 5
-                                                radius: 2
-                                                color: Qt.alpha(theme.foreground, 0.10)
-                                                Rectangle {
-                                                    width: Math.max(4, Math.round(parent.width * Math.min(100, modelData.percent) / 100.0))
-                                                    height: parent.height
-                                                    radius: 2
-                                                    color: modelData.percent >= 35 ? win.warnColor : theme.accent
-                                                }
-                                            }
-                                        }
+                                                id: anRow
+                                                anchors.fill: parent
+                                                anchors.margins: 10
+                                                spacing: 12
 
-                                        OutlineButton {
-                                            visible: modelData.isDir
-                                            text: qsTr("Explore")
-                                            onClicked: backend.scanDirectory(modelData.path)
-                                        }
-                                        OutlineButton {
-                                            text: qsTr("Open")
-                                            onClicked: backend.openPath(modelData.path)
-                                        }
-                                        OutlineButton {
-                                            readonly property var protectedDotdirs: [".config", ".local", ".ssh", ".gnupg", ".mozilla", ".gemini", ".pki", ".var"]
-                                            readonly property bool isProtected: protectedDotdirs.indexOf(modelData.name) >= 0 && backend.analyzerPath.split("/").filter(Boolean).length <= 2
-                                            visible: !isProtected
-                                            destructive: true
-                                            text: qsTr("Trash")
-                                            onClicked: {
-                                                trashDialog.targetPath = modelData.path
-                                                trashDialog.targetName = modelData.name
-                                                trashDialog.targetSizeText = modelData.sizeText
-                                                trashDialog.open()
+                                                PillBadge {
+                                                    Layout.preferredWidth: 54
+                                                    labelText: win.fmtInt(modelData.percent, translator.language) + "%"
+                                                    badgeColor: modelData.percent >= 35
+                                                        ? Qt.alpha(win.warnColor, 0.22)
+                                                        : Qt.alpha(theme.accent, 0.18)
+                                                    textColor: modelData.percent >= 35 ? win.warnColor : theme.accent
+                                                }
+
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 4
+                                                    RowLayout {
+                                                        Layout.fillWidth: true
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: modelData.name
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 13
+                                                            font.weight: Font.DemiBold
+                                                            elide: Text.ElideRight
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                        Label {
+                                                            text: modelData.sizeText
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 13
+                                                            font.weight: Font.Bold
+                                                            color: theme.foreground
+                                                        }
+                                                    }
+                                                    Rectangle {
+                                                        Layout.fillWidth: true
+                                                        Layout.preferredHeight: 5
+                                                        radius: 2
+                                                        color: Qt.alpha(theme.foreground, 0.10)
+                                                        Rectangle {
+                                                            width: Math.max(4, Math.round(parent.width * Math.min(100, modelData.percent) / 100.0))
+                                                            height: parent.height
+                                                            radius: 2
+                                                            color: modelData.percent >= 35 ? win.warnColor : theme.accent
+                                                        }
+                                                    }
+                                                }
+
+                                                OutlineButton {
+                                                    visible: modelData.isDir
+                                                    text: qsTr("Explore")
+                                                    onClicked: backend.scanDirectory(modelData.path)
+                                                }
+                                                OutlineButton {
+                                                    text: qsTr("Open")
+                                                    onClicked: backend.openPath(modelData.path)
+                                                }
+                                                OutlineButton {
+                                                    readonly property var protectedDotdirs: [".config", ".local", ".ssh", ".gnupg", ".mozilla", ".gemini", ".pki", ".var"]
+                                                    readonly property bool isProtected: protectedDotdirs.indexOf(modelData.name) >= 0 && backend.analyzerPath.split("/").filter(Boolean).length <= 2
+                                                    visible: !isProtected
+                                                    destructive: true
+                                                    text: qsTr("Trash")
+                                                    onClicked: {
+                                                        trashDialog.targetPath = modelData.path
+                                                        trashDialog.targetName = modelData.name
+                                                        trashDialog.targetSizeText = modelData.sizeText
+                                                        trashDialog.open()
+                                                    }
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
-                        }
                     }
+                }
 
                     // =========================================================
                     // TAB 3: HEALTH & SMART
                     // =========================================================
-                    ScrollView {
-                        contentWidth: availableWidth
-                        ColumnLayout {
-                            width: parent.width
-                            spacing: 16
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 3 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            ScrollView {
+                                contentWidth: availableWidth
+                                ColumnLayout {
+                                    width: parent.width
+                                    spacing: 16
 
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.margins: 20
-                                Layout.bottomMargin: 24
-                                spacing: 14
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 10
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 2
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Drive Health & Maintenance")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 22
-                                            font.weight: Font.Bold
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Read NVMe/hwmon temperatures, request on-demand SMART checks, run SSD TRIM, and inspect Btrfs usage")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 13
-                                            color: win.mutedColor
-                                            wrapMode: Text.Wrap
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                    }
-                                    OutlineButton {
-                                        text: qsTr("Btrfs Usage")
-                                        visible: backend.btrfsAvailable
-                                        onClicked: backend.queryBtrfsUsage("/")
-                                    }
-                                    AccentButton {
-                                        text: qsTr("Run SSD TRIM")
-                                        onClicked: trimDialog.open()
-                                    }
-                                }
+                                        Layout.margins: 20
+                                        Layout.bottomMargin: 24
+                                        spacing: 14
 
-                                OproCard {
-                                    visible: !backend.smartctlAvailable
-                                    borderColor: Qt.alpha(win.warnColor, 0.50)
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 12
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("smartctl (smartmontools) is not installed. NVMe sysfs telemetry is still active; install smartmontools for full SMART wear reports.")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.warnColor
-                                            wrapMode: Text.Wrap
-                                        }
-                                        AccentButton {
-                                            text: qsTr("Install smartmontools")
-                                            onClicked: backend.installSmartmontools()
-                                        }
-                                    }
-                                }
-
-                                Repeater {
-                                    model: backend.healthDrives
-                                    delegate: OproCard {
-                                        required property var modelData
-                                        readonly property var report: backend.smartReports[modelData.path] || ({})
                                         RowLayout {
                                             Layout.fillWidth: true
                                             spacing: 10
                                             ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 2
-                                                RowLayout {
-                                                    spacing: 8
-                                                    Label {
-                                                        text: modelData.model + " (" + modelData.path + ")"
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 14
-                                                        font.weight: Font.DemiBold
-                                                    }
-                                                    PillBadge {
-                                                        labelText: modelData.mediaKind
-                                                    }
-                                                    PillBadge {
-                                                        visible: modelData.tempC > 0
-                                                        labelText: qsTr("%1 °C").arg(win.fmtInt(modelData.tempC, translator.language))
-                                                        badgeColor: modelData.tempC >= 70 ? Qt.alpha(win.dangerColor, 0.22) : Qt.alpha(win.okColor, 0.20)
-                                                        textColor: modelData.tempC >= 70 ? win.dangerColor : win.okColor
-                                                    }
-                                                    PillBadge {
-                                                        visible: modelData.trimSupported
-                                                        labelText: qsTr("TRIM")
-                                                    }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Drive Health & Maintenance")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 22
+                                                    font.weight: Font.Bold
+                                                    horizontalAlignment: Text.AlignLeft
                                                 }
                                                 Label {
                                                     Layout.fillWidth: true
-                                                    text: [
-                                                        modelData.firmware ? qsTr("FW %1").arg(modelData.firmware) : "",
-                                                        modelData.scheduler ? qsTr("Scheduler %1").arg(modelData.scheduler) : "",
-                                                        modelData.serial ? qsTr("Serial %1").arg(modelData.serial) : modelData.transport
-                                                    ].filter(function(x) { return x.length > 0 }).join(" · ")
+                                                    text: qsTr("Read NVMe/hwmon temperatures, request on-demand SMART checks, run SSD TRIM, and inspect Btrfs usage")
                                                     textFormat: Text.PlainText
-                                                    font.pixelSize: 12
+                                                    font.pixelSize: 13
                                                     color: win.mutedColor
-                                                    elide: Text.ElideRight
+                                                    wrapMode: Text.Wrap
+                                                    horizontalAlignment: Text.AlignLeft
                                                 }
                                             }
-
                                             OutlineButton {
-                                                visible: !backend.smartctlAvailable || Number(modelData.sizeBytes || 0) === 0
-                                                enabled: false
-                                                text: qsTr("Inspect SMART")
+                                                text: qsTr("Btrfs Usage")
+                                                visible: backend.btrfsAvailable
+                                                onClicked: backend.queryBtrfsUsage("/")
                                             }
                                             AccentButton {
-                                                visible: backend.smartctlAvailable && Number(modelData.sizeBytes || 0) > 0
-                                                text: qsTr("Inspect SMART")
-                                                onClicked: backend.inspectSmart(modelData.path)
+                                                text: qsTr("Run SSD TRIM")
+                                                onClicked: trimDialog.open()
                                             }
                                         }
 
-                                        Rectangle {
-                                            visible: !!report.valid
-                                            Layout.fillWidth: true
-                                            implicitHeight: smRow.implicitHeight + 16
-                                            radius: Math.min(8, theme.radius)
-                                            color: win.cardColor
-                                            border.width: 1
-                                            border.color: report.passed ? Qt.alpha(win.okColor, 0.45) : Qt.alpha(win.dangerColor, 0.55)
-
+                                        OproCard {
+                                            visible: !backend.smartctlAvailable
+                                            borderColor: Qt.alpha(win.warnColor, 0.50)
                                             RowLayout {
-                                                id: smRow
-                                                anchors.fill: parent
-                                                anchors.margins: 10
-                                                spacing: 16
-                                                PillBadge {
-                                                    labelText: report.passed ? qsTr("SMART Passed") : qsTr("SMART Failed")
-                                                    badgeColor: report.passed ? Qt.alpha(win.okColor, 0.22) : Qt.alpha(win.dangerColor, 0.22)
-                                                    textColor: report.passed ? win.okColor : win.dangerColor
-                                                }
+                                                Layout.fillWidth: true
+                                                spacing: 12
                                                 Label {
-                                                    visible: report.powerOnHours >= 0
-                                                    text: qsTr("Power-On: %1 hrs").arg(win.fmtInt(report.powerOnHours, translator.language))
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("smartctl (smartmontools) is not installed. NVMe sysfs telemetry is still active; install smartmontools for full SMART wear reports.")
                                                     textFormat: Text.PlainText
                                                     font.pixelSize: 12
+                                                    color: win.warnColor
+                                                    wrapMode: Text.Wrap
                                                 }
-                                                Label {
-                                                    visible: report.wearPercent >= 0
-                                                    text: qsTr("Wear Used: %1%").arg(win.fmtInt(report.wearPercent, translator.language))
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
+                                                AccentButton {
+                                                    text: qsTr("Install smartmontools")
+                                                    onClicked: backend.installSmartmontools()
                                                 }
-                                                Label {
-                                                    visible: (report.dataWrittenText || "").length > 0
-                                                    text: qsTr("Written: %1").arg(report.dataWrittenText)
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                }
-                                                Label {
-                                                    visible: report.mediaErrors >= 0
-                                                    text: qsTr("Media Errors: %1").arg(win.fmtInt(report.mediaErrors, translator.language))
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                }
-                                                Item { Layout.fillWidth: true }
                                             }
                                         }
-                                    }
-                                }
 
-                                OproCard {
-                                    visible: backend.btrfsUsageText.length > 0
-                                    Label {
-                                        text: qsTr("Btrfs Filesystem Allocation")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 14
-                                        font.weight: Font.DemiBold
-                                    }
-                                    TextArea {
-                                        Layout.fillWidth: true
-                                        readOnly: true
-                                        selectByMouse: true
-                                        text: backend.btrfsUsageText
-                                        textFormat: TextEdit.PlainText
-                                        font.family: "monospace"
-                                        font.pixelSize: 12
-                                        color: theme.foreground
-                                        background: Rectangle {
-                                            color: win.cardColor
-                                            radius: Math.min(6, theme.radius)
+                                        Repeater {
+                                            model: backend.healthDrives
+                                            delegate: OproCard {
+                                                required property var modelData
+                                                readonly property var report: backend.smartReports[modelData.path] || ({})
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 10
+                                                    ColumnLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 2
+                                                        RowLayout {
+                                                            spacing: 8
+                                                            Label {
+                                                                text: modelData.model + " (" + modelData.path + ")"
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 14
+                                                                font.weight: Font.DemiBold
+                                                            }
+                                                            PillBadge {
+                                                                labelText: modelData.mediaKind
+                                                            }
+                                                            PillBadge {
+                                                                visible: modelData.tempC > 0
+                                                                labelText: qsTr("%1 °C").arg(win.fmtInt(modelData.tempC, translator.language))
+                                                                badgeColor: modelData.tempC >= 70 ? Qt.alpha(win.dangerColor, 0.22) : Qt.alpha(win.okColor, 0.20)
+                                                                textColor: modelData.tempC >= 70 ? win.dangerColor : win.okColor
+                                                            }
+                                                            PillBadge {
+                                                                visible: modelData.trimSupported
+                                                                labelText: qsTr("TRIM")
+                                                            }
+                                                        }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: [
+                                                                modelData.firmware ? qsTr("FW %1").arg(modelData.firmware) : "",
+                                                                modelData.scheduler ? qsTr("Scheduler %1").arg(modelData.scheduler) : "",
+                                                                modelData.serial ? qsTr("Serial %1").arg(modelData.serial) : modelData.transport
+                                                            ].filter(function(x) { return x.length > 0 }).join(" · ")
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            color: win.mutedColor
+                                                            elide: Text.ElideRight
+                                                        }
+                                                    }
+
+                                                    OutlineButton {
+                                                        visible: !backend.smartctlAvailable || Number(modelData.sizeBytes || 0) === 0
+                                                        enabled: false
+                                                        text: qsTr("Inspect SMART")
+                                                    }
+                                                    AccentButton {
+                                                        visible: backend.smartctlAvailable && Number(modelData.sizeBytes || 0) > 0
+                                                        text: qsTr("Inspect SMART")
+                                                        onClicked: backend.inspectSmart(modelData.path)
+                                                    }
+                                                }
+
+                                                Rectangle {
+                                                    visible: !!report.valid
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: smRow.implicitHeight + 16
+                                                    radius: Math.min(8, theme.radius)
+                                                    color: win.cardColor
+                                                    border.width: 1
+                                                    border.color: report.passed ? Qt.alpha(win.okColor, 0.45) : Qt.alpha(win.dangerColor, 0.55)
+
+                                                    RowLayout {
+                                                        id: smRow
+                                                        anchors.fill: parent
+                                                        anchors.margins: 10
+                                                        spacing: 16
+                                                        PillBadge {
+                                                            labelText: report.passed ? qsTr("SMART Passed") : qsTr("SMART Failed")
+                                                            badgeColor: report.passed ? Qt.alpha(win.okColor, 0.22) : Qt.alpha(win.dangerColor, 0.22)
+                                                            textColor: report.passed ? win.okColor : win.dangerColor
+                                                        }
+                                                        Label {
+                                                            visible: report.powerOnHours >= 0
+                                                            text: qsTr("Power-On: %1 hrs").arg(win.fmtInt(report.powerOnHours, translator.language))
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                        }
+                                                        Label {
+                                                            visible: report.wearPercent >= 0
+                                                            text: qsTr("Wear Used: %1%").arg(win.fmtInt(report.wearPercent, translator.language))
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                        }
+                                                        Label {
+                                                            visible: (report.dataWrittenText || "").length > 0
+                                                            text: qsTr("Written: %1").arg(report.dataWrittenText)
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                        }
+                                                        Label {
+                                                            visible: report.mediaErrors >= 0
+                                                            text: qsTr("Media Errors: %1").arg(win.fmtInt(report.mediaErrors, translator.language))
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                        }
+                                                        Item { Layout.fillWidth: true }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        OproCard {
+                                            visible: backend.btrfsUsageText.length > 0
+                                            Label {
+                                                text: qsTr("Btrfs Filesystem Allocation")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 14
+                                                font.weight: Font.DemiBold
+                                            }
+                                            TextArea {
+                                                Layout.fillWidth: true
+                                                readOnly: true
+                                                selectByMouse: true
+                                                text: backend.btrfsUsageText
+                                                textFormat: TextEdit.PlainText
+                                                font.family: "monospace"
+                                                font.pixelSize: 12
+                                                color: theme.foreground
+                                                background: Rectangle {
+                                                    color: win.cardColor
+                                                    radius: Math.min(6, theme.radius)
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
                     }
+                }
 
                     // =========================================================
                     // TAB 4: USB FLASHER
                     // =========================================================
-                    ScrollView {
-                        contentWidth: availableWidth
-                        ColumnLayout {
-                            width: parent.width
-                            spacing: 16
-
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.margins: 20
-                                Layout.bottomMargin: 24
-                                spacing: 14
-
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 4 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            ScrollView {
+                                contentWidth: availableWidth
                                 ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Bootable USB & ISO Flasher")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 22
-                                        font.weight: Font.Bold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Verify SHA-256 and write .iso or .img images exclusively to removable USB drives")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 13
-                                        color: win.mutedColor
-                                        wrapMode: Text.Wrap
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                }
+                                    width: parent.width
+                                    spacing: 16
 
-                                // Safety Notice Card
-                                OproCard {
-                                    borderColor: Qt.alpha(win.okColor, 0.45)
-                                    RowLayout {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 10
-                                        PillBadge {
-                                            labelText: qsTr("Safety Lock")
-                                            badgeColor: Qt.alpha(win.okColor, 0.22)
-                                            textColor: win.okColor
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Internal NVMe/SATA system disks are strictly filtered out and blocked in backend validation.")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            wrapMode: Text.Wrap
-                                        }
-                                    }
-                                }
+                                        Layout.margins: 20
+                                        Layout.bottomMargin: 24
+                                        spacing: 14
 
-                                // Step 1: Choose ISO / IMG
-                                OproCard {
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Label {
+                                        ColumnLayout {
                                             Layout.fillWidth: true
-                                            text: qsTr("1. Select Disk Image (.iso / .img)")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 14
-                                            font.weight: Font.DemiBold
+                                            spacing: 2
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Bootable USB & ISO Flasher")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 22
+                                                font.weight: Font.Bold
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Verify SHA-256 and write .iso or .img images exclusively to removable USB drives")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 13
+                                                color: win.mutedColor
+                                                wrapMode: Text.Wrap
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
                                         }
-                                        AccentButton {
-                                            text: qsTr("Browse Image...")
-                                            enabled: !backend.flashInProgress
-                                            onClicked: filePicker.pickFile("pickIsoImage", qsTr("Choose Disk Image (.iso or .img)"), backend.analyzerPath)
-                                        }
-                                    }
-                                    RowLayout {
-                                        visible: backend.flashImageName.length > 0
-                                        Layout.fillWidth: true
-                                        spacing: 10
-                                        PillBadge {
-                                            labelText: backend.flashImageName
-                                            badgeColor: Qt.alpha(theme.accent, 0.20)
-                                            textColor: theme.accent
-                                        }
-                                        PillBadge {
-                                            labelText: backend.flashImageSizeText
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: backend.flashHashing
-                                                ? qsTr("Computing SHA-256 checksum...")
-                                                : (backend.flashImageSha256.length > 0 ? qsTr("SHA-256: %1").arg(backend.flashImageSha256) : "")
-                                            textFormat: Text.PlainText
-                                            font.family: "monospace"
-                                            font.pixelSize: 11
-                                            color: win.mutedColor
-                                            elide: Text.ElideMiddle
-                                        }
-                                    }
-                                    OproEmptyState {
-                                        visible: backend.flashImageName.length === 0
-                                        titleText: qsTr("No disk image selected yet.")
-                                        surfaceColor: win.panelColor
-                                        borderColor: win.borderColor
-                                        mutedColor: win.mutedColor
-                                    }
-                                }
 
-                                // Step 2: Select Target USB Drive
-                                OproCard {
-                                    Label {
-                                        text: qsTr("2. Select Removable USB Target")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 14
-                                        font.weight: Font.DemiBold
-                                    }
-                                    Repeater {
-                                        model: backend.removableDrives
-                                        delegate: Rectangle {
-                                            required property var modelData
-                                            readonly property bool selectedUsb: backend.flashTargetDevice === modelData.path
-                                            Layout.fillWidth: true
-                                            implicitHeight: usbRow.implicitHeight + 16
-                                            radius: Math.min(8, theme.radius)
-                                            color: selectedUsb ? Qt.alpha(theme.accent, theme.light ? 0.14 : 0.18) : win.cardColor
-                                            border.width: 1
-                                            border.color: selectedUsb ? theme.accent : win.borderColor
-
+                                        // Safety Notice Card
+                                        OproCard {
+                                            borderColor: Qt.alpha(win.okColor, 0.45)
                                             RowLayout {
-                                                id: usbRow
-                                                anchors.fill: parent
-                                                anchors.margins: 10
+                                                Layout.fillWidth: true
                                                 spacing: 10
+                                                PillBadge {
+                                                    labelText: qsTr("Safety Lock")
+                                                    badgeColor: Qt.alpha(win.okColor, 0.22)
+                                                    textColor: win.okColor
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Internal NVMe/SATA system disks are strictly filtered out and blocked in backend validation.")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    wrapMode: Text.Wrap
+                                                }
+                                            }
+                                        }
+
+                                        // Step 1: Choose ISO / IMG
+                                        OproCard {
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("1. Select Disk Image (.iso / .img)")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 14
+                                                    font.weight: Font.DemiBold
+                                                }
+                                                AccentButton {
+                                                    text: qsTr("Browse Image...")
+                                                    enabled: !backend.flashInProgress
+                                                    onClicked: filePicker.pickFile("pickIsoImage", qsTr("Choose Disk Image (.iso or .img)"), backend.analyzerPath)
+                                                }
+                                            }
+                                            RowLayout {
+                                                visible: backend.flashImageName.length > 0
+                                                Layout.fillWidth: true
+                                                spacing: 10
+                                                PillBadge {
+                                                    labelText: backend.flashImageName
+                                                    badgeColor: Qt.alpha(theme.accent, 0.20)
+                                                    textColor: theme.accent
+                                                }
+                                                PillBadge {
+                                                    labelText: backend.flashImageSizeText
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: backend.flashHashing
+                                                        ? qsTr("Computing SHA-256 checksum...")
+                                                        : (backend.flashImageSha256.length > 0 ? qsTr("SHA-256: %1").arg(backend.flashImageSha256) : "")
+                                                    textFormat: Text.PlainText
+                                                    font.family: "monospace"
+                                                    font.pixelSize: 11
+                                                    color: win.mutedColor
+                                                    elide: Text.ElideMiddle
+                                                }
+                                            }
+                                            OproEmptyState {
+                                                visible: backend.flashImageName.length === 0
+                                                titleText: qsTr("No disk image selected yet.")
+                                                surfaceColor: win.panelColor
+                                                borderColor: win.borderColor
+                                                mutedColor: win.mutedColor
+                                            }
+                                        }
+
+                                        // Step 2: Select Target USB Drive
+                                        OproCard {
+                                            Label {
+                                                text: qsTr("2. Select Removable USB Target")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 14
+                                                font.weight: Font.DemiBold
+                                            }
+                                            Repeater {
+                                                model: backend.removableDrives
+                                                delegate: Rectangle {
+                                                    required property var modelData
+                                                    readonly property bool selectedUsb: backend.flashTargetDevice === modelData.path
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: usbRow.implicitHeight + 16
+                                                    radius: Math.min(8, theme.radius)
+                                                    color: selectedUsb ? Qt.alpha(theme.accent, theme.light ? 0.14 : 0.18) : win.cardColor
+                                                    border.width: 1
+                                                    border.color: selectedUsb ? theme.accent : win.borderColor
+
+                                                    RowLayout {
+                                                        id: usbRow
+                                                        anchors.fill: parent
+                                                        anchors.margins: 10
+                                                        spacing: 10
+                                                        ColumnLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 2
+                                                            Label {
+                                                                text: modelData.model + " (" + modelData.path + ")"
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 13
+                                                                font.weight: Font.DemiBold
+                                                            }
+                                                            Label {
+                                                                text: modelData.sizeText + " · " + modelData.transport.toUpperCase()
+                                                                    + (modelData.serial ? (" · " + modelData.serial) : "")
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 12
+                                                                color: win.mutedColor
+                                                            }
+                                                        }
+                                                        PillBadge {
+                                                            labelText: selectedUsb ? qsTr("Selected") : qsTr("Select")
+                                                            badgeColor: selectedUsb ? theme.accent : Qt.alpha(theme.foreground, 0.10)
+                                                            textColor: selectedUsb ? theme.accentForeground : theme.foreground
+                                                        }
+                                                    }
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        enabled: !backend.flashInProgress
+                                                        onClicked: backend.setFlashTargetDevice(modelData.path)
+                                                    }
+                                                }
+                                            }
+                                            Label {
+                                                visible: backend.removableCount === 0
+                                                text: qsTr("Plug in a writable USB flash drive with media inserted to enable flashing.")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 12
+                                                color: win.mutedColor
+                                                wrapMode: Text.Wrap
+                                            }
+                                        }
+
+                                        // Step 3: Flash Progress & Trigger
+                                        OproCard {
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 12
                                                 ColumnLayout {
                                                     Layout.fillWidth: true
-                                                    spacing: 2
+                                                    spacing: 4
                                                     Label {
-                                                        text: modelData.model + " (" + modelData.path + ")"
+                                                        text: backend.flashInProgress
+                                                            ? qsTr("Writing image... %1%").arg(win.fmtInt(backend.flashProgressPercent, translator.language))
+                                                            : (backend.flashProgressPercent === 100 ? qsTr("Write complete") : qsTr("3. Review & Write Image"))
                                                         textFormat: Text.PlainText
-                                                        font.pixelSize: 13
+                                                        font.pixelSize: 14
                                                         font.weight: Font.DemiBold
                                                     }
                                                     Label {
-                                                        text: modelData.sizeText + " · " + modelData.transport.toUpperCase()
-                                                            + (modelData.serial ? (" · " + modelData.serial) : "")
+                                                        visible: backend.flashInProgress || backend.flashBytesWritten > 0
+                                                        text: backend.flashSpeedText.length > 0
+                                                            ? qsTr("Written %1 · Speed %2").arg(win.fmtBytes(backend.flashBytesWritten)).arg(backend.flashSpeedText)
+                                                            : qsTr("Preparing write stream...")
                                                         textFormat: Text.PlainText
                                                         font.pixelSize: 12
                                                         color: win.mutedColor
                                                     }
                                                 }
-                                                PillBadge {
-                                                    labelText: selectedUsb ? qsTr("Selected") : qsTr("Select")
-                                                    badgeColor: selectedUsb ? theme.accent : Qt.alpha(theme.foreground, 0.10)
-                                                    textColor: selectedUsb ? theme.accentForeground : theme.foreground
+                                                AccentButton {
+                                                    accentColor: win.dangerColor
+                                                    enabled: backend.flashImagePath.length > 0
+                                                        && backend.flashTargetDevice.length > 0
+                                                        && !backend.flashInProgress
+                                                        && !backend.flashHashing
+                                                    text: qsTr("Write Image to USB...")
+                                                    onClicked: flashDialog.open()
                                                 }
                                             }
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                enabled: !backend.flashInProgress
-                                                onClicked: backend.setFlashTargetDevice(modelData.path)
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                Layout.preferredHeight: 8
+                                                radius: 4
+                                                color: Qt.alpha(theme.foreground, 0.10)
+                                                Rectangle {
+                                                    width: Math.round(parent.width * Math.min(100, backend.flashProgressPercent) / 100.0)
+                                                    height: parent.height
+                                                    radius: 4
+                                                    color: backend.flashProgressPercent === 100 ? win.okColor : theme.accent
+                                                }
                                             }
-                                        }
-                                    }
-                                    Label {
-                                        visible: backend.removableCount === 0
-                                        text: qsTr("Plug in a writable USB flash drive with media inserted to enable flashing.")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
-                                        wrapMode: Text.Wrap
-                                    }
-                                }
-
-                                // Step 3: Flash Progress & Trigger
-                                OproCard {
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 12
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 4
-                                            Label {
-                                                text: backend.flashInProgress
-                                                    ? qsTr("Writing image... %1%").arg(win.fmtInt(backend.flashProgressPercent, translator.language))
-                                                    : (backend.flashProgressPercent === 100 ? qsTr("Write complete") : qsTr("3. Review & Write Image"))
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 14
-                                                font.weight: Font.DemiBold
-                                            }
-                                            Label {
-                                                visible: backend.flashInProgress || backend.flashBytesWritten > 0
-                                                text: backend.flashSpeedText.length > 0
-                                                    ? qsTr("Written %1 · Speed %2").arg(win.fmtBytes(backend.flashBytesWritten)).arg(backend.flashSpeedText)
-                                                    : qsTr("Preparing write stream...")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 12
-                                                color: win.mutedColor
-                                            }
-                                        }
-                                        AccentButton {
-                                            accentColor: win.dangerColor
-                                            enabled: backend.flashImagePath.length > 0
-                                                && backend.flashTargetDevice.length > 0
-                                                && !backend.flashInProgress
-                                                && !backend.flashHashing
-                                            text: qsTr("Write Image to USB...")
-                                            onClicked: flashDialog.open()
-                                        }
-                                    }
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 8
-                                        radius: 4
-                                        color: Qt.alpha(theme.foreground, 0.10)
-                                        Rectangle {
-                                            width: Math.round(parent.width * Math.min(100, backend.flashProgressPercent) / 100.0)
-                                            height: parent.height
-                                            radius: 4
-                                            color: backend.flashProgressPercent === 100 ? win.okColor : theme.accent
                                         }
                                     }
                                 }
                             }
-                        }
                     }
+                }
                 }
 
                 // =========================================================

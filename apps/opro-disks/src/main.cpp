@@ -152,7 +152,7 @@ int main(int argc, char *argv[]) {
     const QStringList args = app.arguments();
     const bool demoMode = args.contains(QStringLiteral("--demo"));
     DisksBackend::Dependencies deps = DisksBackend::defaultDependencies();
-    deps.autoLoad = !demoMode;
+    deps.autoLoad = false;
     DisksBackend backend(deps, nullptr);
 
     if (demoMode)
@@ -190,6 +190,8 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;
+    if (!demoMode)
+        QTimer::singleShot(30, &backend, [&backend]() { backend.refreshAll(); });
 
     if (const QString shot = qEnvironmentVariable("OPRO_LOOK_SCREENSHOT"); !shot.isEmpty()) {
         const QStringList size = qEnvironmentVariable("OPRO_LOOK_SIZE").split('x');

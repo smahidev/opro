@@ -165,6 +165,7 @@ public:
         QString systemAutostartDir = {};
         QString userMimeAppsPath = {};
         QString systemMimeAppsPath = {};
+        bool autoLoad = true;
     };
 
     // Callback used by tests to capture commands instead of mutating the host.

@@ -76,7 +76,7 @@ int main(int argc, char *argv[]) {
         }
     }
 
-    StoreBackend backend;
+    StoreBackend backend(false);
     if (offlineMode)
         backend.setOfflineMode(true);
     if (!initialQuery.isEmpty())
@@ -96,6 +96,7 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
+    QTimer::singleShot(30, &backend, &StoreBackend::refreshAll);
 
     // Offscreen verification harness for UI snapshots.
     if (const QString shot = qEnvironmentVariable("OPRO_LOOK_SCREENSHOT"); !shot.isEmpty()) {

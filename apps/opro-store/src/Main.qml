@@ -5,6 +5,20 @@ import QtQuick.Layouts
 import OproUi 1.0
 
 ApplicationWindow {
+    readonly property QtObject oproDummyControl: QtObject {
+        property bool activeFocus: false
+        property bool checked: false
+        property string text: ""
+        function forceActiveFocus() {}
+        function selectAll() {}
+    }
+
+    QtObject {
+        id: oproControls
+        property var catalogFilterField: null
+        property var installedFilterField: null
+    }
+
     id: win
     width: 1120
     height: 740
@@ -33,7 +47,7 @@ ApplicationWindow {
     property string installedFilterText: ""
 
     readonly property bool modalOpen: detailDialog.opened || pkgbuildDialog.opened || helpDialog.opened
-    readonly property bool typing: modalOpen || searchField.activeFocus || installedFilterField.activeFocus || catalogFilterField.activeFocus
+    readonly property bool typing: modalOpen || searchField.activeFocus || (oproControls.installedFilterField || win.oproDummyControl).activeFocus || (oproControls.catalogFilterField || win.oproDummyControl).activeFocus
 
     Component.onCompleted: {
         if (typeof initialQuery === "string" && initialQuery.length > 0)
@@ -268,7 +282,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
     Shortcut {
         sequence: "Escape"
-        enabled: !win.modalOpen && (searchField.activeFocus || installedFilterField.activeFocus || catalogFilterField.activeFocus)
+        enabled: !win.modalOpen && (searchField.activeFocus || (oproControls.installedFilterField || win.oproDummyControl).activeFocus || (oproControls.catalogFilterField || win.oproDummyControl).activeFocus)
         onActivated: win.contentItem.forceActiveFocus()
     }
 
@@ -791,461 +805,710 @@ ApplicationWindow {
                     currentIndex: win.section
 
                     // 0. Discover
-                    Item {
-                        Timer {
-                            id: catalogAutoLoadTimer
-                            interval: 150
-                            repeat: false
-                            onTriggered: {
-                                if (win.section === 0 && backend.catalogHasMore && !backend.catalogLoading)
-                                    backend.loadMoreCatalog()
-                            }
-                        }
-
-                        Flickable {
-                            id: discoverFlick
-                            anchors.fill: parent
-                            anchors.margins: 18
-                            clip: true
-                            contentWidth: width
-                            contentHeight: discoverCol.implicitHeight + 16
-                            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-                            onContentYChanged: {
-                                if (win.section === 0 && backend.catalogHasMore && !backend.catalogLoading
-                                    && contentY > 0 && contentHeight > height
-                                    && contentY + height >= contentHeight - 360) {
-                                    catalogAutoLoadTimer.restart()
-                                }
-                            }
-
-                            ColumnLayout {
-                                id: discoverCol
-                                width: discoverFlick.width
-                                spacing: 16
-
-                                readonly property var activeCurated: {
-                                    const _c = backend.curatedApps
-                                    const _cat = win.curatedCategory
-                                    const _f = backend.sourceFilter
-                                    return win.filteredCuratedList()
-                                }
-
-                                onActiveCuratedChanged: {
-                                    const maxScroll = Math.max(0, featuredFlick.contentWidth - featuredFlick.width)
-                                    if (featuredFlick.contentX > maxScroll)
-                                        featuredFlick.contentX = 0
-                                }
-
-                                StoreCard {
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 16
-
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 4
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("Software Center")
-                                                font.pixelSize: 22
-                                                font.bold: true
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("Curated apps plus full Arch, AUR, Flatpak, Snap, and Mise search")
-                                                color: win.mutedText
-                                                wrapMode: Text.Wrap
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            RowLayout {
-                                                spacing: 12
-                                                Label {
-                                                    text: {
-                                                        var _l = translator.language
-                                                        return qsTr("%Ln installed", "", backend.installedCount)
-                                                    }
-                                                    font.pixelSize: 12
-                                                    font.bold: true
-                                                    color: theme.accent
-                                                }
-                                                Label {
-                                                    text: {
-                                                        var _l = translator.language
-                                                        return qsTr("%Ln updates", "", backend.updatesCount)
-                                                    }
-                                                    font.pixelSize: 12
-                                                    font.bold: true
-                                                    color: backend.updatesCount > 0 ? (theme.colors.yellow || theme.accent) : win.mutedText
-                                                }
-                                                Label {
-                                                    text: {
-                                                        var _l = translator.language
-                                                        return qsTr("%Ln sources active", "", backend.enabledSourceCount)
-                                                    }
-                                                    font.pixelSize: 12
-                                                    color: win.mutedText
-                                                }
-                                            }
-                                        }
-
-                                        AccentButton {
-                                            text: qsTr("Check Updates")
-                                            onClicked: {
-                                                win.section = 3
-                                                backend.checkUpdates()
-                                            }
-                                        }
-                                    }
-
-                                    Flow {
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        visible: !win.isSourceReady("flatpak") || !win.isSourceReady("snap") || !win.isSourceReady("mise")
-
-                                        Label {
-                                            text: qsTr("One-click provider setup:")
-                                            color: win.mutedText
-                                            font.pixelSize: 12
-                                            height: 32
-                                            verticalAlignment: Text.AlignVCenter
-                                        }
-                                        OutlineButton {
-                                            visible: !win.isSourceReady("flatpak")
-                                            enabled: backend.archAvailable && !backend.operationRunning
-                                            text: {
-                                                const _l = translator.language
-                                                return win.setupButtonText("flatpak")
-                                            }
-                                            onClicked: backend.enableFlatpak()
-                                        }
-                                        OutlineButton {
-                                            visible: !win.isSourceReady("snap")
-                                            enabled: (backend.snapAvailable || backend.aurAvailable) && !backend.operationRunning
-                                            text: {
-                                                const _l = translator.language
-                                                return win.setupButtonText("snap")
-                                            }
-                                            onClicked: backend.enableSnap()
-                                        }
-                                        OutlineButton {
-                                            visible: !win.isSourceReady("mise")
-                                            enabled: backend.archAvailable && !backend.operationRunning
-                                            text: qsTr("Install Mise")
-                                            onClicked: backend.enableMise()
-                                        }
-                                    }
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 8
-
-                                    Label {
-                                        text: qsTr("Featured")
-                                        font.pixelSize: 16
-                                        font.bold: true
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-
-                                    Label {
-                                        text: "\u2066(" + discoverCol.activeCurated.length + ")\u2069"
-                                        font.pixelSize: 12
-                                        color: win.mutedText
-                                    }
-
-                                    Item { Layout.fillWidth: true }
-
-                                    OutlineButton {
-                                        text: "<"
-                                        enabled: featuredFlick.contentX > 0
-                                        onClicked: featuredFlick.contentX = Math.max(0, featuredFlick.contentX - 580)
-                                    }
-
-                                    OutlineButton {
-                                        text: ">"
-                                        enabled: featuredFlick.contentWidth > featuredFlick.width
-                                                 && featuredFlick.contentX + featuredFlick.width < featuredFlick.contentWidth - 2
-                                        onClicked: featuredFlick.contentX = Math.min(
-                                            Math.max(0, featuredFlick.contentWidth - featuredFlick.width),
-                                            featuredFlick.contentX + 580)
-                                    }
-                                }
-
-                                Flow {
-                                    Layout.fillWidth: true
-                                    spacing: 8
-
-                                    Repeater {
-                                        model: {
-                                            var _l = translator.language
-                                            return [
-                                                { id: "all", label: qsTr("All") },
-                                                { id: "browsers", label: qsTr("Browsers") },
-                                                { id: "dev", label: qsTr("Dev Tools") },
-                                                { id: "runtimes", label: qsTr("Runtimes (mise)") },
-                                                { id: "ai", label: qsTr("AI Tools") },
-                                                { id: "creative", label: qsTr("Creative") },
-                                                { id: "gaming", label: qsTr("Gaming") },
-                                                { id: "media", label: qsTr("Media") },
-                                                { id: "productivity", label: qsTr("Productivity") }
-                                            ]
-                                        }
-                                        delegate: PillChip {
-                                            required property var modelData
-                                            text: modelData.label
-                                            selected: win.curatedCategory === modelData.id
-                                            onClicked: win.curatedCategory = modelData.id
-                                        }
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.section === 0 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
+                                Timer {
+                                    id: catalogAutoLoadTimer
+                                    interval: 150
+                                    repeat: false
+                                    onTriggered: {
+                                        if (win.section === 0 && backend.catalogHasMore && !backend.catalogLoading)
+                                            backend.loadMoreCatalog()
                                     }
                                 }
 
                                 Flickable {
-                                    id: featuredFlick
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 168
-                                    visible: discoverCol.activeCurated.length > 0
+                                    id: discoverFlick
+                                    anchors.fill: parent
+                                    anchors.margins: 18
                                     clip: true
-                                    contentWidth: featuredRow.implicitWidth
-                                    contentHeight: 162
-                                    flickableDirection: Flickable.HorizontalFlick
-                                    boundsBehavior: Flickable.StopAtBounds
-                                    ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
+                                    contentWidth: width
+                                    contentHeight: discoverCol.implicitHeight + 16
+                                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                                    onContentYChanged: {
+                                        if (win.section === 0 && backend.catalogHasMore && !backend.catalogLoading
+                                            && contentY > 0 && contentHeight > height
+                                            && contentY + height >= contentHeight - 360) {
+                                            catalogAutoLoadTimer.restart()
+                                        }
+                                    }
 
-                                    Row {
-                                        id: featuredRow
-                                        spacing: 12
+                                    ColumnLayout {
+                                        id: discoverCol
+                                        width: discoverFlick.width
+                                        spacing: 16
 
-                                        Repeater {
-                                            objectName: "discoverRepeater"
-                                            model: discoverCol.activeCurated
+                                        readonly property var activeCurated: {
+                                            const _c = backend.curatedApps
+                                            const _cat = win.curatedCategory
+                                            const _f = backend.sourceFilter
+                                            return win.filteredCuratedList()
+                                        }
 
-                                            delegate: Rectangle {
-                                                required property var modelData
-                                                width: 280
-                                                height: 158
-                                                radius: win.cardRadius
-                                                color: win.surfaceColor
-                                                border.width: 1
-                                                border.color: cardMouse.containsMouse
-                                                    ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.6)
-                                                    : Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, theme.light ? 0.5 : 0.4)
+                                        onActiveCuratedChanged: {
+                                            const maxScroll = Math.max(0, featuredFlick.contentWidth - featuredFlick.width)
+                                            if (featuredFlick.contentX > maxScroll)
+                                                featuredFlick.contentX = 0
+                                        }
 
-                                                MouseArea {
-                                                    id: cardMouse
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: win.openPackage(modelData)
-                                                }
+                                        StoreCard {
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 16
 
                                                 ColumnLayout {
-                                                    anchors.fill: parent
-                                                    anchors.margins: 14
-                                                    spacing: 8
-
-                                                    RowLayout {
-                                                        Layout.fillWidth: true
-                                                        spacing: 10
-
-                                                        AppIcon {
-                                                            iconSize: 40
-                                                            sourceName: modelData.installed && modelData.installedSource ? modelData.installedSource : modelData.source
-                                                            pkgName: modelData.installed && modelData.installedName ? modelData.installedName : modelData.name
-                                                            iconHint: modelData.iconName || ""
-                                                            iconUrl: modelData.iconUrl || ""
-                                                        }
-
-                                                        ColumnLayout {
-                                                            Layout.fillWidth: true
-                                                            spacing: 2
-                                                            Label {
-                                                                Layout.fillWidth: true
-                                                                text: modelData.title
-                                                                textFormat: Text.PlainText
-                                                                font.pixelSize: 14
-                                                                font.bold: true
-                                                                elide: Text.ElideRight
-                                                                horizontalAlignment: Text.AlignLeft
-                                                            }
-                                                            Label {
-                                                                Layout.fillWidth: true
-                                                                text: "\u2066" + modelData.name + "\u2069"
-                                                                textFormat: Text.PlainText
-                                                                font.pixelSize: 11
-                                                                color: win.mutedText
-                                                                elide: Text.ElideRight
-                                                                horizontalAlignment: Text.AlignLeft
-                                                            }
-                                                        }
-                                                    }
-
+                                                    Layout.fillWidth: true
+                                                    spacing: 4
                                                     Label {
                                                         Layout.fillWidth: true
-                                                        Layout.fillHeight: true
-                                                        text: modelData.summary
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 12
-                                                        color: win.mutedText
-                                                        wrapMode: Text.Wrap
-                                                        maximumLineCount: 2
-                                                        elide: Text.ElideRight
+                                                        text: qsTr("Software Center")
+                                                        font.pixelSize: 22
+                                                        font.bold: true
                                                         horizontalAlignment: Text.AlignLeft
                                                     }
-
-                                                    RowLayout {
+                                                    Label {
                                                         Layout.fillWidth: true
-                                                        spacing: 6
-
-                                                        SourceBadge {
-                                                            src: modelData.installed && modelData.installedSource ? modelData.installedSource : modelData.source
+                                                        text: qsTr("Curated apps plus full Arch, AUR, Flatpak, Snap, and Mise search")
+                                                        color: win.mutedText
+                                                        wrapMode: Text.Wrap
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    RowLayout {
+                                                        spacing: 12
+                                                        Label {
+                                                            text: {
+                                                                var _l = translator.language
+                                                                return qsTr("%Ln installed", "", backend.installedCount)
+                                                            }
+                                                            font.pixelSize: 12
+                                                            font.bold: true
+                                                            color: theme.accent
                                                         }
+                                                        Label {
+                                                            text: {
+                                                                var _l = translator.language
+                                                                return qsTr("%Ln updates", "", backend.updatesCount)
+                                                            }
+                                                            font.pixelSize: 12
+                                                            font.bold: true
+                                                            color: backend.updatesCount > 0 ? (theme.colors.yellow || theme.accent) : win.mutedText
+                                                        }
+                                                        Label {
+                                                            text: {
+                                                                var _l = translator.language
+                                                                return qsTr("%Ln sources active", "", backend.enabledSourceCount)
+                                                            }
+                                                            font.pixelSize: 12
+                                                            color: win.mutedText
+                                                        }
+                                                    }
+                                                }
 
-                                                        Item { Layout.fillWidth: true }
+                                                AccentButton {
+                                                    text: qsTr("Check Updates")
+                                                    onClicked: {
+                                                        win.section = 3
+                                                        backend.checkUpdates()
+                                                    }
+                                                }
+                                            }
 
-                                                        OutlineButton {
-                                                            visible: !!modelData.installed
-                                                            text: qsTr("Installed")
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                visible: !win.isSourceReady("flatpak") || !win.isSourceReady("snap") || !win.isSourceReady("mise")
+
+                                                Label {
+                                                    text: qsTr("One-click provider setup:")
+                                                    color: win.mutedText
+                                                    font.pixelSize: 12
+                                                    height: 32
+                                                    verticalAlignment: Text.AlignVCenter
+                                                }
+                                                OutlineButton {
+                                                    visible: !win.isSourceReady("flatpak")
+                                                    enabled: backend.archAvailable && !backend.operationRunning
+                                                    text: {
+                                                        const _l = translator.language
+                                                        return win.setupButtonText("flatpak")
+                                                    }
+                                                    onClicked: backend.enableFlatpak()
+                                                }
+                                                OutlineButton {
+                                                    visible: !win.isSourceReady("snap")
+                                                    enabled: (backend.snapAvailable || backend.aurAvailable) && !backend.operationRunning
+                                                    text: {
+                                                        const _l = translator.language
+                                                        return win.setupButtonText("snap")
+                                                    }
+                                                    onClicked: backend.enableSnap()
+                                                }
+                                                OutlineButton {
+                                                    visible: !win.isSourceReady("mise")
+                                                    enabled: backend.archAvailable && !backend.operationRunning
+                                                    text: qsTr("Install Mise")
+                                                    onClicked: backend.enableMise()
+                                                }
+                                            }
+                                        }
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+
+                                            Label {
+                                                text: qsTr("Featured")
+                                                font.pixelSize: 16
+                                                font.bold: true
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+
+                                            Label {
+                                                text: "\u2066(" + discoverCol.activeCurated.length + ")\u2069"
+                                                font.pixelSize: 12
+                                                color: win.mutedText
+                                            }
+
+                                            Item { Layout.fillWidth: true }
+
+                                            OutlineButton {
+                                                text: "<"
+                                                enabled: featuredFlick.contentX > 0
+                                                onClicked: featuredFlick.contentX = Math.max(0, featuredFlick.contentX - 580)
+                                            }
+
+                                            OutlineButton {
+                                                text: ">"
+                                                enabled: featuredFlick.contentWidth > featuredFlick.width
+                                                         && featuredFlick.contentX + featuredFlick.width < featuredFlick.contentWidth - 2
+                                                onClicked: featuredFlick.contentX = Math.min(
+                                                    Math.max(0, featuredFlick.contentWidth - featuredFlick.width),
+                                                    featuredFlick.contentX + 580)
+                                            }
+                                        }
+
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+
+                                            Repeater {
+                                                model: {
+                                                    var _l = translator.language
+                                                    return [
+                                                        { id: "all", label: qsTr("All") },
+                                                        { id: "browsers", label: qsTr("Browsers") },
+                                                        { id: "dev", label: qsTr("Dev Tools") },
+                                                        { id: "runtimes", label: qsTr("Runtimes (mise)") },
+                                                        { id: "ai", label: qsTr("AI Tools") },
+                                                        { id: "creative", label: qsTr("Creative") },
+                                                        { id: "gaming", label: qsTr("Gaming") },
+                                                        { id: "media", label: qsTr("Media") },
+                                                        { id: "productivity", label: qsTr("Productivity") }
+                                                    ]
+                                                }
+                                                delegate: PillChip {
+                                                    required property var modelData
+                                                    text: modelData.label
+                                                    selected: win.curatedCategory === modelData.id
+                                                    onClicked: win.curatedCategory = modelData.id
+                                                }
+                                            }
+                                        }
+
+                                        Flickable {
+                                            id: featuredFlick
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 168
+                                            visible: discoverCol.activeCurated.length > 0
+                                            clip: true
+                                            contentWidth: featuredRow.implicitWidth
+                                            contentHeight: 162
+                                            flickableDirection: Flickable.HorizontalFlick
+                                            boundsBehavior: Flickable.StopAtBounds
+                                            ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                                            Row {
+                                                id: featuredRow
+                                                spacing: 12
+
+                                                Repeater {
+                                                    objectName: "discoverRepeater"
+                                                    model: discoverCol.activeCurated
+
+                                                    delegate: Rectangle {
+                                                        required property var modelData
+                                                        width: 280
+                                                        height: 158
+                                                        radius: win.cardRadius
+                                                        color: win.surfaceColor
+                                                        border.width: 1
+                                                        border.color: cardMouse.containsMouse
+                                                            ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.6)
+                                                            : Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, theme.light ? 0.5 : 0.4)
+
+                                                        MouseArea {
+                                                            id: cardMouse
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            cursorShape: Qt.PointingHandCursor
                                                             onClicked: win.openPackage(modelData)
                                                         }
 
-                                                        OutlineButton {
-                                                            visible: !modelData.installed && win.canOneClickSetup(modelData.source)
-                                                            enabled: win.canRunOneClickSetup(modelData.source) && !backend.operationRunning
-                                                            text: qsTr("Setup")
-                                                            onClicked: win.enableSource(modelData.source)
-                                                        }
+                                                        ColumnLayout {
+                                                            anchors.fill: parent
+                                                            anchors.margins: 14
+                                                            spacing: 8
 
-                                                        AccentButton {
-                                                            visible: !modelData.installed && !win.canOneClickSetup(modelData.source)
-                                                            enabled: !backend.operationRunning
-                                                            text: qsTr("Install")
-                                                            onClicked: backend.installPackage(modelData.source, modelData.name)
+                                                            RowLayout {
+                                                                Layout.fillWidth: true
+                                                                spacing: 10
+
+                                                                AppIcon {
+                                                                    iconSize: 40
+                                                                    sourceName: modelData.installed && modelData.installedSource ? modelData.installedSource : modelData.source
+                                                                    pkgName: modelData.installed && modelData.installedName ? modelData.installedName : modelData.name
+                                                                    iconHint: modelData.iconName || ""
+                                                                    iconUrl: modelData.iconUrl || ""
+                                                                }
+
+                                                                ColumnLayout {
+                                                                    Layout.fillWidth: true
+                                                                    spacing: 2
+                                                                    Label {
+                                                                        Layout.fillWidth: true
+                                                                        text: modelData.title
+                                                                        textFormat: Text.PlainText
+                                                                        font.pixelSize: 14
+                                                                        font.bold: true
+                                                                        elide: Text.ElideRight
+                                                                        horizontalAlignment: Text.AlignLeft
+                                                                    }
+                                                                    Label {
+                                                                        Layout.fillWidth: true
+                                                                        text: "\u2066" + modelData.name + "\u2069"
+                                                                        textFormat: Text.PlainText
+                                                                        font.pixelSize: 11
+                                                                        color: win.mutedText
+                                                                        elide: Text.ElideRight
+                                                                        horizontalAlignment: Text.AlignLeft
+                                                                    }
+                                                                }
+                                                            }
+
+                                                            Label {
+                                                                Layout.fillWidth: true
+                                                                Layout.fillHeight: true
+                                                                text: modelData.summary
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 12
+                                                                color: win.mutedText
+                                                                wrapMode: Text.Wrap
+                                                                maximumLineCount: 2
+                                                                elide: Text.ElideRight
+                                                                horizontalAlignment: Text.AlignLeft
+                                                            }
+
+                                                            RowLayout {
+                                                                Layout.fillWidth: true
+                                                                spacing: 6
+
+                                                                SourceBadge {
+                                                                    src: modelData.installed && modelData.installedSource ? modelData.installedSource : modelData.source
+                                                                }
+
+                                                                Item { Layout.fillWidth: true }
+
+                                                                OutlineButton {
+                                                                    visible: !!modelData.installed
+                                                                    text: qsTr("Installed")
+                                                                    onClicked: win.openPackage(modelData)
+                                                                }
+
+                                                                OutlineButton {
+                                                                    visible: !modelData.installed && win.canOneClickSetup(modelData.source)
+                                                                    enabled: win.canRunOneClickSetup(modelData.source) && !backend.operationRunning
+                                                                    text: qsTr("Setup")
+                                                                    onClicked: win.enableSource(modelData.source)
+                                                                }
+
+                                                                AccentButton {
+                                                                    visible: !modelData.installed && !win.canOneClickSetup(modelData.source)
+                                                                    enabled: !backend.operationRunning
+                                                                    text: qsTr("Install")
+                                                                    onClicked: backend.installPackage(modelData.source, modelData.name)
+                                                                }
+                                                            }
                                                         }
                                                     }
                                                 }
                                             }
                                         }
-                                    }
-                                }
 
-                                StoreCard {
-                                    Layout.fillWidth: true
-                                    visible: discoverCol.activeCurated.length === 0
-
-                                    Label {
-                                        Layout.fillWidth: true
-                                        horizontalAlignment: Text.AlignHCenter
-                                        text: qsTr("No curated apps match the current filter")
-                                        color: win.mutedText
-                                        font.pixelSize: 14
-                                    }
-
-                                    OutlineButton {
-                                        objectName: "resetCuratedFiltersBtn"
-                                        Layout.alignment: Qt.AlignHCenter
-                                        text: qsTr("Reset filters")
-                                        onClicked: {
-                                            win.curatedCategory = "all"
-                                            backend.sourceFilter = "all"
-                                        }
-                                    }
-                                }
-
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 1
-                                    color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.28)
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 10
-
-                                    Label {
-                                        text: {
-                                            var _l = translator.language
-                                            return backend.sourceFilter === "all"
-                                                ? qsTr("All Packages")
-                                                : qsTr("%1 Packages").arg(win.sourceLabel(backend.sourceFilter))
-                                        }
-                                        font.pixelSize: 16
-                                        font.bold: true
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-
-                                    Label {
-                                        text: {
-                                            var _l = translator.language
-                                            if (backend.catalogLoading && backend.catalogItems.length === 0)
-                                                return qsTr("Loading catalog…")
-                                            if (backend.catalogTotalCount > backend.catalogItems.length)
-                                                return qsTr("Showing %1 of %2").arg(backend.catalogItems.length).arg(backend.catalogTotalCount)
-                                            if (backend.catalogItems.length > 0)
-                                                return qsTr("Showing %1").arg(backend.catalogItems.length)
-                                            return ""
-                                        }
-                                        font.pixelSize: 12
-                                        color: win.mutedText
-                                    }
-
-                                    BusyIndicator {
-                                        running: backend.catalogLoading
-                                        visible: running
-                                        Layout.preferredWidth: 18
-                                        Layout.preferredHeight: 18
-                                    }
-
-                                    Item { Layout.fillWidth: true }
-
-                                    TextField {
-                                        id: catalogFilterField
-                                        objectName: "catalogFilterField"
-                                        Layout.preferredWidth: 230
-                                        placeholderText: qsTr("Filter packages…")
-                                        horizontalAlignment: Text.AlignLeft
-                                        onTextChanged: backend.catalogFilter = text
-                                    }
-                                }
-
-                                GridLayout {
-                                    Layout.fillWidth: true
-                                    visible: backend.catalogItems.length > 0
-                                    columns: Math.max(1, Math.min(3, Math.floor((discoverFlick.width + 12) / 310)))
-                                    columnSpacing: 12
-                                    rowSpacing: 12
-
-                                    Repeater {
-                                        objectName: "catalogRepeater"
-                                        model: backend.catalogItems
-
-                                        delegate: Rectangle {
-                                            required property var modelData
+                                        StoreCard {
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 154
-                                            radius: win.cardRadius
-                                            color: win.surfaceColor
-                                            border.width: 1
-                                            border.color: catMouse.containsMouse
-                                                ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.6)
-                                                : Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, theme.light ? 0.5 : 0.4)
+                                            visible: discoverCol.activeCurated.length === 0
 
-                                            MouseArea {
-                                                id: catMouse
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: win.openPackage(modelData)
+                                            Label {
+                                                Layout.fillWidth: true
+                                                horizontalAlignment: Text.AlignHCenter
+                                                text: qsTr("No curated apps match the current filter")
+                                                color: win.mutedText
+                                                font.pixelSize: 14
                                             }
 
-                                            ColumnLayout {
-                                                anchors.fill: parent
-                                                anchors.margins: 12
-                                                spacing: 8
+                                            OutlineButton {
+                                                objectName: "resetCuratedFiltersBtn"
+                                                Layout.alignment: Qt.AlignHCenter
+                                                text: qsTr("Reset filters")
+                                                onClicked: {
+                                                    win.curatedCategory = "all"
+                                                    backend.sourceFilter = "all"
+                                                }
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 1
+                                            color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.28)
+                                        }
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 10
+
+                                            Label {
+                                                text: {
+                                                    var _l = translator.language
+                                                    return backend.sourceFilter === "all"
+                                                        ? qsTr("All Packages")
+                                                        : qsTr("%1 Packages").arg(win.sourceLabel(backend.sourceFilter))
+                                                }
+                                                font.pixelSize: 16
+                                                font.bold: true
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+
+                                            Label {
+                                                text: {
+                                                    var _l = translator.language
+                                                    if (backend.catalogLoading && backend.catalogItems.length === 0)
+                                                        return qsTr("Loading catalog…")
+                                                    if (backend.catalogTotalCount > backend.catalogItems.length)
+                                                        return qsTr("Showing %1 of %2").arg(backend.catalogItems.length).arg(backend.catalogTotalCount)
+                                                    if (backend.catalogItems.length > 0)
+                                                        return qsTr("Showing %1").arg(backend.catalogItems.length)
+                                                    return ""
+                                                }
+                                                font.pixelSize: 12
+                                                color: win.mutedText
+                                            }
+
+                                            BusyIndicator {
+                                                running: backend.catalogLoading
+                                                visible: running
+                                                Layout.preferredWidth: 18
+                                                Layout.preferredHeight: 18
+                                            }
+
+                                            Item { Layout.fillWidth: true }
+
+                                            TextField {
+                                                id: catalogFilterField
+                                                objectName: "catalogFilterField"
+                                                Component.onCompleted: oproControls.catalogFilterField = catalogFilterField
+                                                Layout.preferredWidth: 230
+                                                placeholderText: qsTr("Filter packages…")
+                                                horizontalAlignment: Text.AlignLeft
+                                                onTextChanged: backend.catalogFilter = text
+                                            }
+                                        }
+
+                                        GridLayout {
+                                            Layout.fillWidth: true
+                                            visible: backend.catalogItems.length > 0
+                                            columns: Math.max(1, Math.min(3, Math.floor((discoverFlick.width + 12) / 310)))
+                                            columnSpacing: 12
+                                            rowSpacing: 12
+
+                                            Repeater {
+                                                objectName: "catalogRepeater"
+                                                model: backend.catalogItems
+
+                                                delegate: Rectangle {
+                                                    required property var modelData
+                                                    Layout.fillWidth: true
+                                                    Layout.preferredHeight: 154
+                                                    radius: win.cardRadius
+                                                    color: win.surfaceColor
+                                                    border.width: 1
+                                                    border.color: catMouse.containsMouse
+                                                        ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.6)
+                                                        : Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, theme.light ? 0.5 : 0.4)
+
+                                                    MouseArea {
+                                                        id: catMouse
+                                                        anchors.fill: parent
+                                                        hoverEnabled: true
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: win.openPackage(modelData)
+                                                    }
+
+                                                    ColumnLayout {
+                                                        anchors.fill: parent
+                                                        anchors.margins: 12
+                                                        spacing: 8
+
+                                                        RowLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 10
+
+                                                            AppIcon {
+                                                                iconSize: 36
+                                                                sourceName: modelData.source
+                                                                pkgName: modelData.name
+                                                                iconHint: modelData.iconName || ""
+                                                                iconUrl: modelData.iconUrl || ""
+                                                            }
+
+                                                            ColumnLayout {
+                                                                Layout.fillWidth: true
+                                                                spacing: 2
+                                                                Label {
+                                                                    Layout.fillWidth: true
+                                                                    text: modelData.title || modelData.name
+                                                                    textFormat: Text.PlainText
+                                                                    font.pixelSize: 13
+                                                                    font.bold: true
+                                                                    elide: Text.ElideRight
+                                                                    horizontalAlignment: Text.AlignLeft
+                                                                }
+                                                                Label {
+                                                                    Layout.fillWidth: true
+                                                                    text: "\u2066" + modelData.name + (modelData.version ? (" \u2022 " + modelData.version) : "") + "\u2069"
+                                                                    textFormat: Text.PlainText
+                                                                    font.pixelSize: 11
+                                                                    color: win.mutedText
+                                                                    elide: Text.ElideRight
+                                                                    horizontalAlignment: Text.AlignLeft
+                                                                }
+                                                            }
+                                                        }
+
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            Layout.fillHeight: true
+                                                            text: modelData.summary || ""
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            color: win.mutedText
+                                                            wrapMode: Text.Wrap
+                                                            maximumLineCount: 2
+                                                            elide: Text.ElideRight
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+
+                                                        RowLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 6
+
+                                                            SourceBadge { src: modelData.source }
+
+                                                            Item { Layout.fillWidth: true }
+
+                                                            OutlineButton {
+                                                                visible: !!modelData.installed
+                                                                text: qsTr("Installed")
+                                                                onClicked: win.openPackage(modelData)
+                                                            }
+
+                                                            OutlineButton {
+                                                                visible: !modelData.installed && win.canOneClickSetup(modelData.source)
+                                                                enabled: win.canRunOneClickSetup(modelData.source) && !backend.operationRunning
+                                                                text: qsTr("Setup")
+                                                                onClicked: win.enableSource(modelData.source)
+                                                            }
+
+                                                            AccentButton {
+                                                                visible: !modelData.installed && !win.canOneClickSetup(modelData.source)
+                                                                enabled: !backend.operationRunning
+                                                                text: qsTr("Install")
+                                                                onClicked: backend.installPackage(modelData.source, modelData.name)
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        StoreCard {
+                                            Layout.fillWidth: true
+                                            visible: !backend.catalogLoading && backend.catalogItems.length === 0
+
+                                            Label {
+                                                Layout.fillWidth: true
+                                                horizontalAlignment: Text.AlignHCenter
+                                                wrapMode: Text.Wrap
+                                                color: win.mutedText
+                                                font.pixelSize: 13
+                                                text: {
+                                                    var _l = translator.language
+                                                    return backend.catalogFilter.trim().length > 0
+                                                        ? qsTr("No packages match the current filter")
+                                                        : qsTr("Enable online access or install a package source to browse packages")
+                                                }
+                                            }
+                                        }
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            visible: backend.catalogItems.length > 0
+                                            spacing: 10
+
+                                            Label {
+                                                text: {
+                                                    var _l = translator.language
+                                                    if (backend.catalogTotalCount > backend.catalogItems.length)
+                                                        return qsTr("Showing %1 of %2").arg(backend.catalogItems.length).arg(backend.catalogTotalCount)
+                                                    return qsTr("Showing %1").arg(backend.catalogItems.length)
+                                                }
+                                                font.pixelSize: 12
+                                                color: win.mutedText
+                                            }
+
+                                            BusyIndicator {
+                                                running: backend.catalogLoading
+                                                visible: running
+                                                Layout.preferredWidth: 18
+                                                Layout.preferredHeight: 18
+                                            }
+
+                                            Item { Layout.fillWidth: true }
+
+                                            OutlineButton {
+                                                objectName: "loadMoreCatalogBtn"
+                                                visible: backend.catalogHasMore
+                                                enabled: !backend.catalogLoading
+                                                text: qsTr("Load More")
+                                                onClicked: backend.loadMoreCatalog()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                    }
+                }
+
+                    // 1. Unified Search
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.section === 1 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 18
+                                    spacing: 12
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: {
+                                                var _l = translator.language
+                                                if (backend.searching)
+                                                    return qsTr("Searching across enabled sources…")
+                                                var items = win.filteredSearchList()
+                                                if (backend.searchQuery.length === 0)
+                                                    return qsTr("Search")
+                                                if (backend.searchTotalCount > items.length
+                                                    && (backend.sourceFilter === "all" || backend.lastSearchFilter === backend.sourceFilter))
+                                                    return qsTr("Showing %1 of %2").arg(items.length).arg(backend.searchTotalCount)
+                                                return qsTr("%Ln results", "", items.length)
+                                            }
+                                            font.pixelSize: 15
+                                            font.bold: true
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                    }
+
+                                    Item {
+                                        id: searchResultsArea
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+
+                                        readonly property var activeResults: {
+                                            const _r = backend.searchResults
+                                            const _f = backend.sourceFilter
+                                            return win.filteredSearchList()
+                                        }
+
+                                        Timer {
+                                            id: searchAutoLoadTimer
+                                            interval: 150
+                                            repeat: false
+                                            onTriggered: {
+                                                if (win.section === 1 && backend.searchHasMore && !backend.searching)
+                                                    backend.loadMoreSearch()
+                                            }
+                                        }
+
+                                        ListView {
+                                            id: searchList
+                                            objectName: "searchList"
+                                            anchors.fill: parent
+                                            clip: true
+                                            spacing: 8
+                                            visible: searchResultsArea.activeResults.length > 0
+                                            model: searchResultsArea.activeResults
+                                            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                                            onContentYChanged: {
+                                                if (win.section === 1 && backend.searchHasMore && !backend.searching
+                                                    && contentY > 0 && contentHeight > height
+                                                    && contentY + height >= contentHeight - 240) {
+                                                    searchAutoLoadTimer.restart()
+                                                }
+                                            }
+                                            footer: Item {
+                                                width: searchList.width
+                                                height: backend.searchHasMore ? 48 : 0
+                                                visible: backend.searchHasMore
+
+                                                OutlineButton {
+                                                    objectName: "loadMoreSearchBtn"
+                                                    anchors.centerIn: parent
+                                                    visible: backend.searchHasMore
+                                                    enabled: !backend.searching
+                                                    text: qsTr("Load More")
+                                                    onClicked: backend.loadMoreSearch()
+                                                }
+                                            }
+
+                                            delegate: Rectangle {
+                                                required property var modelData
+                                                width: ListView.view.width
+                                                implicitHeight: sRow.implicitHeight + 20
+                                                radius: win.cardRadius
+                                                color: win.surfaceColor
+                                                border.width: 1
+                                                border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.42)
 
                                                 RowLayout {
-                                                    Layout.fillWidth: true
-                                                    spacing: 10
+                                                    id: sRow
+                                                    anchors.fill: parent
+                                                    anchors.margins: 10
+                                                    spacing: 12
 
                                                     AppIcon {
                                                         iconSize: 36
@@ -1257,53 +1520,59 @@ ApplicationWindow {
 
                                                     ColumnLayout {
                                                         Layout.fillWidth: true
-                                                        spacing: 2
-                                                        Label {
+                                                        spacing: 3
+
+                                                        RowLayout {
                                                             Layout.fillWidth: true
-                                                            text: modelData.title || modelData.name
-                                                            textFormat: Text.PlainText
-                                                            font.pixelSize: 13
-                                                            font.bold: true
-                                                            elide: Text.ElideRight
-                                                            horizontalAlignment: Text.AlignLeft
+                                                            spacing: 8
+                                                            Label {
+                                                                text: modelData.title || modelData.name
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 14
+                                                                font.bold: true
+                                                                elide: Text.ElideRight
+                                                                horizontalAlignment: Text.AlignLeft
+                                                            }
+                                                            SourceBadge { src: modelData.source }
+                                                            Label {
+                                                                visible: (modelData.version || "").length > 0
+                                                                text: "\u2066" + (modelData.version || "") + "\u2069"
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 11
+                                                                color: win.mutedText
+                                                            }
+                                                            Label {
+                                                                visible: !!modelData.installed
+                                                                text: qsTr("Installed")
+                                                                font.pixelSize: 11
+                                                                font.bold: true
+                                                                color: theme.colors.green || theme.accent
+                                                            }
+                                                            Item { Layout.fillWidth: true }
                                                         }
+
                                                         Label {
                                                             Layout.fillWidth: true
-                                                            text: "\u2066" + modelData.name + (modelData.version ? (" \u2022 " + modelData.version) : "") + "\u2069"
+                                                            text: modelData.summary || ""
                                                             textFormat: Text.PlainText
-                                                            font.pixelSize: 11
+                                                            font.pixelSize: 12
                                                             color: win.mutedText
                                                             elide: Text.ElideRight
                                                             horizontalAlignment: Text.AlignLeft
                                                         }
                                                     }
-                                                }
 
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    Layout.fillHeight: true
-                                                    text: modelData.summary || ""
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    color: win.mutedText
-                                                    wrapMode: Text.Wrap
-                                                    maximumLineCount: 2
-                                                    elide: Text.ElideRight
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-
-                                                RowLayout {
-                                                    Layout.fillWidth: true
-                                                    spacing: 6
-
-                                                    SourceBadge { src: modelData.source }
-
-                                                    Item { Layout.fillWidth: true }
+                                                    OutlineButton {
+                                                        text: qsTr("Details")
+                                                        onClicked: win.openPackage(modelData)
+                                                    }
 
                                                     OutlineButton {
                                                         visible: !!modelData.installed
-                                                        text: qsTr("Installed")
-                                                        onClicked: win.openPackage(modelData)
+                                                        destructive: true
+                                                        enabled: !backend.operationRunning
+                                                        text: qsTr("Remove")
+                                                        onClicked: backend.removePackage(modelData.source, modelData.name)
                                                     }
 
                                                     OutlineButton {
@@ -1322,862 +1591,659 @@ ApplicationWindow {
                                                 }
                                             }
                                         }
-                                    }
-                                }
 
-                                StoreCard {
-                                    Layout.fillWidth: true
-                                    visible: !backend.catalogLoading && backend.catalogItems.length === 0
-
-                                    Label {
-                                        Layout.fillWidth: true
-                                        horizontalAlignment: Text.AlignHCenter
-                                        wrapMode: Text.Wrap
-                                        color: win.mutedText
-                                        font.pixelSize: 13
-                                        text: {
-                                            var _l = translator.language
-                                            return backend.catalogFilter.trim().length > 0
-                                                ? qsTr("No packages match the current filter")
-                                                : qsTr("Enable online access or install a package source to browse packages")
-                                        }
-                                    }
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    visible: backend.catalogItems.length > 0
-                                    spacing: 10
-
-                                    Label {
-                                        text: {
-                                            var _l = translator.language
-                                            if (backend.catalogTotalCount > backend.catalogItems.length)
-                                                return qsTr("Showing %1 of %2").arg(backend.catalogItems.length).arg(backend.catalogTotalCount)
-                                            return qsTr("Showing %1").arg(backend.catalogItems.length)
-                                        }
-                                        font.pixelSize: 12
-                                        color: win.mutedText
-                                    }
-
-                                    BusyIndicator {
-                                        running: backend.catalogLoading
-                                        visible: running
-                                        Layout.preferredWidth: 18
-                                        Layout.preferredHeight: 18
-                                    }
-
-                                    Item { Layout.fillWidth: true }
-
-                                    OutlineButton {
-                                        objectName: "loadMoreCatalogBtn"
-                                        visible: backend.catalogHasMore
-                                        enabled: !backend.catalogLoading
-                                        text: qsTr("Load More")
-                                        onClicked: backend.loadMoreCatalog()
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // 1. Unified Search
-                    Item {
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 18
-                            spacing: 12
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: {
-                                        var _l = translator.language
-                                        if (backend.searching)
-                                            return qsTr("Searching across enabled sources…")
-                                        var items = win.filteredSearchList()
-                                        if (backend.searchQuery.length === 0)
-                                            return qsTr("Search")
-                                        if (backend.searchTotalCount > items.length
-                                            && (backend.sourceFilter === "all" || backend.lastSearchFilter === backend.sourceFilter))
-                                            return qsTr("Showing %1 of %2").arg(items.length).arg(backend.searchTotalCount)
-                                        return qsTr("%Ln results", "", items.length)
-                                    }
-                                    font.pixelSize: 15
-                                    font.bold: true
-                                    horizontalAlignment: Text.AlignLeft
-                                }
-                            }
-
-                            Item {
-                                id: searchResultsArea
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-
-                                readonly property var activeResults: {
-                                    const _r = backend.searchResults
-                                    const _f = backend.sourceFilter
-                                    return win.filteredSearchList()
-                                }
-
-                                Timer {
-                                    id: searchAutoLoadTimer
-                                    interval: 150
-                                    repeat: false
-                                    onTriggered: {
-                                        if (win.section === 1 && backend.searchHasMore && !backend.searching)
-                                            backend.loadMoreSearch()
-                                    }
-                                }
-
-                                ListView {
-                                    id: searchList
-                                    objectName: "searchList"
-                                    anchors.fill: parent
-                                    clip: true
-                                    spacing: 8
-                                    visible: searchResultsArea.activeResults.length > 0
-                                    model: searchResultsArea.activeResults
-                                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-                                    onContentYChanged: {
-                                        if (win.section === 1 && backend.searchHasMore && !backend.searching
-                                            && contentY > 0 && contentHeight > height
-                                            && contentY + height >= contentHeight - 240) {
-                                            searchAutoLoadTimer.restart()
-                                        }
-                                    }
-                                    footer: Item {
-                                        width: searchList.width
-                                        height: backend.searchHasMore ? 48 : 0
-                                        visible: backend.searchHasMore
-
-                                        OutlineButton {
-                                            objectName: "loadMoreSearchBtn"
+                                        Label {
                                             anchors.centerIn: parent
-                                            visible: backend.searchHasMore
-                                            enabled: !backend.searching
-                                            text: qsTr("Load More")
-                                            onClicked: backend.loadMoreSearch()
-                                        }
-                                    }
-
-                                    delegate: Rectangle {
-                                        required property var modelData
-                                        width: ListView.view.width
-                                        implicitHeight: sRow.implicitHeight + 20
-                                        radius: win.cardRadius
-                                        color: win.surfaceColor
-                                        border.width: 1
-                                        border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.42)
-
-                                        RowLayout {
-                                            id: sRow
-                                            anchors.fill: parent
-                                            anchors.margins: 10
-                                            spacing: 12
-
-                                            AppIcon {
-                                                iconSize: 36
-                                                sourceName: modelData.source
-                                                pkgName: modelData.name
-                                                iconHint: modelData.iconName || ""
-                                                iconUrl: modelData.iconUrl || ""
-                                            }
-
-                                            ColumnLayout {
-                                                Layout.fillWidth: true
-                                                spacing: 3
-
-                                                RowLayout {
-                                                    Layout.fillWidth: true
-                                                    spacing: 8
-                                                    Label {
-                                                        text: modelData.title || modelData.name
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 14
-                                                        font.bold: true
-                                                        elide: Text.ElideRight
-                                                        horizontalAlignment: Text.AlignLeft
-                                                    }
-                                                    SourceBadge { src: modelData.source }
-                                                    Label {
-                                                        visible: (modelData.version || "").length > 0
-                                                        text: "\u2066" + (modelData.version || "") + "\u2069"
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 11
-                                                        color: win.mutedText
-                                                    }
-                                                    Label {
-                                                        visible: !!modelData.installed
-                                                        text: qsTr("Installed")
-                                                        font.pixelSize: 11
-                                                        font.bold: true
-                                                        color: theme.colors.green || theme.accent
-                                                    }
-                                                    Item { Layout.fillWidth: true }
-                                                }
-
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: modelData.summary || ""
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    color: win.mutedText
-                                                    elide: Text.ElideRight
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                            }
-
-                                            OutlineButton {
-                                                text: qsTr("Details")
-                                                onClicked: win.openPackage(modelData)
-                                            }
-
-                                            OutlineButton {
-                                                visible: !!modelData.installed
-                                                destructive: true
-                                                enabled: !backend.operationRunning
-                                                text: qsTr("Remove")
-                                                onClicked: backend.removePackage(modelData.source, modelData.name)
-                                            }
-
-                                            OutlineButton {
-                                                visible: !modelData.installed && win.canOneClickSetup(modelData.source)
-                                                enabled: win.canRunOneClickSetup(modelData.source) && !backend.operationRunning
-                                                text: qsTr("Setup")
-                                                onClicked: win.enableSource(modelData.source)
-                                            }
-
-                                            AccentButton {
-                                                visible: !modelData.installed && !win.canOneClickSetup(modelData.source)
-                                                enabled: !backend.operationRunning
-                                                text: qsTr("Install")
-                                                onClicked: backend.installPackage(modelData.source, modelData.name)
+                                            width: Math.min(parent.width - 48, 460)
+                                            visible: !backend.searching && searchResultsArea.activeResults.length === 0
+                                            horizontalAlignment: Text.AlignHCenter
+                                            wrapMode: Text.Wrap
+                                            color: win.mutedText
+                                            font.pixelSize: 14
+                                            text: {
+                                                var _l = translator.language
+                                                if (backend.searchQuery.length === 0)
+                                                    return qsTr("Type a package name or keyword above and press Enter")
+                                                return qsTr("No packages matched \"%1\"").arg(backend.searchQuery)
                                             }
                                         }
-                                    }
-                                }
-
-                                Label {
-                                    anchors.centerIn: parent
-                                    width: Math.min(parent.width - 48, 460)
-                                    visible: !backend.searching && searchResultsArea.activeResults.length === 0
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.Wrap
-                                    color: win.mutedText
-                                    font.pixelSize: 14
-                                    text: {
-                                        var _l = translator.language
-                                        if (backend.searchQuery.length === 0)
-                                            return qsTr("Type a package name or keyword above and press Enter")
-                                        return qsTr("No packages matched \"%1\"").arg(backend.searchQuery)
                                     }
                                 }
                             }
-                        }
                     }
+                }
 
                     // 2. Installed Packages
-                    Item {
-                        ColumnLayout {
-                            id: installedCol
-                            anchors.fill: parent
-                            anchors.margins: 18
-                            spacing: 12
-
-                            readonly property var activeInstalled: {
-                                const _i = backend.installedPackages
-                                const _f = backend.sourceFilter
-                                const _q = win.installedFilterText
-                                return win.filteredInstalledList()
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
-
-                                TextField {
-                                    id: installedFilterField
-                                    objectName: "installedFilterField"
-                                    Layout.fillWidth: true
-                                    placeholderText: qsTr("Filter installed packages by name or summary…")
-                                    horizontalAlignment: Text.AlignLeft
-                                    onTextChanged: win.installedFilterText = text
-                                }
-
-                                Label {
-                                    text: {
-                                        const _l = translator.language
-                                        return qsTr("%Ln packages installed", "", installedCol.activeInstalled.length)
-                                    }
-                                    font.pixelSize: 12
-                                    color: win.mutedText
-                                }
-                            }
-
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.section === 2 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
                             Item {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-
-                                ListView {
-                                    id: installedList
-                                    objectName: "installedList"
+                                ColumnLayout {
+                                    id: installedCol
                                     anchors.fill: parent
-                                    clip: true
-                                    spacing: 8
-                                    visible: installedCol.activeInstalled.length > 0
-                                    model: installedCol.activeInstalled
-                                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                                    anchors.margins: 18
+                                    spacing: 12
 
-                                    delegate: Rectangle {
-                                        required property var modelData
-                                        width: ListView.view.width
-                                        implicitHeight: iRow.implicitHeight + 18
-                                        radius: win.cardRadius
-                                        color: win.surfaceColor
-                                        border.width: 1
-                                        border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.4)
+                                    readonly property var activeInstalled: {
+                                        const _i = backend.installedPackages
+                                        const _f = backend.sourceFilter
+                                        const _q = win.installedFilterText
+                                        return win.filteredInstalledList()
+                                    }
 
-                                        RowLayout {
-                                            id: iRow
-                                            anchors.fill: parent
-                                            anchors.margins: 10
-                                            spacing: 12
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
 
-                                            AppIcon {
-                                                iconSize: 34
-                                                sourceName: modelData.source
-                                                pkgName: modelData.name
-                                                iconHint: modelData.iconName || ""
-                                                iconUrl: modelData.iconUrl || ""
+                                        TextField {
+                                            id: installedFilterField
+                                            objectName: "installedFilterField"
+                                            Component.onCompleted: oproControls.installedFilterField = installedFilterField
+                                            Layout.fillWidth: true
+                                            placeholderText: qsTr("Filter installed packages by name or summary…")
+                                            horizontalAlignment: Text.AlignLeft
+                                            onTextChanged: win.installedFilterText = text
+                                        }
+
+                                        Label {
+                                            text: {
+                                                const _l = translator.language
+                                                return qsTr("%Ln packages installed", "", installedCol.activeInstalled.length)
                                             }
+                                            font.pixelSize: 12
+                                            color: win.mutedText
+                                        }
+                                    }
+
+                                    Item {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+
+                                        ListView {
+                                            id: installedList
+                                            objectName: "installedList"
+                                            anchors.fill: parent
+                                            clip: true
+                                            spacing: 8
+                                            visible: installedCol.activeInstalled.length > 0
+                                            model: installedCol.activeInstalled
+                                            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                                            delegate: Rectangle {
+                                                required property var modelData
+                                                width: ListView.view.width
+                                                implicitHeight: iRow.implicitHeight + 18
+                                                radius: win.cardRadius
+                                                color: win.surfaceColor
+                                                border.width: 1
+                                                border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.4)
+
+                                                RowLayout {
+                                                    id: iRow
+                                                    anchors.fill: parent
+                                                    anchors.margins: 10
+                                                    spacing: 12
+
+                                                    AppIcon {
+                                                        iconSize: 34
+                                                        sourceName: modelData.source
+                                                        pkgName: modelData.name
+                                                        iconHint: modelData.iconName || ""
+                                                        iconUrl: modelData.iconUrl || ""
+                                                    }
+
+                                                    ColumnLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 2
+                                                        RowLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 8
+                                                            Label {
+                                                                text: modelData.title || modelData.name
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 13
+                                                                font.bold: true
+                                                                horizontalAlignment: Text.AlignLeft
+                                                            }
+                                                            SourceBadge { src: modelData.source }
+                                                            Label {
+                                                                text: "\u2066" + (modelData.version || "") + "\u2069"
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 11
+                                                                color: win.mutedText
+                                                            }
+                                                            Label {
+                                                                visible: (modelData.size || "").length > 0
+                                                                text: "\u2066" + (modelData.size || "") + "\u2069"
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 11
+                                                                color: win.mutedText
+                                                            }
+                                                            Item { Layout.fillWidth: true }
+                                                        }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: modelData.summary || ""
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            color: win.mutedText
+                                                            elide: Text.ElideRight
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                    }
+
+                                                    OutlineButton {
+                                                        text: qsTr("Details")
+                                                        onClicked: win.openPackage(modelData)
+                                                    }
+                                                    OutlineButton {
+                                                        destructive: true
+                                                        enabled: !backend.operationRunning
+                                                        text: qsTr("Remove")
+                                                        onClicked: backend.removePackage(modelData.source, modelData.name)
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        Label {
+                                            anchors.centerIn: parent
+                                            visible: !backend.loadingInstalled && installedCol.activeInstalled.length === 0
+                                            color: win.mutedText
+                                            font.pixelSize: 14
+                                            text: qsTr("No installed packages match the current filter")
+                                        }
+                                    }
+                                }
+                            }
+                    }
+                }
+
+                    // 3. Updates & Maintenance
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.section === 3 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
+                                ColumnLayout {
+                                    id: updatesCol
+                                    anchors.fill: parent
+                                    anchors.margins: 18
+                                    spacing: 12
+
+                                    readonly property var activeUpdates: {
+                                        const _u = backend.updates
+                                        const _f = backend.sourceFilter
+                                        return win.filteredUpdatesList()
+                                    }
+
+                                    StoreCard {
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 12
 
                                             ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 2
-                                                RowLayout {
+                                                Label {
                                                     Layout.fillWidth: true
-                                                    spacing: 8
-                                                    Label {
-                                                        text: modelData.title || modelData.name
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 13
-                                                        font.bold: true
-                                                        horizontalAlignment: Text.AlignLeft
-                                                    }
-                                                    SourceBadge { src: modelData.source }
-                                                    Label {
-                                                        text: "\u2066" + (modelData.version || "") + "\u2069"
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 11
-                                                        color: win.mutedText
-                                                    }
-                                                    Label {
-                                                        visible: (modelData.size || "").length > 0
-                                                        text: "\u2066" + (modelData.size || "") + "\u2069"
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 11
-                                                        color: win.mutedText
-                                                    }
-                                                    Item { Layout.fillWidth: true }
+                                                    text: qsTr("System Updates")
+                                                    font.pixelSize: 18
+                                                    font.bold: true
+                                                    horizontalAlignment: Text.AlignLeft
                                                 }
                                                 Label {
                                                     Layout.fillWidth: true
-                                                    text: modelData.summary || ""
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
+                                                    text: {
+                                                        var _l = translator.language
+                                                        const count = updatesCol.activeUpdates.length
+                                                        if (count > 0)
+                                                            return qsTr("%Ln updates available", "", count)
+                                                        if (backend.sourceFilter !== "all" && backend.updatesCount > 0)
+                                                            return qsTr("No %1 updates available").arg(win.sourceLabel(backend.sourceFilter))
+                                                        return qsTr("Everything is up to date")
+                                                    }
+                                                    font.pixelSize: 13
                                                     color: win.mutedText
-                                                    elide: Text.ElideRight
                                                     horizontalAlignment: Text.AlignLeft
                                                 }
                                             }
 
                                             OutlineButton {
-                                                text: qsTr("Details")
-                                                onClicked: win.openPackage(modelData)
+                                                enabled: !backend.checkingUpdates && !backend.operationRunning
+                                                text: qsTr("Check Updates")
+                                                onClicked: backend.checkUpdates()
                                             }
-                                            OutlineButton {
-                                                destructive: true
+                                            AccentButton {
                                                 enabled: !backend.operationRunning
-                                                text: qsTr("Remove")
-                                                onClicked: backend.removePackage(modelData.source, modelData.name)
+                                                text: qsTr("Update All")
+                                                onClicked: backend.updateAll()
                                             }
                                         }
                                     }
-                                }
 
-                                Label {
-                                    anchors.centerIn: parent
-                                    visible: !backend.loadingInstalled && installedCol.activeInstalled.length === 0
-                                    color: win.mutedText
-                                    font.pixelSize: 14
-                                    text: qsTr("No installed packages match the current filter")
-                                }
-                            }
-                        }
-                    }
-
-                    // 3. Updates & Maintenance
-                    Item {
-                        ColumnLayout {
-                            id: updatesCol
-                            anchors.fill: parent
-                            anchors.margins: 18
-                            spacing: 12
-
-                            readonly property var activeUpdates: {
-                                const _u = backend.updates
-                                const _f = backend.sourceFilter
-                                return win.filteredUpdatesList()
-                            }
-
-                            StoreCard {
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 12
-
-                                    ColumnLayout {
+                                    Item {
                                         Layout.fillWidth: true
-                                        spacing: 2
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("System Updates")
-                                            font.pixelSize: 18
-                                            font.bold: true
-                                            horizontalAlignment: Text.AlignLeft
+                                        Layout.fillHeight: true
+
+                                        ListView {
+                                            objectName: "updatesList"
+                                            anchors.fill: parent
+                                            clip: true
+                                            spacing: 8
+                                            visible: updatesCol.activeUpdates.length > 0
+                                            model: updatesCol.activeUpdates
+                                            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                                            delegate: Rectangle {
+                                                required property var modelData
+                                                width: ListView.view.width
+                                                implicitHeight: uRow.implicitHeight + 18
+                                                radius: win.cardRadius
+                                                color: win.surfaceColor
+                                                border.width: 1
+                                                border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.42)
+
+                                                RowLayout {
+                                                    id: uRow
+                                                    anchors.fill: parent
+                                                    anchors.margins: 10
+                                                    spacing: 12
+
+                                                    AppIcon {
+                                                        iconSize: 34
+                                                        sourceName: modelData.source
+                                                        pkgName: modelData.name
+                                                        iconHint: modelData.iconName || ""
+                                                        iconUrl: modelData.iconUrl || ""
+                                                    }
+
+                                                    ColumnLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 2
+                                                        RowLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 8
+                                                            Label {
+                                                                text: modelData.title || modelData.name
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 13
+                                                                font.bold: true
+                                                                horizontalAlignment: Text.AlignLeft
+                                                            }
+                                                            SourceBadge { src: modelData.source }
+                                                            Item { Layout.fillWidth: true }
+                                                        }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: modelData.currentVersion
+                                                                ? ("\u2066" + modelData.currentVersion + " -> " + (modelData.version || "") + "\u2069")
+                                                                : ("\u2066" + (modelData.version || "") + "\u2069")
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            color: win.mutedText
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                    }
+
+                                                    AccentButton {
+                                                        enabled: !backend.operationRunning
+                                                        text: qsTr("Update")
+                                                        onClicked: backend.updatePackage(modelData.source, modelData.name)
+                                                    }
+                                                }
+                                            }
                                         }
+
                                         Label {
-                                            Layout.fillWidth: true
+                                            anchors.centerIn: parent
+                                            visible: !backend.checkingUpdates && updatesCol.activeUpdates.length === 0
+                                            font.pixelSize: 14
+                                            color: win.mutedText
                                             text: {
                                                 var _l = translator.language
-                                                const count = updatesCol.activeUpdates.length
-                                                if (count > 0)
-                                                    return qsTr("%Ln updates available", "", count)
                                                 if (backend.sourceFilter !== "all" && backend.updatesCount > 0)
                                                     return qsTr("No %1 updates available").arg(win.sourceLabel(backend.sourceFilter))
                                                 return qsTr("Everything is up to date")
                                             }
-                                            font.pixelSize: 13
-                                            color: win.mutedText
-                                            horizontalAlignment: Text.AlignLeft
                                         }
                                     }
 
-                                    OutlineButton {
-                                        enabled: !backend.checkingUpdates && !backend.operationRunning
-                                        text: qsTr("Check Updates")
-                                        onClicked: backend.checkUpdates()
-                                    }
-                                    AccentButton {
-                                        enabled: !backend.operationRunning
-                                        text: qsTr("Update All")
-                                        onClicked: backend.updateAll()
-                                    }
-                                }
-                            }
-
-                            Item {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-
-                                ListView {
-                                    objectName: "updatesList"
-                                    anchors.fill: parent
-                                    clip: true
-                                    spacing: 8
-                                    visible: updatesCol.activeUpdates.length > 0
-                                    model: updatesCol.activeUpdates
-                                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-
-                                    delegate: Rectangle {
-                                        required property var modelData
-                                        width: ListView.view.width
-                                        implicitHeight: uRow.implicitHeight + 18
-                                        radius: win.cardRadius
-                                        color: win.surfaceColor
-                                        border.width: 1
-                                        border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.42)
+                                    StoreCard {
+                                        Label {
+                                            text: qsTr("System Maintenance")
+                                            font.pixelSize: 15
+                                            font.bold: true
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
 
                                         RowLayout {
-                                            id: uRow
-                                            anchors.fill: parent
-                                            anchors.margins: 10
+                                            Layout.fillWidth: true
                                             spacing: 12
-
-                                            AppIcon {
-                                                iconSize: 34
-                                                sourceName: modelData.source
-                                                pkgName: modelData.name
-                                                iconHint: modelData.iconName || ""
-                                                iconUrl: modelData.iconUrl || ""
-                                            }
-
                                             ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 2
-                                                RowLayout {
+                                                Label {
                                                     Layout.fillWidth: true
-                                                    spacing: 8
-                                                    Label {
-                                                        text: modelData.title || modelData.name
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 13
-                                                        font.bold: true
-                                                        horizontalAlignment: Text.AlignLeft
-                                                    }
-                                                    SourceBadge { src: modelData.source }
-                                                    Item { Layout.fillWidth: true }
+                                                    text: qsTr("Orphan Packages")
+                                                    font.pixelSize: 13
+                                                    font.bold: true
+                                                    horizontalAlignment: Text.AlignLeft
                                                 }
                                                 Label {
                                                     Layout.fillWidth: true
-                                                    text: modelData.currentVersion
-                                                        ? ("\u2066" + modelData.currentVersion + " -> " + (modelData.version || "") + "\u2069")
-                                                        : ("\u2066" + (modelData.version || "") + "\u2069")
-                                                    textFormat: Text.PlainText
+                                                    text: {
+                                                        var _l = translator.language
+                                                        return backend.orphanCount > 0
+                                                            ? qsTr("%Ln unused dependencies found", "", backend.orphanCount)
+                                                            : qsTr("No unused dependencies")
+                                                    }
                                                     font.pixelSize: 12
                                                     color: win.mutedText
                                                     horizontalAlignment: Text.AlignLeft
                                                 }
                                             }
+                                            OutlineButton {
+                                                enabled: backend.orphanCount > 0 && !backend.operationRunning
+                                                text: qsTr("Remove Orphans")
+                                                onClicked: backend.cleanOrphans()
+                                            }
+                                        }
 
-                                            AccentButton {
-                                                enabled: !backend.operationRunning
-                                                text: qsTr("Update")
-                                                onClicked: backend.updatePackage(modelData.source, modelData.name)
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 12
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 2
+                                                Label {
+                                                    text: qsTr("Package Cache")
+                                                    font.pixelSize: 13
+                                                    font.bold: true
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                Label {
+                                                    text: qsTr("Keep only the latest 2 cached versions to reclaim disk space")
+                                                    font.pixelSize: 12
+                                                    color: win.mutedText
+                                                    wrapMode: Text.Wrap
+                                                    Layout.fillWidth: true
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                            }
+                                            OutlineButton {
+                                                enabled: backend.archAvailable && !backend.operationRunning
+                                                text: qsTr("Clean Cache")
+                                                onClicked: backend.cleanCache()
                                             }
                                         }
                                     }
                                 }
-
-                                Label {
-                                    anchors.centerIn: parent
-                                    visible: !backend.checkingUpdates && updatesCol.activeUpdates.length === 0
-                                    font.pixelSize: 14
-                                    color: win.mutedText
-                                    text: {
-                                        var _l = translator.language
-                                        if (backend.sourceFilter !== "all" && backend.updatesCount > 0)
-                                            return qsTr("No %1 updates available").arg(win.sourceLabel(backend.sourceFilter))
-                                        return qsTr("Everything is up to date")
-                                    }
-                                }
                             }
-
-                            StoreCard {
-                                Label {
-                                    text: qsTr("System Maintenance")
-                                    font.pixelSize: 15
-                                    font.bold: true
-                                    horizontalAlignment: Text.AlignLeft
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 12
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Orphan Packages")
-                                            font.pixelSize: 13
-                                            font.bold: true
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: {
-                                                var _l = translator.language
-                                                return backend.orphanCount > 0
-                                                    ? qsTr("%Ln unused dependencies found", "", backend.orphanCount)
-                                                    : qsTr("No unused dependencies")
-                                            }
-                                            font.pixelSize: 12
-                                            color: win.mutedText
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                    }
-                                    OutlineButton {
-                                        enabled: backend.orphanCount > 0 && !backend.operationRunning
-                                        text: qsTr("Remove Orphans")
-                                        onClicked: backend.cleanOrphans()
-                                    }
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 12
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-                                        Label {
-                                            text: qsTr("Package Cache")
-                                            font.pixelSize: 13
-                                            font.bold: true
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Label {
-                                            text: qsTr("Keep only the latest 2 cached versions to reclaim disk space")
-                                            font.pixelSize: 12
-                                            color: win.mutedText
-                                            wrapMode: Text.Wrap
-                                            Layout.fillWidth: true
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                    }
-                                    OutlineButton {
-                                        enabled: backend.archAvailable && !backend.operationRunning
-                                        text: qsTr("Clean Cache")
-                                        onClicked: backend.cleanCache()
-                                    }
-                                }
-                            }
-                        }
                     }
+                }
 
                     // 4. Sources Configuration & 1-Click Enablement
-                    Item {
-                        Flickable {
-                            id: sourcesFlick
-                            anchors.fill: parent
-                            anchors.margins: 18
-                            clip: true
-                            contentWidth: width
-                            contentHeight: sourcesCol.implicitHeight + 16
-                            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.section === 4 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
+                                Flickable {
+                                    id: sourcesFlick
+                                    anchors.fill: parent
+                                    anchors.margins: 18
+                                    clip: true
+                                    contentWidth: width
+                                    contentHeight: sourcesCol.implicitHeight + 16
+                                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-                            ColumnLayout {
-                                id: sourcesCol
-                                width: sourcesFlick.width
-                                spacing: 12
-
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 4
-                                    Label {
-                                        text: qsTr("Package Sources")
-                                        font.pixelSize: 20
-                                        font.bold: true
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Configure which package repositories Opro Store searches, installs, and updates.")
-                                        color: win.mutedText
-                                        wrapMode: Text.Wrap
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                }
-
-                                StoreCard {
-                                    RowLayout {
-                                        Layout.fillWidth: true
+                                    ColumnLayout {
+                                        id: sourcesCol
+                                        width: sourcesFlick.width
                                         spacing: 12
-                                        SourceBadge { src: "arch" }
+
                                         ColumnLayout {
                                             Layout.fillWidth: true
-                                            spacing: 2
+                                            spacing: 4
                                             Label {
-                                                text: qsTr("Arch Repositories (pacman)")
-                                                font.pixelSize: 15
+                                                text: qsTr("Package Sources")
+                                                font.pixelSize: 20
                                                 font.bold: true
                                                 horizontalAlignment: Text.AlignLeft
                                             }
                                             Label {
                                                 Layout.fillWidth: true
-                                                text: qsTr("Official core, extra, and multilib Arch Linux packages.")
-                                                font.pixelSize: 12
+                                                text: qsTr("Configure which package repositories Opro Store searches, installs, and updates.")
                                                 color: win.mutedText
                                                 wrapMode: Text.Wrap
                                                 horizontalAlignment: Text.AlignLeft
                                             }
                                         }
-                                        Label {
-                                            text: backend.archAvailable ? qsTr("Active") : qsTr("Not installed")
-                                            font.pixelSize: 12
-                                            font.bold: true
-                                            color: backend.archAvailable ? (theme.colors.green || theme.accent) : win.mutedText
-                                        }
-                                    }
-                                }
 
-                                StoreCard {
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 12
-                                        SourceBadge { src: "aur" }
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 2
-                                            Label {
-                                                text: qsTr("AUR (Arch User Repository)")
-                                                font.pixelSize: 15
-                                                font.bold: true
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
+                                        StoreCard {
+                                            RowLayout {
                                                 Layout.fillWidth: true
-                                                text: {
-                                                    const _l = translator.language
-                                                    if (backend.aurAvailable) {
-                                                        const parts = backend.aurHelper.split("/")
-                                                        return qsTr("Community-maintained PKGBUILDs built with %1.").arg(parts[parts.length - 1] || "yay")
+                                                spacing: 12
+                                                SourceBadge { src: "arch" }
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+                                                    Label {
+                                                        text: qsTr("Arch Repositories (pacman)")
+                                                        font.pixelSize: 15
+                                                        font.bold: true
+                                                        horizontalAlignment: Text.AlignLeft
                                                     }
-                                                    return qsTr("Community-maintained PKGBUILDs; install yay or paru to build AUR packages.")
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Official core, extra, and multilib Arch Linux packages.")
+                                                        font.pixelSize: 12
+                                                        color: win.mutedText
+                                                        wrapMode: Text.Wrap
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
                                                 }
-                                                font.pixelSize: 12
-                                                color: win.mutedText
-                                                wrapMode: Text.Wrap
-                                                horizontalAlignment: Text.AlignLeft
+                                                Label {
+                                                    text: backend.archAvailable ? qsTr("Active") : qsTr("Not installed")
+                                                    font.pixelSize: 12
+                                                    font.bold: true
+                                                    color: backend.archAvailable ? (theme.colors.green || theme.accent) : win.mutedText
+                                                }
                                             }
                                         }
-                                        Label {
-                                            text: backend.aurAvailable ? qsTr("Active") : qsTr("Not installed")
-                                            font.pixelSize: 12
-                                            font.bold: true
-                                            color: backend.aurAvailable ? (theme.colors.green || theme.accent) : win.mutedText
-                                        }
-                                    }
-                                }
 
-                                StoreCard {
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 12
-                                        SourceBadge { src: "flatpak" }
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 2
-                                            Label {
-                                                text: qsTr("Flatpak & Flathub")
-                                                font.pixelSize: 15
-                                                font.bold: true
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
+                                        StoreCard {
+                                            RowLayout {
                                                 Layout.fillWidth: true
-                                                text: qsTr("Sandboxed desktop applications from Flathub with zero system conflicts.")
-                                                font.pixelSize: 12
-                                                color: win.mutedText
-                                                wrapMode: Text.Wrap
-                                                horizontalAlignment: Text.AlignLeft
+                                                spacing: 12
+                                                SourceBadge { src: "aur" }
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+                                                    Label {
+                                                        text: qsTr("AUR (Arch User Repository)")
+                                                        font.pixelSize: 15
+                                                        font.bold: true
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: {
+                                                            const _l = translator.language
+                                                            if (backend.aurAvailable) {
+                                                                const parts = backend.aurHelper.split("/")
+                                                                return qsTr("Community-maintained PKGBUILDs built with %1.").arg(parts[parts.length - 1] || "yay")
+                                                            }
+                                                            return qsTr("Community-maintained PKGBUILDs; install yay or paru to build AUR packages.")
+                                                        }
+                                                        font.pixelSize: 12
+                                                        color: win.mutedText
+                                                        wrapMode: Text.Wrap
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                                Label {
+                                                    text: backend.aurAvailable ? qsTr("Active") : qsTr("Not installed")
+                                                    font.pixelSize: 12
+                                                    font.bold: true
+                                                    color: backend.aurAvailable ? (theme.colors.green || theme.accent) : win.mutedText
+                                                }
                                             }
                                         }
-                                        Label {
-                                            text: !backend.flatpakAvailable
-                                                ? qsTr("Not installed")
-                                                : (backend.flathubConfigured ? qsTr("Ready") : qsTr("Repository missing"))
-                                            font.pixelSize: 12
-                                            font.bold: true
-                                            color: (backend.flatpakAvailable && backend.flathubConfigured)
-                                                ? (theme.colors.green || theme.accent)
-                                                : win.mutedText
-                                        }
-                                        AccentButton {
-                                            visible: !backend.flatpakAvailable || !backend.flathubConfigured
-                                            enabled: backend.archAvailable && !backend.operationRunning
-                                            text: {
-                                                const _l = translator.language
-                                                return win.setupButtonText("flatpak")
-                                            }
-                                            onClicked: backend.enableFlatpak()
-                                        }
-                                    }
-                                }
 
-                                StoreCard {
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 12
-                                        SourceBadge { src: "snap" }
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 2
-                                            Label {
-                                                text: qsTr("Snap (snapd)")
-                                                font.pixelSize: 15
-                                                font.bold: true
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
+                                        StoreCard {
+                                            RowLayout {
                                                 Layout.fillWidth: true
-                                                text: qsTr("Universal containerized applications managed by Snapcraft.")
-                                                font.pixelSize: 12
-                                                color: win.mutedText
-                                                wrapMode: Text.Wrap
-                                                horizontalAlignment: Text.AlignLeft
+                                                spacing: 12
+                                                SourceBadge { src: "flatpak" }
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+                                                    Label {
+                                                        text: qsTr("Flatpak & Flathub")
+                                                        font.pixelSize: 15
+                                                        font.bold: true
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Sandboxed desktop applications from Flathub with zero system conflicts.")
+                                                        font.pixelSize: 12
+                                                        color: win.mutedText
+                                                        wrapMode: Text.Wrap
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                                Label {
+                                                    text: !backend.flatpakAvailable
+                                                        ? qsTr("Not installed")
+                                                        : (backend.flathubConfigured ? qsTr("Ready") : qsTr("Repository missing"))
+                                                    font.pixelSize: 12
+                                                    font.bold: true
+                                                    color: (backend.flatpakAvailable && backend.flathubConfigured)
+                                                        ? (theme.colors.green || theme.accent)
+                                                        : win.mutedText
+                                                }
+                                                AccentButton {
+                                                    visible: !backend.flatpakAvailable || !backend.flathubConfigured
+                                                    enabled: backend.archAvailable && !backend.operationRunning
+                                                    text: {
+                                                        const _l = translator.language
+                                                        return win.setupButtonText("flatpak")
+                                                    }
+                                                    onClicked: backend.enableFlatpak()
+                                                }
                                             }
                                         }
-                                        Label {
-                                            text: !backend.snapAvailable
-                                                ? qsTr("Not installed")
-                                                : (backend.snapServiceActive ? qsTr("Ready") : qsTr("Service inactive"))
-                                            font.pixelSize: 12
-                                            font.bold: true
-                                            color: (backend.snapAvailable && backend.snapServiceActive)
-                                                ? (theme.colors.green || theme.accent)
-                                                : win.mutedText
-                                        }
-                                        AccentButton {
-                                            visible: !backend.snapAvailable || !backend.snapServiceActive
-                                            enabled: (backend.snapAvailable || backend.aurAvailable) && !backend.operationRunning
-                                            text: {
-                                                const _l = translator.language
-                                                return win.setupButtonText("snap")
-                                            }
-                                            onClicked: backend.enableSnap()
-                                        }
-                                    }
-                                }
 
-                                StoreCard {
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 12
-                                        SourceBadge { src: "mise" }
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 2
-                                            Label {
-                                                text: qsTr("Mise (Dev Runtimes & Tools)")
-                                                font.pixelSize: 15
-                                                font.bold: true
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
+                                        StoreCard {
+                                            RowLayout {
                                                 Layout.fillWidth: true
-                                                text: qsTr("Polyglot runtime and CLI tool version manager (Node.js, Python, Go, Rust, Flutter, Java, CLI tools).")
-                                                font.pixelSize: 12
-                                                color: win.mutedText
-                                                wrapMode: Text.Wrap
-                                                horizontalAlignment: Text.AlignLeft
+                                                spacing: 12
+                                                SourceBadge { src: "snap" }
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+                                                    Label {
+                                                        text: qsTr("Snap (snapd)")
+                                                        font.pixelSize: 15
+                                                        font.bold: true
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Universal containerized applications managed by Snapcraft.")
+                                                        font.pixelSize: 12
+                                                        color: win.mutedText
+                                                        wrapMode: Text.Wrap
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                                Label {
+                                                    text: !backend.snapAvailable
+                                                        ? qsTr("Not installed")
+                                                        : (backend.snapServiceActive ? qsTr("Ready") : qsTr("Service inactive"))
+                                                    font.pixelSize: 12
+                                                    font.bold: true
+                                                    color: (backend.snapAvailable && backend.snapServiceActive)
+                                                        ? (theme.colors.green || theme.accent)
+                                                        : win.mutedText
+                                                }
+                                                AccentButton {
+                                                    visible: !backend.snapAvailable || !backend.snapServiceActive
+                                                    enabled: (backend.snapAvailable || backend.aurAvailable) && !backend.operationRunning
+                                                    text: {
+                                                        const _l = translator.language
+                                                        return win.setupButtonText("snap")
+                                                    }
+                                                    onClicked: backend.enableSnap()
+                                                }
                                             }
                                         }
-                                        Label {
-                                            text: {
-                                                const _l = translator.language
-                                                if (!backend.miseAvailable)
-                                                    return qsTr("Not installed")
-                                                return backend.miseVersion.length > 0
-                                                    ? qsTr("Active (%1)").arg(backend.miseVersion)
-                                                    : qsTr("Active")
+
+                                        StoreCard {
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 12
+                                                SourceBadge { src: "mise" }
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+                                                    Label {
+                                                        text: qsTr("Mise (Dev Runtimes & Tools)")
+                                                        font.pixelSize: 15
+                                                        font.bold: true
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Polyglot runtime and CLI tool version manager (Node.js, Python, Go, Rust, Flutter, Java, CLI tools).")
+                                                        font.pixelSize: 12
+                                                        color: win.mutedText
+                                                        wrapMode: Text.Wrap
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                                Label {
+                                                    text: {
+                                                        const _l = translator.language
+                                                        if (!backend.miseAvailable)
+                                                            return qsTr("Not installed")
+                                                        return backend.miseVersion.length > 0
+                                                            ? qsTr("Active (%1)").arg(backend.miseVersion)
+                                                            : qsTr("Active")
+                                                    }
+                                                    font.pixelSize: 12
+                                                    font.bold: true
+                                                    color: backend.miseAvailable ? (theme.colors.green || theme.accent) : win.mutedText
+                                                }
+                                                AccentButton {
+                                                    visible: !backend.miseAvailable
+                                                    enabled: backend.archAvailable && !backend.operationRunning
+                                                    text: qsTr("Install Mise")
+                                                    onClicked: backend.enableMise()
+                                                }
                                             }
-                                            font.pixelSize: 12
-                                            font.bold: true
-                                            color: backend.miseAvailable ? (theme.colors.green || theme.accent) : win.mutedText
-                                        }
-                                        AccentButton {
-                                            visible: !backend.miseAvailable
-                                            enabled: backend.archAvailable && !backend.operationRunning
-                                            text: qsTr("Install Mise")
-                                            onClicked: backend.enableMise()
                                         }
                                     }
                                 }
                             }
-                        }
                     }
+                }
                 }
 
                 // Collapsible Live Streaming Task Output Drawer

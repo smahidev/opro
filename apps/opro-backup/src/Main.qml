@@ -5,6 +5,23 @@ import QtQuick.Layouts
 import OproUi 1.0
 
 ApplicationWindow {
+    readonly property QtObject oproDummyControl: QtObject {
+        property bool activeFocus: false
+        property bool checked: false
+        property string text: ""
+        function forceActiveFocus() {}
+        function selectAll() {}
+    }
+
+    QtObject {
+        id: oproControls
+        property var backupSearchField: null
+        property var snapshotSearchField: null
+        property var syncDstField: null
+        property var syncNameField: null
+        property var syncSrcField: null
+    }
+
     id: win
     objectName: "mainWindow"
     width: 1160
@@ -75,11 +92,11 @@ ApplicationWindow {
 
     function focusSearchField() {
         if (backend.activeTab === "snapshots")
-            snapshotSearchField.forceActiveFocus()
+            (oproControls.snapshotSearchField || win.oproDummyControl).forceActiveFocus();
         else if (backend.activeTab === "desktop")
-            backupSearchField.forceActiveFocus()
+            (oproControls.backupSearchField || win.oproDummyControl).forceActiveFocus();
         else if (backend.activeTab === "sync")
-            syncNameField.forceActiveFocus()
+            (oproControls.syncNameField || win.oproDummyControl).forceActiveFocus();
     }
 
     component OutlineButton: OproOutlineButton { buttonHeight: 36 }
@@ -319,1058 +336,1106 @@ ApplicationWindow {
                     // =========================================================
                     // PAGE 0: OVERVIEW
                     // =========================================================
-                    Item {
-                        Flickable {
-                            anchors.fill: parent
-                            contentWidth: width
-                            contentHeight: ovCol.implicitHeight + 36
-                            clip: true
-                            ScrollBar.vertical: ScrollBar {}
-
-                            ColumnLayout {
-                                id: ovCol
-                                width: parent.width - 36
-                                x: 18
-                                y: 18
-                                spacing: 14
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 10
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Backup & Recovery Overview")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 20
-                                            font.weight: Font.DemiBold
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Protect your Btrfs system root, Opro desktop configs, and project folders")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.mutedColor
-                                            horizontalAlignment: Text.AlignLeft
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-                                    PillBadge {
-                                        visible: backend.busy
-                                        labelText: qsTr("Working…")
-                                        badgeColor: Qt.alpha(theme.accent, 0.20)
-                                        textColor: theme.accent
-                                    }
-                                }
-
-                                // 4 KPI Cards
-                                GridLayout {
-                                    Layout.fillWidth: true
-                                    columns: 4
-                                    columnSpacing: 10
-                                    rowSpacing: 10
-
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        implicitHeight: Math.max(104, kpiCol1.implicitHeight + 24)
-                                        radius: Math.min(8, theme.radius)
-                                        color: win.cardColor
-                                        border.width: 1
-                                        border.color: win.borderColor
-                                        ColumnLayout {
-                                            id: kpiCol1
-                                            anchors {
-                                                left: parent.left
-                                                right: parent.right
-                                                top: parent.top
-                                                margins: 12
-                                            }
-                                            spacing: 4
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("System Snapshots")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 12
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: backend.snapshotsLocked
-                                                    ? qsTr("Locked")
-                                                    : win.fmtInt(backend.totalSnapshotCount, translator.language)
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 22
-                                                font.weight: Font.Bold
-                                                color: theme.accent
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: backend.snapperAvailable
-                                                    ? qsTr("%1 · %2").arg(backend.activeSnapperConfig).arg(backend.bootBackend)
-                                                    : qsTr("Not configured")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        implicitHeight: Math.max(104, kpiCol2.implicitHeight + 24)
-                                        radius: Math.min(8, theme.radius)
-                                        color: win.cardColor
-                                        border.width: 1
-                                        border.color: win.borderColor
-                                        ColumnLayout {
-                                            id: kpiCol2
-                                            anchors {
-                                                left: parent.left
-                                                right: parent.right
-                                                top: parent.top
-                                                margins: 12
-                                            }
-                                            spacing: 4
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("Desktop Backups")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 12
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: win.fmtInt(backend.totalBackupCount, translator.language)
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 22
-                                                font.weight: Font.Bold
-                                                color: win.accentAltColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: win.fmtBytes(backend.totalBackupBytes, translator.language)
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        implicitHeight: Math.max(104, kpiCol3.implicitHeight + 24)
-                                        radius: Math.min(8, theme.radius)
-                                        color: win.cardColor
-                                        border.width: 1
-                                        border.color: win.borderColor
-                                        ColumnLayout {
-                                            id: kpiCol3
-                                            anchors {
-                                                left: parent.left
-                                                right: parent.right
-                                                top: parent.top
-                                                margins: 12
-                                            }
-                                            spacing: 4
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("Auto-Backup Schedule")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 12
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: win.scheduleLabel(backend.scheduleFrequency, translator.language)
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 22
-                                                font.weight: Font.Bold
-                                                color: backend.scheduleFrequency === "off" ? win.mutedColor : win.okColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("Keep %1 archives").arg(win.fmtInt(backend.scheduleKeepCount, translator.language))
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        implicitHeight: Math.max(104, kpiCol4.implicitHeight + 24)
-                                        radius: Math.min(8, theme.radius)
-                                        color: win.cardColor
-                                        border.width: 1
-                                        border.color: win.borderColor
-                                        ColumnLayout {
-                                            id: kpiCol4
-                                            anchors {
-                                                left: parent.left
-                                                right: parent.right
-                                                top: parent.top
-                                                margins: 12
-                                            }
-                                            spacing: 4
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("Folder Sync Jobs")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 12
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: win.fmtInt(backend.totalSyncJobCount, translator.language)
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 22
-                                                font.weight: Font.Bold
-                                                color: win.okColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: backend.rsyncAvailable ? qsTr("rsync engine ready") : qsTr("rsync not found")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Quick Actions Card
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    implicitHeight: qaCol.implicitHeight + 24
-                                    radius: Math.min(8, theme.radius)
-                                    color: win.cardColor
-                                    border.width: 1
-                                    border.color: win.borderColor
-                                    ColumnLayout {
-                                        id: qaCol
-                                        anchors.fill: parent
-                                        anchors.margins: 12
-                                        spacing: 10
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Quick Actions")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 14
-                                            font.weight: Font.DemiBold
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Flow {
-                                            Layout.fillWidth: true
-                                            spacing: 10
-                                            AccentButton {
-                                                enabled: !backend.busy
-                                                text: qsTr("Backup Desktop Now")
-                                                onClicked: backend.createConfigBackup("Quick Backup", true, true, true, backend.scheduleKeepCount)
-                                            }
-                                            OutlineButton {
-                                                enabled: !backend.busy && backend.snapperAvailable
-                                                text: qsTr("New Btrfs Snapshot")
-                                                onClicked: createSnapshotDialog.open()
-                                            }
-                                            OutlineButton {
-                                                text: qsTr("Manage Auto-Backup")
-                                                onClicked: backend.activeTab = "desktop"
-                                            }
-                                            OutlineButton {
-                                                text: qsTr("Configure Folder Sync")
-                                                onClicked: backend.activeTab = "sync"
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Recent Desktop Backups Preview Card
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    implicitHeight: recCol.implicitHeight + 24
-                                    radius: Math.min(8, theme.radius)
-                                    color: win.cardColor
-                                    border.width: 1
-                                    border.color: win.borderColor
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 0 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
+                                Flickable {
+                                    anchors.fill: parent
+                                    contentWidth: width
+                                    contentHeight: ovCol.implicitHeight + 36
+                                    clip: true
+                                    ScrollBar.vertical: ScrollBar {}
 
                                     ColumnLayout {
-                                        id: recCol
-                                        anchors.fill: parent
-                                        anchors.margins: 12
-                                        spacing: 8
+                                        id: ovCol
+                                        width: parent.width - 36
+                                        x: 18
+                                        y: 18
+                                        spacing: 14
+
                                         RowLayout {
                                             Layout.fillWidth: true
+                                            spacing: 10
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 2
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Backup & Recovery Overview")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 20
+                                                    font.weight: Font.DemiBold
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Protect your Btrfs system root, Opro desktop configs, and project folders")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedColor
+                                                    horizontalAlignment: Text.AlignLeft
+                                                    elide: Text.ElideRight
+                                                }
+                                            }
+                                            PillBadge {
+                                                visible: backend.busy
+                                                labelText: qsTr("Working…")
+                                                badgeColor: Qt.alpha(theme.accent, 0.20)
+                                                textColor: theme.accent
+                                            }
+                                        }
+
+                                        // 4 KPI Cards
+                                        GridLayout {
+                                            Layout.fillWidth: true
+                                            columns: 4
+                                            columnSpacing: 10
+                                            rowSpacing: 10
+
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                implicitHeight: Math.max(104, kpiCol1.implicitHeight + 24)
+                                                radius: Math.min(8, theme.radius)
+                                                color: win.cardColor
+                                                border.width: 1
+                                                border.color: win.borderColor
+                                                ColumnLayout {
+                                                    id: kpiCol1
+                                                    anchors {
+                                                        left: parent.left
+                                                        right: parent.right
+                                                        top: parent.top
+                                                        margins: 12
+                                                    }
+                                                    spacing: 4
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("System Snapshots")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: backend.snapshotsLocked
+                                                            ? qsTr("Locked")
+                                                            : win.fmtInt(backend.totalSnapshotCount, translator.language)
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 22
+                                                        font.weight: Font.Bold
+                                                        color: theme.accent
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: backend.snapperAvailable
+                                                            ? qsTr("%1 · %2").arg(backend.activeSnapperConfig).arg(backend.bootBackend)
+                                                            : qsTr("Not configured")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                implicitHeight: Math.max(104, kpiCol2.implicitHeight + 24)
+                                                radius: Math.min(8, theme.radius)
+                                                color: win.cardColor
+                                                border.width: 1
+                                                border.color: win.borderColor
+                                                ColumnLayout {
+                                                    id: kpiCol2
+                                                    anchors {
+                                                        left: parent.left
+                                                        right: parent.right
+                                                        top: parent.top
+                                                        margins: 12
+                                                    }
+                                                    spacing: 4
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Desktop Backups")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: win.fmtInt(backend.totalBackupCount, translator.language)
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 22
+                                                        font.weight: Font.Bold
+                                                        color: win.accentAltColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: win.fmtBytes(backend.totalBackupBytes, translator.language)
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                implicitHeight: Math.max(104, kpiCol3.implicitHeight + 24)
+                                                radius: Math.min(8, theme.radius)
+                                                color: win.cardColor
+                                                border.width: 1
+                                                border.color: win.borderColor
+                                                ColumnLayout {
+                                                    id: kpiCol3
+                                                    anchors {
+                                                        left: parent.left
+                                                        right: parent.right
+                                                        top: parent.top
+                                                        margins: 12
+                                                    }
+                                                    spacing: 4
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Auto-Backup Schedule")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: win.scheduleLabel(backend.scheduleFrequency, translator.language)
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 22
+                                                        font.weight: Font.Bold
+                                                        color: backend.scheduleFrequency === "off" ? win.mutedColor : win.okColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Keep %1 archives").arg(win.fmtInt(backend.scheduleKeepCount, translator.language))
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                implicitHeight: Math.max(104, kpiCol4.implicitHeight + 24)
+                                                radius: Math.min(8, theme.radius)
+                                                color: win.cardColor
+                                                border.width: 1
+                                                border.color: win.borderColor
+                                                ColumnLayout {
+                                                    id: kpiCol4
+                                                    anchors {
+                                                        left: parent.left
+                                                        right: parent.right
+                                                        top: parent.top
+                                                        margins: 12
+                                                    }
+                                                    spacing: 4
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Folder Sync Jobs")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: win.fmtInt(backend.totalSyncJobCount, translator.language)
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 22
+                                                        font.weight: Font.Bold
+                                                        color: win.okColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: backend.rsyncAvailable ? qsTr("rsync engine ready") : qsTr("rsync not found")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // Quick Actions Card
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            implicitHeight: qaCol.implicitHeight + 24
+                                            radius: Math.min(8, theme.radius)
+                                            color: win.cardColor
+                                            border.width: 1
+                                            border.color: win.borderColor
+                                            ColumnLayout {
+                                                id: qaCol
+                                                anchors.fill: parent
+                                                anchors.margins: 12
+                                                spacing: 10
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Quick Actions")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 14
+                                                    font.weight: Font.DemiBold
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                Flow {
+                                                    Layout.fillWidth: true
+                                                    spacing: 10
+                                                    AccentButton {
+                                                        enabled: !backend.busy
+                                                        text: qsTr("Backup Desktop Now")
+                                                        onClicked: backend.createConfigBackup("Quick Backup", true, true, true, backend.scheduleKeepCount)
+                                                    }
+                                                    OutlineButton {
+                                                        enabled: !backend.busy && backend.snapperAvailable
+                                                        text: qsTr("New Btrfs Snapshot")
+                                                        onClicked: createSnapshotDialog.open()
+                                                    }
+                                                    OutlineButton {
+                                                        text: qsTr("Manage Auto-Backup")
+                                                        onClicked: backend.activeTab = "desktop"
+                                                    }
+                                                    OutlineButton {
+                                                        text: qsTr("Configure Folder Sync")
+                                                        onClicked: backend.activeTab = "sync"
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // Recent Desktop Backups Preview Card
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            implicitHeight: recCol.implicitHeight + 24
+                                            radius: Math.min(8, theme.radius)
+                                            color: win.cardColor
+                                            border.width: 1
+                                            border.color: win.borderColor
+
+                                            ColumnLayout {
+                                                id: recCol
+                                                anchors.fill: parent
+                                                anchors.margins: 12
+                                                spacing: 8
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Recent Desktop Backups")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 14
+                                                        font.weight: Font.DemiBold
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    OutlineButton {
+                                                        text: qsTr("View All")
+                                                        onClicked: backend.activeTab = "desktop"
+                                                    }
+                                                }
+                                                Repeater {
+                                                    model: backend.configBackups.slice(0, 3)
+                                                    delegate: Rectangle {
+                                                        required property var modelData
+                                                        Layout.fillWidth: true
+                                                        implicitHeight: 46
+                                                        radius: Math.min(6, theme.radius)
+                                                        color: Qt.alpha(theme.foreground, 0.04)
+                                                        RowLayout {
+                                                            anchors.fill: parent
+                                                            anchors.leftMargin: 12
+                                                            anchors.rightMargin: 10
+                                                            spacing: 10
+                                                            Label {
+                                                                Layout.fillWidth: true
+                                                                text: modelData.label + " — " + modelData.fileName
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 12
+                                                                font.weight: Font.Medium
+                                                                horizontalAlignment: Text.AlignLeft
+                                                                elide: Text.ElideRight
+                                                            }
+                                                            PillBadge {
+                                                                labelText: win.fmtBytes(modelData.sizeBytes, translator.language)
+                                                            }
+                                                            OutlineButton {
+                                                                text: qsTr("Restore")
+                                                                enabled: !backend.busy
+                                                                onClicked: {
+                                                                    confirmRestoreDialog.archivePath = modelData.filePath
+                                                                    confirmRestoreDialog.archiveName = modelData.fileName
+                                                                    confirmRestoreDialog.open()
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    visible: backend.configBackups.length === 0
+                                                    text: qsTr("No desktop backup archives yet. Click Backup Desktop Now to capture your Opro, Hyprland, and terminal configs.")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedColor
+                                                    wrapMode: Text.Wrap
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                    }
+                }
+
+                    // =========================================================
+                    // PAGE 1: SYSTEM SNAPSHOTS (BTRFS / SNAPPER)
+                    // =========================================================
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 1 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 18
+                                    spacing: 12
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
                                             Label {
                                                 Layout.fillWidth: true
-                                                text: qsTr("Recent Desktop Backups")
+                                                text: qsTr("System Snapshots (Snapper & Btrfs)")
                                                 textFormat: Text.PlainText
-                                                font.pixelSize: 14
+                                                font.pixelSize: 20
                                                 font.weight: Font.DemiBold
                                                 horizontalAlignment: Text.AlignLeft
                                             }
-                                            OutlineButton {
-                                                text: qsTr("View All")
-                                                onClicked: backend.activeTab = "desktop"
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Inspect root snapshots, compare filesystem diffs, and stage rollback restores")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 12
+                                                color: win.mutedColor
+                                                horizontalAlignment: Text.AlignLeft
+                                                elide: Text.ElideRight
                                             }
                                         }
-                                        Repeater {
-                                            model: backend.configBackups.slice(0, 3)
-                                            delegate: Rectangle {
+                                        PillBadge {
+                                            visible: backend.bootedSnapshot > 0
+                                            labelText: qsTr("Booted #%1").arg(win.fmtInt(backend.bootedSnapshot, translator.language))
+                                            badgeColor: Qt.alpha(win.warnColor, 0.20)
+                                            textColor: win.warnColor
+                                        }
+                                        PillBadge {
+                                            labelText: qsTr("%Ln snapshots", "", backend.snapshots.length)
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        TextField {
+                                            id: snapshotSearchField
+                                            objectName: "snapshotSearchField"
+                                            Component.onCompleted: oproControls.snapshotSearchField = snapshotSearchField
+                                            Layout.fillWidth: true
+                                            placeholderText: qsTr("Filter by snapshot #, description, or date…")
+                                            text: backend.snapshotFilter
+                                            onTextChanged: backend.snapshotFilter = text
+                                        }
+                                        ComboBox {
+                                            id: snapConfigCombo
+                                            implicitWidth: 140
+                                            model: backend.snapperConfigs
+                                            textRole: "name"
+                                            contentItem: Label {
+                                                leftPadding: 10
+                                                rightPadding: 10
+                                                text: snapConfigCombo.displayText
+                                                textFormat: Text.PlainText
+                                                font: snapConfigCombo.font
+                                                color: theme.foreground
+                                                horizontalAlignment: Text.AlignLeft
+                                                verticalAlignment: Text.AlignVCenter
+                                                elide: Text.ElideRight
+                                            }
+                                            onActivated: function(idx) {
+                                                if (model[idx] && model[idx].name)
+                                                    backend.activeSnapperConfig = model[idx].name
+                                            }
+                                        }
+                                        OutlineButton {
+                                            visible: backend.snapshotsLocked
+                                            text: qsTr("Unlock Snapshots")
+                                            enabled: !backend.busy
+                                            onClicked: backend.refreshSnapshots(true)
+                                        }
+                                        AccentButton {
+                                            text: qsTr("New Snapshot")
+                                            enabled: !backend.busy && backend.snapperAvailable
+                                            onClicked: createSnapshotDialog.open()
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        visible: backend.snapshotNotice.length > 0
+                                        Layout.fillWidth: true
+                                        implicitHeight: snapNoteLbl.implicitHeight + 16
+                                        radius: Math.min(6, theme.radius)
+                                        color: Qt.alpha(win.warnColor, 0.14)
+                                        Label {
+                                            id: snapNoteLbl
+                                            anchors.fill: parent
+                                            anchors.margins: 8
+                                            text: backend.snapshotNotice
+                                            textFormat: Text.PlainText
+                                            wrapMode: Text.Wrap
+                                            font.pixelSize: 12
+                                            color: win.warnColor
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        radius: Math.min(8, theme.radius)
+                                        color: win.cardColor
+                                        border.width: 1
+                                        border.color: win.borderColor
+                                        clip: true
+
+                                        ListView {
+                                            id: snapList
+                                            anchors.fill: parent
+                                            clip: true
+                                            model: backend.snapshots
+                                            ScrollBar.vertical: ScrollBar {}
+
+                                            delegate: Item {
+                                                id: snapRow
                                                 required property var modelData
-                                                Layout.fillWidth: true
-                                                implicitHeight: 46
-                                                radius: Math.min(6, theme.radius)
-                                                color: Qt.alpha(theme.foreground, 0.04)
+                                                required property int index
+                                                width: snapList.width
+                                                height: 58
+                                                clip: true
+
+                                                Rectangle {
+                                                    anchors.fill: parent
+                                                    color: snapMouse.containsMouse
+                                                        ? Qt.alpha(theme.foreground, 0.05)
+                                                        : (snapRow.index % 2 === 1 ? Qt.alpha(theme.foreground, 0.02) : "transparent")
+                                                }
+                                                MouseArea {
+                                                    id: snapMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                }
+
                                                 RowLayout {
                                                     anchors.fill: parent
                                                     anchors.leftMargin: 12
-                                                    anchors.rightMargin: 10
+                                                    anchors.rightMargin: 12
                                                     spacing: 10
-                                                    Label {
+                                                    PillBadge {
+                                                        labelText: "#" + win.fmtInt(snapRow.modelData.number, translator.language)
+                                                        badgeColor: snapRow.modelData.isBooted
+                                                            ? Qt.alpha(win.warnColor, 0.24)
+                                                            : Qt.alpha(theme.accent, 0.18)
+                                                        textColor: snapRow.modelData.isBooted ? win.warnColor : theme.accent
+                                                    }
+                                                    ColumnLayout {
                                                         Layout.fillWidth: true
-                                                        text: modelData.label + " — " + modelData.fileName
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 12
-                                                        font.weight: Font.Medium
-                                                        horizontalAlignment: Text.AlignLeft
-                                                        elide: Text.ElideRight
+                                                        spacing: 2
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: snapRow.modelData.description.length > 0
+                                                                ? snapRow.modelData.description
+                                                                : qsTr("Snapshot #%1").arg(win.fmtInt(snapRow.modelData.number, translator.language))
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 13
+                                                            font.weight: Font.Medium
+                                                            maximumLineCount: 1
+                                                            horizontalAlignment: Text.AlignLeft
+                                                            elide: Text.ElideRight
+                                                        }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: snapRow.modelData.date + "  ·  " + snapRow.modelData.type + (snapRow.modelData.isBooted ? "  ·  " + qsTr("Currently Booted") : "")
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 11
+                                                            color: win.mutedColor
+                                                            maximumLineCount: 1
+                                                            horizontalAlignment: Text.AlignLeft
+                                                            elide: Text.ElideRight
+                                                        }
+                                                    }
+                                                    OutlineButton {
+                                                        text: qsTr("Diff")
+                                                        enabled: !backend.busy
+                                                        onClicked: {
+                                                            backend.inspectSnapshotDiff(snapRow.modelData.number)
+                                                            snapshotDiffDialog.open()
+                                                        }
+                                                    }
+                                                    OutlineButton {
+                                                        text: qsTr("Restore")
+                                                        enabled: !backend.busy
+                                                        onClicked: backend.stageSystemRestore(snapRow.modelData.number)
+                                                    }
+                                                    OutlineButton {
+                                                        text: qsTr("Delete")
+                                                        enabled: !backend.busy && !snapRow.modelData.isBooted
+                                                        onClicked: {
+                                                            confirmDeleteDialog.isSnapshot = true
+                                                            confirmDeleteDialog.snapshotNum = snapRow.modelData.number
+                                                            confirmDeleteDialog.targetLabel = "#" + String(snapRow.modelData.number)
+                                                            confirmDeleteDialog.open()
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            Label {
+                                                anchors.centerIn: parent
+                                                visible: !backend.busy && backend.snapshots.length === 0
+                                                text: backend.snapshotsLocked
+                                                    ? qsTr("Click Unlock Snapshots above to authorize listing Btrfs snapshots.")
+                                                    : qsTr("No matching Btrfs snapshots found.")
+                                                textFormat: Text.PlainText
+                                                color: win.mutedColor
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                    }
+                }
+
+                    // =========================================================
+                    // PAGE 2: DESKTOP & CONFIG BACKUPS + SCHEDULE
+                    // =========================================================
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 2 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 18
+                                    spacing: 12
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Desktop & Config Backups")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 20
+                                                font.weight: Font.DemiBold
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Compressed archives of Opro, Hyprland, and terminal configs with automatic pre-restore safety snapshots")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 12
+                                                color: win.mutedColor
+                                                horizontalAlignment: Text.AlignLeft
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+                                        PillBadge {
+                                            labelText: qsTr("%Ln archives", "", backend.configBackups.length)
+                                        }
+                                    }
+
+                                    // New Backup + Auto Schedule Row
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            implicitHeight: createCol.implicitHeight + 20
+                                            radius: Math.min(8, theme.radius)
+                                            color: win.cardColor
+                                            border.width: 1
+                                            border.color: win.borderColor
+                                            ColumnLayout {
+                                                id: createCol
+                                                anchors.fill: parent
+                                                anchors.margins: 10
+                                                spacing: 8
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 8
+                                                    TextField {
+                                                        id: backupLabelField
+                                                        Layout.fillWidth: true
+                                                        placeholderText: qsTr("Backup label (e.g. before-tweak)…")
+                                                    }
+                                                    AccentButton {
+                                                        text: qsTr("Create Backup")
+                                                        enabled: !backend.busy && (chkOpro.checked || chkHypr.checked || chkTerms.checked)
+                                                        onClicked: {
+                                                            backend.createConfigBackup(
+                                                                backupLabelField.text,
+                                                                chkOpro.checked,
+                                                                chkHypr.checked,
+                                                                chkTerms.checked,
+                                                                backend.scheduleKeepCount)
+                                                            backupLabelField.text = ""
+                                                        }
+                                                    }
+                                                }
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 12
+                                                    CheckBox { id: chkOpro; checked: true; text: qsTr("Opro Desktop & Shell") }
+                                                    CheckBox { id: chkHypr; checked: true; text: qsTr("Hyprland") }
+                                                    CheckBox { id: chkTerms; checked: true; text: qsTr("Terminals & Shell") }
+                                                }
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            Layout.preferredWidth: 330
+                                            implicitHeight: createCol.implicitHeight + 20
+                                            radius: Math.min(8, theme.radius)
+                                            color: win.cardColor
+                                            border.width: 1
+                                            border.color: win.borderColor
+                                            ColumnLayout {
+                                                anchors.fill: parent
+                                                anchors.margins: 10
+                                                spacing: 8
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Auto-Backup Timer (systemd --user)")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    font.weight: Font.DemiBold
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 6
+                                                    OutlineButton {
+                                                        text: qsTr("Off")
+                                                        Layout.fillWidth: true
+                                                        font.bold: backend.scheduleFrequency === "off"
+                                                        onClicked: backend.setAutoBackupSchedule("off", backend.scheduleKeepCount)
+                                                    }
+                                                    OutlineButton {
+                                                        text: qsTr("Daily")
+                                                        Layout.fillWidth: true
+                                                        font.bold: backend.scheduleFrequency === "daily"
+                                                        onClicked: backend.setAutoBackupSchedule("daily", backend.scheduleKeepCount)
+                                                    }
+                                                    OutlineButton {
+                                                        text: qsTr("Weekly")
+                                                        Layout.fillWidth: true
+                                                        font.bold: backend.scheduleFrequency === "weekly"
+                                                        onClicked: backend.setAutoBackupSchedule("weekly", backend.scheduleKeepCount)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    TextField {
+                                        id: backupSearchField
+                                        objectName: "backupSearchField"
+                                        Component.onCompleted: oproControls.backupSearchField = backupSearchField
+                                        Layout.fillWidth: true
+                                        placeholderText: qsTr("Filter desktop backup archives by label or filename…")
+                                        text: backend.backupFilter
+                                        onTextChanged: backend.backupFilter = text
+                                    }
+
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        radius: Math.min(8, theme.radius)
+                                        color: win.cardColor
+                                        border.width: 1
+                                        border.color: win.borderColor
+                                        clip: true
+
+                                        ListView {
+                                            id: backupList
+                                            anchors.fill: parent
+                                            clip: true
+                                            model: backend.configBackups
+                                            ScrollBar.vertical: ScrollBar {}
+
+                                            delegate: Item {
+                                                id: bkRow
+                                                required property var modelData
+                                                required property int index
+                                                width: backupList.width
+                                                height: 58
+                                                clip: true
+
+                                                Rectangle {
+                                                    anchors.fill: parent
+                                                    color: bkMouse.containsMouse
+                                                        ? Qt.alpha(theme.foreground, 0.05)
+                                                        : (bkRow.index % 2 === 1 ? Qt.alpha(theme.foreground, 0.02) : "transparent")
+                                                }
+                                                MouseArea {
+                                                    id: bkMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                }
+
+                                                RowLayout {
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: 12
+                                                    anchors.rightMargin: 12
+                                                    spacing: 10
+                                                    ColumnLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 2
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: bkRow.modelData.label + "  (" + bkRow.modelData.fileName + ")"
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 13
+                                                            font.weight: Font.Medium
+                                                            maximumLineCount: 1
+                                                            horizontalAlignment: Text.AlignLeft
+                                                            elide: Text.ElideRight
+                                                        }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: bkRow.modelData.createdAt + "  ·  " + qsTr("%Ln files", "", bkRow.modelData.fileCount)
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 11
+                                                            color: win.mutedColor
+                                                            maximumLineCount: 1
+                                                            horizontalAlignment: Text.AlignLeft
+                                                            elide: Text.ElideRight
+                                                        }
                                                     }
                                                     PillBadge {
-                                                        labelText: win.fmtBytes(modelData.sizeBytes, translator.language)
+                                                        labelText: win.fmtBytes(bkRow.modelData.sizeBytes, translator.language)
+                                                    }
+                                                    OutlineButton {
+                                                        text: qsTr("Inspect")
+                                                        onClicked: {
+                                                            backend.inspectConfigBackup(bkRow.modelData.filePath)
+                                                            inspectBackupDialog.open()
+                                                        }
                                                     }
                                                     OutlineButton {
                                                         text: qsTr("Restore")
                                                         enabled: !backend.busy
                                                         onClicked: {
-                                                            confirmRestoreDialog.archivePath = modelData.filePath
-                                                            confirmRestoreDialog.archiveName = modelData.fileName
+                                                            confirmRestoreDialog.archivePath = bkRow.modelData.filePath
+                                                            confirmRestoreDialog.archiveName = bkRow.modelData.fileName
                                                             confirmRestoreDialog.open()
+                                                        }
+                                                    }
+                                                    OutlineButton {
+                                                        text: qsTr("Delete")
+                                                        enabled: !backend.busy
+                                                        onClicked: {
+                                                            confirmDeleteDialog.isSnapshot = false
+                                                            confirmDeleteDialog.archivePath = bkRow.modelData.filePath
+                                                            confirmDeleteDialog.targetLabel = bkRow.modelData.fileName
+                                                            confirmDeleteDialog.open()
                                                         }
                                                     }
                                                 }
                                             }
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            visible: backend.configBackups.length === 0
-                                            text: qsTr("No desktop backup archives yet. Click Backup Desktop Now to capture your Opro, Hyprland, and terminal configs.")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.mutedColor
-                                            wrapMode: Text.Wrap
-                                            horizontalAlignment: Text.AlignLeft
+
+                                            Label {
+                                                anchors.centerIn: parent
+                                                visible: !backend.busy && backend.configBackups.length === 0
+                                                text: qsTr("No desktop backup archives found.")
+                                                textFormat: Text.PlainText
+                                                color: win.mutedColor
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
                     }
-
-                    // =========================================================
-                    // PAGE 1: SYSTEM SNAPSHOTS (BTRFS / SNAPPER)
-                    // =========================================================
-                    Item {
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 18
-                            spacing: 12
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("System Snapshots (Snapper & Btrfs)")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 20
-                                        font.weight: Font.DemiBold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Inspect root snapshots, compare filesystem diffs, and stage rollback restores")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
-                                        horizontalAlignment: Text.AlignLeft
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                                PillBadge {
-                                    visible: backend.bootedSnapshot > 0
-                                    labelText: qsTr("Booted #%1").arg(win.fmtInt(backend.bootedSnapshot, translator.language))
-                                    badgeColor: Qt.alpha(win.warnColor, 0.20)
-                                    textColor: win.warnColor
-                                }
-                                PillBadge {
-                                    labelText: qsTr("%Ln snapshots", "", backend.snapshots.length)
-                                }
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-                                TextField {
-                                    id: snapshotSearchField
-                                    Layout.fillWidth: true
-                                    placeholderText: qsTr("Filter by snapshot #, description, or date…")
-                                    text: backend.snapshotFilter
-                                    onTextChanged: backend.snapshotFilter = text
-                                }
-                                ComboBox {
-                                    id: snapConfigCombo
-                                    implicitWidth: 140
-                                    model: backend.snapperConfigs
-                                    textRole: "name"
-                                    contentItem: Label {
-                                        leftPadding: 10
-                                        rightPadding: 10
-                                        text: snapConfigCombo.displayText
-                                        textFormat: Text.PlainText
-                                        font: snapConfigCombo.font
-                                        color: theme.foreground
-                                        horizontalAlignment: Text.AlignLeft
-                                        verticalAlignment: Text.AlignVCenter
-                                        elide: Text.ElideRight
-                                    }
-                                    onActivated: function(idx) {
-                                        if (model[idx] && model[idx].name)
-                                            backend.activeSnapperConfig = model[idx].name
-                                    }
-                                }
-                                OutlineButton {
-                                    visible: backend.snapshotsLocked
-                                    text: qsTr("Unlock Snapshots")
-                                    enabled: !backend.busy
-                                    onClicked: backend.refreshSnapshots(true)
-                                }
-                                AccentButton {
-                                    text: qsTr("New Snapshot")
-                                    enabled: !backend.busy && backend.snapperAvailable
-                                    onClicked: createSnapshotDialog.open()
-                                }
-                            }
-
-                            Rectangle {
-                                visible: backend.snapshotNotice.length > 0
-                                Layout.fillWidth: true
-                                implicitHeight: snapNoteLbl.implicitHeight + 16
-                                radius: Math.min(6, theme.radius)
-                                color: Qt.alpha(win.warnColor, 0.14)
-                                Label {
-                                    id: snapNoteLbl
-                                    anchors.fill: parent
-                                    anchors.margins: 8
-                                    text: backend.snapshotNotice
-                                    textFormat: Text.PlainText
-                                    wrapMode: Text.Wrap
-                                    font.pixelSize: 12
-                                    color: win.warnColor
-                                    horizontalAlignment: Text.AlignLeft
-                                }
-                            }
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                radius: Math.min(8, theme.radius)
-                                color: win.cardColor
-                                border.width: 1
-                                border.color: win.borderColor
-                                clip: true
-
-                                ListView {
-                                    id: snapList
-                                    anchors.fill: parent
-                                    clip: true
-                                    model: backend.snapshots
-                                    ScrollBar.vertical: ScrollBar {}
-
-                                    delegate: Item {
-                                        id: snapRow
-                                        required property var modelData
-                                        required property int index
-                                        width: snapList.width
-                                        height: 58
-                                        clip: true
-
-                                        Rectangle {
-                                            anchors.fill: parent
-                                            color: snapMouse.containsMouse
-                                                ? Qt.alpha(theme.foreground, 0.05)
-                                                : (snapRow.index % 2 === 1 ? Qt.alpha(theme.foreground, 0.02) : "transparent")
-                                        }
-                                        MouseArea {
-                                            id: snapMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                        }
-
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 12
-                                            anchors.rightMargin: 12
-                                            spacing: 10
-                                            PillBadge {
-                                                labelText: "#" + win.fmtInt(snapRow.modelData.number, translator.language)
-                                                badgeColor: snapRow.modelData.isBooted
-                                                    ? Qt.alpha(win.warnColor, 0.24)
-                                                    : Qt.alpha(theme.accent, 0.18)
-                                                textColor: snapRow.modelData.isBooted ? win.warnColor : theme.accent
-                                            }
-                                            ColumnLayout {
-                                                Layout.fillWidth: true
-                                                spacing: 2
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: snapRow.modelData.description.length > 0
-                                                        ? snapRow.modelData.description
-                                                        : qsTr("Snapshot #%1").arg(win.fmtInt(snapRow.modelData.number, translator.language))
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 13
-                                                    font.weight: Font.Medium
-                                                    maximumLineCount: 1
-                                                    horizontalAlignment: Text.AlignLeft
-                                                    elide: Text.ElideRight
-                                                }
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: snapRow.modelData.date + "  ·  " + snapRow.modelData.type + (snapRow.modelData.isBooted ? "  ·  " + qsTr("Currently Booted") : "")
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 11
-                                                    color: win.mutedColor
-                                                    maximumLineCount: 1
-                                                    horizontalAlignment: Text.AlignLeft
-                                                    elide: Text.ElideRight
-                                                }
-                                            }
-                                            OutlineButton {
-                                                text: qsTr("Diff")
-                                                enabled: !backend.busy
-                                                onClicked: {
-                                                    backend.inspectSnapshotDiff(snapRow.modelData.number)
-                                                    snapshotDiffDialog.open()
-                                                }
-                                            }
-                                            OutlineButton {
-                                                text: qsTr("Restore")
-                                                enabled: !backend.busy
-                                                onClicked: backend.stageSystemRestore(snapRow.modelData.number)
-                                            }
-                                            OutlineButton {
-                                                text: qsTr("Delete")
-                                                enabled: !backend.busy && !snapRow.modelData.isBooted
-                                                onClicked: {
-                                                    confirmDeleteDialog.isSnapshot = true
-                                                    confirmDeleteDialog.snapshotNum = snapRow.modelData.number
-                                                    confirmDeleteDialog.targetLabel = "#" + String(snapRow.modelData.number)
-                                                    confirmDeleteDialog.open()
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    Label {
-                                        anchors.centerIn: parent
-                                        visible: !backend.busy && backend.snapshots.length === 0
-                                        text: backend.snapshotsLocked
-                                            ? qsTr("Click Unlock Snapshots above to authorize listing Btrfs snapshots.")
-                                            : qsTr("No matching Btrfs snapshots found.")
-                                        textFormat: Text.PlainText
-                                        color: win.mutedColor
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // =========================================================
-                    // PAGE 2: DESKTOP & CONFIG BACKUPS + SCHEDULE
-                    // =========================================================
-                    Item {
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 18
-                            spacing: 12
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Desktop & Config Backups")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 20
-                                        font.weight: Font.DemiBold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Compressed archives of Opro, Hyprland, and terminal configs with automatic pre-restore safety snapshots")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
-                                        horizontalAlignment: Text.AlignLeft
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                                PillBadge {
-                                    labelText: qsTr("%Ln archives", "", backend.configBackups.length)
-                                }
-                            }
-
-                            // New Backup + Auto Schedule Row
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
-
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    implicitHeight: createCol.implicitHeight + 20
-                                    radius: Math.min(8, theme.radius)
-                                    color: win.cardColor
-                                    border.width: 1
-                                    border.color: win.borderColor
-                                    ColumnLayout {
-                                        id: createCol
-                                        anchors.fill: parent
-                                        anchors.margins: 10
-                                        spacing: 8
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 8
-                                            TextField {
-                                                id: backupLabelField
-                                                Layout.fillWidth: true
-                                                placeholderText: qsTr("Backup label (e.g. before-tweak)…")
-                                            }
-                                            AccentButton {
-                                                text: qsTr("Create Backup")
-                                                enabled: !backend.busy && (chkOpro.checked || chkHypr.checked || chkTerms.checked)
-                                                onClicked: {
-                                                    backend.createConfigBackup(
-                                                        backupLabelField.text,
-                                                        chkOpro.checked,
-                                                        chkHypr.checked,
-                                                        chkTerms.checked,
-                                                        backend.scheduleKeepCount)
-                                                    backupLabelField.text = ""
-                                                }
-                                            }
-                                        }
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 12
-                                            CheckBox { id: chkOpro; checked: true; text: qsTr("Opro Desktop & Shell") }
-                                            CheckBox { id: chkHypr; checked: true; text: qsTr("Hyprland") }
-                                            CheckBox { id: chkTerms; checked: true; text: qsTr("Terminals & Shell") }
-                                        }
-                                    }
-                                }
-
-                                Rectangle {
-                                    Layout.preferredWidth: 330
-                                    implicitHeight: createCol.implicitHeight + 20
-                                    radius: Math.min(8, theme.radius)
-                                    color: win.cardColor
-                                    border.width: 1
-                                    border.color: win.borderColor
-                                    ColumnLayout {
-                                        anchors.fill: parent
-                                        anchors.margins: 10
-                                        spacing: 8
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Auto-Backup Timer (systemd --user)")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            font.weight: Font.DemiBold
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 6
-                                            OutlineButton {
-                                                text: qsTr("Off")
-                                                Layout.fillWidth: true
-                                                font.bold: backend.scheduleFrequency === "off"
-                                                onClicked: backend.setAutoBackupSchedule("off", backend.scheduleKeepCount)
-                                            }
-                                            OutlineButton {
-                                                text: qsTr("Daily")
-                                                Layout.fillWidth: true
-                                                font.bold: backend.scheduleFrequency === "daily"
-                                                onClicked: backend.setAutoBackupSchedule("daily", backend.scheduleKeepCount)
-                                            }
-                                            OutlineButton {
-                                                text: qsTr("Weekly")
-                                                Layout.fillWidth: true
-                                                font.bold: backend.scheduleFrequency === "weekly"
-                                                onClicked: backend.setAutoBackupSchedule("weekly", backend.scheduleKeepCount)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            TextField {
-                                id: backupSearchField
-                                Layout.fillWidth: true
-                                placeholderText: qsTr("Filter desktop backup archives by label or filename…")
-                                text: backend.backupFilter
-                                onTextChanged: backend.backupFilter = text
-                            }
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                radius: Math.min(8, theme.radius)
-                                color: win.cardColor
-                                border.width: 1
-                                border.color: win.borderColor
-                                clip: true
-
-                                ListView {
-                                    id: backupList
-                                    anchors.fill: parent
-                                    clip: true
-                                    model: backend.configBackups
-                                    ScrollBar.vertical: ScrollBar {}
-
-                                    delegate: Item {
-                                        id: bkRow
-                                        required property var modelData
-                                        required property int index
-                                        width: backupList.width
-                                        height: 58
-                                        clip: true
-
-                                        Rectangle {
-                                            anchors.fill: parent
-                                            color: bkMouse.containsMouse
-                                                ? Qt.alpha(theme.foreground, 0.05)
-                                                : (bkRow.index % 2 === 1 ? Qt.alpha(theme.foreground, 0.02) : "transparent")
-                                        }
-                                        MouseArea {
-                                            id: bkMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                        }
-
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 12
-                                            anchors.rightMargin: 12
-                                            spacing: 10
-                                            ColumnLayout {
-                                                Layout.fillWidth: true
-                                                spacing: 2
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: bkRow.modelData.label + "  (" + bkRow.modelData.fileName + ")"
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 13
-                                                    font.weight: Font.Medium
-                                                    maximumLineCount: 1
-                                                    horizontalAlignment: Text.AlignLeft
-                                                    elide: Text.ElideRight
-                                                }
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: bkRow.modelData.createdAt + "  ·  " + qsTr("%Ln files", "", bkRow.modelData.fileCount)
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 11
-                                                    color: win.mutedColor
-                                                    maximumLineCount: 1
-                                                    horizontalAlignment: Text.AlignLeft
-                                                    elide: Text.ElideRight
-                                                }
-                                            }
-                                            PillBadge {
-                                                labelText: win.fmtBytes(bkRow.modelData.sizeBytes, translator.language)
-                                            }
-                                            OutlineButton {
-                                                text: qsTr("Inspect")
-                                                onClicked: {
-                                                    backend.inspectConfigBackup(bkRow.modelData.filePath)
-                                                    inspectBackupDialog.open()
-                                                }
-                                            }
-                                            OutlineButton {
-                                                text: qsTr("Restore")
-                                                enabled: !backend.busy
-                                                onClicked: {
-                                                    confirmRestoreDialog.archivePath = bkRow.modelData.filePath
-                                                    confirmRestoreDialog.archiveName = bkRow.modelData.fileName
-                                                    confirmRestoreDialog.open()
-                                                }
-                                            }
-                                            OutlineButton {
-                                                text: qsTr("Delete")
-                                                enabled: !backend.busy
-                                                onClicked: {
-                                                    confirmDeleteDialog.isSnapshot = false
-                                                    confirmDeleteDialog.archivePath = bkRow.modelData.filePath
-                                                    confirmDeleteDialog.targetLabel = bkRow.modelData.fileName
-                                                    confirmDeleteDialog.open()
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    Label {
-                                        anchors.centerIn: parent
-                                        visible: !backend.busy && backend.configBackups.length === 0
-                                        text: qsTr("No desktop backup archives found.")
-                                        textFormat: Text.PlainText
-                                        color: win.mutedColor
-                                    }
-                                }
-                            }
-                        }
-                    }
+                }
 
                     // =========================================================
                     // PAGE 3: FOLDER SYNC (RSYNC)
                     // =========================================================
-                    Item {
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 18
-                            spacing: 12
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 3 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
                                 ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Folder Sync (rsync)")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 20
-                                        font.weight: Font.DemiBold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Mirror user directories to external drives or network mounts with dry-run previews")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
-                                        horizontalAlignment: Text.AlignLeft
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                                PillBadge {
-                                    labelText: qsTr("%Ln sync jobs", "", backend.syncJobs.length)
-                                }
-                            }
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                implicitHeight: syncAddCol.implicitHeight + 20
-                                radius: Math.min(8, theme.radius)
-                                color: win.cardColor
-                                border.width: 1
-                                border.color: win.borderColor
-                                ColumnLayout {
-                                    id: syncAddCol
                                     anchors.fill: parent
-                                    anchors.margins: 10
-                                    spacing: 8
+                                    anchors.margins: 18
+                                    spacing: 12
+
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        spacing: 8
-                                        TextField {
-                                            id: syncNameField
-                                            Layout.preferredWidth: 210
-                                            placeholderText: qsTr("Job name…")
-                                        }
-                                        TextField {
-                                            id: syncSrcField
-                                            objectName: "syncSrcField"
+                                        spacing: 10
+                                        ColumnLayout {
                                             Layout.fillWidth: true
-                                            placeholderText: qsTr("Source folder (e.g. ~/Work)…")
+                                            spacing: 2
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Folder Sync (rsync)")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 20
+                                                font.weight: Font.DemiBold
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Mirror user directories to external drives or network mounts with dry-run previews")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 12
+                                                color: win.mutedColor
+                                                horizontalAlignment: Text.AlignLeft
+                                                elide: Text.ElideRight
+                                            }
                                         }
-                                        OutlineButton {
-                                            text: qsTr("Browse")
-                                            onClicked: filePicker.pickDirectory("syncSrc", qsTr("Choose Source Folder"), syncSrcField.text)
+                                        PillBadge {
+                                            labelText: qsTr("%Ln sync jobs", "", backend.syncJobs.length)
                                         }
                                     }
-                                    RowLayout {
+
+                                    Rectangle {
                                         Layout.fillWidth: true
-                                        spacing: 8
-                                        TextField {
-                                            id: syncDstField
-                                            objectName: "syncDstField"
-                                            Layout.fillWidth: true
-                                            placeholderText: qsTr("Destination path…")
-                                        }
-                                        OutlineButton {
-                                            text: qsTr("Browse")
-                                            onClicked: filePicker.pickDirectory("syncDst", qsTr("Choose Destination Folder"), syncDstField.text)
-                                        }
-                                    }
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 12
-                                        CheckBox { id: syncExclChk; checked: true; text: qsTr("Exclude caches & build dirs") }
-                                        CheckBox { id: syncDelChk; checked: false; text: qsTr("Delete removed files (--delete)") }
-                                        Item { Layout.fillWidth: true }
-                                        AccentButton {
-                                            text: qsTr("Add Sync Job")
-                                            enabled: syncSrcField.text.trim().length > 0 && syncDstField.text.trim().length > 0
-                                            onClicked: {
-                                                backend.addSyncJob(
-                                                    syncNameField.text,
-                                                    syncSrcField.text,
-                                                    syncDstField.text,
-                                                    syncExclChk.checked,
-                                                    syncDelChk.checked)
-                                                syncNameField.text = ""
-                                                syncSrcField.text = ""
-                                                syncDstField.text = ""
+                                        implicitHeight: syncAddCol.implicitHeight + 20
+                                        radius: Math.min(8, theme.radius)
+                                        color: win.cardColor
+                                        border.width: 1
+                                        border.color: win.borderColor
+                                        ColumnLayout {
+                                            id: syncAddCol
+                                            anchors.fill: parent
+                                            anchors.margins: 10
+                                            spacing: 8
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                TextField {
+                                                    id: syncNameField
+                                                    objectName: "syncNameField"
+                                                    Component.onCompleted: oproControls.syncNameField = syncNameField
+                                                    Layout.preferredWidth: 210
+                                                    placeholderText: qsTr("Job name…")
+                                                }
+                                                TextField {
+                                                    id: syncSrcField
+                                                    objectName: "syncSrcField"
+                                                    Component.onCompleted: oproControls.syncSrcField = syncSrcField
+                                                    Layout.fillWidth: true
+                                                    placeholderText: qsTr("Source folder (e.g. ~/Work)…")
+                                                }
+                                                OutlineButton {
+                                                    text: qsTr("Browse")
+                                                    onClicked: filePicker.pickDirectory("syncSrc", qsTr("Choose Source Folder"), syncSrcField.text)
+                                                }
+                                            }
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                TextField {
+                                                    id: syncDstField
+                                                    objectName: "syncDstField"
+                                                    Component.onCompleted: oproControls.syncDstField = syncDstField
+                                                    Layout.fillWidth: true
+                                                    placeholderText: qsTr("Destination path…")
+                                                }
+                                                OutlineButton {
+                                                    text: qsTr("Browse")
+                                                    onClicked: filePicker.pickDirectory("syncDst", qsTr("Choose Destination Folder"), syncDstField.text)
+                                                }
+                                            }
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 12
+                                                CheckBox { id: syncExclChk; checked: true; text: qsTr("Exclude caches & build dirs") }
+                                                CheckBox { id: syncDelChk; checked: false; text: qsTr("Delete removed files (--delete)") }
+                                                Item { Layout.fillWidth: true }
+                                                AccentButton {
+                                                    text: qsTr("Add Sync Job")
+                                                    enabled: syncSrcField.text.trim().length > 0 && syncDstField.text.trim().length > 0
+                                                    onClicked: {
+                                                        backend.addSyncJob(
+                                                            syncNameField.text,
+                                                            syncSrcField.text,
+                                                            syncDstField.text,
+                                                            syncExclChk.checked,
+                                                            syncDelChk.checked)
+                                                        syncNameField.text = ""
+                                                        syncSrcField.text = ""
+                                                        syncDstField.text = ""
+                                                    }
+                                                }
                                             }
                                         }
                                     }
-                                }
-                            }
 
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                radius: Math.min(8, theme.radius)
-                                color: win.cardColor
-                                border.width: 1
-                                border.color: win.borderColor
-                                clip: true
-
-                                ListView {
-                                    id: syncList
-                                    anchors.fill: parent
-                                    clip: true
-                                    model: backend.syncJobs
-                                    ScrollBar.vertical: ScrollBar {}
-
-                                    delegate: Item {
-                                        id: syncRow
-                                        required property var modelData
-                                        required property int index
-                                        width: syncList.width
-                                        height: 62
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        radius: Math.min(8, theme.radius)
+                                        color: win.cardColor
+                                        border.width: 1
+                                        border.color: win.borderColor
                                         clip: true
 
-                                        Rectangle {
+                                        ListView {
+                                            id: syncList
                                             anchors.fill: parent
-                                            color: syncMouse.containsMouse
-                                                ? Qt.alpha(theme.foreground, 0.05)
-                                                : (syncRow.index % 2 === 1 ? Qt.alpha(theme.foreground, 0.02) : "transparent")
-                                        }
-                                        MouseArea {
-                                            id: syncMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                        }
+                                            clip: true
+                                            model: backend.syncJobs
+                                            ScrollBar.vertical: ScrollBar {}
 
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 12
-                                            anchors.rightMargin: 12
-                                            spacing: 10
-                                            ColumnLayout {
-                                                Layout.fillWidth: true
-                                                spacing: 2
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: syncRow.modelData.name
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 13
-                                                    font.weight: Font.Medium
-                                                    maximumLineCount: 1
-                                                    horizontalAlignment: Text.AlignLeft
-                                                    elide: Text.ElideRight
+                                            delegate: Item {
+                                                id: syncRow
+                                                required property var modelData
+                                                required property int index
+                                                width: syncList.width
+                                                height: 62
+                                                clip: true
+
+                                                Rectangle {
+                                                    anchors.fill: parent
+                                                    color: syncMouse.containsMouse
+                                                        ? Qt.alpha(theme.foreground, 0.05)
+                                                        : (syncRow.index % 2 === 1 ? Qt.alpha(theme.foreground, 0.02) : "transparent")
                                                 }
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: syncRow.modelData.source + "  →  " + syncRow.modelData.destination
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 11
-                                                    color: win.mutedColor
-                                                    maximumLineCount: 1
-                                                    horizontalAlignment: Text.AlignLeft
-                                                    elide: Text.ElideRight
+                                                MouseArea {
+                                                    id: syncMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                }
+
+                                                RowLayout {
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: 12
+                                                    anchors.rightMargin: 12
+                                                    spacing: 10
+                                                    ColumnLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 2
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: syncRow.modelData.name
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 13
+                                                            font.weight: Font.Medium
+                                                            maximumLineCount: 1
+                                                            horizontalAlignment: Text.AlignLeft
+                                                            elide: Text.ElideRight
+                                                        }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: syncRow.modelData.source + "  →  " + syncRow.modelData.destination
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 11
+                                                            color: win.mutedColor
+                                                            maximumLineCount: 1
+                                                            horizontalAlignment: Text.AlignLeft
+                                                            elide: Text.ElideRight
+                                                        }
+                                                    }
+                                                    PillBadge {
+                                                        labelText: syncRow.modelData.lastStatus
+                                                        badgeColor: syncRow.modelData.lastStatus === "Failed"
+                                                            ? Qt.alpha(win.dangerColor, 0.20)
+                                                            : (syncRow.modelData.lastStatus === "Synced OK"
+                                                                ? Qt.alpha(win.okColor, 0.20)
+                                                                : Qt.alpha(theme.foreground, 0.08))
+                                                        textColor: syncRow.modelData.lastStatus === "Failed"
+                                                            ? win.dangerColor
+                                                            : (syncRow.modelData.lastStatus === "Synced OK" ? win.okColor : win.mutedColor)
+                                                    }
+                                                    OutlineButton {
+                                                        text: qsTr("Dry Run")
+                                                        enabled: !backend.busy && backend.rsyncAvailable
+                                                        onClicked: backend.runSyncJob(syncRow.modelData.id, true)
+                                                    }
+                                                    OutlineButton {
+                                                        text: qsTr("Sync Now")
+                                                        enabled: !backend.busy && backend.rsyncAvailable
+                                                        onClicked: backend.runSyncJob(syncRow.modelData.id, false)
+                                                    }
+                                                    OutlineButton {
+                                                        text: qsTr("Delete")
+                                                        enabled: !backend.busy
+                                                        onClicked: backend.deleteSyncJob(syncRow.modelData.id)
+                                                    }
                                                 }
                                             }
-                                            PillBadge {
-                                                labelText: syncRow.modelData.lastStatus
-                                                badgeColor: syncRow.modelData.lastStatus === "Failed"
-                                                    ? Qt.alpha(win.dangerColor, 0.20)
-                                                    : (syncRow.modelData.lastStatus === "Synced OK"
-                                                        ? Qt.alpha(win.okColor, 0.20)
-                                                        : Qt.alpha(theme.foreground, 0.08))
-                                                textColor: syncRow.modelData.lastStatus === "Failed"
-                                                    ? win.dangerColor
-                                                    : (syncRow.modelData.lastStatus === "Synced OK" ? win.okColor : win.mutedColor)
-                                            }
-                                            OutlineButton {
-                                                text: qsTr("Dry Run")
-                                                enabled: !backend.busy && backend.rsyncAvailable
-                                                onClicked: backend.runSyncJob(syncRow.modelData.id, true)
-                                            }
-                                            OutlineButton {
-                                                text: qsTr("Sync Now")
-                                                enabled: !backend.busy && backend.rsyncAvailable
-                                                onClicked: backend.runSyncJob(syncRow.modelData.id, false)
-                                            }
-                                            OutlineButton {
-                                                text: qsTr("Delete")
-                                                enabled: !backend.busy
-                                                onClicked: backend.deleteSyncJob(syncRow.modelData.id)
+
+                                            OproEmptyState {
+                                                anchors.centerIn: parent
+                                                width: Math.min(parent.width - 32, 480)
+                                                visible: backend.syncJobs.length === 0
+                                                titleText: qsTr("No folder sync jobs configured yet. Add one above to mirror projects or documents.")
+                                                surfaceColor: win.cardColor
+                                                borderColor: win.borderColor
+                                                mutedColor: win.mutedColor
                                             }
                                         }
-                                    }
-
-                                    OproEmptyState {
-                                        anchors.centerIn: parent
-                                        width: Math.min(parent.width - 32, 480)
-                                        visible: backend.syncJobs.length === 0
-                                        titleText: qsTr("No folder sync jobs configured yet. Add one above to mirror projects or documents.")
-                                        surfaceColor: win.cardColor
-                                        borderColor: win.borderColor
-                                        mutedColor: win.mutedColor
                                     }
                                 }
                             }
-                        }
                     }
+                }
                 }
 
                 // Bottom Collapsible Live Log Drawer
@@ -1870,9 +1935,9 @@ ApplicationWindow {
         target: filePicker
         function onPicked(requestId, path) {
             if (requestId === "syncSrc")
-                syncSrcField.text = path
+                (oproControls.syncSrcField || win.oproDummyControl).text = path;
             else if (requestId === "syncDst")
-                syncDstField.text = path
+                (oproControls.syncDstField || win.oproDummyControl).text = path;
         }
         function onFailed(requestId, error) {
             if (requestId === "syncSrc" || requestId === "syncDst")

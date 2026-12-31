@@ -5,6 +5,24 @@ import QtQuick.Layouts
 import OproUi 1.0
 
 ApplicationWindow {
+    readonly property QtObject oproDummyControl: QtObject {
+        property bool activeFocus: false
+        property bool checked: false
+        property string text: ""
+        function forceActiveFocus() {}
+        function selectAll() {}
+    }
+
+    QtObject {
+        id: oproControls
+        property var customDnsField: null
+        property var firewallSearchField: null
+        property var ipv4CidrField: null
+        property var ipv4GwField: null
+        property var ipv4ManualChk: null
+        property var wifiSearchField: null
+    }
+
     id: win
     objectName: "mainWindow"
     width: 1180
@@ -65,18 +83,18 @@ ApplicationWindow {
 
     function focusSearchField() {
         if (backend.activeTab === "wifi")
-            wifiSearchField.forceActiveFocus()
+            (oproControls.wifiSearchField || win.oproDummyControl).forceActiveFocus();
         else if (backend.activeTab === "firewall" && !backend.firewallLocked)
-            firewallSearchField.forceActiveFocus()
+            (oproControls.firewallSearchField || win.oproDummyControl).forceActiveFocus();
         else if (backend.activeTab === "ethernet")
-            customDnsField.forceActiveFocus()
+            (oproControls.customDnsField || win.oproDummyControl).forceActiveFocus();
     }
 
     function syncSelectedIpFields() {
-        ipv4ManualChk.checked = (backend.selectedIpv4Method === "manual")
-        ipv4CidrField.text = backend.selectedIpv4Address
-        ipv4GwField.text = backend.selectedIpv4Gateway
-        customDnsField.text = backend.selectedDnsServers
+        (oproControls.ipv4ManualChk || win.oproDummyControl).checked = (backend.selectedIpv4Method === "manual");
+        (oproControls.ipv4CidrField || win.oproDummyControl).text = backend.selectedIpv4Address;
+        (oproControls.ipv4GwField || win.oproDummyControl).text = backend.selectedIpv4Gateway;
+        (oproControls.customDnsField || win.oproDummyControl).text = backend.selectedDnsServers;
     }
 
     Component.onCompleted: syncSelectedIpFields()
@@ -346,1297 +364,1359 @@ ApplicationWindow {
                     // =========================================================
                     // PAGE 0: OVERVIEW
                     // =========================================================
-                    Item {
-                        ScrollView {
-                            anchors.fill: parent
-                            contentWidth: availableWidth
-                            clip: true
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 0 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
+                                ScrollView {
+                                    anchors.fill: parent
+                                    contentWidth: availableWidth
+                                    clip: true
 
-                            ColumnLayout {
-                                width: parent.width
-                                Layout.margins: 18
-                                spacing: 14
+                                    ColumnLayout {
+                                        width: parent.width
+                                        Layout.margins: 18
+                                        spacing: 14
 
-                                OproSectionHeader {
-                                    Layout.leftMargin: 18
-                                    Layout.rightMargin: 18
-                                    Layout.topMargin: 18
-                                    titleSize: 20
-                                    titleText: qsTr("Network, VPN & Firewall Overview")
-                                    subtitleText: qsTr("Manage Wi-Fi connections, hotspot, custom DNS, static IPv4, VPN tunnels, and UFW firewall rules")
-                                    badgeVisible: backend.busy
-                                    badgeText: qsTr("Working…")
-                                    mutedColor: win.mutedColor
-                                }
-
-                                // 4 KPI Cards
-                                GridLayout {
-                                    Layout.fillWidth: true
-                                    Layout.leftMargin: 18
-                                    Layout.rightMargin: 18
-                                    columns: 4
-                                    columnSpacing: 10
-                                    rowSpacing: 10
-
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        implicitHeight: Math.max(104, kpiCol1.implicitHeight + 24)
-                                        radius: Math.min(8, theme.radius)
-                                        color: win.cardColor
-                                        border.width: 1
-                                        border.color: win.borderColor
-                                        ColumnLayout {
-                                            id: kpiCol1
-                                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-                                            spacing: 4
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("Wi-Fi Status")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 12
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: !backend.nmcliAvailable
-                                                    ? qsTr("Unavailable")
-                                                    : (!backend.wifiEnabled
-                                                        ? qsTr("Off")
-                                                        : (backend.connectedSsid.length > 0 ? backend.connectedSsid : qsTr("Ready")))
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 18
-                                                font.weight: Font.Bold
-                                                color: theme.accent
-                                                elide: Text.ElideRight
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: !backend.nmcliAvailable
-                                                    ? qsTr("Install NetworkManager")
-                                                    : (backend.connectedSsid.length > 0
-                                                        ? qsTr("Signal %1%").arg(win.fmtInt(backend.connectedSignal, translator.language))
-                                                        : qsTr("%Ln networks", "", backend.totalWifiCount))
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
+                                        OproSectionHeader {
+                                            Layout.leftMargin: 18
+                                            Layout.rightMargin: 18
+                                            Layout.topMargin: 18
+                                            titleSize: 20
+                                            titleText: qsTr("Network, VPN & Firewall Overview")
+                                            subtitleText: qsTr("Manage Wi-Fi connections, hotspot, custom DNS, static IPv4, VPN tunnels, and UFW firewall rules")
+                                            badgeVisible: backend.busy
+                                            badgeText: qsTr("Working…")
+                                            mutedColor: win.mutedColor
                                         }
-                                    }
 
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        implicitHeight: Math.max(104, kpiCol2.implicitHeight + 24)
-                                        radius: Math.min(8, theme.radius)
-                                        color: win.cardColor
-                                        border.width: 1
-                                        border.color: win.borderColor
-                                        ColumnLayout {
-                                            id: kpiCol2
-                                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-                                            spacing: 4
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("Primary IP")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 12
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: backend.primaryIpv4.length > 0 ? backend.primaryIpv4 : qsTr("None")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 18
-                                                font.weight: Font.Bold
-                                                color: win.okColor
-                                                elide: Text.ElideRight
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: backend.primaryInterface.length > 0
-                                                    ? backend.primaryInterface
-                                                    : qsTr("%Ln interfaces", "", backend.interfaceCount)
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        implicitHeight: Math.max(104, kpiCol3.implicitHeight + 24)
-                                        radius: Math.min(8, theme.radius)
-                                        color: win.cardColor
-                                        border.width: 1
-                                        border.color: win.borderColor
-                                        ColumnLayout {
-                                            id: kpiCol3
-                                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-                                            spacing: 4
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("VPN Tunnel")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 12
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: backend.activeVpnName.length > 0
-                                                    ? backend.activeVpnName
-                                                    : (backend.tailscaleConnected ? qsTr("Tailscale") : qsTr("Inactive"))
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 18
-                                                font.weight: Font.Bold
-                                                color: win.accentAltColor
-                                                elide: Text.ElideRight
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("%Ln profiles", "", backend.vpnProfileCount)
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        implicitHeight: Math.max(104, kpiCol4.implicitHeight + 24)
-                                        radius: Math.min(8, theme.radius)
-                                        color: win.cardColor
-                                        border.width: 1
-                                        border.color: win.borderColor
-                                        ColumnLayout {
-                                            id: kpiCol4
-                                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-                                            spacing: 4
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: qsTr("UFW Firewall")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 12
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: backend.firewallLocked
-                                                    ? (backend.firewallActive ? qsTr("Active (Locked)") : qsTr("Inactive (Locked)"))
-                                                    : (backend.firewallActive ? qsTr("Protected") : qsTr("Disabled"))
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 18
-                                                font.weight: Font.Bold
-                                                color: backend.firewallActive ? win.okColor : (backend.firewallLocked ? theme.accent : win.warnColor)
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                text: backend.firewallLocked
-                                                    ? qsTr("Click Firewall tab")
-                                                    : qsTr("%Ln rules", "", backend.totalFirewallRuleCount)
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 11
-                                                color: win.mutedColor
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Quick Actions Card
-                                OproCard {
-                                    Layout.leftMargin: 18
-                                    Layout.rightMargin: 18
-                                    surfaceColor: win.cardColor
-                                    borderColor: win.borderColor
-
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Quick Actions")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 14
-                                        font.weight: Font.DemiBold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Flow {
-                                        Layout.fillWidth: true
-                                        spacing: 10
-                                        AccentButton {
-                                            enabled: !backend.busy && backend.nmcliAvailable
-                                            text: qsTr("Scan Wi-Fi")
-                                            onClicked: backend.rescanWifi()
-                                        }
-                                        OutlineButton {
-                                            enabled: !backend.busy && backend.nmcliAvailable
-                                            text: qsTr("Import WireGuard")
-                                            onClicked: {
-                                                backend.activeTab = "vpn"
-                                                filePicker.pickFile("importWireguard", qsTr("Choose WireGuard Config (.conf)"), "")
-                                            }
-                                        }
-                                        OutlineButton {
-                                            text: qsTr("Manage DNS")
-                                            onClicked: backend.activeTab = "ethernet"
-                                        }
-                                        OutlineButton {
-                                            text: qsTr("Open Firewall")
-                                            onClicked: backend.activeTab = "firewall"
-                                        }
-                                    }
-                                }
-
-                                // Active Interfaces Summary
-                                OproCard {
-                                    Layout.leftMargin: 18
-                                    Layout.rightMargin: 18
-                                    Layout.bottomMargin: 18
-                                    surfaceColor: win.cardColor
-                                    borderColor: win.borderColor
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Label {
+                                        // 4 KPI Cards
+                                        GridLayout {
                                             Layout.fillWidth: true
-                                            text: qsTr("Network Interfaces")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 14
-                                            font.weight: Font.DemiBold
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        OutlineButton {
-                                            text: qsTr("Configure")
-                                            onClicked: backend.activeTab = "ethernet"
-                                        }
-                                    }
+                                            Layout.leftMargin: 18
+                                            Layout.rightMargin: 18
+                                            columns: 4
+                                            columnSpacing: 10
+                                            rowSpacing: 10
 
-                                    Repeater {
-                                        model: backend.interfaces
-                                        delegate: Rectangle {
-                                            required property var modelData
-                                            Layout.fillWidth: true
-                                            implicitHeight: 50
-                                            radius: Math.min(6, theme.radius)
-                                            color: Qt.alpha(theme.foreground, 0.04)
-                                            RowLayout {
-                                                anchors.fill: parent
-                                                anchors.leftMargin: 12
-                                                anchors.rightMargin: 12
-                                                spacing: 10
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                implicitHeight: Math.max(104, kpiCol1.implicitHeight + 24)
+                                                radius: Math.min(8, theme.radius)
+                                                color: win.cardColor
+                                                border.width: 1
+                                                border.color: win.borderColor
                                                 ColumnLayout {
-                                                    Layout.fillWidth: true
-                                                    spacing: 1
+                                                    id: kpiCol1
+                                                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                                                    spacing: 4
                                                     Label {
                                                         Layout.fillWidth: true
-                                                        text: modelData.device + " (" + modelData.type + ")"
+                                                        text: qsTr("Wi-Fi Status")
                                                         textFormat: Text.PlainText
-                                                        font.pixelSize: 13
-                                                        font.weight: Font.Medium
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
                                                         horizontalAlignment: Text.AlignLeft
                                                     }
                                                     Label {
                                                         Layout.fillWidth: true
-                                                        text: modelData.connection.length > 0
-                                                            ? modelData.connection
-                                                            : modelData.state
+                                                        text: !backend.nmcliAvailable
+                                                            ? qsTr("Unavailable")
+                                                            : (!backend.wifiEnabled
+                                                                ? qsTr("Off")
+                                                                : (backend.connectedSsid.length > 0 ? backend.connectedSsid : qsTr("Ready")))
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 18
+                                                        font.weight: Font.Bold
+                                                        color: theme.accent
+                                                        elide: Text.ElideRight
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: !backend.nmcliAvailable
+                                                            ? qsTr("Install NetworkManager")
+                                                            : (backend.connectedSsid.length > 0
+                                                                ? qsTr("Signal %1%").arg(win.fmtInt(backend.connectedSignal, translator.language))
+                                                                : qsTr("%Ln networks", "", backend.totalWifiCount))
                                                         textFormat: Text.PlainText
                                                         font.pixelSize: 11
                                                         color: win.mutedColor
                                                         horizontalAlignment: Text.AlignLeft
                                                     }
                                                 }
-                                                PillBadge {
-                                                    visible: modelData.ipv4.length > 0
-                                                    labelText: modelData.ipv4
-                                                }
-                                                PillBadge {
-                                                    labelText: modelData.connected ? qsTr("Connected") : qsTr("Disconnected")
-                                                    badgeColor: modelData.connected ? Qt.alpha(win.okColor, 0.18) : Qt.alpha(theme.foreground, 0.08)
-                                                    textColor: modelData.connected ? win.okColor : win.mutedColor
-                                                }
                                             }
-                                        }
-                                    }
 
-                                    Label {
-                                        Layout.fillWidth: true
-                                        visible: backend.interfaces.length === 0
-                                        text: qsTr("No network interfaces reported.")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // =========================================================
-                    // PAGE 1: WI-FI & HOTSPOT
-                    // =========================================================
-                    Item {
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 18
-                            spacing: 12
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Wi-Fi & Mobile Hotspot")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 20
-                                        font.weight: Font.DemiBold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: backend.wifiDevice.length > 0
-                                            ? qsTr("Adapter: %1").arg(backend.wifiDevice)
-                                            : qsTr("Scan wireless networks, join hidden SSIDs, or share a hotspot")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                }
-                                OutlineButton {
-                                    text: backend.wifiEnabled ? qsTr("Disable Wi-Fi") : qsTr("Enable Wi-Fi")
-                                    activeChoice: !backend.wifiEnabled
-                                    enabled: !backend.busy && backend.nmcliAvailable
-                                    onClicked: backend.setWifiEnabled(!backend.wifiEnabled)
-                                }
-                                OutlineButton {
-                                    text: backend.hotspotActive ? qsTr("Stop Hotspot") : qsTr("Hotspot")
-                                    activeChoice: backend.hotspotActive
-                                    enabled: !backend.busy && backend.nmcliAvailable
-                                    onClicked: {
-                                        if (backend.hotspotActive)
-                                            backend.stopHotspot()
-                                        else
-                                            hotspotDialog.open()
-                                    }
-                                }
-                                AccentButton {
-                                    text: qsTr("Scan")
-                                    enabled: !backend.busy && backend.wifiEnabled && backend.nmcliAvailable
-                                    onClicked: backend.rescanWifi()
-                                }
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-                                TextField {
-                                    id: wifiSearchField
-                                    Layout.fillWidth: true
-                                    placeholderText: qsTr("Filter Wi-Fi SSID, band, or security…")
-                                    text: backend.wifiFilter
-                                    onTextEdited: backend.wifiFilter = text
-                                }
-                                OutlineButton {
-                                    text: qsTr("Hidden Network")
-                                    enabled: !backend.busy && backend.wifiEnabled && backend.nmcliAvailable
-                                    onClicked: {
-                                        wifiConnectDialog.targetSsid = ""
-                                        wifiConnectDialog.hiddenMode = true
-                                        wifiConnectDialog.open()
-                                    }
-                                }
-                            }
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                radius: Math.min(8, theme.radius)
-                                color: win.cardColor
-                                border.width: 1
-                                border.color: win.borderColor
-                                clip: true
-
-                                ListView {
-                                    anchors.fill: parent
-                                    clip: true
-                                    model: backend.wifiNetworks
-                                    ScrollBar.vertical: ScrollBar {}
-                                    delegate: Rectangle {
-                                        id: wifiRow
-                                        required property var modelData
-                                        required property int index
-                                        width: ListView.view.width
-                                        height: 60
-                                        color: index % 2 === 0 ? "transparent" : Qt.alpha(theme.foreground, 0.025)
-
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 14
-                                            anchors.rightMargin: 14
-                                            spacing: 10
-                                            PillBadge {
-                                                labelText: win.fmtInt(wifiRow.modelData.signal, translator.language) + "%"
-                                                badgeColor: wifiRow.modelData.inUse
-                                                    ? theme.accent
-                                                    : Qt.alpha(theme.foreground, 0.09)
-                                                textColor: wifiRow.modelData.inUse ? theme.accentForeground : theme.foreground
-                                            }
-                                            ColumnLayout {
+                                            Rectangle {
                                                 Layout.fillWidth: true
-                                                spacing: 2
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: wifiRow.modelData.ssid
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 13
-                                                    font.weight: wifiRow.modelData.inUse ? Font.DemiBold : Font.Medium
-                                                    horizontalAlignment: Text.AlignLeft
-                                                    elide: Text.ElideRight
-                                                }
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: wifiRow.modelData.security
-                                                          + (wifiRow.modelData.band ? (" · " + wifiRow.modelData.band) : "")
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 11
-                                                    color: win.mutedColor
-                                                    horizontalAlignment: Text.AlignLeft
-                                                }
-                                            }
-                                            PillBadge {
-                                                visible: wifiRow.modelData.inUse
-                                                labelText: qsTr("Connected")
-                                                badgeColor: Qt.alpha(win.okColor, 0.20)
-                                                textColor: win.okColor
-                                            }
-                                            OutlineButton {
-                                                visible: wifiRow.modelData.inUse && backend.wifiDevice.length > 0
-                                                text: qsTr("Disconnect")
-                                                enabled: !backend.busy
-                                                onClicked: backend.disconnectDevice(backend.wifiDevice)
-                                            }
-                                            AccentButton {
-                                                visible: !wifiRow.modelData.inUse
-                                                text: qsTr("Connect")
-                                                enabled: !backend.busy
-                                                onClicked: {
-                                                    if (!wifiRow.modelData.secured) {
-                                                        backend.connectWifi(wifiRow.modelData.ssid, "", false)
-                                                    } else {
-                                                        wifiConnectDialog.targetSsid = wifiRow.modelData.ssid
-                                                        wifiConnectDialog.hiddenMode = false
-                                                        wifiConnectDialog.open()
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    OproEmptyState {
-                                        anchors.centerIn: parent
-                                        width: Math.min(parent.width - 32, 420)
-                                        visible: !backend.busy && backend.wifiNetworks.length === 0
-                                        titleText: backend.wifiEnabled ? qsTr("No Wi-Fi networks found.") : qsTr("Wi-Fi radio is turned off.")
-                                        surfaceColor: win.cardColor
-                                        borderColor: win.borderColor
-                                        mutedColor: win.mutedColor
-                                    }
-                                }
-                            }
-
-                            // Saved Wi-Fi Profiles bar
-                            OproCard {
-                                visible: backend.savedWifiProfiles.length > 0
-                                surfaceColor: win.cardColor
-                                borderColor: win.borderColor
-                                cardPadding: 10
-                                cardSpacing: 8
-
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: qsTr("Saved Wi-Fi Profiles")
-                                    textFormat: Text.PlainText
-                                    font.pixelSize: 13
-                                    font.weight: Font.DemiBold
-                                    horizontalAlignment: Text.AlignLeft
-                                }
-                                Flow {
-                                    Layout.fillWidth: true
-                                    spacing: 8
-                                    Repeater {
-                                        model: backend.savedWifiProfiles
-                                        delegate: Rectangle {
-                                            required property var modelData
-                                            implicitHeight: 34
-                                            implicitWidth: profRow.implicitWidth + 16
-                                            radius: Math.min(8, theme.radius)
-                                            color: Qt.alpha(theme.foreground, 0.05)
-                                            border.width: 1
-                                            border.color: modelData.active ? theme.accent : win.borderColor
-                                            RowLayout {
-                                                id: profRow
-                                                anchors.centerIn: parent
-                                                spacing: 6
-                                                Label {
-                                                    text: modelData.name
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    font.weight: modelData.active ? Font.DemiBold : Font.Normal
-                                                }
-                                                OutlineButton {
-                                                    visible: !modelData.active
-                                                    buttonHeight: 26
-                                                    leftPadding: 8; rightPadding: 8; topPadding: 2; bottomPadding: 2
-                                                    text: qsTr("Join")
-                                                    onClicked: backend.connectProfile(modelData.uuid)
-                                                }
-                                                OutlineButton {
-                                                    buttonHeight: 26
-                                                    destructive: true
-                                                    leftPadding: 8; rightPadding: 8; topPadding: 2; bottomPadding: 2
-                                                    text: qsTr("Forget")
-                                                    onClicked: {
-                                                        confirmDeleteDialog.deleteKind = "wifi"
-                                                        confirmDeleteDialog.targetUuid = modelData.uuid
-                                                        confirmDeleteDialog.targetLabel = modelData.name
-                                                        confirmDeleteDialog.open()
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // =========================================================
-                    // PAGE 2: INTERFACES, DNS & STATIC IPV4
-                    // =========================================================
-                    Item {
-                        ScrollView {
-                            anchors.fill: parent
-                            contentWidth: availableWidth
-                            clip: true
-
-                            ColumnLayout {
-                                width: parent.width
-                                spacing: 14
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    Layout.leftMargin: 18
-                                    Layout.rightMargin: 18
-                                    Layout.topMargin: 18
-                                    spacing: 10
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Interfaces, DNS & Static IP")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 20
-                                            font.weight: Font.DemiBold
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Select an active interface to configure DNS resolvers or switch between DHCP and static IPv4")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.mutedColor
-                                            wrapMode: Text.Wrap
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                    }
-                                    PillBadge {
-                                        labelText: qsTr("%Ln interfaces", "", backend.interfaceCount)
-                                    }
-                                }
-
-                                OproCard {
-                                    Layout.leftMargin: 18
-                                    Layout.rightMargin: 18
-                                    surfaceColor: win.cardColor
-                                    borderColor: win.borderColor
-
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Select Network Interface")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 13
-                                        font.weight: Font.DemiBold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Flow {
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        Repeater {
-                                            model: backend.interfaces
-                                            delegate: OutlineButton {
-                                                required property var modelData
-                                                text: modelData.device + (modelData.ipv4 ? (" (" + modelData.ipv4 + ")") : "")
-                                                activeChoice: backend.selectedInterface === modelData.device
-                                                onClicked: backend.selectInterface(modelData.device)
-                                            }
-                                        }
-                                    }
-                                }
-
-                                OproCard {
-                                    Layout.leftMargin: 18
-                                    Layout.rightMargin: 18
-                                    surfaceColor: win.cardColor
-                                    borderColor: win.borderColor
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("DNS Resolvers")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 14
-                                            font.weight: Font.DemiBold
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        PillBadge {
-                                            visible: backend.selectedInterface.length > 0
-                                            labelText: backend.selectedInterface
-                                        }
-                                    }
-
-                                    Flow {
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        OutlineButton {
-                                            text: qsTr("Auto DHCP")
-                                            enabled: !backend.busy && backend.selectedConnectionUuid.length > 0
-                                            activeChoice: backend.selectedDnsServers.length === 0
-                                            onClicked: backend.applyDnsPreset(backend.selectedConnectionUuid, "auto")
-                                        }
-                                        OutlineButton {
-                                            text: qsTr("Cloudflare (1.1.1.1)")
-                                            enabled: !backend.busy && backend.selectedConnectionUuid.length > 0
-                                            activeChoice: backend.selectedDnsServers.indexOf("1.1.1.1") >= 0
-                                            onClicked: backend.applyDnsPreset(backend.selectedConnectionUuid, "cloudflare")
-                                        }
-                                        OutlineButton {
-                                            text: qsTr("Quad9 (9.9.9.9)")
-                                            enabled: !backend.busy && backend.selectedConnectionUuid.length > 0
-                                            activeChoice: backend.selectedDnsServers.indexOf("9.9.9.9") >= 0
-                                            onClicked: backend.applyDnsPreset(backend.selectedConnectionUuid, "quad9")
-                                        }
-                                        OutlineButton {
-                                            text: qsTr("Google (8.8.8.8)")
-                                            enabled: !backend.busy && backend.selectedConnectionUuid.length > 0
-                                            activeChoice: backend.selectedDnsServers.indexOf("8.8.8.8") >= 0
-                                            onClicked: backend.applyDnsPreset(backend.selectedConnectionUuid, "google")
-                                        }
-                                    }
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        TextField {
-                                            id: customDnsField
-                                            Layout.fillWidth: true
-                                            placeholderText: qsTr("Custom DNS servers (e.g. 1.1.1.1, 9.9.9.9)…")
-                                        }
-                                        AccentButton {
-                                            text: qsTr("Apply DNS")
-                                            enabled: !backend.busy && backend.selectedConnectionUuid.length > 0
-                                            onClicked: backend.applyDnsPreset(backend.selectedConnectionUuid, customDnsField.text)
-                                        }
-                                    }
-                                }
-
-                                OproCard {
-                                    Layout.leftMargin: 18
-                                    Layout.rightMargin: 18
-                                    Layout.bottomMargin: 18
-                                    surfaceColor: win.cardColor
-                                    borderColor: win.borderColor
-
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("IPv4 Addressing")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 14
-                                        font.weight: Font.DemiBold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    CheckBox {
-                                        id: ipv4ManualChk
-                                        text: qsTr("Use Static IPv4 address (Manual)")
-                                    }
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        TextField {
-                                            id: ipv4CidrField
-                                            Layout.fillWidth: true
-                                            enabled: ipv4ManualChk.checked
-                                            placeholderText: qsTr("IPv4 / CIDR (e.g. 192.168.1.50/24)…")
-                                        }
-                                        TextField {
-                                            id: ipv4GwField
-                                            Layout.fillWidth: true
-                                            enabled: ipv4ManualChk.checked
-                                            placeholderText: qsTr("Gateway (e.g. 192.168.1.1)…")
-                                        }
-                                        AccentButton {
-                                            text: qsTr("Apply IPv4")
-                                            enabled: !backend.busy && backend.selectedConnectionUuid.length > 0
-                                            onClicked: backend.applyIpv4Config(
-                                                backend.selectedConnectionUuid,
-                                                ipv4ManualChk.checked,
-                                                ipv4CidrField.text,
-                                                ipv4GwField.text,
-                                                customDnsField.text)
-                                        }
-                                    }
-                                    Label {
-                                        visible: backend.selectedConnectionUuid.length === 0
-                                        Layout.fillWidth: true
-                                        text: qsTr("Connect this interface to a NetworkManager profile first to edit DNS or static IPv4 settings.")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 11
-                                        color: win.mutedColor
-                                        wrapMode: Text.Wrap
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // =========================================================
-                    // PAGE 3: VPN & TAILSCALE
-                    // =========================================================
-                    Item {
-                        ScrollView {
-                            anchors.fill: parent
-                            contentWidth: availableWidth
-                            clip: true
-
-                            ColumnLayout {
-                                width: parent.width
-                                spacing: 14
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    Layout.leftMargin: 18
-                                    Layout.rightMargin: 18
-                                    Layout.topMargin: 18
-                                    spacing: 10
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("VPN & Mesh Tunnels")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 20
-                                            font.weight: Font.DemiBold
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Import WireGuard or OpenVPN configs and manage encrypted tunnels")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.mutedColor
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                    }
-                                    OutlineButton {
-                                        text: qsTr("Import OpenVPN (.ovpn)")
-                                        enabled: !backend.busy && backend.nmcliAvailable
-                                        onClicked: filePicker.pickFile("importOpenvpn", qsTr("Choose OpenVPN Config (.ovpn)"), "")
-                                    }
-                                    AccentButton {
-                                        text: qsTr("Import WireGuard (.conf)")
-                                        enabled: !backend.busy && backend.nmcliAvailable
-                                        onClicked: filePicker.pickFile("importWireguard", qsTr("Choose WireGuard Config (.conf)"), "")
-                                    }
-                                }
-
-                                OproCard {
-                                    Layout.leftMargin: 18
-                                    Layout.rightMargin: 18
-                                    surfaceColor: win.cardColor
-                                    borderColor: win.borderColor
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("NetworkManager VPN Profiles")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 14
-                                            font.weight: Font.DemiBold
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        PillBadge {
-                                            labelText: qsTr("%Ln profiles", "", backend.vpnProfiles.length)
-                                        }
-                                    }
-
-                                    Repeater {
-                                        model: backend.vpnProfiles
-                                        delegate: Rectangle {
-                                            required property var modelData
-                                            Layout.fillWidth: true
-                                            implicitHeight: 58
-                                            radius: Math.min(6, theme.radius)
-                                            color: Qt.alpha(theme.foreground, 0.04)
-                                            RowLayout {
-                                                anchors.fill: parent
-                                                anchors.leftMargin: 12
-                                                anchors.rightMargin: 12
-                                                spacing: 10
-                                                PillBadge {
-                                                    labelText: modelData.type
-                                                    badgeColor: Qt.alpha(win.accentAltColor, 0.18)
-                                                    textColor: win.accentAltColor
-                                                }
+                                                Layout.fillHeight: true
+                                                implicitHeight: Math.max(104, kpiCol2.implicitHeight + 24)
+                                                radius: Math.min(8, theme.radius)
+                                                color: win.cardColor
+                                                border.width: 1
+                                                border.color: win.borderColor
                                                 ColumnLayout {
-                                                    Layout.fillWidth: true
-                                                    spacing: 1
+                                                    id: kpiCol2
+                                                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                                                    spacing: 4
                                                     Label {
                                                         Layout.fillWidth: true
-                                                        text: modelData.name
+                                                        text: qsTr("Primary IP")
                                                         textFormat: Text.PlainText
-                                                        font.pixelSize: 13
-                                                        font.weight: Font.DemiBold
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
                                                         horizontalAlignment: Text.AlignLeft
                                                     }
                                                     Label {
                                                         Layout.fillWidth: true
-                                                        text: modelData.active ? qsTr("Tunnel active") : qsTr("Disconnected")
+                                                        text: backend.primaryIpv4.length > 0 ? backend.primaryIpv4 : qsTr("None")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 18
+                                                        font.weight: Font.Bold
+                                                        color: win.okColor
+                                                        elide: Text.ElideRight
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: backend.primaryInterface.length > 0
+                                                            ? backend.primaryInterface
+                                                            : qsTr("%Ln interfaces", "", backend.interfaceCount)
                                                         textFormat: Text.PlainText
                                                         font.pixelSize: 11
-                                                        color: modelData.active ? win.okColor : win.mutedColor
+                                                        color: win.mutedColor
                                                         horizontalAlignment: Text.AlignLeft
                                                     }
                                                 }
-                                                OutlineButton {
-                                                    visible: !modelData.active
-                                                    text: qsTr("Connect")
-                                                    enabled: !backend.busy
-                                                    onClicked: backend.toggleVpn(modelData.uuid, true)
+                                            }
+
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                implicitHeight: Math.max(104, kpiCol3.implicitHeight + 24)
+                                                radius: Math.min(8, theme.radius)
+                                                color: win.cardColor
+                                                border.width: 1
+                                                border.color: win.borderColor
+                                                ColumnLayout {
+                                                    id: kpiCol3
+                                                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                                                    spacing: 4
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("VPN Tunnel")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: backend.activeVpnName.length > 0
+                                                            ? backend.activeVpnName
+                                                            : (backend.tailscaleConnected ? qsTr("Tailscale") : qsTr("Inactive"))
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 18
+                                                        font.weight: Font.Bold
+                                                        color: win.accentAltColor
+                                                        elide: Text.ElideRight
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("%Ln profiles", "", backend.vpnProfileCount)
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
                                                 }
-                                                OutlineButton {
-                                                    visible: modelData.active
-                                                    text: qsTr("Disconnect")
-                                                    activeChoice: true
-                                                    enabled: !backend.busy
-                                                    onClicked: backend.toggleVpn(modelData.uuid, false)
-                                                }
-                                                OutlineButton {
-                                                    text: qsTr("Delete")
-                                                    destructive: true
-                                                    enabled: !backend.busy
-                                                    onClicked: {
-                                                        confirmDeleteDialog.deleteKind = "vpn"
-                                                        confirmDeleteDialog.targetUuid = modelData.uuid
-                                                        confirmDeleteDialog.targetLabel = modelData.name
-                                                        confirmDeleteDialog.open()
+                                            }
+
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                implicitHeight: Math.max(104, kpiCol4.implicitHeight + 24)
+                                                radius: Math.min(8, theme.radius)
+                                                color: win.cardColor
+                                                border.width: 1
+                                                border.color: win.borderColor
+                                                ColumnLayout {
+                                                    id: kpiCol4
+                                                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                                                    spacing: 4
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("UFW Firewall")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: backend.firewallLocked
+                                                            ? (backend.firewallActive ? qsTr("Active (Locked)") : qsTr("Inactive (Locked)"))
+                                                            : (backend.firewallActive ? qsTr("Protected") : qsTr("Disabled"))
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 18
+                                                        font.weight: Font.Bold
+                                                        color: backend.firewallActive ? win.okColor : (backend.firewallLocked ? theme.accent : win.warnColor)
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: backend.firewallLocked
+                                                            ? qsTr("Click Firewall tab")
+                                                            : qsTr("%Ln rules", "", backend.totalFirewallRuleCount)
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
                                                     }
                                                 }
                                             }
                                         }
-                                    }
 
-                                    OproEmptyState {
-                                        visible: backend.vpnProfiles.length === 0
-                                        titleText: qsTr("No WireGuard or OpenVPN profiles imported yet.")
-                                        surfaceColor: win.panelColor
-                                        borderColor: win.borderColor
-                                        mutedColor: win.mutedColor
-                                    }
-                                }
+                                        // Quick Actions Card
+                                        OproCard {
+                                            Layout.leftMargin: 18
+                                            Layout.rightMargin: 18
+                                            surfaceColor: win.cardColor
+                                            borderColor: win.borderColor
 
-                                // Tailscale Mesh Card
-                                OproCard {
-                                    Layout.leftMargin: 18
-                                    Layout.rightMargin: 18
-                                    Layout.bottomMargin: 18
-                                    surfaceColor: win.cardColor
-                                    borderColor: win.borderColor
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 2
                                             Label {
                                                 Layout.fillWidth: true
-                                                text: qsTr("Tailscale Mesh VPN")
+                                                text: qsTr("Quick Actions")
                                                 textFormat: Text.PlainText
                                                 font.pixelSize: 14
                                                 font.weight: Font.DemiBold
                                                 horizontalAlignment: Text.AlignLeft
                                             }
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                spacing: 10
+                                                AccentButton {
+                                                    enabled: !backend.busy && backend.nmcliAvailable
+                                                    text: qsTr("Scan Wi-Fi")
+                                                    onClicked: backend.rescanWifi()
+                                                }
+                                                OutlineButton {
+                                                    enabled: !backend.busy && backend.nmcliAvailable
+                                                    text: qsTr("Import WireGuard")
+                                                    onClicked: {
+                                                        backend.activeTab = "vpn"
+                                                        filePicker.pickFile("importWireguard", qsTr("Choose WireGuard Config (.conf)"), "")
+                                                    }
+                                                }
+                                                OutlineButton {
+                                                    text: qsTr("Manage DNS")
+                                                    onClicked: backend.activeTab = "ethernet"
+                                                }
+                                                OutlineButton {
+                                                    text: qsTr("Open Firewall")
+                                                    onClicked: backend.activeTab = "firewall"
+                                                }
+                                            }
+                                        }
+
+                                        // Active Interfaces Summary
+                                        OproCard {
+                                            Layout.leftMargin: 18
+                                            Layout.rightMargin: 18
+                                            Layout.bottomMargin: 18
+                                            surfaceColor: win.cardColor
+                                            borderColor: win.borderColor
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Network Interfaces")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 14
+                                                    font.weight: Font.DemiBold
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                OutlineButton {
+                                                    text: qsTr("Configure")
+                                                    onClicked: backend.activeTab = "ethernet"
+                                                }
+                                            }
+
+                                            Repeater {
+                                                model: backend.interfaces
+                                                delegate: Rectangle {
+                                                    required property var modelData
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: 50
+                                                    radius: Math.min(6, theme.radius)
+                                                    color: Qt.alpha(theme.foreground, 0.04)
+                                                    RowLayout {
+                                                        anchors.fill: parent
+                                                        anchors.leftMargin: 12
+                                                        anchors.rightMargin: 12
+                                                        spacing: 10
+                                                        ColumnLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 1
+                                                            Label {
+                                                                Layout.fillWidth: true
+                                                                text: modelData.device + " (" + modelData.type + ")"
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 13
+                                                                font.weight: Font.Medium
+                                                                horizontalAlignment: Text.AlignLeft
+                                                            }
+                                                            Label {
+                                                                Layout.fillWidth: true
+                                                                text: modelData.connection.length > 0
+                                                                    ? modelData.connection
+                                                                    : modelData.state
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 11
+                                                                color: win.mutedColor
+                                                                horizontalAlignment: Text.AlignLeft
+                                                            }
+                                                        }
+                                                        PillBadge {
+                                                            visible: modelData.ipv4.length > 0
+                                                            labelText: modelData.ipv4
+                                                        }
+                                                        PillBadge {
+                                                            labelText: modelData.connected ? qsTr("Connected") : qsTr("Disconnected")
+                                                            badgeColor: modelData.connected ? Qt.alpha(win.okColor, 0.18) : Qt.alpha(theme.foreground, 0.08)
+                                                            textColor: modelData.connected ? win.okColor : win.mutedColor
+                                                        }
+                                                    }
+                                                }
+                                            }
+
                                             Label {
                                                 Layout.fillWidth: true
-                                                text: backend.tailscaleAvailable
-                                                    ? (backend.tailscaleConnected
-                                                        ? (backend.tailscaleIp + (backend.tailscaleTailnet ? (" · " + backend.tailscaleTailnet) : ""))
-                                                        : qsTr("Tailscale is installed and currently disconnected"))
-                                                    : qsTr("Tailscale is not installed. Install it in Opro Store to connect your mesh network.")
+                                                visible: backend.interfaces.length === 0
+                                                text: qsTr("No network interfaces reported.")
                                                 textFormat: Text.PlainText
                                                 font.pixelSize: 12
                                                 color: win.mutedColor
-                                                wrapMode: Text.Wrap
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                    }
+                }
+
+                    // =========================================================
+                    // PAGE 1: WI-FI & HOTSPOT
+                    // =========================================================
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 1 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 18
+                                    spacing: 12
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Wi-Fi & Mobile Hotspot")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 20
+                                                font.weight: Font.DemiBold
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: backend.wifiDevice.length > 0
+                                                    ? qsTr("Adapter: %1").arg(backend.wifiDevice)
+                                                    : qsTr("Scan wireless networks, join hidden SSIDs, or share a hotspot")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 12
+                                                color: win.mutedColor
                                                 horizontalAlignment: Text.AlignLeft
                                             }
                                         }
                                         OutlineButton {
-                                            visible: !backend.tailscaleAvailable
-                                            text: qsTr("Get Tailscale")
-                                            onClicked: backend.openOproStoreForTailscale()
+                                            text: backend.wifiEnabled ? qsTr("Disable Wi-Fi") : qsTr("Enable Wi-Fi")
+                                            activeChoice: !backend.wifiEnabled
+                                            enabled: !backend.busy && backend.nmcliAvailable
+                                            onClicked: backend.setWifiEnabled(!backend.wifiEnabled)
+                                        }
+                                        OutlineButton {
+                                            text: backend.hotspotActive ? qsTr("Stop Hotspot") : qsTr("Hotspot")
+                                            activeChoice: backend.hotspotActive
+                                            enabled: !backend.busy && backend.nmcliAvailable
+                                            onClicked: {
+                                                if (backend.hotspotActive)
+                                                    backend.stopHotspot()
+                                                else
+                                                    hotspotDialog.open()
+                                            }
                                         }
                                         AccentButton {
-                                            visible: backend.tailscaleAvailable
-                                            text: backend.tailscaleConnected ? qsTr("Disconnect") : qsTr("Connect")
-                                            enabled: !backend.busy
-                                            onClicked: backend.setTailscaleConnected(!backend.tailscaleConnected)
+                                            text: qsTr("Scan")
+                                            enabled: !backend.busy && backend.wifiEnabled && backend.nmcliAvailable
+                                            onClicked: backend.rescanWifi()
                                         }
                                     }
 
-                                    Repeater {
-                                        model: backend.tailscalePeers
-                                        delegate: Rectangle {
-                                            required property var modelData
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+                                        TextField {
+                                            id: wifiSearchField
+                                            objectName: "wifiSearchField"
+                                            Component.onCompleted: oproControls.wifiSearchField = wifiSearchField
                                             Layout.fillWidth: true
-                                            implicitHeight: 42
-                                            radius: Math.min(6, theme.radius)
-                                            color: Qt.alpha(theme.foreground, 0.04)
-                                            RowLayout {
-                                                anchors.fill: parent
-                                                anchors.leftMargin: 12
-                                                anchors.rightMargin: 12
-                                                spacing: 8
-                                                Label {
-                                                    Layout.fillWidth: true
-                                                    text: modelData.hostName + (modelData.os ? (" (" + modelData.os + ")") : "")
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    horizontalAlignment: Text.AlignLeft
+                                            placeholderText: qsTr("Filter Wi-Fi SSID, band, or security…")
+                                            text: backend.wifiFilter
+                                            onTextEdited: backend.wifiFilter = text
+                                        }
+                                        OutlineButton {
+                                            text: qsTr("Hidden Network")
+                                            enabled: !backend.busy && backend.wifiEnabled && backend.nmcliAvailable
+                                            onClicked: {
+                                                wifiConnectDialog.targetSsid = ""
+                                                wifiConnectDialog.hiddenMode = true
+                                                wifiConnectDialog.open()
+                                            }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        radius: Math.min(8, theme.radius)
+                                        color: win.cardColor
+                                        border.width: 1
+                                        border.color: win.borderColor
+                                        clip: true
+
+                                        ListView {
+                                            anchors.fill: parent
+                                            clip: true
+                                            model: backend.wifiNetworks
+                                            ScrollBar.vertical: ScrollBar {}
+                                            delegate: Rectangle {
+                                                id: wifiRow
+                                                required property var modelData
+                                                required property int index
+                                                width: ListView.view.width
+                                                height: 60
+                                                color: index % 2 === 0 ? "transparent" : Qt.alpha(theme.foreground, 0.025)
+
+                                                RowLayout {
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: 14
+                                                    anchors.rightMargin: 14
+                                                    spacing: 10
+                                                    PillBadge {
+                                                        labelText: win.fmtInt(wifiRow.modelData.signal, translator.language) + "%"
+                                                        badgeColor: wifiRow.modelData.inUse
+                                                            ? theme.accent
+                                                            : Qt.alpha(theme.foreground, 0.09)
+                                                        textColor: wifiRow.modelData.inUse ? theme.accentForeground : theme.foreground
+                                                    }
+                                                    ColumnLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 2
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: wifiRow.modelData.ssid
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 13
+                                                            font.weight: wifiRow.modelData.inUse ? Font.DemiBold : Font.Medium
+                                                            horizontalAlignment: Text.AlignLeft
+                                                            elide: Text.ElideRight
+                                                        }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: wifiRow.modelData.security
+                                                                  + (wifiRow.modelData.band ? (" · " + wifiRow.modelData.band) : "")
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 11
+                                                            color: win.mutedColor
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                    }
+                                                    PillBadge {
+                                                        visible: wifiRow.modelData.inUse
+                                                        labelText: qsTr("Connected")
+                                                        badgeColor: Qt.alpha(win.okColor, 0.20)
+                                                        textColor: win.okColor
+                                                    }
+                                                    OutlineButton {
+                                                        visible: wifiRow.modelData.inUse && backend.wifiDevice.length > 0
+                                                        text: qsTr("Disconnect")
+                                                        enabled: !backend.busy
+                                                        onClicked: backend.disconnectDevice(backend.wifiDevice)
+                                                    }
+                                                    AccentButton {
+                                                        visible: !wifiRow.modelData.inUse
+                                                        text: qsTr("Connect")
+                                                        enabled: !backend.busy
+                                                        onClicked: {
+                                                            if (!wifiRow.modelData.secured) {
+                                                                backend.connectWifi(wifiRow.modelData.ssid, "", false)
+                                                            } else {
+                                                                wifiConnectDialog.targetSsid = wifiRow.modelData.ssid
+                                                                wifiConnectDialog.hiddenMode = false
+                                                                wifiConnectDialog.open()
+                                                            }
+                                                        }
+                                                    }
                                                 }
-                                                PillBadge {
-                                                    visible: !!modelData.exitNode
-                                                    labelText: qsTr("Exit Node")
-                                                    badgeColor: Qt.alpha(theme.accent, 0.20)
-                                                    textColor: theme.accent
-                                                }
-                                                PillBadge {
-                                                    labelText: modelData.ip
-                                                }
-                                                PillBadge {
-                                                    labelText: modelData.online ? qsTr("Online") : qsTr("Offline")
-                                                    badgeColor: modelData.online ? Qt.alpha(win.okColor, 0.18) : Qt.alpha(theme.foreground, 0.08)
-                                                    textColor: modelData.online ? win.okColor : win.mutedColor
+                                            }
+
+                                            OproEmptyState {
+                                                anchors.centerIn: parent
+                                                width: Math.min(parent.width - 32, 420)
+                                                visible: !backend.busy && backend.wifiNetworks.length === 0
+                                                titleText: backend.wifiEnabled ? qsTr("No Wi-Fi networks found.") : qsTr("Wi-Fi radio is turned off.")
+                                                surfaceColor: win.cardColor
+                                                borderColor: win.borderColor
+                                                mutedColor: win.mutedColor
+                                            }
+                                        }
+                                    }
+
+                                    // Saved Wi-Fi Profiles bar
+                                    OproCard {
+                                        visible: backend.savedWifiProfiles.length > 0
+                                        surfaceColor: win.cardColor
+                                        borderColor: win.borderColor
+                                        cardPadding: 10
+                                        cardSpacing: 8
+
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: qsTr("Saved Wi-Fi Profiles")
+                                            textFormat: Text.PlainText
+                                            font.pixelSize: 13
+                                            font.weight: Font.DemiBold
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            Repeater {
+                                                model: backend.savedWifiProfiles
+                                                delegate: Rectangle {
+                                                    required property var modelData
+                                                    implicitHeight: 34
+                                                    implicitWidth: profRow.implicitWidth + 16
+                                                    radius: Math.min(8, theme.radius)
+                                                    color: Qt.alpha(theme.foreground, 0.05)
+                                                    border.width: 1
+                                                    border.color: modelData.active ? theme.accent : win.borderColor
+                                                    RowLayout {
+                                                        id: profRow
+                                                        anchors.centerIn: parent
+                                                        spacing: 6
+                                                        Label {
+                                                            text: modelData.name
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            font.weight: modelData.active ? Font.DemiBold : Font.Normal
+                                                        }
+                                                        OutlineButton {
+                                                            visible: !modelData.active
+                                                            buttonHeight: 26
+                                                            leftPadding: 8; rightPadding: 8; topPadding: 2; bottomPadding: 2
+                                                            text: qsTr("Join")
+                                                            onClicked: backend.connectProfile(modelData.uuid)
+                                                        }
+                                                        OutlineButton {
+                                                            buttonHeight: 26
+                                                            destructive: true
+                                                            leftPadding: 8; rightPadding: 8; topPadding: 2; bottomPadding: 2
+                                                            text: qsTr("Forget")
+                                                            onClicked: {
+                                                                confirmDeleteDialog.deleteKind = "wifi"
+                                                                confirmDeleteDialog.targetUuid = modelData.uuid
+                                                                confirmDeleteDialog.targetLabel = modelData.name
+                                                                confirmDeleteDialog.open()
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
                                     }
                                 }
                             }
-                        }
                     }
+                }
 
                     // =========================================================
-                    // PAGE 4: FIREWALL (UFW)
+                    // PAGE 2: INTERFACES, DNS & STATIC IPV4
                     // =========================================================
-                    Item {
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 18
-                            spacing: 12
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Firewall (UFW)")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 20
-                                        font.weight: Font.DemiBold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: backend.firewallLocked
-                                            ? qsTr("Authorization required to inspect and edit UFW firewall rules")
-                                            : qsTr("Incoming: %1 · Outgoing: %2").arg(backend.firewallDefaultIn, backend.firewallDefaultOut)
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                }
-                                PillBadge {
-                                    visible: !backend.firewallLocked
-                                    labelText: qsTr("%Ln rules", "", backend.totalFirewallRuleCount)
-                                }
-                                OutlineButton {
-                                    visible: backend.firewallLocked && backend.ufwAvailable
-                                    text: qsTr("Unlock Firewall")
-                                    enabled: !backend.busy
-                                    onClicked: backend.unlockFirewall()
-                                }
-                                AccentButton {
-                                    visible: !backend.firewallLocked && backend.ufwAvailable
-                                    text: backend.firewallActive ? qsTr("Disable Firewall") : qsTr("Enable Firewall")
-                                    enabled: !backend.busy
-                                    onClicked: backend.setFirewallEnabled(!backend.firewallActive)
-                                }
-                            }
-
-                            // Locked notice banner
-                            Rectangle {
-                                visible: backend.firewallNotice.length > 0
-                                Layout.fillWidth: true
-                                implicitHeight: fwNoticeLbl.implicitHeight + 16
-                                radius: Math.min(8, theme.radius)
-                                color: Qt.alpha(win.warnColor, 0.14)
-                                border.width: 1
-                                border.color: Qt.alpha(win.warnColor, 0.45)
-                                Label {
-                                    id: fwNoticeLbl
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 2 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
+                                ScrollView {
                                     anchors.fill: parent
-                                    anchors.margins: 8
-                                    text: backend.firewallNotice
-                                    textFormat: Text.PlainText
-                                    font.pixelSize: 12
-                                    color: win.warnColor
-                                    wrapMode: Text.Wrap
-                                    horizontalAlignment: Text.AlignLeft
-                                }
-                            }
-
-                            // Quick Presets + Add Rule
-                            OproCard {
-                                visible: !backend.firewallLocked && backend.ufwAvailable
-                                surfaceColor: win.cardColor
-                                borderColor: win.borderColor
-                                cardPadding: 12
-                                cardSpacing: 10
-
-                                Flow {
-                                    Layout.fillWidth: true
-                                    spacing: 8
-                                    Label {
-                                        text: qsTr("Quick Profiles:")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        font.weight: Font.DemiBold
-                                        height: 34
-                                        verticalAlignment: Text.AlignVCenter
-                                    }
-                                    OutlineButton {
-                                        text: qsTr("Home (SSH)")
-                                        onClicked: {
-                                            confirmPresetDialog.presetKey = "home"
-                                            confirmPresetDialog.presetTitle = qsTr("Home (SSH allowed)")
-                                            confirmPresetDialog.open()
-                                        }
-                                    }
-                                    OutlineButton {
-                                        text: qsTr("Public (Strict)")
-                                        onClicked: {
-                                            confirmPresetDialog.presetKey = "public"
-                                            confirmPresetDialog.presetTitle = qsTr("Public (Strict)")
-                                            confirmPresetDialog.open()
-                                        }
-                                    }
-                                    OutlineButton {
-                                        text: qsTr("Developer (SSH + 3000/8080)")
-                                        onClicked: {
-                                            confirmPresetDialog.presetKey = "dev"
-                                            confirmPresetDialog.presetTitle = qsTr("Developer (SSH, 3000, 8080)")
-                                            confirmPresetDialog.open()
-                                        }
-                                    }
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 8
-                                    OutlineButton {
-                                        text: qsTr("Allow")
-                                        activeChoice: win.newRuleAction === "allow"
-                                        onClicked: win.newRuleAction = "allow"
-                                    }
-                                    OutlineButton {
-                                        text: qsTr("Deny")
-                                        activeChoice: win.newRuleAction === "deny"
-                                        onClicked: win.newRuleAction = "deny"
-                                    }
-                                    OutlineButton {
-                                        text: qsTr("Limit")
-                                        activeChoice: win.newRuleAction === "limit"
-                                        onClicked: win.newRuleAction = "limit"
-                                    }
-                                    TextField {
-                                        id: fwPortField
-                                        Layout.preferredWidth: 140
-                                        placeholderText: qsTr("Port (e.g. 22 or 8000:8010)")
-                                    }
-                                    OutlineButton {
-                                        text: "tcp"
-                                        activeChoice: win.newRuleProto === "tcp"
-                                        onClicked: win.newRuleProto = "tcp"
-                                    }
-                                    OutlineButton {
-                                        text: "udp"
-                                        activeChoice: win.newRuleProto === "udp"
-                                        onClicked: win.newRuleProto = "udp"
-                                    }
-                                    OutlineButton {
-                                        text: qsTr("Any")
-                                        activeChoice: win.newRuleProto === "any"
-                                        onClicked: win.newRuleProto = "any"
-                                    }
-                                    TextField {
-                                        id: fwSourceField
-                                        Layout.fillWidth: true
-                                        placeholderText: qsTr("From IP/CIDR (optional)…")
-                                    }
-                                    AccentButton {
-                                        text: qsTr("Add Rule")
-                                        enabled: !backend.busy && fwPortField.text.trim().length > 0
-                                        onClicked: {
-                                            backend.addFirewallRule(win.newRuleAction, fwPortField.text, win.newRuleProto, fwSourceField.text)
-                                            fwPortField.text = ""
-                                            fwSourceField.text = ""
-                                        }
-                                    }
-                                }
-                            }
-
-                            TextField {
-                                id: firewallSearchField
-                                visible: !backend.firewallLocked && backend.ufwAvailable
-                                Layout.fillWidth: true
-                                placeholderText: qsTr("Filter UFW rules by port, action, or source…")
-                                text: backend.firewallFilter
-                                onTextEdited: backend.firewallFilter = text
-                            }
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                radius: Math.min(8, theme.radius)
-                                color: win.cardColor
-                                border.width: 1
-                                border.color: win.borderColor
-                                clip: true
-
-                                ListView {
-                                    anchors.fill: parent
+                                    contentWidth: availableWidth
                                     clip: true
-                                    visible: !backend.firewallLocked
-                                    model: backend.firewallRules
-                                    ScrollBar.vertical: ScrollBar {}
-                                    delegate: Rectangle {
-                                        id: fwRow
-                                        required property var modelData
-                                        required property int index
-                                        width: ListView.view.width
-                                        height: 54
-                                        color: index % 2 === 0 ? "transparent" : Qt.alpha(theme.foreground, 0.025)
+
+                                    ColumnLayout {
+                                        width: parent.width
+                                        spacing: 14
 
                                         RowLayout {
-                                            anchors.fill: parent
-                                            anchors.leftMargin: 14
-                                            anchors.rightMargin: 14
+                                            Layout.fillWidth: true
+                                            Layout.leftMargin: 18
+                                            Layout.rightMargin: 18
+                                            Layout.topMargin: 18
                                             spacing: 10
-                                            PillBadge {
-                                                labelText: "#" + win.fmtInt(fwRow.modelData.number, translator.language)
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 2
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Interfaces, DNS & Static IP")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 20
+                                                    font.weight: Font.DemiBold
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Select an active interface to configure DNS resolvers or switch between DHCP and static IPv4")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedColor
+                                                    wrapMode: Text.Wrap
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
                                             }
+                                            PillBadge {
+                                                labelText: qsTr("%Ln interfaces", "", backend.interfaceCount)
+                                            }
+                                        }
+
+                                        OproCard {
+                                            Layout.leftMargin: 18
+                                            Layout.rightMargin: 18
+                                            surfaceColor: win.cardColor
+                                            borderColor: win.borderColor
+
                                             Label {
-                                                Layout.preferredWidth: 160
-                                                text: fwRow.modelData.to
+                                                Layout.fillWidth: true
+                                                text: qsTr("Select Network Interface")
                                                 textFormat: Text.PlainText
                                                 font.pixelSize: 13
                                                 font.weight: Font.DemiBold
                                                 horizontalAlignment: Text.AlignLeft
                                             }
-                                            PillBadge {
-                                                labelText: fwRow.modelData.action
-                                                badgeColor: fwRow.modelData.action.indexOf("ALLOW") === 0
-                                                    ? Qt.alpha(win.okColor, 0.20)
-                                                    : Qt.alpha(win.dangerColor, 0.20)
-                                                textColor: fwRow.modelData.action.indexOf("ALLOW") === 0 ? win.okColor : win.dangerColor
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                Repeater {
+                                                    model: backend.interfaces
+                                                    delegate: OutlineButton {
+                                                        required property var modelData
+                                                        text: modelData.device + (modelData.ipv4 ? (" (" + modelData.ipv4 + ")") : "")
+                                                        activeChoice: backend.selectedInterface === modelData.device
+                                                        onClicked: backend.selectInterface(modelData.device)
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        OproCard {
+                                            Layout.leftMargin: 18
+                                            Layout.rightMargin: 18
+                                            surfaceColor: win.cardColor
+                                            borderColor: win.borderColor
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("DNS Resolvers")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 14
+                                                    font.weight: Font.DemiBold
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                PillBadge {
+                                                    visible: backend.selectedInterface.length > 0
+                                                    labelText: backend.selectedInterface
+                                                }
+                                            }
+
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                OutlineButton {
+                                                    text: qsTr("Auto DHCP")
+                                                    enabled: !backend.busy && backend.selectedConnectionUuid.length > 0
+                                                    activeChoice: backend.selectedDnsServers.length === 0
+                                                    onClicked: backend.applyDnsPreset(backend.selectedConnectionUuid, "auto")
+                                                }
+                                                OutlineButton {
+                                                    text: qsTr("Cloudflare (1.1.1.1)")
+                                                    enabled: !backend.busy && backend.selectedConnectionUuid.length > 0
+                                                    activeChoice: backend.selectedDnsServers.indexOf("1.1.1.1") >= 0
+                                                    onClicked: backend.applyDnsPreset(backend.selectedConnectionUuid, "cloudflare")
+                                                }
+                                                OutlineButton {
+                                                    text: qsTr("Quad9 (9.9.9.9)")
+                                                    enabled: !backend.busy && backend.selectedConnectionUuid.length > 0
+                                                    activeChoice: backend.selectedDnsServers.indexOf("9.9.9.9") >= 0
+                                                    onClicked: backend.applyDnsPreset(backend.selectedConnectionUuid, "quad9")
+                                                }
+                                                OutlineButton {
+                                                    text: qsTr("Google (8.8.8.8)")
+                                                    enabled: !backend.busy && backend.selectedConnectionUuid.length > 0
+                                                    activeChoice: backend.selectedDnsServers.indexOf("8.8.8.8") >= 0
+                                                    onClicked: backend.applyDnsPreset(backend.selectedConnectionUuid, "google")
+                                                }
+                                            }
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                TextField {
+                                                    id: customDnsField
+                                                    objectName: "customDnsField"
+                                                    Component.onCompleted: oproControls.customDnsField = customDnsField
+                                                    Layout.fillWidth: true
+                                                    placeholderText: qsTr("Custom DNS servers (e.g. 1.1.1.1, 9.9.9.9)…")
+                                                }
+                                                AccentButton {
+                                                    text: qsTr("Apply DNS")
+                                                    enabled: !backend.busy && backend.selectedConnectionUuid.length > 0
+                                                    onClicked: backend.applyDnsPreset(backend.selectedConnectionUuid, customDnsField.text)
+                                                }
+                                            }
+                                        }
+
+                                        OproCard {
+                                            Layout.leftMargin: 18
+                                            Layout.rightMargin: 18
+                                            Layout.bottomMargin: 18
+                                            surfaceColor: win.cardColor
+                                            borderColor: win.borderColor
+
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("IPv4 Addressing")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 14
+                                                font.weight: Font.DemiBold
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                            CheckBox {
+                                                id: ipv4ManualChk
+                                                objectName: "ipv4ManualChk"
+                                                Component.onCompleted: oproControls.ipv4ManualChk = ipv4ManualChk
+                                                text: qsTr("Use Static IPv4 address (Manual)")
+                                            }
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                TextField {
+                                                    id: ipv4CidrField
+                                                    objectName: "ipv4CidrField"
+                                                    Component.onCompleted: oproControls.ipv4CidrField = ipv4CidrField
+                                                    Layout.fillWidth: true
+                                                    enabled: ipv4ManualChk.checked
+                                                    placeholderText: qsTr("IPv4 / CIDR (e.g. 192.168.1.50/24)…")
+                                                }
+                                                TextField {
+                                                    id: ipv4GwField
+                                                    objectName: "ipv4GwField"
+                                                    Component.onCompleted: oproControls.ipv4GwField = ipv4GwField
+                                                    Layout.fillWidth: true
+                                                    enabled: ipv4ManualChk.checked
+                                                    placeholderText: qsTr("Gateway (e.g. 192.168.1.1)…")
+                                                }
+                                                AccentButton {
+                                                    text: qsTr("Apply IPv4")
+                                                    enabled: !backend.busy && backend.selectedConnectionUuid.length > 0
+                                                    onClicked: backend.applyIpv4Config(
+                                                        backend.selectedConnectionUuid,
+                                                        ipv4ManualChk.checked,
+                                                        ipv4CidrField.text,
+                                                        ipv4GwField.text,
+                                                        customDnsField.text)
+                                                }
+                                            }
+                                            Label {
+                                                visible: backend.selectedConnectionUuid.length === 0
+                                                Layout.fillWidth: true
+                                                text: qsTr("Connect this interface to a NetworkManager profile first to edit DNS or static IPv4 settings.")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 11
+                                                color: win.mutedColor
+                                                wrapMode: Text.Wrap
+                                                horizontalAlignment: Text.AlignLeft
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                    }
+                }
+
+                    // =========================================================
+                    // PAGE 3: VPN & TAILSCALE
+                    // =========================================================
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 3 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
+                                ScrollView {
+                                    anchors.fill: parent
+                                    contentWidth: availableWidth
+                                    clip: true
+
+                                    ColumnLayout {
+                                        width: parent.width
+                                        spacing: 14
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            Layout.leftMargin: 18
+                                            Layout.rightMargin: 18
+                                            Layout.topMargin: 18
+                                            spacing: 10
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 2
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("VPN & Mesh Tunnels")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 20
+                                                    font.weight: Font.DemiBold
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Import WireGuard or OpenVPN configs and manage encrypted tunnels")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedColor
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                            }
+                                            OutlineButton {
+                                                text: qsTr("Import OpenVPN (.ovpn)")
+                                                enabled: !backend.busy && backend.nmcliAvailable
+                                                onClicked: filePicker.pickFile("importOpenvpn", qsTr("Choose OpenVPN Config (.ovpn)"), "")
+                                            }
+                                            AccentButton {
+                                                text: qsTr("Import WireGuard (.conf)")
+                                                enabled: !backend.busy && backend.nmcliAvailable
+                                                onClicked: filePicker.pickFile("importWireguard", qsTr("Choose WireGuard Config (.conf)"), "")
+                                            }
+                                        }
+
+                                        OproCard {
+                                            Layout.leftMargin: 18
+                                            Layout.rightMargin: 18
+                                            surfaceColor: win.cardColor
+                                            borderColor: win.borderColor
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("NetworkManager VPN Profiles")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 14
+                                                    font.weight: Font.DemiBold
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                PillBadge {
+                                                    labelText: qsTr("%Ln profiles", "", backend.vpnProfiles.length)
+                                                }
+                                            }
+
+                                            Repeater {
+                                                model: backend.vpnProfiles
+                                                delegate: Rectangle {
+                                                    required property var modelData
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: 58
+                                                    radius: Math.min(6, theme.radius)
+                                                    color: Qt.alpha(theme.foreground, 0.04)
+                                                    RowLayout {
+                                                        anchors.fill: parent
+                                                        anchors.leftMargin: 12
+                                                        anchors.rightMargin: 12
+                                                        spacing: 10
+                                                        PillBadge {
+                                                            labelText: modelData.type
+                                                            badgeColor: Qt.alpha(win.accentAltColor, 0.18)
+                                                            textColor: win.accentAltColor
+                                                        }
+                                                        ColumnLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 1
+                                                            Label {
+                                                                Layout.fillWidth: true
+                                                                text: modelData.name
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 13
+                                                                font.weight: Font.DemiBold
+                                                                horizontalAlignment: Text.AlignLeft
+                                                            }
+                                                            Label {
+                                                                Layout.fillWidth: true
+                                                                text: modelData.active ? qsTr("Tunnel active") : qsTr("Disconnected")
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 11
+                                                                color: modelData.active ? win.okColor : win.mutedColor
+                                                                horizontalAlignment: Text.AlignLeft
+                                                            }
+                                                        }
+                                                        OutlineButton {
+                                                            visible: !modelData.active
+                                                            text: qsTr("Connect")
+                                                            enabled: !backend.busy
+                                                            onClicked: backend.toggleVpn(modelData.uuid, true)
+                                                        }
+                                                        OutlineButton {
+                                                            visible: modelData.active
+                                                            text: qsTr("Disconnect")
+                                                            activeChoice: true
+                                                            enabled: !backend.busy
+                                                            onClicked: backend.toggleVpn(modelData.uuid, false)
+                                                        }
+                                                        OutlineButton {
+                                                            text: qsTr("Delete")
+                                                            destructive: true
+                                                            enabled: !backend.busy
+                                                            onClicked: {
+                                                                confirmDeleteDialog.deleteKind = "vpn"
+                                                                confirmDeleteDialog.targetUuid = modelData.uuid
+                                                                confirmDeleteDialog.targetLabel = modelData.name
+                                                                confirmDeleteDialog.open()
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            OproEmptyState {
+                                                visible: backend.vpnProfiles.length === 0
+                                                titleText: qsTr("No WireGuard or OpenVPN profiles imported yet.")
+                                                surfaceColor: win.panelColor
+                                                borderColor: win.borderColor
+                                                mutedColor: win.mutedColor
+                                            }
+                                        }
+
+                                        // Tailscale Mesh Card
+                                        OproCard {
+                                            Layout.leftMargin: 18
+                                            Layout.rightMargin: 18
+                                            Layout.bottomMargin: 18
+                                            surfaceColor: win.cardColor
+                                            borderColor: win.borderColor
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Tailscale Mesh VPN")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 14
+                                                        font.weight: Font.DemiBold
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: backend.tailscaleAvailable
+                                                            ? (backend.tailscaleConnected
+                                                                ? (backend.tailscaleIp + (backend.tailscaleTailnet ? (" · " + backend.tailscaleTailnet) : ""))
+                                                                : qsTr("Tailscale is installed and currently disconnected"))
+                                                            : qsTr("Tailscale is not installed. Install it in Opro Store to connect your mesh network.")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                        wrapMode: Text.Wrap
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                                OutlineButton {
+                                                    visible: !backend.tailscaleAvailable
+                                                    text: qsTr("Get Tailscale")
+                                                    onClicked: backend.openOproStoreForTailscale()
+                                                }
+                                                AccentButton {
+                                                    visible: backend.tailscaleAvailable
+                                                    text: backend.tailscaleConnected ? qsTr("Disconnect") : qsTr("Connect")
+                                                    enabled: !backend.busy
+                                                    onClicked: backend.setTailscaleConnected(!backend.tailscaleConnected)
+                                                }
+                                            }
+
+                                            Repeater {
+                                                model: backend.tailscalePeers
+                                                delegate: Rectangle {
+                                                    required property var modelData
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: 42
+                                                    radius: Math.min(6, theme.radius)
+                                                    color: Qt.alpha(theme.foreground, 0.04)
+                                                    RowLayout {
+                                                        anchors.fill: parent
+                                                        anchors.leftMargin: 12
+                                                        anchors.rightMargin: 12
+                                                        spacing: 8
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: modelData.hostName + (modelData.os ? (" (" + modelData.os + ")") : "")
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            horizontalAlignment: Text.AlignLeft
+                                                        }
+                                                        PillBadge {
+                                                            visible: !!modelData.exitNode
+                                                            labelText: qsTr("Exit Node")
+                                                            badgeColor: Qt.alpha(theme.accent, 0.20)
+                                                            textColor: theme.accent
+                                                        }
+                                                        PillBadge {
+                                                            labelText: modelData.ip
+                                                        }
+                                                        PillBadge {
+                                                            labelText: modelData.online ? qsTr("Online") : qsTr("Offline")
+                                                            badgeColor: modelData.online ? Qt.alpha(win.okColor, 0.18) : Qt.alpha(theme.foreground, 0.08)
+                                                            textColor: modelData.online ? win.okColor : win.mutedColor
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                    }
+                }
+
+                    // =========================================================
+                    // PAGE 4: FIREWALL (UFW)
+                    // =========================================================
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 4 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            Item {
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 18
+                                    spacing: 12
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Label {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Firewall (UFW)")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 20
+                                                font.weight: Font.DemiBold
+                                                horizontalAlignment: Text.AlignLeft
                                             }
                                             Label {
                                                 Layout.fillWidth: true
-                                                text: fwRow.modelData.from
+                                                text: backend.firewallLocked
+                                                    ? qsTr("Authorization required to inspect and edit UFW firewall rules")
+                                                    : qsTr("Incoming: %1 · Outgoing: %2").arg(backend.firewallDefaultIn, backend.firewallDefaultOut)
                                                 textFormat: Text.PlainText
                                                 font.pixelSize: 12
                                                 color: win.mutedColor
                                                 horizontalAlignment: Text.AlignLeft
-                                                elide: Text.ElideRight
+                                            }
+                                        }
+                                        PillBadge {
+                                            visible: !backend.firewallLocked
+                                            labelText: qsTr("%Ln rules", "", backend.totalFirewallRuleCount)
+                                        }
+                                        OutlineButton {
+                                            visible: backend.firewallLocked && backend.ufwAvailable
+                                            text: qsTr("Unlock Firewall")
+                                            enabled: !backend.busy
+                                            onClicked: backend.unlockFirewall()
+                                        }
+                                        AccentButton {
+                                            visible: !backend.firewallLocked && backend.ufwAvailable
+                                            text: backend.firewallActive ? qsTr("Disable Firewall") : qsTr("Enable Firewall")
+                                            enabled: !backend.busy
+                                            onClicked: backend.setFirewallEnabled(!backend.firewallActive)
+                                        }
+                                    }
+
+                                    // Locked notice banner
+                                    Rectangle {
+                                        visible: backend.firewallNotice.length > 0
+                                        Layout.fillWidth: true
+                                        implicitHeight: fwNoticeLbl.implicitHeight + 16
+                                        radius: Math.min(8, theme.radius)
+                                        color: Qt.alpha(win.warnColor, 0.14)
+                                        border.width: 1
+                                        border.color: Qt.alpha(win.warnColor, 0.45)
+                                        Label {
+                                            id: fwNoticeLbl
+                                            anchors.fill: parent
+                                            anchors.margins: 8
+                                            text: backend.firewallNotice
+                                            textFormat: Text.PlainText
+                                            font.pixelSize: 12
+                                            color: win.warnColor
+                                            wrapMode: Text.Wrap
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                    }
+
+                                    // Quick Presets + Add Rule
+                                    OproCard {
+                                        visible: !backend.firewallLocked && backend.ufwAvailable
+                                        surfaceColor: win.cardColor
+                                        borderColor: win.borderColor
+                                        cardPadding: 12
+                                        cardSpacing: 10
+
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            Label {
+                                                text: qsTr("Quick Profiles:")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 12
+                                                font.weight: Font.DemiBold
+                                                height: 34
+                                                verticalAlignment: Text.AlignVCenter
                                             }
                                             OutlineButton {
-                                                text: qsTr("Delete")
-                                                destructive: true
-                                                enabled: !backend.busy
+                                                text: qsTr("Home (SSH)")
                                                 onClicked: {
-                                                    confirmDeleteDialog.deleteKind = "rule"
-                                                    confirmDeleteDialog.targetRuleNumber = fwRow.modelData.number
-                                                    confirmDeleteDialog.targetLabel = fwRow.modelData.to + " (" + fwRow.modelData.action + ")"
-                                                    confirmDeleteDialog.open()
+                                                    confirmPresetDialog.presetKey = "home"
+                                                    confirmPresetDialog.presetTitle = qsTr("Home (SSH allowed)")
+                                                    confirmPresetDialog.open()
+                                                }
+                                            }
+                                            OutlineButton {
+                                                text: qsTr("Public (Strict)")
+                                                onClicked: {
+                                                    confirmPresetDialog.presetKey = "public"
+                                                    confirmPresetDialog.presetTitle = qsTr("Public (Strict)")
+                                                    confirmPresetDialog.open()
+                                                }
+                                            }
+                                            OutlineButton {
+                                                text: qsTr("Developer (SSH + 3000/8080)")
+                                                onClicked: {
+                                                    confirmPresetDialog.presetKey = "dev"
+                                                    confirmPresetDialog.presetTitle = qsTr("Developer (SSH, 3000, 8080)")
+                                                    confirmPresetDialog.open()
+                                                }
+                                            }
+                                        }
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            OutlineButton {
+                                                text: qsTr("Allow")
+                                                activeChoice: win.newRuleAction === "allow"
+                                                onClicked: win.newRuleAction = "allow"
+                                            }
+                                            OutlineButton {
+                                                text: qsTr("Deny")
+                                                activeChoice: win.newRuleAction === "deny"
+                                                onClicked: win.newRuleAction = "deny"
+                                            }
+                                            OutlineButton {
+                                                text: qsTr("Limit")
+                                                activeChoice: win.newRuleAction === "limit"
+                                                onClicked: win.newRuleAction = "limit"
+                                            }
+                                            TextField {
+                                                id: fwPortField
+                                                Layout.preferredWidth: 140
+                                                placeholderText: qsTr("Port (e.g. 22 or 8000:8010)")
+                                            }
+                                            OutlineButton {
+                                                text: "tcp"
+                                                activeChoice: win.newRuleProto === "tcp"
+                                                onClicked: win.newRuleProto = "tcp"
+                                            }
+                                            OutlineButton {
+                                                text: "udp"
+                                                activeChoice: win.newRuleProto === "udp"
+                                                onClicked: win.newRuleProto = "udp"
+                                            }
+                                            OutlineButton {
+                                                text: qsTr("Any")
+                                                activeChoice: win.newRuleProto === "any"
+                                                onClicked: win.newRuleProto = "any"
+                                            }
+                                            TextField {
+                                                id: fwSourceField
+                                                Layout.fillWidth: true
+                                                placeholderText: qsTr("From IP/CIDR (optional)…")
+                                            }
+                                            AccentButton {
+                                                text: qsTr("Add Rule")
+                                                enabled: !backend.busy && fwPortField.text.trim().length > 0
+                                                onClicked: {
+                                                    backend.addFirewallRule(win.newRuleAction, fwPortField.text, win.newRuleProto, fwSourceField.text)
+                                                    fwPortField.text = ""
+                                                    fwSourceField.text = ""
                                                 }
                                             }
                                         }
                                     }
 
-                                    Label {
-                                        anchors.centerIn: parent
-                                        visible: !backend.firewallLocked && !backend.busy && backend.firewallRules.length === 0
-                                        text: qsTr("No UFW rules match the filter.")
-                                        textFormat: Text.PlainText
-                                        color: win.mutedColor
+                                    TextField {
+                                        id: firewallSearchField
+                                        objectName: "firewallSearchField"
+                                        Component.onCompleted: oproControls.firewallSearchField = firewallSearchField
+                                        visible: !backend.firewallLocked && backend.ufwAvailable
+                                        Layout.fillWidth: true
+                                        placeholderText: qsTr("Filter UFW rules by port, action, or source…")
+                                        text: backend.firewallFilter
+                                        onTextEdited: backend.firewallFilter = text
+                                    }
+
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        radius: Math.min(8, theme.radius)
+                                        color: win.cardColor
+                                        border.width: 1
+                                        border.color: win.borderColor
+                                        clip: true
+
+                                        ListView {
+                                            anchors.fill: parent
+                                            clip: true
+                                            visible: !backend.firewallLocked
+                                            model: backend.firewallRules
+                                            ScrollBar.vertical: ScrollBar {}
+                                            delegate: Rectangle {
+                                                id: fwRow
+                                                required property var modelData
+                                                required property int index
+                                                width: ListView.view.width
+                                                height: 54
+                                                color: index % 2 === 0 ? "transparent" : Qt.alpha(theme.foreground, 0.025)
+
+                                                RowLayout {
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: 14
+                                                    anchors.rightMargin: 14
+                                                    spacing: 10
+                                                    PillBadge {
+                                                        labelText: "#" + win.fmtInt(fwRow.modelData.number, translator.language)
+                                                    }
+                                                    Label {
+                                                        Layout.preferredWidth: 160
+                                                        text: fwRow.modelData.to
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 13
+                                                        font.weight: Font.DemiBold
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    PillBadge {
+                                                        labelText: fwRow.modelData.action
+                                                        badgeColor: fwRow.modelData.action.indexOf("ALLOW") === 0
+                                                            ? Qt.alpha(win.okColor, 0.20)
+                                                            : Qt.alpha(win.dangerColor, 0.20)
+                                                        textColor: fwRow.modelData.action.indexOf("ALLOW") === 0 ? win.okColor : win.dangerColor
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: fwRow.modelData.from
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                        elide: Text.ElideRight
+                                                    }
+                                                    OutlineButton {
+                                                        text: qsTr("Delete")
+                                                        destructive: true
+                                                        enabled: !backend.busy
+                                                        onClicked: {
+                                                            confirmDeleteDialog.deleteKind = "rule"
+                                                            confirmDeleteDialog.targetRuleNumber = fwRow.modelData.number
+                                                            confirmDeleteDialog.targetLabel = fwRow.modelData.to + " (" + fwRow.modelData.action + ")"
+                                                            confirmDeleteDialog.open()
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            Label {
+                                                anchors.centerIn: parent
+                                                visible: !backend.firewallLocked && !backend.busy && backend.firewallRules.length === 0
+                                                text: qsTr("No UFW rules match the filter.")
+                                                textFormat: Text.PlainText
+                                                color: win.mutedColor
+                                            }
+                                        }
+
+                                        Label {
+                                            anchors.centerIn: parent
+                                            visible: backend.firewallLocked
+                                            text: qsTr("Click Unlock Firewall above to inspect and manage UFW rules.")
+                                            textFormat: Text.PlainText
+                                            color: win.mutedColor
+                                        }
                                     }
                                 }
-
-                                Label {
-                                    anchors.centerIn: parent
-                                    visible: backend.firewallLocked
-                                    text: qsTr("Click Unlock Firewall above to inspect and manage UFW rules.")
-                                    textFormat: Text.PlainText
-                                    color: win.mutedColor
-                                }
                             }
-                        }
                     }
+                }
                 }
 
                 // Collapsible Live Output Drawer

@@ -5,6 +5,19 @@ import QtQuick.Layouts
 import OproUi 1.0
 
 ApplicationWindow {
+    readonly property QtObject oproDummyControl: QtObject {
+        property bool activeFocus: false
+        property bool checked: false
+        property string text: ""
+        function forceActiveFocus() {}
+        function selectAll() {}
+    }
+
+    QtObject {
+        id: oproControls
+        property var streamSearchField: null
+    }
+
     id: win
     objectName: "mainWindow"
     width: 1180
@@ -56,7 +69,7 @@ ApplicationWindow {
 
     function focusSearchField() {
         if (backend.activeTab === "apps")
-            streamSearchField.forceActiveFocus()
+            (oproControls.streamSearchField || win.oproDummyControl).forceActiveFocus();
     }
 
     component OutlineButton: OproOutlineButton { buttonHeight: 34 }
@@ -294,857 +307,889 @@ ApplicationWindow {
                     // =========================================================
                     // TAB 0: OVERVIEW
                     // =========================================================
-                    ScrollView {
-                        contentWidth: availableWidth
-                        ColumnLayout {
-                            width: parent.width
-                            spacing: 16
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 0 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            ScrollView {
+                                contentWidth: availableWidth
+                                ColumnLayout {
+                                    width: parent.width
+                                    spacing: 16
 
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.margins: 20
-                                Layout.bottomMargin: 24
-                                spacing: 16
-
-                                OproSectionHeader {
-                                    titleText: qsTr("Audio Mixer & Studio Overview")
-                                    subtitleText: qsTr("Control master & per-app PipeWire volumes, route streams between speakers and headsets, test microphones, and tune codecs")
-                                    badgeVisible: backend.busy
-                                    badgeText: qsTr("Updating...")
-                                    mutedColor: win.mutedColor
-                                }
-
-                                // 4 Metric Cards
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 12
-
-                                    OproCard {
-                                        Layout.fillHeight: true
-                                        Layout.alignment: Qt.AlignTop
-                                        Label { text: qsTr("Default Output"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: backend.defaultSinkMuted
-                                                ? qsTr("Muted")
-                                                : win.fmtInt(backend.defaultSinkVolume, translator.language) + "%"
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 20
-                                            font.weight: Font.Bold
-                                            color: backend.defaultSinkMuted ? win.dangerColor : theme.accent
-                                            elide: Text.ElideRight
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: backend.defaultSinkDescription.length > 0 ? backend.defaultSinkDescription : qsTr("No output device")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.mutedColor
-                                            wrapMode: Text.Wrap
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Item { Layout.fillHeight: true }
-                                    }
-
-                                    OproCard {
-                                        Layout.fillHeight: true
-                                        Layout.alignment: Qt.AlignTop
-                                        Label { text: qsTr("Default Input"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: backend.defaultSourceMuted
-                                                ? qsTr("Muted")
-                                                : win.fmtInt(backend.defaultSourceVolume, translator.language) + "%"
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 20
-                                            font.weight: Font.Bold
-                                            color: backend.defaultSourceMuted ? win.dangerColor : win.okColor
-                                            elide: Text.ElideRight
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: backend.defaultSourceDescription.length > 0 ? backend.defaultSourceDescription : qsTr("No input device")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.mutedColor
-                                            wrapMode: Text.Wrap
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Item { Layout.fillHeight: true }
-                                    }
-
-                                    OproCard {
-                                        Layout.fillHeight: true
-                                        Layout.alignment: Qt.AlignTop
-                                        Label { text: qsTr("Active Streams"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("%Ln streams", "", backend.totalPlaybackCount + backend.totalRecordingCount)
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 20
-                                            font.weight: Font.Bold
-                                            color: win.accentAltColor
-                                            elide: Text.ElideRight
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("%1 playback · %2 capture")
-                                                .arg(win.fmtInt(backend.totalPlaybackCount, translator.language))
-                                                .arg(win.fmtInt(backend.totalRecordingCount, translator.language))
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.mutedColor
-                                            wrapMode: Text.Wrap
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Item { Layout.fillHeight: true }
-                                    }
-
-                                    OproCard {
-                                        Layout.fillHeight: true
-                                        Layout.alignment: Qt.AlignTop
-                                        Label { text: qsTr("Audio Clock"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: backend.serverConnected
-                                                ? qsTr("%1 ms").arg(backend.estimatedLatencyMs)
-                                                : qsTr("Offline")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 20
-                                            font.weight: Font.Bold
-                                            color: backend.serverConnected ? win.okColor : win.mutedColor
-                                            elide: Text.ElideRight
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: backend.serverConnected
-                                                ? qsTr("%1 Hz · %2 samples")
-                                                    .arg(win.fmtInt(backend.forceRate > 0 ? backend.forceRate : backend.clockRate, translator.language))
-                                                    .arg(win.fmtInt(backend.forceQuantum > 0 ? backend.forceQuantum : backend.clockQuantum, translator.language))
-                                                : qsTr("PipeWire unavailable")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.mutedColor
-                                            wrapMode: Text.Wrap
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Item { Layout.fillHeight: true }
-                                    }
-                                }
-
-                                // Master Faders + Live Mic Meter Card
-                                OproCard {
-                                    Label {
-                                        text: qsTr("Master Output & Microphone Level")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 14
-                                        font.weight: Font.DemiBold
-                                    }
-
-                                    RowLayout {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 10
-                                        Label {
-                                            Layout.preferredWidth: 150
-                                            text: qsTr("Master Output")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 13
-                                            elide: Text.ElideRight
-                                        }
-                                        Slider {
-                                            Layout.fillWidth: true
-                                            from: 0
-                                            to: win.maxVolSlider
-                                            stepSize: 1
-                                            value: backend.defaultSinkVolume
-                                            enabled: backend.defaultSinkName.length > 0
-                                            onMoved: backend.setSinkVolume(backend.defaultSinkName, Math.round(value))
-                                        }
-                                        PillBadge {
-                                            Layout.preferredWidth: 58
-                                            labelText: win.fmtInt(backend.defaultSinkVolume, translator.language) + "%"
-                                        }
-                                        OutlineButton {
-                                            text: backend.defaultSinkMuted ? qsTr("Unmute") : qsTr("Mute")
-                                            destructive: backend.defaultSinkMuted
-                                            enabled: backend.defaultSinkName.length > 0
-                                            onClicked: backend.toggleDefaultSinkMute()
-                                        }
-                                        OutlineButton {
-                                            text: qsTr("Test Chime")
-                                            enabled: backend.defaultSinkName.length > 0
-                                            onClicked: backend.playTestTone(backend.defaultSinkName, "stereo")
-                                        }
-                                    }
+                                        Layout.margins: 20
+                                        Layout.bottomMargin: 24
+                                        spacing: 16
 
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 10
-                                        Label {
-                                            Layout.preferredWidth: 150
-                                            text: qsTr("Microphone Gain")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 13
-                                            elide: Text.ElideRight
+                                        OproSectionHeader {
+                                            titleText: qsTr("Audio Mixer & Studio Overview")
+                                            subtitleText: qsTr("Control master & per-app PipeWire volumes, route streams between speakers and headsets, test microphones, and tune codecs")
+                                            badgeVisible: backend.busy
+                                            badgeText: qsTr("Updating...")
+                                            mutedColor: win.mutedColor
                                         }
-                                        Slider {
-                                            Layout.fillWidth: true
-                                            from: 0
-                                            to: win.maxVolSlider
-                                            stepSize: 1
-                                            value: backend.defaultSourceVolume
-                                            enabled: backend.defaultSourceName.length > 0
-                                            onMoved: backend.setSourceVolume(backend.defaultSourceName, Math.round(value))
-                                        }
-                                        PillBadge {
-                                            Layout.preferredWidth: 58
-                                            labelText: win.fmtInt(backend.defaultSourceVolume, translator.language) + "%"
-                                        }
-                                        OutlineButton {
-                                            text: backend.defaultSourceMuted ? qsTr("Unmute") : qsTr("Mute")
-                                            destructive: backend.defaultSourceMuted
-                                            enabled: backend.defaultSourceName.length > 0
-                                            onClicked: backend.setSourceMute(backend.defaultSourceName, !backend.defaultSourceMuted)
-                                        }
-                                        OutlineButton {
-                                            text: backend.micMeterEnabled ? qsTr("Meter On") : qsTr("Meter Off")
-                                            enabled: backend.serverConnected && backend.defaultSourceName.length > 0
-                                            activeChoice: backend.micMeterEnabled && enabled
-                                            onClicked: backend.micMeterEnabled = !backend.micMeterEnabled
-                                        }
-                                    }
 
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 10
-                                        Label {
-                                            Layout.preferredWidth: 150
-                                            text: qsTr("Live Input Peak")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.mutedColor
-                                        }
-                                        Rectangle {
+                                        // 4 Metric Cards
+                                        RowLayout {
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 8
-                                            radius: 4
-                                            color: Qt.alpha(theme.foreground, 0.10)
-                                            Rectangle {
-                                                width: Math.round(parent.width * Math.min(1.0, Math.max(0.0, backend.micPeakLevel)))
-                                                height: parent.height
-                                                radius: 4
-                                                color: backend.micPeakLevel > 0.85
-                                                    ? win.dangerColor
-                                                    : (backend.micPeakLevel > 0.60 ? win.warnColor : win.okColor)
+                                            spacing: 12
+
+                                            OproCard {
+                                                Layout.fillHeight: true
+                                                Layout.alignment: Qt.AlignTop
+                                                Label { text: qsTr("Default Output"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: backend.defaultSinkMuted
+                                                        ? qsTr("Muted")
+                                                        : win.fmtInt(backend.defaultSinkVolume, translator.language) + "%"
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 20
+                                                    font.weight: Font.Bold
+                                                    color: backend.defaultSinkMuted ? win.dangerColor : theme.accent
+                                                    elide: Text.ElideRight
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: backend.defaultSinkDescription.length > 0 ? backend.defaultSinkDescription : qsTr("No output device")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedColor
+                                                    wrapMode: Text.Wrap
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                Item { Layout.fillHeight: true }
+                                            }
+
+                                            OproCard {
+                                                Layout.fillHeight: true
+                                                Layout.alignment: Qt.AlignTop
+                                                Label { text: qsTr("Default Input"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: backend.defaultSourceMuted
+                                                        ? qsTr("Muted")
+                                                        : win.fmtInt(backend.defaultSourceVolume, translator.language) + "%"
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 20
+                                                    font.weight: Font.Bold
+                                                    color: backend.defaultSourceMuted ? win.dangerColor : win.okColor
+                                                    elide: Text.ElideRight
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: backend.defaultSourceDescription.length > 0 ? backend.defaultSourceDescription : qsTr("No input device")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedColor
+                                                    wrapMode: Text.Wrap
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                Item { Layout.fillHeight: true }
+                                            }
+
+                                            OproCard {
+                                                Layout.fillHeight: true
+                                                Layout.alignment: Qt.AlignTop
+                                                Label { text: qsTr("Active Streams"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("%Ln streams", "", backend.totalPlaybackCount + backend.totalRecordingCount)
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 20
+                                                    font.weight: Font.Bold
+                                                    color: win.accentAltColor
+                                                    elide: Text.ElideRight
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("%1 playback · %2 capture")
+                                                        .arg(win.fmtInt(backend.totalPlaybackCount, translator.language))
+                                                        .arg(win.fmtInt(backend.totalRecordingCount, translator.language))
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedColor
+                                                    wrapMode: Text.Wrap
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                Item { Layout.fillHeight: true }
+                                            }
+
+                                            OproCard {
+                                                Layout.fillHeight: true
+                                                Layout.alignment: Qt.AlignTop
+                                                Label { text: qsTr("Audio Clock"); textFormat: Text.PlainText; font.pixelSize: 12; color: win.mutedColor }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: backend.serverConnected
+                                                        ? qsTr("%1 ms").arg(backend.estimatedLatencyMs)
+                                                        : qsTr("Offline")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 20
+                                                    font.weight: Font.Bold
+                                                    color: backend.serverConnected ? win.okColor : win.mutedColor
+                                                    elide: Text.ElideRight
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: backend.serverConnected
+                                                        ? qsTr("%1 Hz · %2 samples")
+                                                            .arg(win.fmtInt(backend.forceRate > 0 ? backend.forceRate : backend.clockRate, translator.language))
+                                                            .arg(win.fmtInt(backend.forceQuantum > 0 ? backend.forceQuantum : backend.clockQuantum, translator.language))
+                                                        : qsTr("PipeWire unavailable")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedColor
+                                                    wrapMode: Text.Wrap
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                Item { Layout.fillHeight: true }
                                             }
                                         }
-                                        Label {
-                                            Layout.preferredWidth: 58
-                                            text: win.fmtInt(Math.round(backend.micPeakLevel * 100), translator.language) + "%"
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 12
-                                            color: win.mutedColor
-                                            horizontalAlignment: Text.AlignRight
-                                        }
-                                    }
-                                }
 
-                                // Quick Output Switcher + App Jump Card
-                                OproCard {
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Quick Output Switcher")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 14
-                                            font.weight: Font.DemiBold
-                                        }
-                                        AccentButton {
-                                            text: qsTr("Open App Mixer")
-                                            onClicked: backend.activeTab = "apps"
-                                        }
-                                    }
-                                    Flow {
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        Repeater {
-                                            model: backend.sinks
-                                            delegate: OutlineButton {
-                                                required property var modelData
-                                                text: modelData.description
-                                                activeChoice: !!modelData.isDefault
-                                                onClicked: backend.setDefaultSink(modelData.name)
+                                        // Master Faders + Live Mic Meter Card
+                                        OproCard {
+                                            Label {
+                                                text: qsTr("Master Output & Microphone Level")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 14
+                                                font.weight: Font.DemiBold
+                                            }
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 10
+                                                Label {
+                                                    Layout.preferredWidth: 150
+                                                    text: qsTr("Master Output")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 13
+                                                    elide: Text.ElideRight
+                                                }
+                                                Slider {
+                                                    Layout.fillWidth: true
+                                                    from: 0
+                                                    to: win.maxVolSlider
+                                                    stepSize: 1
+                                                    value: backend.defaultSinkVolume
+                                                    enabled: backend.defaultSinkName.length > 0
+                                                    onMoved: backend.setSinkVolume(backend.defaultSinkName, Math.round(value))
+                                                }
+                                                PillBadge {
+                                                    Layout.preferredWidth: 58
+                                                    labelText: win.fmtInt(backend.defaultSinkVolume, translator.language) + "%"
+                                                }
+                                                OutlineButton {
+                                                    text: backend.defaultSinkMuted ? qsTr("Unmute") : qsTr("Mute")
+                                                    destructive: backend.defaultSinkMuted
+                                                    enabled: backend.defaultSinkName.length > 0
+                                                    onClicked: backend.toggleDefaultSinkMute()
+                                                }
+                                                OutlineButton {
+                                                    text: qsTr("Test Chime")
+                                                    enabled: backend.defaultSinkName.length > 0
+                                                    onClicked: backend.playTestTone(backend.defaultSinkName, "stereo")
+                                                }
+                                            }
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 10
+                                                Label {
+                                                    Layout.preferredWidth: 150
+                                                    text: qsTr("Microphone Gain")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 13
+                                                    elide: Text.ElideRight
+                                                }
+                                                Slider {
+                                                    Layout.fillWidth: true
+                                                    from: 0
+                                                    to: win.maxVolSlider
+                                                    stepSize: 1
+                                                    value: backend.defaultSourceVolume
+                                                    enabled: backend.defaultSourceName.length > 0
+                                                    onMoved: backend.setSourceVolume(backend.defaultSourceName, Math.round(value))
+                                                }
+                                                PillBadge {
+                                                    Layout.preferredWidth: 58
+                                                    labelText: win.fmtInt(backend.defaultSourceVolume, translator.language) + "%"
+                                                }
+                                                OutlineButton {
+                                                    text: backend.defaultSourceMuted ? qsTr("Unmute") : qsTr("Mute")
+                                                    destructive: backend.defaultSourceMuted
+                                                    enabled: backend.defaultSourceName.length > 0
+                                                    onClicked: backend.setSourceMute(backend.defaultSourceName, !backend.defaultSourceMuted)
+                                                }
+                                                OutlineButton {
+                                                    text: backend.micMeterEnabled ? qsTr("Meter On") : qsTr("Meter Off")
+                                                    enabled: backend.serverConnected && backend.defaultSourceName.length > 0
+                                                    activeChoice: backend.micMeterEnabled && enabled
+                                                    onClicked: backend.micMeterEnabled = !backend.micMeterEnabled
+                                                }
+                                            }
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 10
+                                                Label {
+                                                    Layout.preferredWidth: 150
+                                                    text: qsTr("Live Input Peak")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedColor
+                                                }
+                                                Rectangle {
+                                                    Layout.fillWidth: true
+                                                    Layout.preferredHeight: 8
+                                                    radius: 4
+                                                    color: Qt.alpha(theme.foreground, 0.10)
+                                                    Rectangle {
+                                                        width: Math.round(parent.width * Math.min(1.0, Math.max(0.0, backend.micPeakLevel)))
+                                                        height: parent.height
+                                                        radius: 4
+                                                        color: backend.micPeakLevel > 0.85
+                                                            ? win.dangerColor
+                                                            : (backend.micPeakLevel > 0.60 ? win.warnColor : win.okColor)
+                                                    }
+                                                }
+                                                Label {
+                                                    Layout.preferredWidth: 58
+                                                    text: win.fmtInt(Math.round(backend.micPeakLevel * 100), translator.language) + "%"
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 12
+                                                    color: win.mutedColor
+                                                    horizontalAlignment: Text.AlignRight
+                                                }
                                             }
                                         }
-                                    }
-                                    Label {
-                                        visible: backend.sinkCount === 0
-                                        text: qsTr("No output devices detected.")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 12
-                                        color: win.mutedColor
+
+                                        // Quick Output Switcher + App Jump Card
+                                        OproCard {
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Quick Output Switcher")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 14
+                                                    font.weight: Font.DemiBold
+                                                }
+                                                AccentButton {
+                                                    text: qsTr("Open App Mixer")
+                                                    onClicked: backend.activeTab = "apps"
+                                                }
+                                            }
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                Repeater {
+                                                    model: backend.sinks
+                                                    delegate: OutlineButton {
+                                                        required property var modelData
+                                                        text: modelData.description
+                                                        activeChoice: !!modelData.isDefault
+                                                        onClicked: backend.setDefaultSink(modelData.name)
+                                                    }
+                                                }
+                                            }
+                                            Label {
+                                                visible: backend.sinkCount === 0
+                                                text: qsTr("No output devices detected.")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 12
+                                                color: win.mutedColor
+                                            }
+                                        }
                                     }
                                 }
                             }
-                        }
                     }
+                }
 
                     // =========================================================
                     // TAB 1: APP MIXER
                     // =========================================================
-                    ScrollView {
-                        contentWidth: availableWidth
-                        ColumnLayout {
-                            width: parent.width
-                            spacing: 14
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 1 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            ScrollView {
+                                contentWidth: availableWidth
+                                ColumnLayout {
+                                    width: parent.width
+                                    spacing: 14
 
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.margins: 20
-                                Layout.bottomMargin: 24
-                                spacing: 14
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 10
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 2
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Per-App Volume & Routing")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 22
-                                            font.weight: Font.Bold
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Adjust individual app volumes and move playback or recording streams between audio devices on the fly")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 13
-                                            color: win.mutedColor
-                                            wrapMode: Text.Wrap
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                    }
-                                    CheckBox {
-                                        text: qsTr("Boost (150%)")
-                                        checked: backend.allowBoost
-                                        onToggled: backend.allowBoost = checked
-                                    }
-                                    TextField {
-                                        id: streamSearchField
-                                        Layout.preferredWidth: 220
-                                        placeholderText: qsTr("Filter apps or titles...")
-                                        text: backend.streamFilter
-                                        onTextChanged: backend.streamFilter = text
-                                    }
-                                }
+                                        Layout.margins: 20
+                                        Layout.bottomMargin: 24
+                                        spacing: 14
 
-                                // Playback Streams Card
-                                OproCard {
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Label {
+                                        RowLayout {
                                             Layout.fillWidth: true
-                                            text: qsTr("Playback Applications")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 14
-                                            font.weight: Font.DemiBold
-                                        }
-                                        PillBadge {
-                                            labelText: win.fmtInt(backend.totalPlaybackCount, translator.language)
-                                        }
-                                    }
-
-                                    Repeater {
-                                        model: backend.playbackStreams
-                                        delegate: Rectangle {
-                                            id: pbCard
-                                            required property var modelData
-                                            Layout.fillWidth: true
-                                            implicitHeight: pbCol.implicitHeight + 20
-                                            radius: Math.min(8, theme.radius)
-                                            color: win.cardColor
-                                            border.width: 1
-                                            border.color: win.borderColor
-
+                                            spacing: 10
                                             ColumnLayout {
-                                                id: pbCol
-                                                anchors.fill: parent
-                                                anchors.margins: 10
-                                                spacing: 8
-
-                                                RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 2
+                                                Label {
                                                     Layout.fillWidth: true
-                                                    spacing: 10
+                                                    text: qsTr("Per-App Volume & Routing")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 22
+                                                    font.weight: Font.Bold
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Adjust individual app volumes and move playback or recording streams between audio devices on the fly")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 13
+                                                    color: win.mutedColor
+                                                    wrapMode: Text.Wrap
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                            }
+                                            CheckBox {
+                                                text: qsTr("Boost (150%)")
+                                                checked: backend.allowBoost
+                                                onToggled: backend.allowBoost = checked
+                                            }
+                                            TextField {
+                                                id: streamSearchField
+                                                objectName: "streamSearchField"
+                                                Component.onCompleted: oproControls.streamSearchField = streamSearchField
+                                                Layout.preferredWidth: 220
+                                                placeholderText: qsTr("Filter apps or titles...")
+                                                text: backend.streamFilter
+                                                onTextChanged: backend.streamFilter = text
+                                            }
+                                        }
+
+                                        // Playback Streams Card
+                                        OproCard {
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Playback Applications")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 14
+                                                    font.weight: Font.DemiBold
+                                                }
+                                                PillBadge {
+                                                    labelText: win.fmtInt(backend.totalPlaybackCount, translator.language)
+                                                }
+                                            }
+
+                                            Repeater {
+                                                model: backend.playbackStreams
+                                                delegate: Rectangle {
+                                                    id: pbCard
+                                                    required property var modelData
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: pbCol.implicitHeight + 20
+                                                    radius: Math.min(8, theme.radius)
+                                                    color: win.cardColor
+                                                    border.width: 1
+                                                    border.color: win.borderColor
+
                                                     ColumnLayout {
-                                                        Layout.fillWidth: true
-                                                        spacing: 2
+                                                        id: pbCol
+                                                        anchors.fill: parent
+                                                        anchors.margins: 10
+                                                        spacing: 8
+
                                                         RowLayout {
-                                                            spacing: 8
+                                                            Layout.fillWidth: true
+                                                            spacing: 10
+                                                            ColumnLayout {
+                                                                Layout.fillWidth: true
+                                                                spacing: 2
+                                                                RowLayout {
+                                                                    spacing: 8
+                                                                    Label {
+                                                                        text: pbCard.modelData.appName
+                                                                        textFormat: Text.PlainText
+                                                                        font.pixelSize: 13
+                                                                        font.weight: Font.DemiBold
+                                                                    }
+                                                                    PillBadge {
+                                                                        visible: (pbCard.modelData.sampleSpec || "").length > 0
+                                                                        labelText: pbCard.modelData.sampleSpec
+                                                                    }
+                                                                    PillBadge {
+                                                                        visible: !!pbCard.modelData.corked
+                                                                        labelText: qsTr("Paused")
+                                                                    }
+                                                                }
+                                                                Label {
+                                                                    Layout.fillWidth: true
+                                                                    text: pbCard.modelData.mediaTitle || pbCard.modelData.binary || ""
+                                                                    textFormat: Text.PlainText
+                                                                    font.pixelSize: 12
+                                                                    color: win.mutedColor
+                                                                    elide: Text.ElideRight
+                                                                    visible: text.length > 0
+                                                                }
+                                                            }
+                                                            Slider {
+                                                                Layout.preferredWidth: 220
+                                                                from: 0
+                                                                to: win.maxVolSlider
+                                                                stepSize: 1
+                                                                value: pbCard.modelData.volumePercent
+                                                                onMoved: backend.setPlaybackVolume(pbCard.modelData.index, Math.round(value))
+                                                            }
+                                                            PillBadge {
+                                                                Layout.preferredWidth: 54
+                                                                labelText: win.fmtInt(pbCard.modelData.volumePercent, translator.language) + "%"
+                                                            }
+                                                            OutlineButton {
+                                                                text: pbCard.modelData.mute ? qsTr("Unmute") : qsTr("Mute")
+                                                                destructive: !!pbCard.modelData.mute
+                                                                onClicked: backend.setPlaybackMute(pbCard.modelData.index, !pbCard.modelData.mute)
+                                                            }
+                                                        }
+
+                                                        RowLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 6
                                                             Label {
-                                                                text: pbCard.modelData.appName
+                                                                text: qsTr("Route to:")
                                                                 textFormat: Text.PlainText
-                                                                font.pixelSize: 13
-                                                                font.weight: Font.DemiBold
+                                                                font.pixelSize: 11
+                                                                color: win.mutedColor
                                                             }
-                                                            PillBadge {
-                                                                visible: (pbCard.modelData.sampleSpec || "").length > 0
-                                                                labelText: pbCard.modelData.sampleSpec
-                                                            }
-                                                            PillBadge {
-                                                                visible: !!pbCard.modelData.corked
-                                                                labelText: qsTr("Paused")
-                                                            }
-                                                        }
-                                                        Label {
-                                                            Layout.fillWidth: true
-                                                            text: pbCard.modelData.mediaTitle || pbCard.modelData.binary || ""
-                                                            textFormat: Text.PlainText
-                                                            font.pixelSize: 12
-                                                            color: win.mutedColor
-                                                            elide: Text.ElideRight
-                                                            visible: text.length > 0
-                                                        }
-                                                    }
-                                                    Slider {
-                                                        Layout.preferredWidth: 220
-                                                        from: 0
-                                                        to: win.maxVolSlider
-                                                        stepSize: 1
-                                                        value: pbCard.modelData.volumePercent
-                                                        onMoved: backend.setPlaybackVolume(pbCard.modelData.index, Math.round(value))
-                                                    }
-                                                    PillBadge {
-                                                        Layout.preferredWidth: 54
-                                                        labelText: win.fmtInt(pbCard.modelData.volumePercent, translator.language) + "%"
-                                                    }
-                                                    OutlineButton {
-                                                        text: pbCard.modelData.mute ? qsTr("Unmute") : qsTr("Mute")
-                                                        destructive: !!pbCard.modelData.mute
-                                                        onClicked: backend.setPlaybackMute(pbCard.modelData.index, !pbCard.modelData.mute)
-                                                    }
-                                                }
-
-                                                RowLayout {
-                                                    Layout.fillWidth: true
-                                                    spacing: 6
-                                                    Label {
-                                                        text: qsTr("Route to:")
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 11
-                                                        color: win.mutedColor
-                                                    }
-                                                    Flow {
-                                                        Layout.fillWidth: true
-                                                        spacing: 6
-                                                        Repeater {
-                                                            model: backend.sinks
-                                                            delegate: OutlineButton {
-                                                                required property var modelData
-                                                                buttonHeight: 28
-                                                                leftPadding: 10
-                                                                rightPadding: 10
-                                                                text: modelData.description
-                                                                activeChoice: pbCard.modelData.deviceName === modelData.name
-                                                                onClicked: backend.movePlaybackStream(pbCard.modelData.index, modelData.name)
+                                                            Flow {
+                                                                Layout.fillWidth: true
+                                                                spacing: 6
+                                                                Repeater {
+                                                                    model: backend.sinks
+                                                                    delegate: OutlineButton {
+                                                                        required property var modelData
+                                                                        buttonHeight: 28
+                                                                        leftPadding: 10
+                                                                        rightPadding: 10
+                                                                        text: modelData.description
+                                                                        activeChoice: pbCard.modelData.deviceName === modelData.name
+                                                                        onClicked: backend.movePlaybackStream(pbCard.modelData.index, modelData.name)
+                                                                    }
+                                                                }
                                                             }
                                                         }
                                                     }
                                                 }
                                             }
+
+                                            OproEmptyState {
+                                                visible: backend.playbackStreams.length === 0
+                                                titleText: qsTr("No active playback streams match the current filter.")
+                                                surfaceColor: win.panelColor
+                                                borderColor: win.borderColor
+                                                mutedColor: win.mutedColor
+                                            }
                                         }
-                                    }
 
-                                    OproEmptyState {
-                                        visible: backend.playbackStreams.length === 0
-                                        titleText: qsTr("No active playback streams match the current filter.")
-                                        surfaceColor: win.panelColor
-                                        borderColor: win.borderColor
-                                        mutedColor: win.mutedColor
-                                    }
-                                }
-
-                                // Recording Streams Card
-                                OproCard {
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Recording Applications")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 14
-                                            font.weight: Font.DemiBold
-                                        }
-                                        PillBadge {
-                                            labelText: win.fmtInt(backend.totalRecordingCount, translator.language)
-                                        }
-                                    }
-
-                                    Repeater {
-                                        model: backend.recordingStreams
-                                        delegate: Rectangle {
-                                            id: recCard
-                                            required property var modelData
-                                            Layout.fillWidth: true
-                                            implicitHeight: recCol.implicitHeight + 20
-                                            radius: Math.min(8, theme.radius)
-                                            color: win.cardColor
-                                            border.width: 1
-                                            border.color: win.borderColor
-
-                                            ColumnLayout {
-                                                id: recCol
-                                                anchors.fill: parent
-                                                anchors.margins: 10
-                                                spacing: 8
-
-                                                RowLayout {
+                                        // Recording Streams Card
+                                        OproCard {
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Label {
                                                     Layout.fillWidth: true
-                                                    spacing: 10
+                                                    text: qsTr("Recording Applications")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 14
+                                                    font.weight: Font.DemiBold
+                                                }
+                                                PillBadge {
+                                                    labelText: win.fmtInt(backend.totalRecordingCount, translator.language)
+                                                }
+                                            }
+
+                                            Repeater {
+                                                model: backend.recordingStreams
+                                                delegate: Rectangle {
+                                                    id: recCard
+                                                    required property var modelData
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: recCol.implicitHeight + 20
+                                                    radius: Math.min(8, theme.radius)
+                                                    color: win.cardColor
+                                                    border.width: 1
+                                                    border.color: win.borderColor
+
                                                     ColumnLayout {
-                                                        Layout.fillWidth: true
-                                                        spacing: 2
-                                                        Label {
-                                                            text: recCard.modelData.appName
-                                                            textFormat: Text.PlainText
-                                                            font.pixelSize: 13
-                                                            font.weight: Font.DemiBold
-                                                        }
-                                                        Label {
-                                                            Layout.fillWidth: true
-                                                            text: recCard.modelData.mediaTitle || recCard.modelData.binary || ""
-                                                            textFormat: Text.PlainText
-                                                            font.pixelSize: 12
-                                                            color: win.mutedColor
-                                                            elide: Text.ElideRight
-                                                            visible: text.length > 0
-                                                        }
-                                                    }
-                                                    Slider {
-                                                        Layout.preferredWidth: 220
-                                                        from: 0
-                                                        to: win.maxVolSlider
-                                                        stepSize: 1
-                                                        value: recCard.modelData.volumePercent
-                                                        onMoved: backend.setRecordingVolume(recCard.modelData.index, Math.round(value))
-                                                    }
-                                                    PillBadge {
-                                                        Layout.preferredWidth: 54
-                                                        labelText: win.fmtInt(recCard.modelData.volumePercent, translator.language) + "%"
-                                                    }
-                                                    OutlineButton {
-                                                        text: recCard.modelData.mute ? qsTr("Unmute") : qsTr("Mute")
-                                                        destructive: !!recCard.modelData.mute
-                                                        onClicked: backend.setRecordingMute(recCard.modelData.index, !recCard.modelData.mute)
-                                                    }
-                                                }
+                                                        id: recCol
+                                                        anchors.fill: parent
+                                                        anchors.margins: 10
+                                                        spacing: 8
 
-                                                RowLayout {
-                                                    Layout.fillWidth: true
-                                                    spacing: 6
-                                                    Label {
-                                                        text: qsTr("Capture from:")
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 11
-                                                        color: win.mutedColor
-                                                    }
-                                                    Flow {
-                                                        Layout.fillWidth: true
-                                                        spacing: 6
-                                                        Repeater {
-                                                            model: backend.sources
-                                                            delegate: OutlineButton {
-                                                                required property var modelData
-                                                                buttonHeight: 28
-                                                                leftPadding: 10
-                                                                rightPadding: 10
-                                                                text: modelData.description
-                                                                activeChoice: recCard.modelData.deviceName === modelData.name
-                                                                onClicked: backend.moveRecordingStream(recCard.modelData.index, modelData.name)
+                                                        RowLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 10
+                                                            ColumnLayout {
+                                                                Layout.fillWidth: true
+                                                                spacing: 2
+                                                                Label {
+                                                                    text: recCard.modelData.appName
+                                                                    textFormat: Text.PlainText
+                                                                    font.pixelSize: 13
+                                                                    font.weight: Font.DemiBold
+                                                                }
+                                                                Label {
+                                                                    Layout.fillWidth: true
+                                                                    text: recCard.modelData.mediaTitle || recCard.modelData.binary || ""
+                                                                    textFormat: Text.PlainText
+                                                                    font.pixelSize: 12
+                                                                    color: win.mutedColor
+                                                                    elide: Text.ElideRight
+                                                                    visible: text.length > 0
+                                                                }
+                                                            }
+                                                            Slider {
+                                                                Layout.preferredWidth: 220
+                                                                from: 0
+                                                                to: win.maxVolSlider
+                                                                stepSize: 1
+                                                                value: recCard.modelData.volumePercent
+                                                                onMoved: backend.setRecordingVolume(recCard.modelData.index, Math.round(value))
+                                                            }
+                                                            PillBadge {
+                                                                Layout.preferredWidth: 54
+                                                                labelText: win.fmtInt(recCard.modelData.volumePercent, translator.language) + "%"
+                                                            }
+                                                            OutlineButton {
+                                                                text: recCard.modelData.mute ? qsTr("Unmute") : qsTr("Mute")
+                                                                destructive: !!recCard.modelData.mute
+                                                                onClicked: backend.setRecordingMute(recCard.modelData.index, !recCard.modelData.mute)
+                                                            }
+                                                        }
+
+                                                        RowLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 6
+                                                            Label {
+                                                                text: qsTr("Capture from:")
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 11
+                                                                color: win.mutedColor
+                                                            }
+                                                            Flow {
+                                                                Layout.fillWidth: true
+                                                                spacing: 6
+                                                                Repeater {
+                                                                    model: backend.sources
+                                                                    delegate: OutlineButton {
+                                                                        required property var modelData
+                                                                        buttonHeight: 28
+                                                                        leftPadding: 10
+                                                                        rightPadding: 10
+                                                                        text: modelData.description
+                                                                        activeChoice: recCard.modelData.deviceName === modelData.name
+                                                                        onClicked: backend.moveRecordingStream(recCard.modelData.index, modelData.name)
+                                                                    }
+                                                                }
                                                             }
                                                         }
                                                     }
                                                 }
                                             }
-                                        }
-                                    }
 
-                                    OproEmptyState {
-                                        visible: backend.recordingStreams.length === 0
-                                        titleText: qsTr("No active recording streams match the current filter.")
-                                        surfaceColor: win.panelColor
-                                        borderColor: win.borderColor
-                                        mutedColor: win.mutedColor
+                                            OproEmptyState {
+                                                visible: backend.recordingStreams.length === 0
+                                                titleText: qsTr("No active recording streams match the current filter.")
+                                                surfaceColor: win.panelColor
+                                                borderColor: win.borderColor
+                                                mutedColor: win.mutedColor
+                                            }
+                                        }
                                     }
                                 }
                             }
-                        }
                     }
+                }
 
                     // =========================================================
                     // TAB 2: OUTPUT & INPUT DEVICES
                     // =========================================================
-                    ScrollView {
-                        contentWidth: availableWidth
-                        ColumnLayout {
-                            width: parent.width
-                            spacing: 14
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 2 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            ScrollView {
+                                contentWidth: availableWidth
+                                ColumnLayout {
+                                    width: parent.width
+                                    spacing: 14
 
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.margins: 20
-                                Layout.bottomMargin: 24
-                                spacing: 14
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 10
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 2
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Output & Input Devices")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 22
-                                            font.weight: Font.Bold
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Switch default speakers and microphones, select physical ports, and run left/right speaker checks")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 13
-                                            color: win.mutedColor
-                                            wrapMode: Text.Wrap
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                    }
-                                    CheckBox {
-                                        text: qsTr("Show Monitor Sources")
-                                        checked: backend.showMonitors
-                                        onToggled: backend.showMonitors = checked
-                                    }
-                                }
+                                        Layout.margins: 20
+                                        Layout.bottomMargin: 24
+                                        spacing: 14
 
-                                OproCard {
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Label {
+                                        RowLayout {
                                             Layout.fillWidth: true
-                                            text: qsTr("Output Devices (Sinks)")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 14
-                                            font.weight: Font.DemiBold
-                                        }
-                                        PillBadge { labelText: qsTr("%Ln outputs", "", backend.sinkCount) }
-                                    }
-
-                                    Repeater {
-                                        model: backend.sinks
-                                        delegate: Rectangle {
-                                            id: sinkCard
-                                            required property var modelData
-                                            Layout.fillWidth: true
-                                            implicitHeight: sinkCol.implicitHeight + 20
-                                            radius: Math.min(8, theme.radius)
-                                            color: sinkCard.modelData.isDefault ? Qt.alpha(theme.accent, theme.light ? 0.10 : 0.14) : win.cardColor
-                                            border.width: 1
-                                            border.color: sinkCard.modelData.isDefault ? theme.accent : win.borderColor
-
+                                            spacing: 10
                                             ColumnLayout {
-                                                id: sinkCol
-                                                anchors.fill: parent
-                                                anchors.margins: 10
-                                                spacing: 8
-
-                                                RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 2
+                                                Label {
                                                     Layout.fillWidth: true
-                                                    spacing: 8
+                                                    text: qsTr("Output & Input Devices")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 22
+                                                    font.weight: Font.Bold
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Switch default speakers and microphones, select physical ports, and run left/right speaker checks")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 13
+                                                    color: win.mutedColor
+                                                    wrapMode: Text.Wrap
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                            }
+                                            CheckBox {
+                                                text: qsTr("Show Monitor Sources")
+                                                checked: backend.showMonitors
+                                                onToggled: backend.showMonitors = checked
+                                            }
+                                        }
+
+                                        OproCard {
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Output Devices (Sinks)")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 14
+                                                    font.weight: Font.DemiBold
+                                                }
+                                                PillBadge { labelText: qsTr("%Ln outputs", "", backend.sinkCount) }
+                                            }
+
+                                            Repeater {
+                                                model: backend.sinks
+                                                delegate: Rectangle {
+                                                    id: sinkCard
+                                                    required property var modelData
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: sinkCol.implicitHeight + 20
+                                                    radius: Math.min(8, theme.radius)
+                                                    color: sinkCard.modelData.isDefault ? Qt.alpha(theme.accent, theme.light ? 0.10 : 0.14) : win.cardColor
+                                                    border.width: 1
+                                                    border.color: sinkCard.modelData.isDefault ? theme.accent : win.borderColor
+
                                                     ColumnLayout {
-                                                        Layout.fillWidth: true
-                                                        spacing: 2
+                                                        id: sinkCol
+                                                        anchors.fill: parent
+                                                        anchors.margins: 10
+                                                        spacing: 8
+
                                                         RowLayout {
-                                                            spacing: 8
-                                                            Label {
-                                                                text: sinkCard.modelData.description
-                                                                textFormat: Text.PlainText
-                                                                font.pixelSize: 13
-                                                                font.weight: Font.DemiBold
-                                                            }
-                                                            PillBadge {
-                                                                visible: !!sinkCard.modelData.isDefault
-                                                                labelText: qsTr("Default")
-                                                                badgeColor: theme.accent
-                                                                textColor: theme.accentForeground
-                                                            }
-                                                            PillBadge {
-                                                                visible: (sinkCard.modelData.bus || "").length > 0
-                                                                labelText: String(sinkCard.modelData.bus || "").toUpperCase()
-                                                            }
-                                                        }
-                                                        Label {
                                                             Layout.fillWidth: true
-                                                            text: sinkCard.modelData.name + (sinkCard.modelData.sampleSpec ? (" · " + sinkCard.modelData.sampleSpec) : "")
-                                                            textFormat: Text.PlainText
-                                                            font.pixelSize: 11
-                                                            color: win.mutedColor
-                                                            elide: Text.ElideRight
+                                                            spacing: 8
+                                                            ColumnLayout {
+                                                                Layout.fillWidth: true
+                                                                spacing: 2
+                                                                RowLayout {
+                                                                    spacing: 8
+                                                                    Label {
+                                                                        text: sinkCard.modelData.description
+                                                                        textFormat: Text.PlainText
+                                                                        font.pixelSize: 13
+                                                                        font.weight: Font.DemiBold
+                                                                    }
+                                                                    PillBadge {
+                                                                        visible: !!sinkCard.modelData.isDefault
+                                                                        labelText: qsTr("Default")
+                                                                        badgeColor: theme.accent
+                                                                        textColor: theme.accentForeground
+                                                                    }
+                                                                    PillBadge {
+                                                                        visible: (sinkCard.modelData.bus || "").length > 0
+                                                                        labelText: String(sinkCard.modelData.bus || "").toUpperCase()
+                                                                    }
+                                                                }
+                                                                Label {
+                                                                    Layout.fillWidth: true
+                                                                    text: sinkCard.modelData.name + (sinkCard.modelData.sampleSpec ? (" · " + sinkCard.modelData.sampleSpec) : "")
+                                                                    textFormat: Text.PlainText
+                                                                    font.pixelSize: 11
+                                                                    color: win.mutedColor
+                                                                    elide: Text.ElideRight
+                                                                }
+                                                            }
+                                                            OutlineButton {
+                                                                visible: !sinkCard.modelData.isDefault
+                                                                text: qsTr("Set Default")
+                                                                onClicked: backend.setDefaultSink(sinkCard.modelData.name)
+                                                            }
+                                                            OutlineButton {
+                                                                text: qsTr("Test L")
+                                                                onClicked: backend.playTestTone(sinkCard.modelData.name, "left")
+                                                            }
+                                                            OutlineButton {
+                                                                text: qsTr("Test R")
+                                                                onClicked: backend.playTestTone(sinkCard.modelData.name, "right")
+                                                            }
                                                         }
-                                                    }
-                                                    OutlineButton {
-                                                        visible: !sinkCard.modelData.isDefault
-                                                        text: qsTr("Set Default")
-                                                        onClicked: backend.setDefaultSink(sinkCard.modelData.name)
-                                                    }
-                                                    OutlineButton {
-                                                        text: qsTr("Test L")
-                                                        onClicked: backend.playTestTone(sinkCard.modelData.name, "left")
-                                                    }
-                                                    OutlineButton {
-                                                        text: qsTr("Test R")
-                                                        onClicked: backend.playTestTone(sinkCard.modelData.name, "right")
-                                                    }
-                                                }
 
-                                                RowLayout {
-                                                    Layout.fillWidth: true
-                                                    spacing: 10
-                                                    Slider {
-                                                        Layout.fillWidth: true
-                                                        from: 0
-                                                        to: win.maxVolSlider
-                                                        stepSize: 1
-                                                        value: sinkCard.modelData.volumePercent
-                                                        onMoved: backend.setSinkVolume(sinkCard.modelData.name, Math.round(value))
-                                                    }
-                                                    PillBadge {
-                                                        Layout.preferredWidth: 54
-                                                        labelText: win.fmtInt(sinkCard.modelData.volumePercent, translator.language) + "%"
-                                                    }
-                                                    OutlineButton {
-                                                        text: sinkCard.modelData.mute ? qsTr("Unmute") : qsTr("Mute")
-                                                        destructive: !!sinkCard.modelData.mute
-                                                        onClicked: backend.setSinkMute(sinkCard.modelData.name, !sinkCard.modelData.mute)
-                                                    }
-                                                }
+                                                        RowLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 10
+                                                            Slider {
+                                                                Layout.fillWidth: true
+                                                                from: 0
+                                                                to: win.maxVolSlider
+                                                                stepSize: 1
+                                                                value: sinkCard.modelData.volumePercent
+                                                                onMoved: backend.setSinkVolume(sinkCard.modelData.name, Math.round(value))
+                                                            }
+                                                            PillBadge {
+                                                                Layout.preferredWidth: 54
+                                                                labelText: win.fmtInt(sinkCard.modelData.volumePercent, translator.language) + "%"
+                                                            }
+                                                            OutlineButton {
+                                                                text: sinkCard.modelData.mute ? qsTr("Unmute") : qsTr("Mute")
+                                                                destructive: !!sinkCard.modelData.mute
+                                                                onClicked: backend.setSinkMute(sinkCard.modelData.name, !sinkCard.modelData.mute)
+                                                            }
+                                                        }
 
-                                                Flow {
-                                                    visible: (sinkCard.modelData.ports || []).length > 1
-                                                    Layout.fillWidth: true
-                                                    spacing: 6
-                                                    Repeater {
-                                                        model: sinkCard.modelData.ports || []
-                                                        delegate: OutlineButton {
-                                                            required property var modelData
-                                                            buttonHeight: 28
-                                                            text: modelData.description
-                                                            activeChoice: sinkCard.modelData.activePort === modelData.name
-                                                            enabled: modelData.available !== false
-                                                            onClicked: backend.setSinkPort(sinkCard.modelData.name, modelData.name)
+                                                        Flow {
+                                                            visible: (sinkCard.modelData.ports || []).length > 1
+                                                            Layout.fillWidth: true
+                                                            spacing: 6
+                                                            Repeater {
+                                                                model: sinkCard.modelData.ports || []
+                                                                delegate: OutlineButton {
+                                                                    required property var modelData
+                                                                    buttonHeight: 28
+                                                                    text: modelData.description
+                                                                    activeChoice: sinkCard.modelData.activePort === modelData.name
+                                                                    enabled: modelData.available !== false
+                                                                    onClicked: backend.setSinkPort(sinkCard.modelData.name, modelData.name)
+                                                                }
+                                                            }
                                                         }
                                                     }
                                                 }
                                             }
                                         }
-                                    }
-                                }
 
-                                OproCard {
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Input Devices (Microphones)")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 14
-                                            font.weight: Font.DemiBold
-                                        }
-                                        PillBadge { labelText: qsTr("%Ln inputs", "", backend.sourceCount) }
-                                    }
-
-                                    Repeater {
-                                        model: backend.sources
-                                        delegate: Rectangle {
-                                            id: srcCard
-                                            required property var modelData
-                                            Layout.fillWidth: true
-                                            implicitHeight: srcCol.implicitHeight + 20
-                                            radius: Math.min(8, theme.radius)
-                                            color: srcCard.modelData.isDefault ? Qt.alpha(win.okColor, theme.light ? 0.10 : 0.12) : win.cardColor
-                                            border.width: 1
-                                            border.color: srcCard.modelData.isDefault ? win.okColor : win.borderColor
-
-                                            ColumnLayout {
-                                                id: srcCol
-                                                anchors.fill: parent
-                                                anchors.margins: 10
-                                                spacing: 8
-
-                                                RowLayout {
+                                        OproCard {
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Label {
                                                     Layout.fillWidth: true
-                                                    spacing: 8
-                                                    ColumnLayout {
-                                                        Layout.fillWidth: true
-                                                        spacing: 2
-                                                        RowLayout {
-                                                            spacing: 8
-                                                            Label {
-                                                                text: srcCard.modelData.description
-                                                                textFormat: Text.PlainText
-                                                                font.pixelSize: 13
-                                                                font.weight: Font.DemiBold
-                                                            }
-                                                            PillBadge {
-                                                                visible: !!srcCard.modelData.isDefault
-                                                                labelText: qsTr("Default")
-                                                                badgeColor: Qt.alpha(win.okColor, 0.22)
-                                                                textColor: win.okColor
-                                                            }
-                                                            PillBadge {
-                                                                visible: !!srcCard.modelData.isMonitor
-                                                                labelText: qsTr("Monitor")
-                                                            }
-                                                        }
-                                                        Label {
-                                                            Layout.fillWidth: true
-                                                            text: srcCard.modelData.name
-                                                            textFormat: Text.PlainText
-                                                            font.pixelSize: 11
-                                                            color: win.mutedColor
-                                                            elide: Text.ElideRight
-                                                        }
-                                                    }
-                                                    OutlineButton {
-                                                        visible: !srcCard.modelData.isDefault
-                                                        text: qsTr("Set Default")
-                                                        onClicked: backend.setDefaultSource(srcCard.modelData.name)
-                                                    }
+                                                    text: qsTr("Input Devices (Microphones)")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 14
+                                                    font.weight: Font.DemiBold
                                                 }
+                                                PillBadge { labelText: qsTr("%Ln inputs", "", backend.sourceCount) }
+                                            }
 
-                                                RowLayout {
+                                            Repeater {
+                                                model: backend.sources
+                                                delegate: Rectangle {
+                                                    id: srcCard
+                                                    required property var modelData
                                                     Layout.fillWidth: true
-                                                    spacing: 10
-                                                    Slider {
-                                                        Layout.fillWidth: true
-                                                        from: 0
-                                                        to: win.maxVolSlider
-                                                        stepSize: 1
-                                                        value: srcCard.modelData.volumePercent
-                                                        onMoved: backend.setSourceVolume(srcCard.modelData.name, Math.round(value))
-                                                    }
-                                                    PillBadge {
-                                                        Layout.preferredWidth: 54
-                                                        labelText: win.fmtInt(srcCard.modelData.volumePercent, translator.language) + "%"
-                                                    }
-                                                    OutlineButton {
-                                                        text: srcCard.modelData.mute ? qsTr("Unmute") : qsTr("Mute")
-                                                        destructive: !!srcCard.modelData.mute
-                                                        onClicked: backend.setSourceMute(srcCard.modelData.name, !srcCard.modelData.mute)
+                                                    implicitHeight: srcCol.implicitHeight + 20
+                                                    radius: Math.min(8, theme.radius)
+                                                    color: srcCard.modelData.isDefault ? Qt.alpha(win.okColor, theme.light ? 0.10 : 0.12) : win.cardColor
+                                                    border.width: 1
+                                                    border.color: srcCard.modelData.isDefault ? win.okColor : win.borderColor
+
+                                                    ColumnLayout {
+                                                        id: srcCol
+                                                        anchors.fill: parent
+                                                        anchors.margins: 10
+                                                        spacing: 8
+
+                                                        RowLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 8
+                                                            ColumnLayout {
+                                                                Layout.fillWidth: true
+                                                                spacing: 2
+                                                                RowLayout {
+                                                                    spacing: 8
+                                                                    Label {
+                                                                        text: srcCard.modelData.description
+                                                                        textFormat: Text.PlainText
+                                                                        font.pixelSize: 13
+                                                                        font.weight: Font.DemiBold
+                                                                    }
+                                                                    PillBadge {
+                                                                        visible: !!srcCard.modelData.isDefault
+                                                                        labelText: qsTr("Default")
+                                                                        badgeColor: Qt.alpha(win.okColor, 0.22)
+                                                                        textColor: win.okColor
+                                                                    }
+                                                                    PillBadge {
+                                                                        visible: !!srcCard.modelData.isMonitor
+                                                                        labelText: qsTr("Monitor")
+                                                                    }
+                                                                }
+                                                                Label {
+                                                                    Layout.fillWidth: true
+                                                                    text: srcCard.modelData.name
+                                                                    textFormat: Text.PlainText
+                                                                    font.pixelSize: 11
+                                                                    color: win.mutedColor
+                                                                    elide: Text.ElideRight
+                                                                }
+                                                            }
+                                                            OutlineButton {
+                                                                visible: !srcCard.modelData.isDefault
+                                                                text: qsTr("Set Default")
+                                                                onClicked: backend.setDefaultSource(srcCard.modelData.name)
+                                                            }
+                                                        }
+
+                                                        RowLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 10
+                                                            Slider {
+                                                                Layout.fillWidth: true
+                                                                from: 0
+                                                                to: win.maxVolSlider
+                                                                stepSize: 1
+                                                                value: srcCard.modelData.volumePercent
+                                                                onMoved: backend.setSourceVolume(srcCard.modelData.name, Math.round(value))
+                                                            }
+                                                            PillBadge {
+                                                                Layout.preferredWidth: 54
+                                                                labelText: win.fmtInt(srcCard.modelData.volumePercent, translator.language) + "%"
+                                                            }
+                                                            OutlineButton {
+                                                                text: srcCard.modelData.mute ? qsTr("Unmute") : qsTr("Mute")
+                                                                destructive: !!srcCard.modelData.mute
+                                                                onClicked: backend.setSourceMute(srcCard.modelData.name, !srcCard.modelData.mute)
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -1152,377 +1197,397 @@ ApplicationWindow {
                                     }
                                 }
                             }
-                        }
                     }
+                }
 
                     // =========================================================
                     // TAB 3: HARDWARE PROFILES & BLUETOOTH CODECS
                     // =========================================================
-                    ScrollView {
-                        contentWidth: availableWidth
-                        ColumnLayout {
-                            width: parent.width
-                            spacing: 14
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 3 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            ScrollView {
+                                contentWidth: availableWidth
+                                ColumnLayout {
+                                    width: parent.width
+                                    spacing: 14
 
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.margins: 20
-                                Layout.bottomMargin: 24
-                                spacing: 14
-
-                                RowLayout {
-                                    Layout.fillWidth: true
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 2
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Hardware Profiles & Bluetooth Codecs")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 22
-                                            font.weight: Font.Bold
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: qsTr("Switch ALSA duplex/HDMI profiles, choose Bluetooth A2DP/LDAC/AAC/HFP modes, and calibrate A/V lip-sync latency offsets")
-                                            textFormat: Text.PlainText
-                                            font.pixelSize: 13
-                                            color: win.mutedColor
-                                            wrapMode: Text.Wrap
-                                            horizontalAlignment: Text.AlignLeft
-                                        }
-                                    }
-                                    PillBadge { labelText: qsTr("%Ln cards", "", backend.cardCount) }
-                                }
+                                        Layout.margins: 20
+                                        Layout.bottomMargin: 24
+                                        spacing: 14
 
-                                Repeater {
-                                    model: backend.cards
-                                    delegate: OproCard {
-                                        id: hwCard
-                                        required property var modelData
                                         RowLayout {
                                             Layout.fillWidth: true
-                                            spacing: 8
                                             ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 2
-                                                RowLayout {
-                                                    spacing: 8
-                                                    Label {
-                                                        text: hwCard.modelData.description
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 14
-                                                        font.weight: Font.DemiBold
-                                                    }
-                                                    PillBadge {
-                                                        labelText: hwCard.modelData.isBluetooth ? qsTr("Bluetooth") : String(hwCard.modelData.bus || "audio").toUpperCase()
-                                                        badgeColor: hwCard.modelData.isBluetooth ? Qt.alpha(theme.accent, 0.20) : Qt.alpha(theme.foreground, 0.10)
-                                                        textColor: hwCard.modelData.isBluetooth ? theme.accent : theme.foreground
-                                                    }
-                                                    PillBadge {
-                                                        visible: (hwCard.modelData.codecBadge || "").length > 0
-                                                        labelText: hwCard.modelData.codecBadge
-                                                        badgeColor: Qt.alpha(win.okColor, 0.20)
-                                                        textColor: win.okColor
-                                                    }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Hardware Profiles & Bluetooth Codecs")
+                                                    textFormat: Text.PlainText
+                                                    font.pixelSize: 22
+                                                    font.weight: Font.Bold
+                                                    horizontalAlignment: Text.AlignLeft
                                                 }
                                                 Label {
                                                     Layout.fillWidth: true
-                                                    text: qsTr("Active: %1").arg(hwCard.modelData.activeProfileDesc || hwCard.modelData.activeProfile)
+                                                    text: qsTr("Switch ALSA duplex/HDMI profiles, choose Bluetooth A2DP/LDAC/AAC/HFP modes, and calibrate A/V lip-sync latency offsets")
                                                     textFormat: Text.PlainText
-                                                    font.pixelSize: 12
+                                                    font.pixelSize: 13
                                                     color: win.mutedColor
-                                                    elide: Text.ElideRight
+                                                    wrapMode: Text.Wrap
+                                                    horizontalAlignment: Text.AlignLeft
                                                 }
                                             }
+                                            PillBadge { labelText: qsTr("%Ln cards", "", backend.cardCount) }
                                         }
 
-                                        Flow {
-                                            id: profilesFlow
-                                            property bool showUnavailable: false
-                                            readonly property var allProfiles: hwCard.modelData.profiles || []
-                                            readonly property int unavailableCount: {
-                                                let n = 0
-                                                for (let i = 0; i < allProfiles.length; i++) {
-                                                    if (allProfiles[i].available === false && !allProfiles[i].active)
-                                                        n++
-                                                }
-                                                return n
-                                            }
-                                            readonly property var visibleProfiles: {
-                                                if (showUnavailable)
-                                                    return allProfiles
-                                                const out = []
-                                                for (let i = 0; i < allProfiles.length; i++) {
-                                                    const p = allProfiles[i]
-                                                    if (p.available !== false || p.active)
-                                                        out.push(p)
-                                                }
-                                                return out
-                                            }
-                                            Layout.fillWidth: true
-                                            spacing: 6
-                                            Repeater {
-                                                model: profilesFlow.visibleProfiles
-                                                delegate: OutlineButton {
-                                                    required property var modelData
-                                                    buttonHeight: 30
-                                                    text: modelData.codec
-                                                        ? (modelData.codec + " · " + modelData.description)
-                                                        : modelData.description
-                                                    activeChoice: !!modelData.active
-                                                    enabled: modelData.available !== false
-                                                    onClicked: backend.setCardProfile(hwCard.modelData.name, modelData.name)
-                                                }
-                                            }
-                                            OutlineButton {
-                                                visible: profilesFlow.unavailableCount > 0
-                                                buttonHeight: 30
-                                                text: profilesFlow.showUnavailable
-                                                    ? qsTr("Hide unavailable")
-                                                    : qsTr("Show unavailable (%1)").arg(profilesFlow.unavailableCount)
-                                                onClicked: profilesFlow.showUnavailable = !profilesFlow.showUnavailable
-                                            }
-                                        }
-
-                                        ColumnLayout {
-                                            visible: (hwCard.modelData.ports || []).length > 0
-                                            Layout.fillWidth: true
-                                            spacing: 6
-                                            Repeater {
-                                                model: hwCard.modelData.ports || []
-                                                delegate: RowLayout {
-                                                    required property var modelData
+                                        Repeater {
+                                            model: backend.cards
+                                            delegate: OproCard {
+                                                id: hwCard
+                                                required property var modelData
+                                                RowLayout {
                                                     Layout.fillWidth: true
                                                     spacing: 8
-                                                    Label {
+                                                    ColumnLayout {
                                                         Layout.fillWidth: true
-                                                        text: qsTr("Latency Offset (%1)").arg(modelData.description)
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 12
-                                                        color: win.mutedColor
-                                                        elide: Text.ElideRight
+                                                        spacing: 2
+                                                        RowLayout {
+                                                            spacing: 8
+                                                            Label {
+                                                                text: hwCard.modelData.description
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 14
+                                                                font.weight: Font.DemiBold
+                                                            }
+                                                            PillBadge {
+                                                                labelText: hwCard.modelData.isBluetooth ? qsTr("Bluetooth") : String(hwCard.modelData.bus || "audio").toUpperCase()
+                                                                badgeColor: hwCard.modelData.isBluetooth ? Qt.alpha(theme.accent, 0.20) : Qt.alpha(theme.foreground, 0.10)
+                                                                textColor: hwCard.modelData.isBluetooth ? theme.accent : theme.foreground
+                                                            }
+                                                            PillBadge {
+                                                                visible: (hwCard.modelData.codecBadge || "").length > 0
+                                                                labelText: hwCard.modelData.codecBadge
+                                                                badgeColor: Qt.alpha(win.okColor, 0.20)
+                                                                textColor: win.okColor
+                                                            }
+                                                        }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: qsTr("Active: %1").arg(hwCard.modelData.activeProfileDesc || hwCard.modelData.activeProfile)
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 12
+                                                            color: win.mutedColor
+                                                            elide: Text.ElideRight
+                                                        }
                                                     }
-                                                    PillBadge {
-                                                        labelText: qsTr("%1 ms").arg(win.fmtInt(modelData.latencyOffsetMs, translator.language))
+                                                }
+
+                                                Flow {
+                                                    id: profilesFlow
+                                                    property bool showUnavailable: false
+                                                    readonly property var allProfiles: hwCard.modelData.profiles || []
+                                                    readonly property int unavailableCount: {
+                                                        let n = 0
+                                                        for (let i = 0; i < allProfiles.length; i++) {
+                                                            if (allProfiles[i].available === false && !allProfiles[i].active)
+                                                                n++
+                                                        }
+                                                        return n
+                                                    }
+                                                    readonly property var visibleProfiles: {
+                                                        if (showUnavailable)
+                                                            return allProfiles
+                                                        const out = []
+                                                        for (let i = 0; i < allProfiles.length; i++) {
+                                                            const p = allProfiles[i]
+                                                            if (p.available !== false || p.active)
+                                                                out.push(p)
+                                                        }
+                                                        return out
+                                                    }
+                                                    Layout.fillWidth: true
+                                                    spacing: 6
+                                                    Repeater {
+                                                        model: profilesFlow.visibleProfiles
+                                                        delegate: OutlineButton {
+                                                            required property var modelData
+                                                            buttonHeight: 30
+                                                            text: modelData.codec
+                                                                ? (modelData.codec + " · " + modelData.description)
+                                                                : modelData.description
+                                                            activeChoice: !!modelData.active
+                                                            enabled: modelData.available !== false
+                                                            onClicked: backend.setCardProfile(hwCard.modelData.name, modelData.name)
+                                                        }
                                                     }
                                                     OutlineButton {
-                                                        buttonHeight: 28
-                                                        text: "-10 ms"
-                                                        onClicked: backend.setCardPortLatencyOffset(hwCard.modelData.name, modelData.name, Math.max(-500, modelData.latencyOffsetMs - 10))
+                                                        visible: profilesFlow.unavailableCount > 0
+                                                        buttonHeight: 30
+                                                        text: profilesFlow.showUnavailable
+                                                            ? qsTr("Hide unavailable")
+                                                            : qsTr("Show unavailable (%1)").arg(profilesFlow.unavailableCount)
+                                                        onClicked: profilesFlow.showUnavailable = !profilesFlow.showUnavailable
                                                     }
-                                                    OutlineButton {
-                                                        buttonHeight: 28
-                                                        text: "+10 ms"
-                                                        onClicked: backend.setCardPortLatencyOffset(hwCard.modelData.name, modelData.name, Math.min(1000, modelData.latencyOffsetMs + 10))
-                                                    }
-                                                    OutlineButton {
-                                                        buttonHeight: 28
-                                                        text: qsTr("Reset")
-                                                        onClicked: backend.setCardPortLatencyOffset(hwCard.modelData.name, modelData.name, 0)
+                                                }
+
+                                                ColumnLayout {
+                                                    visible: (hwCard.modelData.ports || []).length > 0
+                                                    Layout.fillWidth: true
+                                                    spacing: 6
+                                                    Repeater {
+                                                        model: hwCard.modelData.ports || []
+                                                        delegate: RowLayout {
+                                                            required property var modelData
+                                                            Layout.fillWidth: true
+                                                            spacing: 8
+                                                            Label {
+                                                                Layout.fillWidth: true
+                                                                text: qsTr("Latency Offset (%1)").arg(modelData.description)
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 12
+                                                                color: win.mutedColor
+                                                                elide: Text.ElideRight
+                                                            }
+                                                            PillBadge {
+                                                                labelText: qsTr("%1 ms").arg(win.fmtInt(modelData.latencyOffsetMs, translator.language))
+                                                            }
+                                                            OutlineButton {
+                                                                buttonHeight: 28
+                                                                text: "-10 ms"
+                                                                onClicked: backend.setCardPortLatencyOffset(hwCard.modelData.name, modelData.name, Math.max(-500, modelData.latencyOffsetMs - 10))
+                                                            }
+                                                            OutlineButton {
+                                                                buttonHeight: 28
+                                                                text: "+10 ms"
+                                                                onClicked: backend.setCardPortLatencyOffset(hwCard.modelData.name, modelData.name, Math.min(1000, modelData.latencyOffsetMs + 10))
+                                                            }
+                                                            OutlineButton {
+                                                                buttonHeight: 28
+                                                                text: qsTr("Reset")
+                                                                onClicked: backend.setCardPortLatencyOffset(hwCard.modelData.name, modelData.name, 0)
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
+                                        }
+
+                                        Label {
+                                            visible: backend.cardCount === 0
+                                            text: qsTr("No audio cards reported.")
+                                            textFormat: Text.PlainText
+                                            font.pixelSize: 12
+                                            color: win.mutedColor
                                         }
                                     }
                                 }
-
-                                Label {
-                                    visible: backend.cardCount === 0
-                                    text: qsTr("No audio cards reported.")
-                                    textFormat: Text.PlainText
-                                    font.pixelSize: 12
-                                    color: win.mutedColor
-                                }
                             }
-                        }
                     }
+                }
 
                     // =========================================================
                     // TAB 4: STUDIO & ENGINE
                     // =========================================================
-                    ScrollView {
-                        contentWidth: availableWidth
-                        ColumnLayout {
-                            width: parent.width
-                            spacing: 14
-
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.margins: 20
-                                Layout.bottomMargin: 24
-                                spacing: 14
-
+Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    asynchronous: false
+                    property bool oproLoaded: false
+                    active: win.tabIndex === 4 || oproLoaded
+                    onLoaded: oproLoaded = true
+                    sourceComponent: Component {
+                            ScrollView {
+                                contentWidth: availableWidth
                                 ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 2
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("PipeWire Studio & Audio Engine")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 22
-                                        font.weight: Font.Bold
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Tune PipeWire sample rate and buffer quantum for ultra-low latency or stability, launch EasyEffects EQ/DSP, or restart the audio stack")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 13
-                                        color: win.mutedColor
-                                        wrapMode: Text.Wrap
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                }
+                                    width: parent.width
+                                    spacing: 14
 
-                                OproCard {
-                                    RowLayout {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
+                                        Layout.margins: 20
+                                        Layout.bottomMargin: 24
+                                        spacing: 14
+
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: 2
                                             Label {
-                                                text: backend.serverName.length > 0 ? backend.serverName : qsTr("PipeWire Daemon")
+                                                Layout.fillWidth: true
+                                                text: qsTr("PipeWire Studio & Audio Engine")
                                                 textFormat: Text.PlainText
-                                                font.pixelSize: 14
-                                                font.weight: Font.DemiBold
+                                                font.pixelSize: 22
+                                                font.weight: Font.Bold
+                                                horizontalAlignment: Text.AlignLeft
                                             }
                                             Label {
-                                                text: backend.sampleSpec.length > 0 ? backend.sampleSpec : qsTr("Adaptive sample clock")
+                                                Layout.fillWidth: true
+                                                text: qsTr("Tune PipeWire sample rate and buffer quantum for ultra-low latency or stability, launch EasyEffects EQ/DSP, or restart the audio stack")
                                                 textFormat: Text.PlainText
-                                                font.pixelSize: 12
-                                                color: win.mutedColor
-                                            }
-                                        }
-                                        PillBadge {
-                                            labelText: qsTr("Est. %1 ms").arg(backend.estimatedLatencyMs)
-                                            badgeColor: Qt.alpha(theme.accent, 0.20)
-                                            textColor: theme.accent
-                                        }
-                                    }
-                                }
-
-                                OproCard {
-                                    Label {
-                                        text: qsTr("Sample Rate Override (clock.force-rate)")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 14
-                                        font.weight: Font.DemiBold
-                                    }
-                                    Flow {
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        Repeater {
-                                            model: [
-                                                { val: 0, label: qsTr("Auto") },
-                                                { val: 44100, label: "44.1 kHz" },
-                                                { val: 48000, label: "48 kHz" },
-                                                { val: 88200, label: "88.2 kHz" },
-                                                { val: 96000, label: "96 kHz" },
-                                                { val: 192000, label: "192 kHz" }
-                                            ]
-                                            delegate: OutlineButton {
-                                                required property var modelData
-                                                text: modelData.label
-                                                activeChoice: backend.forceRate === modelData.val
-                                                onClicked: backend.setClockForceRate(modelData.val)
-                                            }
-                                        }
-                                    }
-                                }
-
-                                OproCard {
-                                    Label {
-                                        text: qsTr("Buffer Quantum (clock.force-quantum)")
-                                        textFormat: Text.PlainText
-                                        font.pixelSize: 14
-                                        font.weight: Font.DemiBold
-                                    }
-                                    Flow {
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        Repeater {
-                                            model: [
-                                                { val: 0, label: qsTr("Auto") },
-                                                { val: 64, label: "64 (Low)" },
-                                                { val: 128, label: "128" },
-                                                { val: 256, label: "256" },
-                                                { val: 512, label: "512" },
-                                                { val: 1024, label: "1024 (Safe)" },
-                                                { val: 2048, label: "2048" }
-                                            ]
-                                            delegate: OutlineButton {
-                                                required property var modelData
-                                                text: modelData.label
-                                                activeChoice: backend.forceQuantum === modelData.val
-                                                onClicked: backend.setClockForceQuantum(modelData.val)
-                                            }
-                                        }
-                                    }
-                                }
-
-                                OproCard {
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 12
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 2
-                                            Label {
-                                                text: qsTr("DSP Equalizer & Microphone Noise Suppression")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 14
-                                                font.weight: Font.DemiBold
-                                            }
-                                            Label {
-                                                text: backend.easyeffectsAvailable
-                                                    ? qsTr("EasyEffects is installed for multiband EQ, compressor, and RNNoise DSP.")
-                                                    : qsTr("Install EasyEffects from Opro Store for parametric EQ, compressor, and noise suppression.")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 12
+                                                font.pixelSize: 13
                                                 color: win.mutedColor
                                                 wrapMode: Text.Wrap
+                                                horizontalAlignment: Text.AlignLeft
                                             }
                                         }
-                                        AccentButton {
-                                            text: backend.easyeffectsAvailable ? qsTr("Open EasyEffects") : qsTr("Install EasyEffects")
-                                            onClicked: backend.launchOrInstallEasyEffects()
-                                        }
-                                    }
-                                }
 
-                                OproCard {
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 12
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 2
+                                        OproCard {
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+                                                    Label {
+                                                        text: backend.serverName.length > 0 ? backend.serverName : qsTr("PipeWire Daemon")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 14
+                                                        font.weight: Font.DemiBold
+                                                    }
+                                                    Label {
+                                                        text: backend.sampleSpec.length > 0 ? backend.sampleSpec : qsTr("Adaptive sample clock")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                    }
+                                                }
+                                                PillBadge {
+                                                    labelText: qsTr("Est. %1 ms").arg(backend.estimatedLatencyMs)
+                                                    badgeColor: Qt.alpha(theme.accent, 0.20)
+                                                    textColor: theme.accent
+                                                }
+                                            }
+                                        }
+
+                                        OproCard {
                                             Label {
-                                                text: qsTr("Reset User Audio Stack")
+                                                text: qsTr("Sample Rate Override (clock.force-rate)")
                                                 textFormat: Text.PlainText
                                                 font.pixelSize: 14
                                                 font.weight: Font.DemiBold
                                             }
-                                            Label {
-                                                text: qsTr("Restart pipewire, pipewire-pulse, and wireplumber user services if Bluetooth or audio devices stall.")
-                                                textFormat: Text.PlainText
-                                                font.pixelSize: 12
-                                                color: win.mutedColor
-                                                wrapMode: Text.Wrap
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                Repeater {
+                                                    model: [
+                                                        { val: 0, label: qsTr("Auto") },
+                                                        { val: 44100, label: "44.1 kHz" },
+                                                        { val: 48000, label: "48 kHz" },
+                                                        { val: 88200, label: "88.2 kHz" },
+                                                        { val: 96000, label: "96 kHz" },
+                                                        { val: 192000, label: "192 kHz" }
+                                                    ]
+                                                    delegate: OutlineButton {
+                                                        required property var modelData
+                                                        text: modelData.label
+                                                        activeChoice: backend.forceRate === modelData.val
+                                                        onClicked: backend.setClockForceRate(modelData.val)
+                                                    }
+                                                }
                                             }
                                         }
-                                        OutlineButton {
-                                            destructive: true
-                                            text: qsTr("Restart Audio Stack...")
-                                            onClicked: restartDialog.open()
+
+                                        OproCard {
+                                            Label {
+                                                text: qsTr("Buffer Quantum (clock.force-quantum)")
+                                                textFormat: Text.PlainText
+                                                font.pixelSize: 14
+                                                font.weight: Font.DemiBold
+                                            }
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                Repeater {
+                                                    model: [
+                                                        { val: 0, label: qsTr("Auto") },
+                                                        { val: 64, label: "64 (Low)" },
+                                                        { val: 128, label: "128" },
+                                                        { val: 256, label: "256" },
+                                                        { val: 512, label: "512" },
+                                                        { val: 1024, label: "1024 (Safe)" },
+                                                        { val: 2048, label: "2048" }
+                                                    ]
+                                                    delegate: OutlineButton {
+                                                        required property var modelData
+                                                        text: modelData.label
+                                                        activeChoice: backend.forceQuantum === modelData.val
+                                                        onClicked: backend.setClockForceQuantum(modelData.val)
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        OproCard {
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 12
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+                                                    Label {
+                                                        text: qsTr("DSP Equalizer & Microphone Noise Suppression")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 14
+                                                        font.weight: Font.DemiBold
+                                                    }
+                                                    Label {
+                                                        text: backend.easyeffectsAvailable
+                                                            ? qsTr("EasyEffects is installed for multiband EQ, compressor, and RNNoise DSP.")
+                                                            : qsTr("Install EasyEffects from Opro Store for parametric EQ, compressor, and noise suppression.")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                        wrapMode: Text.Wrap
+                                                    }
+                                                }
+                                                AccentButton {
+                                                    text: backend.easyeffectsAvailable ? qsTr("Open EasyEffects") : qsTr("Install EasyEffects")
+                                                    onClicked: backend.launchOrInstallEasyEffects()
+                                                }
+                                            }
+                                        }
+
+                                        OproCard {
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 12
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+                                                    Label {
+                                                        text: qsTr("Reset User Audio Stack")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 14
+                                                        font.weight: Font.DemiBold
+                                                    }
+                                                    Label {
+                                                        text: qsTr("Restart pipewire, pipewire-pulse, and wireplumber user services if Bluetooth or audio devices stall.")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                        wrapMode: Text.Wrap
+                                                    }
+                                                }
+                                                OutlineButton {
+                                                    destructive: true
+                                                    text: qsTr("Restart Audio Stack...")
+                                                    onClicked: restartDialog.open()
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
                     }
+                }
                 }
 
                 // =========================================================

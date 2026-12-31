@@ -6,7 +6,7 @@
 Refined bars, living dock, themes, studio overlays, and 10 native Qt 6 / C++ system applications designed for a cohesive experience from <strong>Windows</strong> and <strong>macOS</strong>.</p>
 
 <p>
-  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.3.9-5e9eff?style=for-the-badge&logo=github" alt="Release v2.3.9" /></a>
+  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.3.10-5e9eff?style=for-the-badge&logo=github" alt="Release v2.3.10" /></a>
   <a href="https://github.com/smahidev/opro/actions/workflows/ci.yml"><img src="https://github.com/smahidev/opro/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
 </p>
 
@@ -174,7 +174,7 @@ In **Opro Settings -> Appearance & Themes** and the fullscreen **Frosted Theme G
 
 You can also generate live `opro-custom` overlays from any hex color, extract an accent directly from your current wallpaper (**Match Wallpaper Accent**), run **Follow-Current Auto Day/Night Theme** (`opro auto-theme enable`, switching only between Light and Dark of your current theme), and schedule **Automatic Day/Night Light** color warmth via `opro nightlight enable` (backed by native `hyprsunset`).
 
-Opro also unifies desktop branding (`Opro 2.3.9`) in **About** (`fastfetch` via `~/.config/fastfetch/config.jsonc`) and the optional **Plymouth Boot Splash** (`plymouth/opro/`, managed with `opro boot-splash`), preserving custom user configs.
+Opro also unifies desktop branding (`Opro 2.3.10`) in **About** (`fastfetch` via `~/.config/fastfetch/config.jsonc`) and the optional **Plymouth Boot Splash** (`plymouth/opro/`, managed with `opro boot-splash`), preserving custom user configs.
 
 ---
 
@@ -442,9 +442,9 @@ done
 Build reproducible release archives (`.tar.gz`, `opro-bin`, `.deb`, `.rpm`) with verified `SHA256SUMS`:
 
 ```bash
-bash scripts/package-release.sh v2.3.9 dist
-bash scripts/package-deb.sh v2.3.9 dist
-bash scripts/package-rpm.sh v2.3.9 dist
+bash scripts/package-release.sh v2.3.10 dist
+bash scripts/package-deb.sh v2.3.10 dist
+bash scripts/package-rpm.sh v2.3.10 dist
 ```
 
 Or build an Arch Linux package using [packaging/PKGBUILD](packaging/PKGBUILD).

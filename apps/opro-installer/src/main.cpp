@@ -75,21 +75,23 @@ int main(int argc, char *argv[]) {
     const bool demoUpdateMode = args.contains(QStringLiteral("--demo-update"));
 
     InstallerBackend::Dependencies deps = InstallerBackend::defaultDependencies();
-    deps.autoProbe = !demoMode && !demoUpdateMode;
     QString aiInstallProvider;
+    const bool systemUpdateFlag = args.contains(QStringLiteral("--update-system"));
     for (int i = 1; i < args.size(); ++i) {
         if (args[i] == QLatin1String("--repo") && i + 1 < args.size())
             deps.repoDir = args[++i];
         else if (args[i] == QLatin1String("--install-ai") && i + 1 < args.size())
             aiInstallProvider = args[++i].trimmed();
     }
+    const bool deferProbe = !demoMode && !demoUpdateMode && aiInstallProvider.isEmpty()
+        && !systemUpdateFlag && !args.contains(QStringLiteral("--uninstall"));
+    deps.autoProbe = !deferProbe;
 
     InstallerBackend backend(deps, nullptr);
     if (demoUpdateMode)
         backend.loadDemoUpdateData();
     else if (demoMode)
         backend.loadDemoData();
-    const bool systemUpdateFlag = args.contains(QStringLiteral("--update-system"));
     if (args.contains(QStringLiteral("--uninstall")))
         backend.enterUninstallFlow();
     else if (!aiInstallProvider.isEmpty())
@@ -107,6 +109,8 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;
+    if (deferProbe)
+        QTimer::singleShot(30, &backend, &InstallerBackend::probeSystem);
 
     if (!aiInstallProvider.isEmpty()) {
         QTimer::singleShot(150, &backend, &InstallerBackend::startAiInstall);

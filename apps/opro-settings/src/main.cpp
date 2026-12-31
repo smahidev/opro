@@ -102,7 +102,9 @@ int main(int argc, char *argv[]) {
     app.installTranslator(&translator);
 
     Theme theme;
-    Backend backend;
+    Backend::Paths backendPaths = Backend::defaultPaths();
+    backendPaths.autoLoad = false;
+    Backend backend(backendPaths);
 
     const QStringList args = app.arguments();
     const bool startInWelcome = args.contains(QStringLiteral("--welcome"));
@@ -137,6 +139,7 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
+    QTimer::singleShot(30, &backend, &Backend::refresh);
 
     // Offscreen harness runs the app with these set, to see
     // the window without a display: size it to OPRO_LOOK_SIZE when given,

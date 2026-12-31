@@ -119,7 +119,10 @@ QString joinStringArray(const QJsonArray &arr) {
 
 } // namespace
 
-StoreBackend::StoreBackend(QObject *parent) : QObject(parent), m_deps(defaultDependencies()) {
+StoreBackend::StoreBackend(QObject *parent) : StoreBackend(true, parent) {}
+
+StoreBackend::StoreBackend(bool autoLoad, QObject *parent) : QObject(parent), m_deps(defaultDependencies()) {
+    m_deps.autoLoadOnStart = autoLoad;
     init();
 }
 

@@ -452,7 +452,8 @@ Backend::Backend(Paths paths, CommandRunner runner, QObject *parent)
             emit stateChanged();
         }
     });
-    refresh();
+    if (m_paths.autoLoad)
+        refresh();
 }
 
 Backend::~Backend() = default;

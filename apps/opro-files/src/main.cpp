@@ -133,7 +133,7 @@ int main(int argc, char *argv[]) {
     }
 
     FilesBackend::Dependencies deps = FilesBackend::defaultDependencies();
-    deps.autoLoad = !demoMode && quickLookTarget.isEmpty() && startPath.isEmpty();
+    deps.autoLoad = false;
     FilesBackend backend(deps, nullptr);
 
     if (demoMode) {
@@ -155,6 +155,8 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;
+    if (!demoMode && quickLookTarget.isEmpty() && startPath.isEmpty())
+        QTimer::singleShot(30, &backend, [&backend]() { backend.navigate(QDir::homePath()); });
 
     if (const QString shot = qEnvironmentVariable("OPRO_LOOK_SCREENSHOT"); !shot.isEmpty()) {
         const QStringList size = qEnvironmentVariable("OPRO_LOOK_SIZE").split('x');

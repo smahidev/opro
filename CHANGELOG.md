@@ -2,6 +2,12 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.3.10] - 2026-12-31
+
+### Changed
+- **Faster app startup:** All tabbed apps (`opro-settings`, `opro-store`, `opro-devices`, `opro-monitor`, `opro-network`, `opro-disks`, `opro-audio`, `opro-backup`) now lazy-load pages with per-page `Loader`s; inactive pages are created only when first opened, while keeping visited pages alive to preserve state and shortcuts.
+- **Deferred backend scans:** Initial refreshes for every app (including `opro-files` and `opro-installer`) now run after the window is loaded (`QTimer::singleShot(30, ...)`) instead of blocking app construction, so the first frame appears immediately.
+
 ## [2.3.9] - 2026-12-31
 
 ### Added

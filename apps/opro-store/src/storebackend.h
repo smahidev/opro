@@ -103,6 +103,7 @@ public:
     };
 
     explicit StoreBackend(QObject *parent = nullptr);
+    explicit StoreBackend(bool autoLoad, QObject *parent = nullptr);
     StoreBackend(Dependencies deps, QObject *parent = nullptr);
     ~StoreBackend() override;
 
