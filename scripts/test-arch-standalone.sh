@@ -109,7 +109,9 @@ env HOME=/root bash -c '
 ' _ "$H2/.local/bin/opro-greeter" || { echo "FAIL: opro-greeter PAM helpers failed" >&2; exit 1; }
 # Verify generated opro-login PAM stack: adds pam_systemd on Arch, avoids duplicates on Debian/Ubuntu
 PAM_TMP="$TMP_ROOT/pam-test"
-mkdir -p "$PAM_TMP/pam.d" "$PAM_TMP/greeter"
+mkdir -p "$PAM_TMP/pam.d" "$PAM_TMP/greeter" "$PAM_TMP/bin"
+printf '#!/bin/sh\n' > "$PAM_TMP/bin/greetd"
+chmod +x "$PAM_TMP/bin/greetd"
 sed -e "s|^GREETER_DEST=.*|GREETER_DEST=\"$PAM_TMP/greeter\"|" \
     -e "s|^GREETD_CONF=.*|GREETD_CONF=\"$PAM_TMP/greetd.toml\"|" \
     -e "s|^PAM_LOGIN=.*|PAM_LOGIN=\"$PAM_TMP/opro-login\"|" \
@@ -121,7 +123,7 @@ sed -e "s|^GREETER_DEST=.*|GREETER_DEST=\"$PAM_TMP/greeter\"|" \
     -e 's|systemctl is-enabled|false|g' \
     -e "s|/usr/share/opro/greeter/login-session.env|$PAM_TMP/greeter/login-session.env|g" \
     "$REPO_DIR/bin/opro-greeter" > "$PAM_TMP/opro-greeter"
-env HOME=/root bash -c '
+env HOME=/root PATH="$PAM_TMP/bin:$PATH" bash -c '
   source <(sed "/^case /,\$d" "$1")
   elevate_self() { return 0; }
   find() { if [[ "$*" == *JetBrainsMonoNerdFont* ]]; then printf "/usr/share/fonts/found.ttf\n"; else command find "$@"; fi; }
