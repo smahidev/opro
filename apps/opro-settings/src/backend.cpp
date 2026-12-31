@@ -160,8 +160,6 @@ void linkOrCopyDirectoryImages(const QString &srcBgDir, const QString &dstBgDir)
         return;
     QDir().mkpath(dstBgDir);
     for (const QFileInfo &info : files) {
-        if (info.fileName().compare(QStringLiteral("omarchy.webp"), Qt::CaseInsensitive) == 0)
-            continue;
         const QString target = dstBgDir + QLatin1Char('/') + info.fileName();
         if (QFileInfo::exists(target) || QFileInfo(target).isSymLink())
             continue;
@@ -257,13 +255,11 @@ Backend::Paths Backend::defaultPaths() {
         if (!clean.isEmpty() && !appDirs.contains(clean))
             appDirs << clean;
     }
-    const bool hasOmarchy = QFileInfo::exists(QStringLiteral("/usr/share/omarchy"))
-        && qEnvironmentVariable("OPRO_FORCE_NO_OMARCHY") != QLatin1String("1");
-    const bool useOproPaths = !hasOmarchy
-        && (QFileInfo::exists(xdgConfig + "/opro/shell.json") || !QFileInfo::exists(xdgConfig + "/omarchy"));
-    const QString cfgDir = useOproPaths ? (xdgConfig + "/opro") : (xdgConfig + "/omarchy");
-    const QString stDir = useOproPaths ? (xdgState + "/opro") : (xdgState + "/omarchy");
-    const QString stockThemes = useOproPaths ? QStringLiteral("/usr/share/opro/themes") : QStringLiteral("/usr/share/omarchy/themes");
+    const QString defaultConfigDir = xdgConfig + QStringLiteral("/opro");
+    const QString defaultStateDir = xdgState + QStringLiteral("/opro");
+    const QString cfgDir = qEnvironmentVariable("OPRO_CONFIG_DIR", defaultConfigDir);
+    const QString stDir = qEnvironmentVariable("OPRO_STATE_DIR", defaultStateDir);
+    const QString stockThemes = qEnvironmentVariable("OPRO_STOCK_THEMES_DIR", QStringLiteral("/usr/share/opro/themes"));
     return {
         cfgDir,
         xdgConfig + "/hypr",
@@ -272,7 +268,7 @@ Backend::Paths Backend::defaultPaths() {
         stockThemes,
         QFileInfo::exists(localBin) ? localBin : QStringLiteral("opro-preset"),
         appDirs,
-        QStringLiteral("/usr/share/omarchy/default/i18n/locales.json"),
+        QStringLiteral("/usr/share/opro/default/i18n/locales.json"),
         home,
         xdgConfig + "/systemd/user",
         QStringLiteral("/etc/ufw/ufw.conf"),
@@ -362,8 +358,6 @@ QVariantMap Backend::parseUnifiedUpdatesJson(const QString &jsonText) {
     if (snapCount > 0)
         parts.append(tr("%1 Snap").arg(snapCount));
     QString sysSummary = parts.join(QStringLiteral(" · "));
-    if (sysSummary.isEmpty() && sysObj.value(QStringLiteral("omarchyUpdate")).toBool(false))
-        sysSummary = tr("System update ready");
     if (sysSummary.isEmpty())
         sysSummary = !distroPretty.isEmpty() ? distroPretty : tr("System packages");
 
@@ -373,7 +367,7 @@ QVariantMap Backend::parseUnifiedUpdatesJson(const QString &jsonText) {
     out[QStringLiteral("releaseUrl")] = oproObj.value(QStringLiteral("releaseUrl")).toString().trimmed();
     out[QStringLiteral("releaseNotes")] = oproObj.value(QStringLiteral("releaseNotes")).toString().trimmed();
     out[QStringLiteral("oproError")] = oproObj.value(QStringLiteral("error")).toString().trimmed();
-    out[QStringLiteral("systemCount")] = sysObj.value(QStringLiteral("omarchyUpdate")).toBool(false) ? qMax(1, sysCount) : sysCount;
+    out[QStringLiteral("systemCount")] = sysCount;
     out[QStringLiteral("packageManager")] = pm;
     out[QStringLiteral("distroPretty")] = distroPretty;
     out[QStringLiteral("systemSummary")] = sysSummary;
@@ -402,8 +396,6 @@ QVariantMap Backend::parseUpdateProgressJson(const QString &jsonText) {
 }
 
 QString Backend::updateDistroName() const {
-    if (m_hasOmarchy)
-        return QStringLiteral("Omarchy");
     if (!m_updateDistroName.isEmpty())
         return m_updateDistroName;
     if (!m_distroPretty.isEmpty())
@@ -416,8 +408,6 @@ QString Backend::updateButtonLabel() const {
 }
 
 QString Backend::platformLabel() const {
-    if (m_hasOmarchy)
-        return QStringLiteral("Omarchy %1").arg(m_omarchyVersion);
     if (!m_distroPretty.isEmpty())
         return m_distroPretty;
     return QStringLiteral("Linux");
@@ -431,8 +421,6 @@ Backend::Backend(Paths paths, CommandRunner runner, QObject *parent)
     , m_paths(std::move(paths))
     , m_runner(std::move(runner))
     , m_testMode(static_cast<bool>(m_runner)) {
-    m_hasOmarchy = QFileInfo::exists(QStringLiteral("/usr/share/omarchy"))
-        && qEnvironmentVariable("OPRO_FORCE_NO_OMARCHY") != QLatin1String("1");
     QFile osr(QStringLiteral("/etc/os-release"));
     if (osr.open(QIODevice::ReadOnly | QIODevice::Text)) {
         while (!osr.atEnd()) {
@@ -530,7 +518,7 @@ void Backend::loadLocalState() {
         const QJsonObject dock = root.value("dock").toObject();
         const QJsonObject idle = root.value("idle").toObject();
 
-        m_activeBarId = bar.value("id").toString("omarchy.bar");
+        m_activeBarId = bar.value("id").toString("opro.bar");
         m_barPosition = normalizeChoice(bar.value("position").toString("top"),
                                         {"top", "bottom", "left", "right"}, "top");
         m_barBackground = normalizeChoice(bar.value("background").toString("glassy"),
@@ -561,7 +549,9 @@ void Backend::loadLocalState() {
     if (!lang.isEmpty())
         m_activeLanguage = lang;
 
-    m_textSize = readShellFontSize(m_paths.configDir + "/shell.toml");
+    const QString shellSettingsPath = m_paths.configDir + QStringLiteral("/opro-shell-settings.toml");
+    m_textSize = readShellFontSize(QFileInfo::exists(shellSettingsPath)
+        ? shellSettingsPath : m_paths.configDir + QStringLiteral("/shell.toml"));
     m_animationsEnabled = !QFileInfo::exists(m_paths.stateDir + "/toggles/animations-off");
     m_nightLightEnabled = QFileInfo::exists(m_paths.stateDir + "/toggles/nightlight-on");
     m_stayAwakeEnabled = QFileInfo::exists(m_paths.stateDir + "/toggles/idle-off");
@@ -836,7 +826,7 @@ QString Backend::generateEffectsLua() const {
         if (safeJoined.match(joined).hasMatch()) {
             lua += QString("    kb_layout = \"%1\",\n").arg(joined);
             if (m_keyboardLayouts.size() > 1 && !m_keyboardSwitchOption.isEmpty()) {
-                lua += QString("    kb_options = \"omarchy:shift_caps_compose,%1\",\n").arg(m_keyboardSwitchOption);
+                lua += QString("    kb_options = \"%1\",\n").arg(m_keyboardSwitchOption);
             }
         }
     }
@@ -926,8 +916,6 @@ void Backend::scanThemes() {
             if (bgDir.exists()) {
                 const QFileInfoList imgs = bgDir.entryInfoList({"*.jpg", "*.jpeg", "*.png", "*.webp"}, QDir::Files, QDir::Name);
                 for (const QFileInfo &img : imgs) {
-                    if (img.fileName() == QLatin1String("omarchy.webp"))
-                        continue;
                     if (previewPath.isEmpty())
                         previewPath = img.absoluteFilePath();
                     wallpaperCount += 1;
@@ -1106,8 +1094,6 @@ void Backend::scanWallpapers() {
     for (const QString &dirPath : dirsToScan) {
         QDir dir(dirPath);
         for (const QFileInfo &info : dir.entryInfoList(filters, QDir::Files, QDir::Name)) {
-            if (info.fileName() == "omarchy.webp")
-                continue;
             QString canon = info.canonicalFilePath();
             if (canon.isEmpty())
                 canon = info.absoluteFilePath();
@@ -1156,22 +1142,7 @@ void Backend::queryAsync(const QString &program, const QStringList &args,
 
     QString effProgram = program;
     QStringList effArgs = args;
-    bool parseBrightnessPct = false;
-    if (program == QLatin1String("omarchy") && !m_hasOmarchy && QStandardPaths::findExecutable(program).isEmpty()) {
-        const QString localExec = QDir::homePath() + QStringLiteral("/.local/bin/opro-exec");
-        if (args == QStringList{QStringLiteral("version")}) {
-            return;
-        } else if (args == QStringList{QStringLiteral("brightness"), QStringLiteral("display")}) {
-            effProgram = QStringLiteral("brightnessctl");
-            effArgs = {QStringLiteral("-m")};
-            parseBrightnessPct = true;
-        } else if (args.size() >= 2 && args.at(0) == QLatin1String("toggle") && args.at(1) == QLatin1String("nightlight")) {
-            effProgram = QFileInfo::exists(localExec) ? localExec : QStringLiteral("opro-exec");
-            effArgs = {QStringLiteral("nightlight"), QStringLiteral("status")};
-        } else {
-            return;
-        }
-    }
+    const bool parseBrightnessPct = program == QLatin1String("brightnessctl") && args == QStringList{QStringLiteral("-m")};
 
     auto *proc = new QProcess(this);
     connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
@@ -1215,68 +1186,18 @@ void Backend::runCommand(const QString &program, const QStringList &args, const 
 
     QString effProgram = program;
     QStringList effArgs = args;
-    if (QStandardPaths::findExecutable(program).isEmpty()) {
-        const QString localBin = QDir::homePath() + QStringLiteral("/.local/bin");
-        auto resolveLocal = [&localBin](const QString &name) -> QString {
-            const QString cand = localBin + QLatin1Char('/') + name;
-            return QFileInfo::exists(cand) ? cand : name;
-        };
-
-        if (program == QLatin1String("omarchy-shell")) {
-            effProgram = resolveLocal(QStringLiteral("opro-shell-ipc"));
-        } else if (program == QLatin1String("omarchy") && !args.isEmpty()) {
-            const QString a0 = args.at(0);
-            const QString a1 = args.size() > 1 ? args.at(1) : QString();
-            const QString a2 = args.size() > 2 ? args.at(2) : QString();
-            const QString a3 = args.size() > 3 ? args.at(3) : QString();
-            if (a0 == QLatin1String("theme") && a1 == QLatin1String("set") && !a2.isEmpty()) {
-                effProgram = resolveLocal(QStringLiteral("opro-theme"));
-                effArgs = {QStringLiteral("set"), a2, QStringLiteral("--standalone")};
-            } else if (a0 == QLatin1String("theme") && a1 == QLatin1String("bg") && a2 == QLatin1String("set") && !a3.isEmpty()) {
-                effProgram = resolveLocal(QStringLiteral("opro-theme"));
-                effArgs = {QStringLiteral("bg-set"), a3};
-            } else if (a0 == QLatin1String("theme") && a1 == QLatin1String("bg") && a2 == QLatin1String("next")) {
-                effProgram = resolveLocal(QStringLiteral("opro-theme"));
-                effArgs = {QStringLiteral("bg-next")};
-            } else if (a0 == QLatin1String("refresh") && a1 == QLatin1String("shell")) {
-                effProgram = resolveLocal(QStringLiteral("opro-shell-ipc"));
-                effArgs = {QStringLiteral("shell"), QStringLiteral("reloadPlugins")};
-            } else if (a0 == QLatin1String("bar") && (a1 == QLatin1String("position") || a1 == QLatin1String("background") || a1 == QLatin1String("use") || a1 == QLatin1String("reset"))) {
-                QString err;
-                const bool ok = updateShellJson([&a1, &a2](QJsonObject &root) {
-                    QJsonObject bar = root.value(QStringLiteral("bar")).toObject();
-                    if (a1 == QLatin1String("position") && !a2.isEmpty())
-                        bar[QStringLiteral("position")] = a2;
-                    else if (a1 == QLatin1String("background") && !a2.isEmpty())
-                        bar[QStringLiteral("background")] = a2;
-                    else if (a1 == QLatin1String("use") && !a2.isEmpty())
-                        bar[QStringLiteral("id")] = a2;
-                    else if (a1 == QLatin1String("reset"))
-                        bar[QStringLiteral("id")] = QStringLiteral("opro.bar");
-                    root[QStringLiteral("bar")] = bar;
-                }, &err);
-                finish(ok, err);
-                return;
-            } else if (a0 == QLatin1String("dock") && (a1 == QLatin1String("position") || a1 == QLatin1String("visibility") || a1 == QLatin1String("background")) && !a2.isEmpty()) {
-                QString err;
-                const bool ok = updateShellJson([&a1, &a2](QJsonObject &root) {
-                    QJsonObject dock = root.value(QStringLiteral("dock")).toObject();
-                    dock[a1] = a2;
-                    root[QStringLiteral("dock")] = dock;
-                }, &err);
-                finish(ok, err);
-                return;
-            } else if (a0 == QLatin1String("brightness") && a1 == QLatin1String("display") && args.size() >= 3) {
-                effProgram = QStringLiteral("brightnessctl");
-                effArgs = {QStringLiteral("set"), args.last()};
-            } else if (a0 == QLatin1String("toggle") && a1 == QLatin1String("nightlight")) {
-                effProgram = resolveLocal(QStringLiteral("opro"));
-                effArgs = {QStringLiteral("nightlight"), QStringLiteral("toggle")};
-            } else if (a0 == QLatin1String("powerprofiles") && a1 == QLatin1String("set") && a2 == QLatin1String("autodetect") && !a3.isEmpty()) {
-                effProgram = QStringLiteral("powerprofilesctl");
-                effArgs = {QStringLiteral("set"), a3};
-            }
-        }
+    if (program.startsWith(QLatin1String("opro-")) && QStandardPaths::findExecutable(program).isEmpty()) {
+        const QString localCandidate = QDir::homePath() + QStringLiteral("/.local/bin/") + program;
+        if (QFileInfo(localCandidate).isExecutable())
+            effProgram = localCandidate;
+    } else if (program == QLatin1String("opro-shell-ipc") && QStandardPaths::findExecutable(program).isEmpty()) {
+        const QString localCandidate = QDir::homePath() + QStringLiteral("/.local/bin/opro-shell-ipc");
+        if (QFileInfo(localCandidate).isExecutable())
+            effProgram = localCandidate;
+    } else if (QStandardPaths::findExecutable(program).isEmpty()) {
+        const QString localCandidate = QDir::homePath() + QStringLiteral("/.local/bin/") + program;
+        if (QFileInfo(localCandidate).isExecutable())
+            effProgram = localCandidate;
     }
 
     auto *proc = new QProcess(this);
@@ -1558,11 +1479,10 @@ void Backend::saveDockPins(const QString &label) {
     emit stateChanged();
 
     if (m_dockPinned.isEmpty()) {
-        runCommand("omarchy", {"refresh", "shell"}, label);
+        runCommand("opro-shell-ipc", {"-q", "shell", "reloadPlugins"}, label);
     } else {
-        QStringList args = {"dock", "pinned"};
-        args.append(m_dockPinned);
-        runCommand("omarchy", args, label);
+        setStatus(tr("Updated %1").arg(label));
+        emit stateChanged();
     }
 }
 
@@ -1633,12 +1553,6 @@ void Backend::refresh() {
     if (m_testMode)
         return;
 
-    queryAsync("omarchy", {"version"}, [this](bool ok, const QString &out) {
-        if (ok && !out.isEmpty()) {
-            m_omarchyVersion = out;
-            emit stateChanged();
-        }
-    });
     queryAsync("powerprofilesctl", {"get"}, [this](bool ok, const QString &out) {
         if (ok && !out.isEmpty()) {
             m_powerProfile = out;
@@ -1655,7 +1569,7 @@ void Backend::refresh() {
             m_volumePercent = qBound(0, qRound(m.captured(1).toDouble() * 100.0), 100);
         emit stateChanged();
     });
-    queryAsync("omarchy", {"brightness", "display"}, [this](bool ok, const QString &out) {
+    queryAsync("brightnessctl", {"-m"}, [this](bool ok, const QString &out) {
         if (!ok || out.isEmpty())
             return;
         static const QRegularExpression re(R"((\d{1,3}))");
@@ -1670,7 +1584,7 @@ void Backend::refresh() {
             return;
         loadMonitorsFromJson(out.toUtf8());
     });
-    queryAsync("omarchy", {"toggle", "nightlight", "--status"}, [this](bool ok, const QString &out) {
+    queryAsync("opro-exec", {"nightlight", "status"}, [this](bool ok, const QString &out) {
         if (!ok || out.isEmpty())
             return;
         const QJsonDocument doc = QJsonDocument::fromJson(out.toUtf8());
@@ -1715,11 +1629,7 @@ void Backend::setTheme(const QString &slug) {
     scanThemes();
     scanWallpapers();
     emit stateChanged();
-    if (!m_testMode && QStandardPaths::findExecutable(QStringLiteral("omarchy")).isEmpty()) {
-        runCommand(QStringLiteral("opro-theme"), {QStringLiteral("set"), clean}, tr("theme"));
-    } else {
-        runCommand("omarchy", {"theme", "set", clean}, tr("theme"));
-    }
+    runCommand(QStringLiteral("opro-theme"), {QStringLiteral("set"), clean}, tr("theme"));
 }
 
 void Backend::setThemeVariant(const QString &familyId, const QString &targetMode) {
@@ -2099,7 +2009,7 @@ void Backend::createAndApplyCustomTheme(const QString &accentHex, const QString 
     scanThemes();
     scanWallpapers();
     emit stateChanged();
-    runCommand("omarchy", {"theme", "set", "opro-custom"}, tr("custom theme"));
+    runCommand(QStringLiteral("opro-theme"), {QStringLiteral("set"), QStringLiteral("opro-custom")}, tr("custom theme"));
 }
 
 void Backend::setWallpaper(const QString &path) {
@@ -2111,11 +2021,11 @@ void Backend::setWallpaper(const QString &path) {
     m_activeWallpaper = canon.isEmpty() ? trimmed : canon;
     scanWallpapers();
     emit stateChanged();
-    runCommand("omarchy", {"theme", "bg", "set", trimmed}, tr("wallpaper"));
+    runCommand(QStringLiteral("opro-theme"), {QStringLiteral("bg-set"), trimmed}, tr("wallpaper"));
 }
 
 void Backend::nextWallpaper() {
-    runCommand("omarchy", {"theme", "bg", "next"}, tr("wallpaper"));
+    runCommand(QStringLiteral("opro-theme"), {QStringLiteral("bg-next")}, tr("wallpaper"));
 }
 
 void Backend::importCustomWallpaper(const QString &sourcePath) {
@@ -2157,11 +2067,11 @@ void Backend::importCustomWallpaper(const QString &sourcePath) {
 }
 
 void Backend::openVisualThemePicker() {
-    runCommand("omarchy-shell", {"shell", "summon", "opro.image-picker", R"({"source":"themes"})"}, tr("theme gallery"));
+    runCommand("opro-shell-ipc", {"shell", "summon", "opro.image-picker", R"({"source":"themes"})"}, tr("theme gallery"));
 }
 
 void Backend::openVisualWallpaperPicker() {
-    runCommand("omarchy-shell", {"shell", "summon", "opro.image-picker", R"({"source":"backgrounds"})"}, tr("wallpaper gallery"));
+    runCommand("opro-shell-ipc", {"shell", "summon", "opro.image-picker", R"({"source":"backgrounds"})"}, tr("wallpaper gallery"));
 }
 
 void Backend::setAnimationPreset(const QString &preset) {
@@ -2230,7 +2140,17 @@ void Backend::setBarPosition(const QString &pos) {
         return;
     m_barPosition = clean;
     emit stateChanged();
-    runCommand("omarchy", {"bar", "position", clean}, tr("bar position"));
+    QString err;
+    if (!updateShellJson([&clean](QJsonObject &root) {
+            QJsonObject bar = root.value(QStringLiteral("bar")).toObject();
+            bar[QStringLiteral("position")] = clean;
+            root[QStringLiteral("bar")] = bar;
+        }, &err)) {
+        setError(tr("Failed to update bar position: %1").arg(err));
+        return;
+    }
+    setStatus(tr("Updated bar position"));
+    emit stateChanged();
 }
 
 void Backend::setBarBackground(const QString &bg) {
@@ -2239,19 +2159,36 @@ void Backend::setBarBackground(const QString &bg) {
         return;
     m_barBackground = clean;
     emit stateChanged();
-    runCommand("omarchy", {"bar", "background", clean}, tr("bar style"));
+    QString err;
+    if (!updateShellJson([&clean](QJsonObject &root) {
+            QJsonObject bar = root.value(QStringLiteral("bar")).toObject();
+            bar[QStringLiteral("background")] = clean;
+            root[QStringLiteral("bar")] = bar;
+        }, &err)) {
+        setError(tr("Failed to update bar style: %1").arg(err));
+        return;
+    }
+    setStatus(tr("Updated bar style"));
+    emit stateChanged();
 }
 
 void Backend::setActiveBar(const QString &id) {
     const QString clean = id.trimmed();
-    if (clean != "opro.bar" && clean != "omarchy.bar")
+    if (clean != "opro.bar")
         return;
     m_activeBarId = clean;
     emit stateChanged();
-    if (clean == "omarchy.bar")
-        runCommand("omarchy", {"bar", "reset"}, tr("status bar"));
-    else
-        runCommand("omarchy", {"bar", "use", clean}, tr("status bar"));
+    QString err;
+    if (!updateShellJson([&clean](QJsonObject &root) {
+            QJsonObject bar = root.value(QStringLiteral("bar")).toObject();
+            bar[QStringLiteral("id")] = clean;
+            root[QStringLiteral("bar")] = bar;
+        }, &err)) {
+        setError(tr("Failed to update status bar: %1").arg(err));
+        return;
+    }
+    setStatus(tr("Updated status bar"));
+    emit stateChanged();
 }
 
 void Backend::setDockPosition(const QString &pos) {
@@ -2260,7 +2197,17 @@ void Backend::setDockPosition(const QString &pos) {
         return;
     m_dockPosition = clean;
     emit stateChanged();
-    runCommand("omarchy", {"dock", "position", clean}, tr("dock position"));
+    QString err;
+    if (!updateShellJson([&clean](QJsonObject &root) {
+            QJsonObject dock = root.value(QStringLiteral("dock")).toObject();
+            dock[QStringLiteral("position")] = clean;
+            root[QStringLiteral("dock")] = dock;
+        }, &err)) {
+        setError(tr("Failed to update dock position: %1").arg(err));
+        return;
+    }
+    setStatus(tr("Updated dock position"));
+    emit stateChanged();
 }
 
 void Backend::setDockVisibility(const QString &vis) {
@@ -2269,7 +2216,17 @@ void Backend::setDockVisibility(const QString &vis) {
         return;
     m_dockVisibility = clean;
     emit stateChanged();
-    runCommand("omarchy", {"dock", "visibility", clean}, tr("dock visibility"));
+    QString err;
+    if (!updateShellJson([&clean](QJsonObject &root) {
+            QJsonObject dock = root.value(QStringLiteral("dock")).toObject();
+            dock[QStringLiteral("visibility")] = clean;
+            root[QStringLiteral("dock")] = dock;
+        }, &err)) {
+        setError(tr("Failed to update dock visibility: %1").arg(err));
+        return;
+    }
+    setStatus(tr("Updated dock visibility"));
+    emit stateChanged();
 }
 
 void Backend::setDockBackground(const QString &bg) {
@@ -2278,7 +2235,17 @@ void Backend::setDockBackground(const QString &bg) {
         return;
     m_dockBackground = clean;
     emit stateChanged();
-    runCommand("omarchy", {"dock", "background", clean}, tr("dock background"));
+    QString err;
+    if (!updateShellJson([&clean](QJsonObject &root) {
+            QJsonObject dock = root.value(QStringLiteral("dock")).toObject();
+            dock[QStringLiteral("background")] = clean;
+            root[QStringLiteral("dock")] = dock;
+        }, &err)) {
+        setError(tr("Failed to update dock background: %1").arg(err));
+        return;
+    }
+    setStatus(tr("Updated dock background"));
+    emit stateChanged();
 }
 
 void Backend::pinDockApp(const QString &desktopId) {
@@ -2312,8 +2279,7 @@ void Backend::setWindowCorners(const QString &mode) {
     if (clean.isEmpty())
         return;
     m_windowCorners = clean;
-    emit stateChanged();
-    runCommand("omarchy", {"hyprland", "corners", clean}, tr("window corners"));
+    setCornerRadius(clean == QLatin1String("sharp") ? 0 : 12);
 }
 
 void Backend::setWindowTransparency(const QString &mode) {
@@ -2321,8 +2287,12 @@ void Backend::setWindowTransparency(const QString &mode) {
     if (clean.isEmpty())
         return;
     m_windowTransparency = clean;
-    emit stateChanged();
-    runCommand("omarchy", {"hyprland", "window", "transparency", clean}, tr("window transparency"));
+    if (clean == QLatin1String("opaque"))
+        setOpacities(1.0, 1.0);
+    else if (clean == QLatin1String("transparent"))
+        setOpacities(0.78, 0.72);
+    else
+        setOpacities(0.97, 0.92);
 }
 
 void Backend::setWorkspaceLayout(const QString &layout) {
@@ -2331,7 +2301,8 @@ void Backend::setWorkspaceLayout(const QString &layout) {
         return;
     m_workspaceLayout = clean;
     emit stateChanged();
-    runCommand("omarchy", {"hyprland", "workspace", "layout", "default", clean}, tr("workspace mode"));
+    const QString hyprLayout = clean == QLatin1String("scrolling") ? QStringLiteral("master") : QStringLiteral("dwindle");
+    runCommand(QStringLiteral("hyprctl"), {QStringLiteral("keyword"), QStringLiteral("general:layout"), hyprLayout}, tr("workspace mode"));
 }
 
 void Backend::toggleAnimations() {
@@ -2342,9 +2313,15 @@ void Backend::toggleAnimations() {
 
 void Backend::setTextSize(int size) {
     const int clamped = qBound(9, size, 20);
+    QString err;
+    if (!writeTextAtomic(m_paths.configDir + QStringLiteral("/opro-shell-settings.toml"),
+                         QStringLiteral("[font]\nbase-size = %1\n").arg(clamped).toUtf8(), &err)) {
+        setError(tr("Failed to update text size: %1").arg(err));
+        return;
+    }
     m_textSize = clamped;
     emit stateChanged();
-    runCommand("omarchy", {"display", "text", "size", QString::number(clamped)}, tr("text size"));
+    setStatus(tr("Updated text size"));
 }
 
 void Backend::setVolume(int percent) {
@@ -2365,13 +2342,13 @@ void Backend::setBrightness(int percent) {
     const int clamped = qBound(5, percent, 100);
     m_brightnessPercent = clamped;
     emit stateChanged();
-    runCommand("omarchy", {"brightness", "display", "--no-osd", QString("%1%").arg(clamped)}, tr("brightness"));
+    runCommand(QStringLiteral("brightnessctl"), {QStringLiteral("set"), QStringLiteral("%1%").arg(clamped)}, tr("brightness"));
 }
 
 void Backend::toggleNightLight() {
     m_nightLightEnabled = !m_nightLightEnabled;
     emit stateChanged();
-    runCommand("omarchy", {"toggle", "nightlight"}, tr("night light"));
+    runCommand(QStringLiteral("opro-exec"), {QStringLiteral("nightlight"), QStringLiteral("toggle")}, tr("night light"));
 }
 
 void Backend::setNightLightSchedule(bool scheduled, int startHour, int endHour, int temperature) {
@@ -2461,8 +2438,7 @@ void Backend::applyNightLightScheduleNow() {
 void Backend::toggleStayAwake() {
     m_stayAwakeEnabled = !m_stayAwakeEnabled;
     emit stateChanged();
-    runCommand("omarchy", {"toggle", "idle", m_stayAwakeEnabled ? "stay-awake" : "allow-idle"},
-               tr("keep awake"));
+    runCommand(QStringLiteral("opro-exec"), {QStringLiteral("idle"), QStringLiteral("toggle")}, tr("keep awake"));
 }
 
 void Backend::setPowerProfile(const QString &profile) {
@@ -2471,7 +2447,7 @@ void Backend::setPowerProfile(const QString &profile) {
         return;
     m_powerProfile = clean;
     emit stateChanged();
-    runCommand("omarchy", {"powerprofiles", "set", "autodetect", clean}, tr("power mode"));
+    runCommand(QStringLiteral("powerprofilesctl"), {QStringLiteral("set"), clean}, tr("power mode"));
 }
 
 void Backend::setIdleTimeouts(int screensaverSec, int lockSec) {
@@ -2502,7 +2478,7 @@ void Backend::setDefaultBrowser(const QString &name) {
         return;
     m_defaultBrowser = clean;
     emit stateChanged();
-    runCommand("omarchy", {"default", "browser", clean}, tr("default browser"));
+    runCommand(QStringLiteral("opro-exec"), {QStringLiteral("default"), QStringLiteral("browser"), clean}, tr("default browser"));
 }
 
 void Backend::setDefaultTerminal(const QString &name) {
@@ -2511,7 +2487,7 @@ void Backend::setDefaultTerminal(const QString &name) {
         return;
     m_defaultTerminal = clean;
     emit stateChanged();
-    runCommand("omarchy", {"default", "terminal", clean}, tr("default terminal"));
+    runCommand(QStringLiteral("opro-exec"), {QStringLiteral("default"), QStringLiteral("terminal"), clean}, tr("default terminal"));
 }
 
 void Backend::setDefaultEditor(const QString &name) {
@@ -2520,7 +2496,7 @@ void Backend::setDefaultEditor(const QString &name) {
         return;
     m_defaultEditor = clean;
     emit stateChanged();
-    runCommand("omarchy", {"default", "editor", clean}, tr("default editor"));
+    runCommand(QStringLiteral("opro-exec"), {QStringLiteral("default"), QStringLiteral("editor"), clean}, tr("default editor"));
 }
 
 namespace {
@@ -3046,7 +3022,12 @@ void Backend::setLanguage(const QString &code) {
     }
     m_activeLanguage = clean;
     emit stateChanged();
-    runCommand("omarchy", {"language", clean}, tr("display language"));
+    QString err;
+    if (!writeTextAtomic(m_paths.configDir + QStringLiteral("/language"), (clean + QLatin1Char('\n')).toUtf8(), &err)) {
+        setError(tr("Failed to update display language: %1").arg(err));
+        return;
+    }
+    runCommand(QStringLiteral("opro-shell-ipc"), {QStringLiteral("-q"), QStringLiteral("shell"), QStringLiteral("reloadPlugins")}, tr("display language"));
 }
 
 void Backend::toggleKeyboardLayout(const QString &layout) {
@@ -3289,19 +3270,19 @@ void Backend::openPanel(const QString &panelId) {
     const QString clean = panelId.trimmed();
     if (clean.isEmpty())
         return;
-    if (clean == QLatin1String("omarchy.monitor")) {
+    if (clean == QLatin1String("opro.monitor")) {
         launchSuiteApp(QStringLiteral("opro-monitor"));
         return;
     }
-    if (clean == QLatin1String("omarchy.bluetooth")) {
+    if (clean == QLatin1String("opro.bluetooth")) {
         launchSuiteApp(QStringLiteral("opro-devices"), {QStringLiteral("--bluetooth")});
         return;
     }
-    if (clean == QLatin1String("omarchy.power") || clean == QLatin1String("opro.power")) {
-        runCommand(QStringLiteral("omarchy-shell"), {QStringLiteral("shell"), QStringLiteral("toggle"), QStringLiteral("opro.power")}, tr("power menu"));
+    if (clean == QLatin1String("opro.power")) {
+        runCommand(QStringLiteral("opro-shell-ipc"), {QStringLiteral("shell"), QStringLiteral("toggle"), QStringLiteral("opro.power")}, tr("power menu"));
         return;
     }
-    runCommand("omarchy-shell", {"shell", "toggle", clean}, clean);
+    runCommand("opro-shell-ipc", {"shell", "toggle", clean}, clean);
 }
 
 void Backend::runSystemUpdate() {
@@ -3501,10 +3482,6 @@ void Backend::cancelUnifiedUpdate() {
 void Backend::rebootSystem() {
     if (m_testMode)
         return;
-    if (m_hasOmarchy && !QStandardPaths::findExecutable(QStringLiteral("omarchy-system")).isEmpty()) {
-        QProcess::startDetached(QStringLiteral("omarchy-system"), {QStringLiteral("reboot")});
-        return;
-    }
     QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("reboot")});
 }
 
@@ -3512,7 +3489,7 @@ void Backend::runUnifiedUpdate() {
     if (m_updateState == QLatin1String("updating"))
         return;
 
-    if (!m_hasOmarchy && m_systemUpdatesCount == 0 && updateAvailable()) {
+    if (m_systemUpdatesCount == 0 && updateAvailable()) {
         installOproUpdate();
         return;
     }
@@ -3841,12 +3818,6 @@ void Backend::restartApp() {
     const QStringList args = QCoreApplication::arguments().mid(1);
     if (QProcess::startDetached(exe, args))
         QCoreApplication::quit();
-}
-
-void Backend::resetToOmarchyDefaults() {
-    m_activeBarId = "omarchy.bar";
-    emit stateChanged();
-    runCommand("omarchy", {"refresh", "shell"}, tr("default Omarchy shell"));
 }
 
 void Backend::setBackupSchedule(const QString &frequency, int keepCount) {
@@ -4598,9 +4569,8 @@ void Backend::applyMonitorMode(const QString &name, const QString &mode) {
     }
     emit stateChanged();
 
-    runCommand(QStringLiteral("omarchy"),
-               {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("resolution"),
-                QStringLiteral("--monitor"), name, mode},
+    runCommand(QStringLiteral("opro-exec"),
+               {QStringLiteral("monitor"), QStringLiteral("resolution"), name, mode},
                tr("display resolution"),
                [this](bool, const QString &) { refreshMonitorsAsync(); });
 }
@@ -4631,9 +4601,8 @@ void Backend::applyMonitorScale(const QString &name, double scale) {
     }
     emit stateChanged();
 
-    runCommand(QStringLiteral("omarchy"),
-               {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("scaling"),
-                QStringLiteral("--monitor"), name, scaleStr},
+    runCommand(QStringLiteral("opro-exec"),
+               {QStringLiteral("monitor"), QStringLiteral("scaling"), name, scaleStr},
                tr("display scale"),
                [this](bool, const QString &) { refreshMonitorsAsync(); });
 }
@@ -4665,9 +4634,8 @@ void Backend::applyMonitorRotation(const QString &name, int degrees) {
     }
     emit stateChanged();
 
-    runCommand(QStringLiteral("omarchy"),
-               {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("rotate"),
-                QStringLiteral("--monitor"), name, QString::number(degrees)},
+    runCommand(QStringLiteral("opro-exec"),
+               {QStringLiteral("monitor"), QStringLiteral("rotate"), name, QString::number(degrees)},
                tr("display orientation"),
                [this](bool, const QString &) { refreshMonitorsAsync(); });
 }
@@ -4703,7 +4671,7 @@ void Backend::applyMonitorLayout(const QVariantList &layoutItems) {
     }
     emit stateChanged();
 
-    runCommand(QStringLiteral("omarchy-hyprland-monitor-layout"), args, tr("display layout"),
+    runCommand(QStringLiteral("opro-exec"), QStringList{QStringLiteral("monitor"), QStringLiteral("layout")} + args, tr("display layout"),
                [this](bool, const QString &) { refreshMonitorsAsync(); });
 }
 
@@ -4723,8 +4691,8 @@ void Backend::setInternalMonitorEnabled(bool enabled) {
     }
     m_internalMonitorEnabled = enabled;
     emit stateChanged();
-    runCommand(QStringLiteral("omarchy"),
-               {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("internal"),
+    runCommand(QStringLiteral("opro-exec"),
+               {QStringLiteral("monitor"), QStringLiteral("internal"), m_internalMonitorName,
                 enabled ? QStringLiteral("on") : QStringLiteral("off")},
                tr("internal display"),
                [this](bool, const QString &) { refreshMonitorsAsync(); });
@@ -4737,9 +4705,22 @@ void Backend::setMirrorMode(bool enabled) {
     }
     m_mirrorModeEnabled = enabled;
     emit stateChanged();
-    runCommand(QStringLiteral("omarchy"),
-               {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("internal"),
-                QStringLiteral("mirror"), enabled ? QStringLiteral("on") : QStringLiteral("off")},
+    QString externalName;
+    for (const QVariant &v : m_monitors) {
+        const QVariantMap monitor = v.toMap();
+        if (!monitor.value(QStringLiteral("isInternal")).toBool()
+            && !monitor.value(QStringLiteral("disabled")).toBool()) {
+            externalName = monitor.value(QStringLiteral("name")).toString();
+            break;
+        }
+    }
+    if (externalName.isEmpty()) {
+        setError(tr("No external display is available for mirroring."));
+        return;
+    }
+    runCommand(QStringLiteral("opro-exec"),
+               {QStringLiteral("monitor"), QStringLiteral("mirror"), m_internalMonitorName, externalName,
+                enabled ? QStringLiteral("on") : QStringLiteral("off")},
                tr("display mirroring"),
                [this](bool, const QString &) { refreshMonitorsAsync(); });
 }
@@ -4758,8 +4739,8 @@ void Backend::identifyDisplays() {
                      .arg(m.value(QStringLiteral("height")).toInt());
     }
     const QString summary = parts.isEmpty() ? tr("No active displays detected") : parts.join(QStringLiteral("  ·  "));
-    runCommand(QStringLiteral("omarchy-notification-send"),
-               {QStringLiteral("-g"), QStringLiteral("󰍹"), summary},
+    runCommand(QStringLiteral("notify-send"),
+               {QStringLiteral("-i"), QStringLiteral("video-display"), summary},
                tr("display identification"));
     setStatus(summary);
 }
@@ -4798,29 +4779,26 @@ void Backend::revertDisplayChanges() {
         const QString prevMode = prev.value(QStringLiteral("currentMode")).toString();
         if (!prevMode.isEmpty() && prevMode != cur.value(QStringLiteral("currentMode")).toString()
             && isValidModeString(prevMode)) {
-            queue.append({QStringLiteral("omarchy"),
-                          {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("resolution"),
-                           QStringLiteral("--monitor"), name, prevMode},
+            queue.append({QStringLiteral("opro-exec"),
+                          {QStringLiteral("monitor"), QStringLiteral("resolution"), name, prevMode},
                           tr("revert resolution")});
         }
         const double prevScale = prev.value(QStringLiteral("scale"), 1.0).toDouble();
         if (std::abs(prevScale - cur.value(QStringLiteral("scale"), 1.0).toDouble()) > 0.005
             && isValidScale(prevScale)) {
-            queue.append({QStringLiteral("omarchy"),
-                          {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("scaling"),
-                           QStringLiteral("--monitor"), name, QString::number(prevScale, 'g', 4)},
+            queue.append({QStringLiteral("opro-exec"),
+                          {QStringLiteral("monitor"), QStringLiteral("scaling"), name, QString::number(prevScale, 'g', 4)},
                           tr("revert scale")});
         }
         const int prevDeg = prev.value(QStringLiteral("rotationDeg")).toInt();
         if (prevDeg != cur.value(QStringLiteral("rotationDeg")).toInt() && isValidRotationDegrees(prevDeg)) {
-            queue.append({QStringLiteral("omarchy"),
-                          {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("rotate"),
-                           QStringLiteral("--monitor"), name, QString::number(prevDeg)},
+            queue.append({QStringLiteral("opro-exec"),
+                          {QStringLiteral("monitor"), QStringLiteral("rotate"), name, QString::number(prevDeg)},
                           tr("revert orientation")});
         }
     }
     if (layoutArgs.size() > 1) {
-        queue.append({QStringLiteral("omarchy-hyprland-monitor-layout"), layoutArgs, tr("revert layout")});
+        queue.append({QStringLiteral("opro-exec"), QStringList{QStringLiteral("monitor"), QStringLiteral("layout")} + layoutArgs, tr("revert layout")});
     }
 
     m_monitors = snapshot;
@@ -4952,23 +4930,20 @@ void Backend::applyDisplayProfile(const QString &profileName) {
             continue;
         const QString mode = sm.value(QStringLiteral("mode")).toString();
         if (isValidModeString(mode)) {
-            queue.append({QStringLiteral("omarchy"),
-                          {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("resolution"),
-                           QStringLiteral("--monitor"), name, mode},
+            queue.append({QStringLiteral("opro-exec"),
+                          {QStringLiteral("monitor"), QStringLiteral("resolution"), name, mode},
                           tr("profile resolution")});
         }
         const double scale = sm.value(QStringLiteral("scale"), 1.0).toDouble();
         if (isValidScale(scale)) {
-            queue.append({QStringLiteral("omarchy"),
-                          {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("scaling"),
-                           QStringLiteral("--monitor"), name, QString::number(scale, 'g', 4)},
+            queue.append({QStringLiteral("opro-exec"),
+                          {QStringLiteral("monitor"), QStringLiteral("scaling"), name, QString::number(scale, 'g', 4)},
                           tr("profile scale")});
         }
         const int deg = sm.value(QStringLiteral("rotationDeg")).toInt();
         if (isValidRotationDegrees(deg)) {
-            queue.append({QStringLiteral("omarchy"),
-                          {QStringLiteral("hyprland"), QStringLiteral("monitor"), QStringLiteral("rotate"),
-                           QStringLiteral("--monitor"), name, QString::number(deg)},
+            queue.append({QStringLiteral("opro-exec"),
+                          {QStringLiteral("monitor"), QStringLiteral("rotate"), name, QString::number(deg)},
                           tr("profile orientation")});
         }
         layoutArgs << QStringLiteral("%1=%2x%3")
@@ -4977,7 +4952,7 @@ void Backend::applyDisplayProfile(const QString &profileName) {
                           .arg(sm.value(QStringLiteral("y")).toInt());
     }
     if (layoutArgs.size() > 1) {
-        queue.append({QStringLiteral("omarchy-hyprland-monitor-layout"), layoutArgs, tr("profile layout")});
+        queue.append({QStringLiteral("opro-exec"), QStringList{QStringLiteral("monitor"), QStringLiteral("layout")} + layoutArgs, tr("profile layout")});
     }
     if (queue.isEmpty()) {
         setError(tr("None of the displays in profile '%1' are currently connected.").arg(profileName));
@@ -5005,10 +4980,8 @@ void Backend::deleteDisplayProfile(const QString &profileName) {
 }
 
 namespace {
-QString gestureLuaCommand(const QString &action, bool hasOmarchy) {
-    const QString ipcPrefix = hasOmarchy
-        ? QStringLiteral("omarchy-shell shell toggle ")
-        : QStringLiteral("\"$HOME/.local/bin/opro-shell-ipc\" shell toggle ");
+QString gestureLuaCommand(const QString &action) {
+    const QString ipcPrefix = QStringLiteral("\"$HOME/.local/bin/opro-shell-ipc\" shell toggle ");
     if (action == QLatin1String("overview"))
         return ipcPrefix + QStringLiteral("opro.overview");
     if (action == QLatin1String("launcher"))
@@ -5085,7 +5058,7 @@ QString Backend::generateGesturesLua() const {
         lines << QStringLiteral("hl.gesture({ fingers = %1, direction = \"%2\", action = \"unset\" })")
                      .arg(fingers)
                      .arg(dir);
-        const QString cmd = gestureLuaCommand(action, m_hasOmarchy);
+        const QString cmd = gestureLuaCommand(action);
         if (!cmd.isEmpty()) {
             lines << QStringLiteral(
                          "hl.gesture({ fingers = %1, direction = \"%2\", action = function() hl.exec_cmd(%3) end })")

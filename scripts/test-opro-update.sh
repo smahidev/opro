@@ -95,7 +95,6 @@ export HOME="$FAKE_HOME"
 export XDG_CONFIG_HOME="$FAKE_HOME/.config"
 export XDG_DATA_HOME="$FAKE_HOME/.local/share"
 export XDG_STATE_HOME="$FAKE_HOME/.local/state"
-export OPRO_FORCE_NO_OMARCHY=1
 export OPRO_OS_RELEASE="$TMP/fake-os-release"
 export OPRO_API_BASE="http://127.0.0.1:$PORT"
 export OPRO_DL_BASE="http://127.0.0.1:$PORT"
@@ -140,9 +139,10 @@ grep -qi "checksum" <<<"$BAD_OUT" || { echo "FAIL: missing checksum error: $BAD_
 
 echo "[5/5] Testing opro-updates --gui-stream PTY password prompt & progress..."
 MOCK_BIN="$TMP/mock-bin"
-MOCK_OM="$TMP/mock-omarchy"
-mkdir -p "$MOCK_BIN" "$MOCK_OM"
-cat > "$MOCK_BIN/omarchy-update" <<'MOCK_UPD'
+ARCH_OS="$TMP/arch-os-release"
+mkdir -p "$MOCK_BIN"
+printf 'ID=arch\nPRETTY_NAME="Arch Linux Test"\n' > "$ARCH_OS"
+cat > "$MOCK_BIN/sudo" <<'MOCK_SUDO'
 #!/bin/bash
 printf '[sudo] password for test: '
 IFS= read -r pw
@@ -154,18 +154,14 @@ echo "Creating system snapshot..."
 echo "Synchronizing package databases..."
 echo "Starting full system upgrade..."
 echo "Verifying boot image..."
-MOCK_UPD
-chmod +x "$MOCK_BIN/omarchy-update"
-GUI_OUT="$(printf 'secret123\n' | env OPRO_FORCE_NO_OMARCHY=0 OPRO_OMARCHY_ROOT="$MOCK_OM" OPRO_UPDATES_PATH="$MOCK_BIN:/usr/bin" XDG_CACHE_HOME="$FAKE_HOME/.cache" \
+MOCK_SUDO
+chmod +x "$MOCK_BIN/sudo"
+GUI_OUT="$(printf 'secret123\n' | env OPRO_OS_RELEASE="$ARCH_OS" OPRO_UPDATES_PATH="$MOCK_BIN:/usr/bin" XDG_CACHE_HOME="$FAKE_HOME/.cache" \
   python3 "$REPO_DIR/bin/opro-updates" --run-system --gui-stream)"
 grep -q "@@OPRO_AUTH_PROMPT" <<<"$GUI_OUT" || { echo "FAIL: missing @@OPRO_AUTH_PROMPT: $GUI_OUT"; exit 1; }
 grep -q "@@OPRO_PROGRESS 100 done" <<<"$GUI_OUT" || { echo "FAIL: missing @@OPRO_PROGRESS 100 done: $GUI_OUT"; exit 1; }
 if grep -q "secret123" <<<"$GUI_OUT"; then
   echo "FAIL: password leaked into stdout!"
-  exit 1
-fi
-if grep -q "████" <<<"$GUI_OUT"; then
-  echo "FAIL: Omarchy ASCII art leaked into GUI stream!"
   exit 1
 fi
 python3 - "$FAKE_HOME/.cache/opro/update-progress.json" <<'PROG_EOF'

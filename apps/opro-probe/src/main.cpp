@@ -315,7 +315,6 @@ std::string readStoreStatusJson() {
     const std::string oproState = envOr("OPRO_STATE_DIR");
     if (!oproState.empty())
         candidates.emplace_back(oproState + "/opro-store-status.json");
-    candidates.emplace_back(xdgState + "/omarchy/opro-store-status.json");
     candidates.emplace_back(xdgState + "/opro/opro-store-status.json");
 
     for (const auto &p : candidates) {
@@ -459,13 +458,10 @@ int cmdDrawerVitals(bool withSlow) {
     if (withSlow) {
         const std::string home = envOr("HOME");
         const std::string oproExec = home + "/.local/bin/opro-exec";
-        const bool hasOmarchy = !findExecutable("omarchy").empty();
         const bool hasOproExec = (::access(oproExec.c_str(), X_OK) == 0);
 
         std::vector<TaskSpec> tasks;
-        if (hasOmarchy)
-            tasks.push_back({"rem", {"omarchy", "reminder", "show", "--json"}, {}});
-        else if (hasOproExec)
+        if (hasOproExec)
             tasks.push_back({"rem", {oproExec, "reminder", "show", "--json"}, {}});
         if (!findExecutable("nmcli").empty())
             tasks.push_back({"nm", {"nmcli", "-t", "-f", "NAME,TYPE,UUID,DEVICE", "connection", "show"}, {}});
@@ -512,17 +508,11 @@ int cmdDrawerVitals(bool withSlow) {
 int cmdControlCenter() {
     const std::string home = envOr("HOME");
     const std::string oproExec = home + "/.local/bin/opro-exec";
-    const bool hasOmarchy = !findExecutable("omarchy").empty();
     const bool hasOproExec = (::access(oproExec.c_str(), X_OK) == 0);
     const int sysBri = readBacklightPercent();
 
     std::vector<TaskSpec> tasks;
-    if (hasOmarchy) {
-        tasks.push_back({"nl", {"omarchy", "toggle", "nightlight", "--status"}, {}});
-        tasks.push_back({"sa", {"omarchy", "toggle", "idle", "status"}, {}});
-        if (sysBri < 0)
-            tasks.push_back({"bri", {"omarchy", "brightness", "display"}, {}});
-    } else if (hasOproExec) {
+    if (hasOproExec) {
         tasks.push_back({"nl", {oproExec, "nightlight", "status"}, {}});
         tasks.push_back({"sa", {oproExec, "idle", "status"}, {}});
     }
@@ -531,7 +521,7 @@ int cmdControlCenter() {
     } else if (!findExecutable("makoctl").empty()) {
         tasks.push_back({"mako", {"makoctl", "mode"}, {}});
     }
-    if (sysBri < 0 && !hasOmarchy && !findExecutable("brightnessctl").empty()) {
+    if (sysBri < 0 && !findExecutable("brightnessctl").empty()) {
         tasks.push_back({"bctl", {"brightnessctl", "-m"}, {}});
     }
     if (!findExecutable("wpctl").empty())

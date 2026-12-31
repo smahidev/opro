@@ -66,7 +66,6 @@ public:
         QString homeDir;
         QString backupDir;
         QString snapperConfigsDir;
-        QString bootStoreDir;
         QString procCmdlinePath;
         QString systemdUserDir;
         QString selfBinary;

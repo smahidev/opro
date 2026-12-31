@@ -10,7 +10,7 @@
   "ip.closeTip": "Cerrar galería",
   "ip.filterAll": "Todo",
   "ip.filterOpro": "Opro",
-  "ip.filterOmarchy": "Sistema",
+  "ip.filterSystem": "Sistema",
   "ip.filterDark": "Oscuro",
   "ip.filterLight": "Claro",
   "ip.scopeCurrent": "Tema actual",
@@ -22,7 +22,7 @@
   "ip.badgeDark": "Oscuro",
   "ip.badgeLight": "Claro",
   "ip.oproFlagship": "Tema insignia Opro",
-  "ip.omarchyTheme": "Tema del sistema",
+  "ip.systemTheme": "Tema del sistema",
   "ip.wallpapersCount": {
     "one": "%1 fondo",
     "many": "%1 fondos",

@@ -25,8 +25,8 @@ BarWidget {
     var envDir = Quickshell.env("OPRO_CONFIG_DIR")
     if (envDir && envDir.length > 0) return envDir
     var cfg = Quickshell.env("XDG_CONFIG_HOME")
-    if (cfg && cfg.length > 0) return cfg + "/omarchy"
-    return (Quickshell.env("HOME") || "") + "/.config/omarchy"
+    if (cfg && cfg.length > 0) return cfg + "/opro"
+    return (Quickshell.env("HOME") || "") + "/.config/opro"
   }
 
   FileView {
@@ -59,10 +59,8 @@ BarWidget {
     var stateDir = Quickshell.env("OPRO_STATE_DIR")
     if (stateDir && stateDir.length > 0) return stateDir + "/notifications"
     var stateHome = Quickshell.env("XDG_STATE_HOME")
-    var cfg = Quickshell.env("OPRO_CONFIG_DIR") || ""
-    var modeDir = cfg.endsWith("/omarchy") ? "/omarchy" : "/opro"
-    if (stateHome && stateHome.length > 0) return stateHome + modeDir + "/notifications"
-    return (Quickshell.env("HOME") || "") + "/.local/state" + modeDir + "/notifications"
+    if (stateHome && stateHome.length > 0) return stateHome + "/opro/notifications"
+    return (Quickshell.env("HOME") || "") + "/.local/state/opro/notifications"
   }
 
   FileView {
@@ -242,7 +240,7 @@ BarWidget {
 
   function openPanel(panelId) {
     popupOpen = false
-    runCmd("omarchy-shell shell toggle " + Util.shellQuote(panelId))
+    runCmd("opro-shell-ipc shell toggle " + Util.shellQuote(panelId))
   }
 
   function toggleDrawerOverlay() {
@@ -252,7 +250,7 @@ BarWidget {
         && root.bar.shell.toggle("opro.drawer", "{}")) {
       return
     }
-    root.bar.run("omarchy-shell shell toggle opro.drawer")
+    root.bar.run("opro-shell-ipc shell toggle opro.drawer")
   }
 
   function toggleDrawer(name) {
@@ -282,11 +280,11 @@ BarWidget {
       "exec_bin=\"$HOME/.local/bin/opro-exec\"; " +
       "t=\"$(mktemp -d)\"; trap 'rm -rf \"$t\"' EXIT; " +
       "to() { if command -v timeout >/dev/null 2>&1; then timeout 1.5s \"$@\"; else \"$@\"; fi; }; " +
-      "(if command -v omarchy >/dev/null 2>&1; then to omarchy toggle nightlight --status 2>/dev/null; elif [ -x \"$exec_bin\" ]; then to \"$exec_bin\" nightlight status 2>/dev/null; fi >\"$t/nl\" || true) & " +
-      "(if command -v omarchy >/dev/null 2>&1; then to omarchy toggle idle status 2>/dev/null; elif [ -x \"$exec_bin\" ]; then to \"$exec_bin\" idle status 2>/dev/null; fi >\"$t/sa\" || true) & " +
+      "(if [ -x \"$exec_bin\" ]; then to \"$exec_bin\" nightlight status 2>/dev/null; fi >\"$t/nl\" || true) & " +
+      "(if [ -x \"$exec_bin\" ]; then to \"$exec_bin\" idle status 2>/dev/null; fi >\"$t/sa\" || true) & " +
       "(if [ -x \"$exec_bin\" ]; then to \"$exec_bin\" dnd status 2>/dev/null; elif command -v makoctl >/dev/null 2>&1 && to makoctl mode 2>/dev/null | grep -qx do-not-disturb; then echo on; else echo off; fi >\"$t/dnd\" || true) & " +
       "(to wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null >\"$t/vol\" || true) & " +
-      "(if command -v omarchy >/dev/null 2>&1; then to omarchy brightness display 2>/dev/null | tr -dc '0-9' | head -c 3; elif command -v brightnessctl >/dev/null 2>&1; then to brightnessctl -m 2>/dev/null | awk -F, '{gsub(/%/,\"\",$4); print $4; exit}'; fi >\"$t/bri\" || true) & " +
+      "(if command -v brightnessctl >/dev/null 2>&1; then to brightnessctl -m 2>/dev/null | awk -F, '{gsub(/%/,\"\",$4); print $4; exit}'; fi >\"$t/bri\" || true) & " +
       "(to powerprofilesctl get 2>/dev/null >\"$t/prf\" || true) & " +
       "(to nmcli -t -f WIFI g 2>/dev/null | head -n1 >\"$t/wifie\" || true) & " +
       "(to nmcli -t -f NAME,TYPE,UUID,DEVICE connection show --active 2>/dev/null >\"$t/nma\" || true) & " +
@@ -1250,7 +1248,7 @@ BarWidget {
           tileActive: root.nightLightOn
           onToggled: {
             root.nightLightOn = !root.nightLightOn
-            root.runCmd("omarchy toggle nightlight")
+            root.runCmd("opro-exec nightlight toggle")
           }
         }
 
@@ -1261,7 +1259,7 @@ BarWidget {
           tileActive: root.dndOn
           onToggled: {
             root.dndOn = !root.dndOn
-            root.runCmd("omarchy toggle notification silencing")
+            root.runCmd("opro-exec dnd toggle")
           }
         }
 
@@ -1272,7 +1270,7 @@ BarWidget {
           tileActive: root.stayAwakeOn
           onToggled: {
             root.stayAwakeOn = !root.stayAwakeOn
-            root.runCmd("omarchy toggle idle")
+            root.runCmd("opro-exec idle toggle")
           }
         }
 
@@ -1282,7 +1280,7 @@ BarWidget {
           tipText: strings.t("cc.layoutTip")
           shortcutHint: "Super + Alt + L"
           tileActive: false
-          onToggled: root.runCmd("omarchy-hyprland-workspace-layout-toggle")
+          onToggled: root.runCmd("opro-exec layout-toggle")
         }
       }
 
@@ -1487,7 +1485,7 @@ BarWidget {
             sliderTip: strings.t("cc.brightnessSliderTip")
             onUserChanged: function(v) {
               var pct = Math.max(5, Math.round(v * 100))
-              root.runCmd("omarchy brightness display --no-osd " + String(pct) + "%")
+              root.runCmd("brightnessctl set " + String(pct) + "%")
             }
           }
         }
@@ -1552,7 +1550,7 @@ BarWidget {
                 onExited: root.clearInlineTip(profBtn)
                 onClicked: {
                   root.activeProfile = profBtn.modelData.id
-                  root.runCmd("omarchy powerprofiles set autodetect " + Util.shellQuote(profBtn.modelData.id))
+                  root.runCmd("powerprofilesctl set " + Util.shellQuote(profBtn.modelData.id))
                 }
               }
             }
@@ -1568,8 +1566,8 @@ BarWidget {
         Repeater {
           model: [
             { icon: "\ue615", label: strings.t("cc.settings"), tip: strings.t("cc.settingsTip"), sc: root.isMacos ? "Super + ," : "Super + I", cmd: "opro-settings", panel: "" },
-            { icon: "\u{F0100}", label: strings.t("cc.screenshot"), tip: strings.t("cc.screenshotTip"), sc: "Super + Shift + S", cmd: "omarchy capture screenshot", panel: "" },
-            { icon: "\uf023", label: strings.t("cc.lock"), tip: strings.t("cc.lockTip"), sc: "Super + L", cmd: "omarchy-system-lock", panel: "" },
+            { icon: "\u{F0100}", label: strings.t("cc.screenshot"), tip: strings.t("cc.screenshotTip"), sc: "Super + Shift + S", cmd: "opro-exec capture region", panel: "" },
+            { icon: "\uf023", label: strings.t("cc.lock"), tip: strings.t("cc.lockTip"), sc: "Super + L", cmd: "opro-exec lock", panel: "" },
             { icon: "\u{F0425}", label: strings.t("cc.power"), tip: strings.t("cc.powerTip"), sc: "Super + Esc", cmd: "", panel: "opro.power" }
           ]
 

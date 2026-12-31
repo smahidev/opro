@@ -100,7 +100,7 @@ private slots:
 
 void OproDisksTests::validatorsAndParsers() {
     QVERIFY(DisksBackend::isValidBlockDevicePath(QStringLiteral("/dev/nvme0n1p7")));
-    QVERIFY(DisksBackend::isValidBlockDevicePath(QStringLiteral("/dev/mapper/omarchy_root")));
+    QVERIFY(DisksBackend::isValidBlockDevicePath(QStringLiteral("/dev/mapper/opro_root")));
     QVERIFY(DisksBackend::isValidBlockDevicePath(QStringLiteral("/dev/sdb1")));
     QVERIFY(!DisksBackend::isValidBlockDevicePath(QStringLiteral("/dev/sda1; rm -rf /")));
     QVERIFY(!DisksBackend::isValidBlockDevicePath(QStringLiteral("/tmp/fake")));
@@ -108,7 +108,7 @@ void OproDisksTests::validatorsAndParsers() {
     QVERIFY(DisksBackend::isValidWholeDiskPath(QStringLiteral("/dev/nvme0n1")));
     QVERIFY(DisksBackend::isValidWholeDiskPath(QStringLiteral("/dev/sdb")));
     QVERIFY(!DisksBackend::isValidWholeDiskPath(QStringLiteral("/dev/sdb1")));
-    QVERIFY(!DisksBackend::isValidWholeDiskPath(QStringLiteral("/dev/mapper/omarchy_root")));
+    QVERIFY(!DisksBackend::isValidWholeDiskPath(QStringLiteral("/dev/mapper/opro_root")));
 
     QVERIFY(DisksBackend::isValidUsbWholeDiskPath(QStringLiteral("/dev/sdb")));
     QVERIFY(DisksBackend::isValidUsbWholeDiskPath(QStringLiteral("/dev/mmcblk0")));
@@ -160,7 +160,7 @@ void OproDisksTests::validatorsAndParsers() {
               "name": "nvme0n1p7", "path": "/dev/nvme0n1p7", "type": "part", "size": 80047243776, "fstype": "crypto_LUKS",
               "children": [
                 {
-                  "name": "omarchy_root", "path": "/dev/mapper/omarchy_root", "type": "crypt", "size": 80030466560, "fstype": "btrfs",
+                  "name": "opro_root", "path": "/dev/mapper/opro_root", "type": "crypt", "size": 80030466560, "fstype": "btrfs",
                   "mountpoints": ["/var/cache/pacman/pkg", "/home/sa", "/"], "fsused": 45672235008, "fsavail": 31771820032, "fsuse%": "57%"
                 }
               ]
@@ -188,7 +188,7 @@ void OproDisksTests::validatorsAndParsers() {
 
     const QString dfText =
         QStringLiteral("Filesystem Type 1B-blocks Used Available Use% Mounted on\n"
-                       "/dev/mapper/omarchy_root btrfs 80030466048 45674479616 31769608192 59% /\n");
+                       "/dev/mapper/opro_root btrfs 80030466048 45674479616 31769608192 59% /\n");
     const QVariantMap dfParsed = DisksBackend::parseDfOutput(dfText);
     QCOMPARE(dfParsed.value(QStringLiteral("usedPercent")).toInt(), 59);
     QCOMPARE(dfParsed.value(QStringLiteral("mountpoint")).toString(), QStringLiteral("/"));

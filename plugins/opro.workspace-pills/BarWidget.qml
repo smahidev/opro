@@ -22,7 +22,7 @@ BarWidget {
   }
   readonly property string monitorName: root.monitor ? root.monitor.name : ""
 
-  // Per-monitor block assignments written by Omarchy's monitor-workspaces.lua.
+  // Per-monitor workspace block assignments.
   property var blocks: ({})
 
   function readBlocks(text) {
@@ -36,7 +36,7 @@ BarWidget {
   }
 
   FileView {
-    path: (Quickshell.env("OPRO_STATE_DIR") || ((Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy")) + "/monitors/workspaces"
+    path: (Quickshell.env("OPRO_STATE_DIR") || ((Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/opro")) + "/monitors/workspaces"
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
@@ -134,7 +134,7 @@ BarWidget {
     if (target !== ids[index]) root.focusWorkspace(target)
   }
 
-  // 3-mode workspace layout (dwindle / floating / scrolling), synced via omarchy scripts.
+  // 3-mode workspace layout (dwindle / floating / scrolling), synced via opro-exec.
   property string layoutMode: "dwindle"
   property var modeCache: ({})
   property int modeGeneration: 0
@@ -182,7 +182,7 @@ BarWidget {
     if (id === -1) return
     root.modeProcWorkspace = id
     root.modeProcGeneration = root.modeGeneration
-    modeProc.command = ["bash", "-lc", "if command -v omarchy-hyprland-workspace-layout-current >/dev/null 2>&1; then exec omarchy-hyprland-workspace-layout-current \"$1\"; elif [ -x \"$HOME/.local/bin/opro-exec\" ]; then exec \"$HOME/.local/bin/opro-exec\" layout-current \"$1\"; else echo tile; fi", "_", String(id)]
+    modeProc.command = ["bash", "-lc", "if command -v opro-exec >/dev/null 2>&1; then exec opro-exec layout-current \"$1\"; else echo tile; fi", "_", String(id)]
     modeProc.running = true
   }
 
@@ -196,8 +196,8 @@ BarWidget {
     if (!root.bar) return
     root.layoutMode = nextMode(root.layoutMode, reverse)
     var command = reverse
-      ? "omarchy-hyprland-workspace-layout-toggle back"
-      : "omarchy-hyprland-workspace-layout-toggle"
+      ? "opro-exec layout-toggle back"
+      : "opro-exec layout-toggle"
     if (root.monitor && !root.monitor.focused && root.monitorName !== "") {
       command = "hyprctl dispatch " + Util.shellQuote("hl.dsp.focus({ monitor = \"" + root.monitorName + "\" })") + " >/dev/null && " + command
     }
@@ -210,7 +210,7 @@ BarWidget {
         && root.bar.shell.toggle("opro.overview", "{}")) {
       return
     }
-    root.bar.run("omarchy-shell shell toggle opro.overview")
+    root.bar.run("opro-shell-ipc shell toggle opro.overview")
   }
 
   Component.onCompleted: refresh()
@@ -252,9 +252,9 @@ BarWidget {
     }
   }
 
-  // Receive layout refresh broadcasts from Super + L / omarchy-hyprland-workspace-layout-toggle.
+  // Receive layout refresh broadcasts from Super + L / opro-exec layout-toggle.
   ShellIpc {
-    target: "omarchy.workspaces"
+    target: "opro.workspaces"
 
     function refresh(): void { root.broadcast("refresh") }
   }

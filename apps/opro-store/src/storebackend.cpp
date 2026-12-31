@@ -169,9 +169,7 @@ StoreBackend::Dependencies StoreBackend::defaultDependencies() {
     Dependencies d;
     const QString envState = qEnvironmentVariable("OPRO_STATE_DIR");
     const QString xdgState = qEnvironmentVariable("XDG_STATE_HOME", QDir::homePath() + "/.local/state");
-    const bool hasOmarchy = QFileInfo::exists(QStringLiteral("/usr/share/omarchy"))
-        && qEnvironmentVariable("OPRO_FORCE_NO_OMARCHY") != QLatin1String("1");
-    d.stateDir = !envState.isEmpty() ? envState : (xdgState + (hasOmarchy ? QStringLiteral("/omarchy") : QStringLiteral("/opro")));
+    d.stateDir = !envState.isEmpty() ? envState : (xdgState + QStringLiteral("/opro"));
     d.iconConfig = AppIconResolver::defaultConfig();
     d.findExecutable = [](const QString &name) { return QStandardPaths::findExecutable(name); };
 
@@ -313,9 +311,9 @@ StoreBackend::Dependencies StoreBackend::defaultDependencies() {
     };
 
     d.notifyPolkit = [this](const QStringList &cmdArgs, const QString &reason) {
-        if (m_omarchyShellBin.isEmpty() || cmdArgs.isEmpty() || reason.isEmpty())
+        if (m_shellIpcBin.isEmpty() || cmdArgs.isEmpty() || reason.isEmpty())
             return;
-        QProcess::startDetached(m_omarchyShellBin, {"-q", "omarchy.polkit", "expect", cmdArgs.join(' '), reason});
+        QProcess::startDetached(m_shellIpcBin, {"-q", "opro.polkit", "expect", cmdArgs.join(' '), reason});
     };
 
     return d;
@@ -1158,7 +1156,12 @@ void StoreBackend::refreshSources() {
     m_checkupdatesBin = m_deps.findExecutable("checkupdates");
     m_paccacheBin = m_deps.findExecutable("paccache");
     m_pkexecBin = m_deps.findExecutable("pkexec");
-    m_omarchyShellBin = m_deps.findExecutable("omarchy-shell");
+    m_shellIpcBin = m_deps.findExecutable("opro-shell-ipc");
+    if (m_shellIpcBin.isEmpty()) {
+        const QString localIpc = QDir::homePath() + QStringLiteral("/.local/bin/opro-shell-ipc");
+        if (QFileInfo::exists(localIpc))
+            m_shellIpcBin = localIpc;
+    }
     m_flatpakBin = m_deps.findExecutable("flatpak");
     m_snapBin = m_deps.findExecutable("snap");
     m_systemctlBin = m_deps.findExecutable("systemctl");
@@ -1322,7 +1325,7 @@ void StoreBackend::ensureCatalogLoaded(const QString &source) {
                         const QString repo = m.value("repo").toString();
                         const QString nl = m.value("name").toString().toLower();
                         int tier = 1;
-                        if (repo == QLatin1String("omarchy")) {
+                        if (repo == QLatin1String("opro")) {
                             tier = 0;
                         } else if (nl.startsWith(QLatin1String("lib"))
                                    || nl.startsWith(QLatin1String("python-"))

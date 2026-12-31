@@ -28,10 +28,6 @@ find_qs() {
 }
 
 cmd_start() {
-  if [[ "${OPRO_ACTIVE_MODE:-standalone}" == "omarchy" ]] && command -v omarchy-shell >/dev/null 2>&1; then
-    echo "opro-shell: running in Omarchy mode (managed by omarchy-shell)."
-    return 0
-  fi
   local qs_bin
   qs_bin="$(find_qs)" || { echo "opro-shell: quickshell (qs) is not installed" >&2; exit 1; }
   [[ -f "$SHELL_DIR/shell.qml" ]] || { echo "opro-shell: shell.qml not found in $SHELL_DIR" >&2; exit 1; }
@@ -50,14 +46,6 @@ cmd_stop() {
 }
 
 cmd_status() {
-  if [[ "${OPRO_ACTIVE_MODE:-standalone}" == "omarchy" ]]; then
-    if pgrep -x quickshell >/dev/null 2>&1; then
-      echo "running (omarchy-shell)"
-    else
-      echo "stopped (omarchy-shell)"
-    fi
-    return 0
-  fi
   if pgrep -f "qs -p ${SHELL_DIR}" >/dev/null 2>&1 || pgrep -f "quickshell.*${SHELL_DIR}" >/dev/null 2>&1; then
     echo "running (standalone: $SHELL_DIR)"
   else

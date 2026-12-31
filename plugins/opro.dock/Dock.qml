@@ -13,13 +13,12 @@ Item {
 
   property var shell: null
   property var manifest: null
-  property var omarchyPath: ""
 
   property string dockPosition: "bottom"
   property string dockVisibility: "first-app"
   property string dockBackground: "glassy"
   property real dockMagnification: 1.36
-  property var pinnedIds: ["omarchy-files", "omarchy-browser", "omarchy-terminal", "opro-settings"]
+  property var pinnedIds: ["opro-files", "opro-browser", "opro-terminal", "opro-settings"]
   property var pendingPins: null
   property var workspaceModes: ({})
   property var recentFiles: []
@@ -29,8 +28,8 @@ Item {
     var envDir = Quickshell.env("OPRO_CONFIG_DIR")
     if (envDir && envDir.length > 0) return envDir
     var cfg = Quickshell.env("XDG_CONFIG_HOME")
-    if (cfg && cfg.length > 0) return cfg + "/omarchy"
-    return (Quickshell.env("HOME") || "") + "/.config/omarchy"
+    if (cfg && cfg.length > 0) return cfg + "/opro"
+    return (Quickshell.env("HOME") || "") + "/.config/opro"
   }
 
   Translations {
@@ -178,7 +177,7 @@ Item {
     var mon = Hyprland.focusedMonitor
     var wsId = (mon && mon.activeWorkspace && mon.activeWorkspace.id >= 1) ? mon.activeWorkspace.id : 1
     if (layoutProc.running || root.dockVisibility === "off") return
-    layoutProc.command = ["bash", "-lc", "if command -v omarchy-hyprland-workspace-layout-current >/dev/null 2>&1; then exec omarchy-hyprland-workspace-layout-current \"$1\"; elif [ -x \"$HOME/.local/bin/opro-exec\" ]; then exec \"$HOME/.local/bin/opro-exec\" layout-current \"$1\"; else echo tile; fi", "_", String(wsId)]
+    layoutProc.command = ["bash", "-lc", "if command -v opro-exec >/dev/null 2>&1; then exec opro-exec layout-current \"$1\"; else echo tile; fi", "_", String(wsId)]
     layoutProc.running = true
   }
 
@@ -218,16 +217,16 @@ Item {
     if (!item || !item.key) return
     var id = Model.sanitizeId(item.key)
     if (!id) return
-    if (id === "omarchy-terminal") {
-      Util.execArgv(["omarchy-launch-terminal"])
+    if (id === "opro-terminal") {
+      Util.execArgv(["opro-exec", "terminal"])
       return
     }
-    if (id === "omarchy-browser") {
-      Util.execArgv(["omarchy-launch-browser"])
+    if (id === "opro-browser") {
+      Util.execArgv(["opro-exec", "browser"])
       return
     }
-    if (id === "omarchy-files" || id === "folio" || id === "opro-files") {
-      Util.execArgv(["bash", "-c", "if command -v opro-files >/dev/null 2>&1; then exec opro-files; elif command -v omarchy-launch-files >/dev/null 2>&1; then exec omarchy-launch-files; else exec xdg-open \"$HOME\"; fi"])
+    if (id === "opro-files" || id === "folio") {
+      Util.execArgv(["opro-exec", "files"])
       return
     }
     if (id === "opro-settings") {
@@ -272,12 +271,12 @@ Item {
         if (word && !/^%[a-zA-Z]$/.test(word)) cmdArr.push(word)
       }
       if (cmdArr.length > 0) {
-        Util.execArgv(["omarchy-launch-tui"].concat(cmdArr))
+        Util.execArgv(["opro-exec", "terminal"].concat(cmdArr))
         return
       }
     }
     var desktopBase = String(ent.id || id).replace(/\.desktop$/i, "")
-    Util.execArgv(["uwsm-app", "--", "gtk-launch", "--", desktopBase + ".desktop"])
+    Util.execArgv(["opro-exec", "app-launch", desktopBase])
   }
 
   function focusWindow(winObj) {
@@ -317,12 +316,12 @@ Item {
     if (!id) return
     if (item.pinned) {
       root.pendingPins = root.activePinnedIds.filter(function(other) { return other !== id })
-      Util.execDetached("omarchy-dock unpin " + Util.shellQuote(id))
+      Util.execDetached("opro-exec dock unpin " + Util.shellQuote(id))
     } else {
       var next = root.activePinnedIds.slice()
       if (next.indexOf(id) < 0) next.push(id)
       root.pendingPins = next
-      Util.execDetached("omarchy-dock pinned " + next.map(function(x) { return Util.shellQuote(x) }).join(" "))
+      Util.execDetached("opro-exec dock pinned " + next.map(function(x) { return Util.shellQuote(x) }).join(" "))
     }
   }
 
@@ -359,15 +358,15 @@ Item {
   function openLauncher() {
     if (root.shell && typeof root.shell.toggle === "function") {
       if (!root.shell.toggle("opro.launcher", "{}")) {
-        Util.execArgv(["omarchy-shell", "shell", "toggle", "opro.launcher"])
+        Util.execArgv(["opro-shell-ipc", "shell", "toggle", "opro.launcher"])
       }
       return
     }
-    Util.execArgv(["omarchy-shell", "shell", "toggle", "opro.launcher"])
+    Util.execArgv(["opro-shell-ipc", "shell", "toggle", "opro.launcher"])
   }
 
   ShellIpc {
-    target: "omarchy.dock"
+    target: "opro.dock"
     function refresh(): void { root.refreshLayoutModes() }
     function apps(): void { root.openLauncher() }
   }
@@ -434,7 +433,7 @@ Item {
       readonly property int popupRoom: Style.space(340)
 
       color: "transparent"
-      WlrLayershell.namespace: "omarchy-dock"
+      WlrLayershell.namespace: "opro-dock"
       WlrLayershell.layer: WlrLayer.Top
       WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
       exclusionMode: ExclusionMode.Normal

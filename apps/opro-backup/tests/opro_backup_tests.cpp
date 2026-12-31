@@ -119,7 +119,7 @@ void OproBackupTests::validatorsAndParsers() {
     QCOMPARE(BackupBackend::sanitizeBackupLabel(QStringLiteral("   ")), QStringLiteral("manual"));
 
     QVERIFY(BackupBackend::isSafeArchiveEntry(QStringLiteral("manifest.json")));
-    QVERIFY(BackupBackend::isSafeArchiveEntry(QStringLiteral("./omarchy/shell.json")));
+    QVERIFY(!BackupBackend::isSafeArchiveEntry(QStringLiteral("./other/shell.json")));
     QVERIFY(BackupBackend::isSafeArchiveEntry(QStringLiteral("hypr/opro.lua")));
     QVERIFY(BackupBackend::isSafeArchiveEntry(QStringLiteral("terminals/foot/foot.ini")));
     QVERIFY(BackupBackend::isSafeArchiveEntry(QStringLiteral("home/.bashrc")));
@@ -182,7 +182,7 @@ void OproBackupTests::configBackupCreateInspectRestoreAndPrune() {
 
     BackupBackend::Dependencies deps;
     deps.homeDir = tmp.filePath(QStringLiteral("home"));
-    deps.configDir = deps.homeDir + QStringLiteral("/.config/omarchy");
+    deps.configDir = deps.homeDir + QStringLiteral("/.config/opro");
     deps.hyprDir = deps.homeDir + QStringLiteral("/.config/hypr");
     deps.backupDir = tmp.filePath(QStringLiteral("backups"));
     deps.systemdUserDir = deps.homeDir + QStringLiteral("/.config/systemd/user");
@@ -203,7 +203,7 @@ void OproBackupTests::configBackupCreateInspectRestoreAndPrune() {
 
     backend.inspectConfigBackup(arch1);
     QVERIFY(!backend.selectedBackupFiles().isEmpty());
-    QVERIFY(backend.selectedBackupFiles().contains(QStringLiteral("omarchy/shell.json")));
+    QVERIFY(backend.selectedBackupFiles().contains(QStringLiteral("opro/shell.json")));
     QVERIFY(backend.selectedBackupFiles().contains(QStringLiteral("hypr/opro.lua")));
     QVERIFY(backend.selectedBackupFiles().contains(QStringLiteral("home/.bashrc")));
 
@@ -245,8 +245,6 @@ void OproBackupTests::snapperActionsScheduleAndRsyncJobs() {
     const QString snapCfgDir = tmp.filePath(QStringLiteral("snapper_configs"));
     QVERIFY(writeTextFile(snapCfgDir + QStringLiteral("/root"),
                           QStringLiteral("SUBVOLUME=\"/\"\nFSTYPE=\"btrfs\"\nNUMBER_LIMIT=\"5\"\nTIMELINE_CREATE=\"no\"\n")));
-    const QString bootStore = tmp.filePath(QStringLiteral("boot"));
-    QVERIFY(QDir().mkpath(bootStore));
     const QString cmdlinePath = tmp.filePath(QStringLiteral("cmdline"));
     QVERIFY(writeTextFile(cmdlinePath, QStringLiteral("root=UUID=1 rootflags=subvol=@/.snapshots/12/snapshot rw\n")));
 
@@ -259,11 +257,10 @@ void OproBackupTests::snapperActionsScheduleAndRsyncJobs() {
 
     BackupBackend::Dependencies deps;
     deps.homeDir = tmp.filePath(QStringLiteral("home"));
-    deps.configDir = deps.homeDir + QStringLiteral("/.config/omarchy");
+    deps.configDir = deps.homeDir + QStringLiteral("/.config/opro");
     deps.hyprDir = deps.homeDir + QStringLiteral("/.config/hypr");
     deps.backupDir = tmp.filePath(QStringLiteral("backups"));
     deps.snapperConfigsDir = snapCfgDir;
-    deps.bootStoreDir = bootStore;
     deps.procCmdlinePath = cmdlinePath;
     deps.systemdUserDir = deps.homeDir + QStringLiteral("/.config/systemd/user");
     deps.selfBinary = QStringLiteral("/usr/bin/opro-backup");
@@ -465,7 +462,7 @@ void OproBackupTests::windowLoadsNavigatesAllTabsAndDialogsWithoutWarnings() {
     Theme theme(tmp.filePath(QStringLiteral("missing_theme")));
     BackupBackend::Dependencies deps;
     deps.homeDir = tmp.filePath(QStringLiteral("home"));
-    deps.configDir = deps.homeDir + QStringLiteral("/.config/omarchy");
+    deps.configDir = deps.homeDir + QStringLiteral("/.config/opro");
     deps.hyprDir = deps.homeDir + QStringLiteral("/.config/hypr");
     deps.backupDir = tmp.filePath(QStringLiteral("backups"));
     deps.autoLoad = false;

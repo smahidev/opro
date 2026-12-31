@@ -79,14 +79,11 @@ BackupBackend::Dependencies BackupBackend::defaultDependencies() {
     const QString xdgConfig = qEnvironmentVariable("XDG_CONFIG_HOME", home + QStringLiteral("/.config"));
     const QString xdgData = qEnvironmentVariable("XDG_DATA_HOME", home + QStringLiteral("/.local/share"));
     const QString envCfg = qEnvironmentVariable("OPRO_CONFIG_DIR");
-    const bool hasOmarchy = QFileInfo::exists(QStringLiteral("/usr/share/omarchy"))
-        && qEnvironmentVariable("OPRO_FORCE_NO_OMARCHY") != QLatin1String("1");
-    d.configDir = !envCfg.isEmpty() ? envCfg : (xdgConfig + (hasOmarchy ? QStringLiteral("/omarchy") : QStringLiteral("/opro")));
+    d.configDir = !envCfg.isEmpty() ? envCfg : (xdgConfig + QStringLiteral("/opro"));
     d.hyprDir = xdgConfig + QStringLiteral("/hypr");
     d.homeDir = home;
     d.backupDir = xdgData + QStringLiteral("/opro/backups");
     d.snapperConfigsDir = QStringLiteral("/etc/snapper/configs");
-    d.bootStoreDir = QStringLiteral("/var/lib/omarchy/boot");
     d.procCmdlinePath = QStringLiteral("/proc/cmdline");
     d.systemdUserDir = xdgConfig + QStringLiteral("/systemd/user");
     const QString localBin = home + QStringLiteral("/.local/bin/opro-backup");
@@ -105,15 +102,13 @@ BackupBackend::BackupBackend(const Dependencies &deps, QObject *parent)
     if (m_deps.homeDir.isEmpty())
         m_deps.homeDir = QDir::homePath();
     if (m_deps.configDir.isEmpty())
-        m_deps.configDir = m_deps.homeDir + QStringLiteral("/.config/omarchy");
+        m_deps.configDir = m_deps.homeDir + QStringLiteral("/.config/opro");
     if (m_deps.hyprDir.isEmpty())
         m_deps.hyprDir = m_deps.homeDir + QStringLiteral("/.config/hypr");
     if (m_deps.backupDir.isEmpty())
         m_deps.backupDir = m_deps.homeDir + QStringLiteral("/.local/share/opro/backups");
     if (m_deps.snapperConfigsDir.isEmpty())
         m_deps.snapperConfigsDir = QStringLiteral("/etc/snapper/configs");
-    if (m_deps.bootStoreDir.isEmpty())
-        m_deps.bootStoreDir = QStringLiteral("/var/lib/omarchy/boot");
     if (m_deps.procCmdlinePath.isEmpty())
         m_deps.procCmdlinePath = QStringLiteral("/proc/cmdline");
     if (m_deps.systemdUserDir.isEmpty())
@@ -344,7 +339,7 @@ bool BackupBackend::isSafeArchiveEntry(const QString &entry) {
         return false;
     const QString top = parts.first();
     return top == QLatin1String("manifest.json")
-        || top == QLatin1String("omarchy")
+        || top == QLatin1String("opro")
         || top == QLatin1String("hypr")
         || top == QLatin1String("terminals")
         || top == QLatin1String("home");
@@ -517,8 +512,9 @@ void BackupBackend::scanSnapperConfigs() {
 
 void BackupBackend::detectBootBackend() {
     m_bootedSnapshot = parseBootedSnapshotFromCmdline(readTextFile(m_deps.procCmdlinePath));
-    if (QFileInfo::exists(QStringLiteral("/usr/lib/snapper/plugins/20-omarchy-boot"))
-        && QDir(m_deps.bootStoreDir).exists()) {
+    if (QDir(QStringLiteral("/boot/loader/entries")).exists()
+        || QDir(QStringLiteral("/efi/loader/entries")).exists()
+        || QDir(QStringLiteral("/boot/efi/loader/entries")).exists()) {
         m_bootBackend = QStringLiteral("systemd-boot");
     } else {
         m_bootBackend = QStringLiteral("limine");
@@ -616,23 +612,6 @@ void BackupBackend::createSystemSnapshot(const QString &description) {
                        return;
                    }
                    const QString num = res.stdOut.trimmed();
-                   if (m_bootBackend == QLatin1String("systemd-boot")
-                       && !QStandardPaths::findExecutable(QStringLiteral("omarchy-boot-sync")).isEmpty()) {
-                       appendLog(QStringLiteral("$ pkexec omarchy-boot-sync sync\n"));
-                       runCommand(QStringLiteral("pkexec"),
-                                  {QStringLiteral("omarchy-boot-sync"), QStringLiteral("sync")},
-                                  true,
-                                  [this](const QString &chunk) { appendLog(chunk); },
-                                  [this, num](const CommandResult &syncRes) {
-                                      setBusy(false);
-                                      if (syncRes.exitCode == 0)
-                                          setBanner(tr("Created snapshot #%1 and synced boot entries").arg(num), false);
-                                      else
-                                          setBanner(tr("Created snapshot #%1 (boot entry sync warning: %2)").arg(num, formatRunnerError(syncRes)), true);
-                                      refreshSnapshots(true);
-                                  });
-                       return;
-                   }
                    setBusy(false);
                    setBanner(tr("Created system snapshot #%1 (%2)").arg(num, cleanDesc), false);
                    refreshSnapshots(true);
@@ -695,38 +674,21 @@ void BackupBackend::stageSystemRestore(int number) {
         setBanner(tr("Invalid snapshot number: %1").arg(number), true);
         return;
     }
-    if (m_bootBackend == QLatin1String("systemd-boot")
-        && !QStandardPaths::findExecutable(QStringLiteral("omarchy-boot-sync")).isEmpty()) {
-        setBusy(true);
-        appendLog(QStringLiteral("$ pkexec omarchy-boot-sync restore-stage %1\n").arg(number));
-        runCommand(QStringLiteral("pkexec"),
-                   {QStringLiteral("omarchy-boot-sync"), QStringLiteral("restore-stage"), QString::number(number)},
-                   true,
-                   [this](const QString &chunk) { appendLog(chunk); },
-                   [this, number](const CommandResult &res) {
-                       setBusy(false);
-                       if (res.exitCode == 0)
-                           setBanner(tr("Staged snapshot #%1 restore for next reboot").arg(number), false);
-                       else
-                           setBanner(tr("Failed to stage restore for #%1: %2").arg(number).arg(formatRunnerError(res)), true);
-                   });
-    } else {
-        setBusy(true);
-        const QString script = QStringLiteral(
-            "snapper -c root rollback \"$1\" && (command -v limine-snapper-sync >/dev/null 2>&1 && limine-snapper-sync || true)");
-        appendLog(QStringLiteral("$ pkexec sh -c '%1' _ %2\n").arg(script).arg(number));
-        runCommand(QStringLiteral("pkexec"),
-                   {QStringLiteral("sh"), QStringLiteral("-c"), script, QStringLiteral("_"), QString::number(number)},
-                   true,
-                   [this](const QString &chunk) { appendLog(chunk); },
-                   [this, number](const CommandResult &res) {
-                       setBusy(false);
-                       if (res.exitCode == 0)
-                           setBanner(tr("Restored snapshot #%1. Reboot to apply changes.").arg(number), false);
-                       else
-                           setBanner(tr("Failed to restore snapshot #%1: %2").arg(number).arg(formatRunnerError(res)), true);
-                   });
-    }
+    setBusy(true);
+    const QString script = QStringLiteral(
+        "snapper -c root rollback \"$1\" && (command -v limine-snapper-sync >/dev/null 2>&1 && limine-snapper-sync || true)");
+    appendLog(QStringLiteral("$ pkexec sh -c '%1' _ %2\n").arg(script).arg(number));
+    runCommand(QStringLiteral("pkexec"),
+               {QStringLiteral("sh"), QStringLiteral("-c"), script, QStringLiteral("_"), QString::number(number)},
+               true,
+               [this](const QString &chunk) { appendLog(chunk); },
+               [this, number](const CommandResult &res) {
+                   setBusy(false);
+                   if (res.exitCode == 0)
+                       setBanner(tr("Restored snapshot #%1. Reboot to apply changes.").arg(number), false);
+                   else
+                       setBanner(tr("Failed to restore snapshot #%1: %2").arg(number).arg(formatRunnerError(res)), true);
+               });
 }
 
 // =============================================================================
@@ -764,9 +726,9 @@ bool BackupBackend::stageBackupContents(const QString &label, bool includeOpro, 
     QStringList scopes;
     QStringList files;
     if (includeOpro) {
-        scopes << QStringLiteral("omarchy");
-        copyDirectoryFilesFiltered(m_deps.configDir, tmp.filePath(QStringLiteral("omarchy")),
-                                   QStringLiteral("omarchy"), files);
+        scopes << QStringLiteral("opro");
+        copyDirectoryFilesFiltered(m_deps.configDir, tmp.filePath(QStringLiteral("opro")),
+                                   QStringLiteral("opro"), files);
     }
     if (includeHypr) {
         scopes << QStringLiteral("hypr");
@@ -1097,7 +1059,7 @@ bool BackupBackend::applyExtractedRestore(const QString &extractDir, QString *er
         return walk(srcRoot, targetBase, prefixCheck);
     };
 
-    if (!restoreTree(QStringLiteral("omarchy"), m_deps.configDir, QStringLiteral("omarchy")))
+    if (!restoreTree(QStringLiteral("opro"), m_deps.configDir, QStringLiteral("opro")))
         return false;
     if (!restoreTree(QStringLiteral("hypr"), m_deps.hyprDir, QStringLiteral("hypr")))
         return false;
@@ -1450,14 +1412,14 @@ void BackupBackend::loadDemoData() {
     m_activeSnapperConfig = QStringLiteral("root");
     m_allSnapshots = {
         QVariantMap{{"number", 42}, {"type", "single"}, {"preNumber", 0}, {"date", "2026-12-27 12:15:04"}, {"user", "root"}, {"cleanup", "number"}, {"description", "Before kernel 6.18.2 update"}, {"isBooted", false}},
-        QVariantMap{{"number", 41}, {"type", "single"}, {"preNumber", 0}, {"date", "2026-12-26 20:40:11"}, {"user", "root"}, {"cleanup", "number"}, {"description", "Omarchy 4.6.3"}, {"isBooted", false}},
+        QVariantMap{{"number", 41}, {"type", "single"}, {"preNumber", 0}, {"date", "2026-12-26 20:40:11"}, {"user", "root"}, {"cleanup", "number"}, {"description", "System update"}, {"isBooted", false}},
         QVariantMap{{"number", 40}, {"type", "single"}, {"preNumber", 0}, {"date", "2026-12-24 09:10:55"}, {"user", "root"}, {"cleanup", "number"}, {"description", "Clean workstation baseline"}, {"isBooted", false}}
     };
     rebuildFilteredSnapshots();
 
     m_allBackups = {
-        QVariantMap{{"id", "opro-backup-20261227-120000-auto.tar.zst"}, {"fileName", "opro-backup-20261227-120000-auto.tar.zst"}, {"filePath", "/home/demo/.local/share/opro/backups/opro-backup-20261227-120000-auto.tar.zst"}, {"label", "auto"}, {"createdAt", "2026-12-27T12:00:00Z"}, {"sizeBytes", 1482910}, {"scopes", QVariantList{"omarchy", "hypr", "terminals"}}, {"fileCount", 84}},
-        QVariantMap{{"id", "opro-backup-20261225-183000-pre-upgrade.tar.zst"}, {"fileName", "opro-backup-20261225-183000-pre-upgrade.tar.zst"}, {"filePath", "/home/demo/.local/share/opro/backups/opro-backup-20261225-183000-pre-upgrade.tar.zst"}, {"label", "pre-upgrade"}, {"createdAt", "2026-12-25T18:30:00Z"}, {"sizeBytes", 1420180}, {"scopes", QVariantList{"omarchy", "hypr"}}, {"fileCount", 79}}
+        QVariantMap{{"id", "opro-backup-20261227-120000-auto.tar.zst"}, {"fileName", "opro-backup-20261227-120000-auto.tar.zst"}, {"filePath", "/home/demo/.local/share/opro/backups/opro-backup-20261227-120000-auto.tar.zst"}, {"label", "auto"}, {"createdAt", "2026-12-27T12:00:00Z"}, {"sizeBytes", 1482910}, {"scopes", QVariantList{"opro", "hypr", "terminals"}}, {"fileCount", 84}},
+        QVariantMap{{"id", "opro-backup-20261225-183000-pre-upgrade.tar.zst"}, {"fileName", "opro-backup-20261225-183000-pre-upgrade.tar.zst"}, {"filePath", "/home/demo/.local/share/opro/backups/opro-backup-20261225-183000-pre-upgrade.tar.zst"}, {"label", "pre-upgrade"}, {"createdAt", "2026-12-25T18:30:00Z"}, {"sizeBytes", 1420180}, {"scopes", QVariantList{"opro", "hypr"}}, {"fileCount", 79}}
     };
     m_totalBackupBytes = 1482910 + 1420180;
     rebuildFilteredBackups();

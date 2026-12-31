@@ -10,7 +10,7 @@
   "ip.closeTip": "إغلاق المعرض",
   "ip.filterAll": "الكل",
   "ip.filterOpro": "Opro",
-  "ip.filterOmarchy": "النظام",
+  "ip.filterSystem": "النظام",
   "ip.filterDark": "داكن",
   "ip.filterLight": "فاتح",
   "ip.scopeCurrent": "السمة الحالية",
@@ -22,7 +22,7 @@
   "ip.badgeDark": "داكن",
   "ip.badgeLight": "فاتح",
   "ip.oproFlagship": "سمة Opro الرئيسية",
-  "ip.omarchyTheme": "سمة النظام",
+  "ip.systemTheme": "سمة النظام",
   "ip.wallpapersCount": {
     "zero": "%1 خلفيات",
     "one": "خلفية %1",

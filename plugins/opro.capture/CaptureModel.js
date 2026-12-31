@@ -94,14 +94,14 @@ function buildCommand(modeId, options) {
   var shotOut = String(opts.shotOutput || "default")
 
   if (id === "region" || id === "windows" || id === "fullscreen") {
-    var args = ["omarchy-capture-screenshot", id]
+    var args = ["opro-exec", "capture", id]
     if (shotOut === "copy" || shotOut === "save") args.push(shotOut)
     return args
   }
 
   if (id === "record") {
-    if (opts.isRecording) return ["omarchy-capture-screenrecording", "--stop-recording"]
-    var recArgs = ["omarchy-capture-screenrecording"]
+    if (opts.isRecording) return ["opro-exec", "capture", "record", "--stop-recording"]
+    var recArgs = ["opro-exec", "capture", "record"]
     if (opts.recordFullscreen) recArgs.push("--fullscreen")
     if (opts.desktopAudio) recArgs.push("--with-desktop-audio")
     if (opts.micAudio) recArgs.push("--with-microphone-audio")
@@ -109,8 +109,8 @@ function buildCommand(modeId, options) {
     return recArgs
   }
 
-  if (id === "ocr") return ["omarchy-capture-text"]
-  if (id === "qr") return ["omarchy-capture-qr"]
+  if (id === "ocr") return ["opro-exec", "capture", "ocr"]
+  if (id === "qr") return ["opro-exec", "capture", "qr"]
   if (id === "color") return ["bash", "-lc", "pkill hyprpicker || hyprpicker -a"]
   return []
 }

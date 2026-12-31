@@ -21,8 +21,8 @@ Item {
     var envDir = Quickshell.env("OPRO_CONFIG_DIR")
     if (envDir && envDir.length > 0) return envDir
     var cfg = Quickshell.env("XDG_CONFIG_HOME")
-    if (cfg && cfg.length > 0) return cfg + "/omarchy"
-    return (Quickshell.env("HOME") || "") + "/.config/omarchy"
+    if (cfg && cfg.length > 0) return cfg + "/opro"
+    return (Quickshell.env("HOME") || "") + "/.config/opro"
   }
 
   readonly property string userLabel: Quickshell.env("USER") || Quickshell.env("LOGNAME") || "user"
@@ -100,7 +100,7 @@ Item {
     id: overlay
     shown: root.opened
     shownKeyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "omarchy-power"
+    WlrLayershell.namespace: "opro-power"
 
     Rectangle {
       anchors.fill: parent

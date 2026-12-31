@@ -16,9 +16,7 @@ QString defaultLanguageFilePath() {
     if (!envDir.isEmpty())
         return envDir + QStringLiteral("/language");
     const QString xdgConfig = qEnvironmentVariable("XDG_CONFIG_HOME", QDir::homePath() + QStringLiteral("/.config"));
-    const bool hasOmarchy = QFileInfo::exists(QStringLiteral("/usr/share/omarchy"))
-        && qEnvironmentVariable("OPRO_FORCE_NO_OMARCHY") != QLatin1String("1");
-    return xdgConfig + (hasOmarchy ? QStringLiteral("/omarchy/language") : QStringLiteral("/opro/language"));
+    return xdgConfig + QStringLiteral("/opro/language");
 }
 } // namespace
 
@@ -62,8 +60,7 @@ QString Translator::readLanguage(const QString &path) {
     return valid.match(code).hasMatch() ? code : "en";
 }
 
-// CLDR cardinal plural categories for whole counts, for Omarchy's languages
-// (the same rules as Omarchy's shell/Commons/Plural.js).
+// CLDR cardinal plural categories for whole counts, for Opro's languages.
 QString Translator::pluralCategory(const QString &language, long long count) {
     const long long n = count < 0 ? -count : count, n10 = n % 10, n100 = n % 100;
     const bool millions = n != 0 && n % 1000000 == 0;
@@ -96,20 +93,7 @@ QString Translator::pluralCategory(const QString &language, long long count) {
     return n == 1 ? "one" : "other";
 }
 
-// The locale Omarchy formats this language with, from its registry, so the
-// app's numbers and dates match the desktop's (Arabic there uses Western
-// digits); without Omarchy, Qt's own locale for the code.
 QLocale Translator::formatLocale(const QString &language) {
-    const QString omarchyPath = qEnvironmentVariable("OMARCHY_PATH");
-    if (!omarchyPath.isEmpty()) {
-        QFile registry(omarchyPath + "/default/i18n/locales.json");
-        if (registry.open(QIODevice::ReadOnly)) {
-            const QString name = QJsonDocument::fromJson(registry.readAll()).object()
-                                     .value(language).toObject().value("formatLocale").toString();
-            if (!name.isEmpty())
-                return QLocale(name);
-        }
-    }
     return QLocale(language);
 }
 
@@ -133,7 +117,7 @@ void Translator::reload() {
     if (!paths.isEmpty())
         m_watcher.removePaths(paths);
 
-    // omarchy-language replaces the file, which drops it from the watch, and a
+    // Opro replaces the language file, which drops it from the watch, and a
     // first pick creates it, and maybe its directory; watch the nearest
     // existing directory too and re-arm every time.
     QString directory = QFileInfo(m_languageFile).absolutePath();

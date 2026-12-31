@@ -140,7 +140,7 @@ Item {
     if (root.shell && typeof root.shell.toggle === "function" && root.shell.toggle("opro.launcher", "{}")) {
       return
     }
-    Util.execArgv(["omarchy-shell", "shell", "toggle", "opro.launcher"])
+    Util.execArgv(["opro-shell-ipc", "shell", "toggle", "opro.launcher"])
   }
 
   function open(payloadJson) {
@@ -179,7 +179,7 @@ Item {
     id: panel
     shown: root.opened
     shownKeyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "omarchy-overview"
+    WlrLayershell.namespace: "opro-overview"
 
     Rectangle {
       anchors.fill: parent

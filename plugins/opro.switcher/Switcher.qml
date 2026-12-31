@@ -183,7 +183,7 @@ Item {
     id: panel
     shown: root.opened
     shownKeyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "omarchy-switcher"
+    WlrLayershell.namespace: "opro-switcher"
 
     Rectangle {
       anchors.fill: parent

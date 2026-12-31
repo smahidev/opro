@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scan Opro & Omarchy themes (grouped into Dark/Light families) and wallpapers."""
+"""Scan Opro themes (grouped into Dark/Light families) and wallpapers."""
 
 from __future__ import annotations
 
@@ -199,8 +199,6 @@ def list_bg_images(bg_dir: pathlib.Path) -> list[pathlib.Path]:
     files = []
     for p in sorted(bg_dir.iterdir(), key=lambda x: x.name.lower()):
         if not p.is_file():
-            continue
-        if p.name.lower() == "omarchy.webp":
             continue
         if p.suffix.lower() in IMAGE_EXTS:
             files.append(p)
@@ -503,14 +501,12 @@ def scan_wallpapers(
 
 
 def main() -> int:
-    omarchy_path = os.environ.get("OMARCHY_PATH", "/usr/share/omarchy")
     home = pathlib.Path.home()
     xdg_config = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", home / ".config"))
     xdg_state = pathlib.Path(os.environ.get("XDG_STATE_HOME", home / ".local/state"))
-    has_omarchy = pathlib.Path(omarchy_path).is_dir() and os.environ.get("OPRO_FORCE_NO_OMARCHY") != "1"
-    default_cfg = pathlib.Path(os.environ["OPRO_CONFIG_DIR"]) if os.environ.get("OPRO_CONFIG_DIR") else (xdg_config / ("omarchy" if has_omarchy else "opro"))
-    default_state = pathlib.Path(os.environ["OPRO_STATE_DIR"]) if os.environ.get("OPRO_STATE_DIR") else (xdg_state / ("omarchy" if has_omarchy else "opro"))
-    default_stock = (pathlib.Path(omarchy_path) / "themes") if has_omarchy else pathlib.Path("/usr/share/opro/themes")
+    default_cfg = pathlib.Path(os.environ["OPRO_CONFIG_DIR"]) if os.environ.get("OPRO_CONFIG_DIR") else (xdg_config / "opro")
+    default_state = pathlib.Path(os.environ["OPRO_STATE_DIR"]) if os.environ.get("OPRO_STATE_DIR") else (xdg_state / "opro")
+    default_stock = pathlib.Path(os.environ.get("OPRO_STOCK_THEMES_DIR", "/usr/share/opro/themes"))
 
     parser = argparse.ArgumentParser(description="Scan Opro themes and wallpapers")
     parser.add_argument("--mode", choices=["themes", "wallpapers"], required=True)

@@ -5,12 +5,6 @@
 OPRO_PLATFORM_LIB_LOADED=1
 
 opro_detect_distro() {
-  local omarchy_root="${OPRO_OMARCHY_ROOT:-/usr/share/omarchy}"
-  if [[ "${OPRO_FORCE_NO_OMARCHY:-0}" != "1" && -d "$omarchy_root" ]]; then
-    printf '%s\n' "omarchy"
-    return 0
-  fi
-
   local os_release="${OPRO_OS_RELEASE:-/etc/os-release}"
   local id="" id_like=""
   if [[ -f "$os_release" ]]; then
@@ -89,7 +83,7 @@ opro_installed_mode() {
     local saved
     saved="$(tr -d '[:space:]' < "$share_dir/mode" 2>/dev/null || true)"
     case "$saved" in
-      omarchy|standalone|apps-only)
+      standalone|apps-only)
         printf '%s\n' "$saved"
         return 0
         ;;
@@ -101,7 +95,7 @@ opro_installed_mode() {
 opro_detect_mode() {
   local requested="${1:-${OPRO_MODE:-auto}}"
   case "$requested" in
-    omarchy|standalone|apps-only)
+    standalone|apps-only)
       printf '%s\n' "$requested"
       return 0
       ;;
@@ -115,11 +109,7 @@ opro_detect_mode() {
 
   local distro
   distro="$(opro_detect_distro)"
-  if [[ "$distro" == "omarchy" ]]; then
-    printf '%s\n' "omarchy"
-  else
-    printf '%s\n' "standalone"
-  fi
+  printf '%s\n' "standalone"
 }
 
 opro_resolve_paths() {
@@ -135,13 +125,8 @@ opro_resolve_paths() {
   export OPRO_LOCAL_BIN="${HOME}/.local/bin"
   export OPRO_LOCAL_SHARE="${xdg_data}/opro"
 
-  if [[ "$mode" == "omarchy" ]]; then
-    export OPRO_CONFIG_DIR="${xdg_config}/omarchy"
-    export OPRO_STATE_DIR="${xdg_state}/omarchy"
-  else
-    export OPRO_CONFIG_DIR="${xdg_config}/opro"
-    export OPRO_STATE_DIR="${xdg_state}/opro"
-  fi
+  export OPRO_CONFIG_DIR="${xdg_config}/opro"
+  export OPRO_STATE_DIR="${xdg_state}/opro"
 
   export OPRO_THEMES_DIR="${OPRO_CONFIG_DIR}/themes"
   export OPRO_PLUGINS_DIR="${OPRO_CONFIG_DIR}/plugins"
@@ -161,7 +146,7 @@ opro_resolve_paths() {
 opro_packages() {
   local distro="${1:-arch}" mode="${2:-standalone}"
   case "$distro" in
-    arch|omarchy)
+    arch)
       printf '%s\n' qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-5compat qt6-wayland jq python cmake ninja make gcc
       if [[ "$mode" == "standalone" ]]; then
         printf '%s\n' hyprland quickshell hyprpaper swaybg foot ghostty starship fastfetch nautilus hypridle greetd brightnessctl wireplumber pipewire pipewire-pulse pipewire-alsa playerctl upower xdg-desktop-portal-hyprland xdg-desktop-portal-gtk hyprpolkitagent grim slurp wl-clipboard hyprlock libnotify mako adwaita-icon-theme papirus-icon-theme noto-fonts noto-fonts-emoji ttf-jetbrains-mono-nerd
@@ -190,7 +175,7 @@ opro_packages() {
 
 opro_pkg_manager() {
   case "${1:-arch}" in
-    arch|omarchy) printf '%s\n' pacman ;;
+    arch) printf '%s\n' pacman ;;
     fedora) printf '%s\n' dnf ;;
     debian) printf '%s\n' apt ;;
     opensuse) printf '%s\n' zypper ;;
@@ -201,7 +186,7 @@ opro_pkg_manager() {
 # Prints the install command (as separate lines of argv) for the given distro.
 opro_pkg_install_argv() {
   case "${1:-arch}" in
-    arch|omarchy) printf '%s\n' pacman -S --needed --noconfirm ;;
+    arch) printf '%s\n' pacman -S --needed --noconfirm ;;
     fedora) printf '%s\n' dnf install -y ;;
     debian) printf '%s\n' apt-get install -y ;;
     opensuse) printf '%s\n' zypper --non-interactive install --force-resolution ;;
@@ -211,7 +196,7 @@ opro_pkg_install_argv() {
 opro_pkg_is_installed() {
   local distro="$1" pkg="$2"
   case "$distro" in
-    arch|omarchy) command -v pacman >/dev/null 2>&1 && pacman -Qi "$pkg" >/dev/null 2>&1 ;;
+    arch) command -v pacman >/dev/null 2>&1 && pacman -Qi "$pkg" >/dev/null 2>&1 ;;
     fedora|opensuse) command -v rpm >/dev/null 2>&1 && rpm -q "$pkg" >/dev/null 2>&1 ;;
     debian) command -v dpkg >/dev/null 2>&1 && dpkg -s "$pkg" >/dev/null 2>&1 ;;
     *) return 1 ;;
@@ -232,7 +217,7 @@ opro_missing_packages() {
 
   local batch_out=""
   case "$distro" in
-    arch|omarchy)
+    arch)
       command -v pacman >/dev/null 2>&1 && batch_out="$(pacman -Qq 2>/dev/null || true)"
       ;;
     fedora|opensuse)
@@ -265,7 +250,7 @@ opro_arch_packages() { opro_packages arch "${1:-standalone}"; }
 opro_missing_arch_packages() { opro_missing_packages arch "${1:-standalone}"; }
 
 opro_platform_json() {
-  local distro pretty session detected installed has_omarchy has_hyprland has_quickshell
+  local distro pretty session detected installed has_hyprland has_quickshell
   distro="$(opro_detect_distro)"
   pretty="$(opro_distro_pretty)"
   session="$(opro_detect_session)"
@@ -273,7 +258,6 @@ opro_platform_json() {
   installed="$(opro_installed_mode || true)"
   opro_resolve_paths "$detected"
 
-  [[ "$distro" == "omarchy" ]] && has_omarchy="true" || has_omarchy="false"
   if command -v hyprctl >/dev/null 2>&1 || command -v Hyprland >/dev/null 2>&1; then
     has_hyprland="true"
   else
@@ -305,7 +289,6 @@ opro_platform_json() {
       --arg installedMode "$installed" \
       --arg configDir "$OPRO_CONFIG_DIR" \
       --arg stateDir "$OPRO_STATE_DIR" \
-      --argjson hasOmarchy "$has_omarchy" \
       --argjson hasHyprland "$has_hyprland" \
       --argjson hasQuickshell "$has_quickshell" \
       --argjson missingPackages "$missing_json" \
@@ -317,14 +300,13 @@ opro_platform_json() {
         installedMode: $installedMode,
         configDir: $configDir,
         stateDir: $stateDir,
-        hasOmarchy: $hasOmarchy,
         hasHyprland: $hasHyprland,
         hasQuickshell: $hasQuickshell,
         missingPackages: $missingPackages
       }'
   else
-    printf '{"distro":"%s","distroPretty":"%s","session":"%s","detectedMode":"%s","installedMode":"%s","configDir":"%s","stateDir":"%s","hasOmarchy":%s,"hasHyprland":%s,"hasQuickshell":%s,"missingPackages":%s}\n' \
+    printf '{"distro":"%s","distroPretty":"%s","session":"%s","detectedMode":"%s","installedMode":"%s","configDir":"%s","stateDir":"%s","hasHyprland":%s,"hasQuickshell":%s,"missingPackages":%s}\n' \
       "$distro" "$pretty" "$session" "$detected" "$installed" "$OPRO_CONFIG_DIR" "$OPRO_STATE_DIR" \
-      "$has_omarchy" "$has_hyprland" "$has_quickshell" "$missing_json"
+      "$has_hyprland" "$has_quickshell" "$missing_json"
   fi
 }

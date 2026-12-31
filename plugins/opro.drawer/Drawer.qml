@@ -44,10 +44,8 @@ Item {
     var envDir = Quickshell.env("OPRO_STATE_DIR")
     if (envDir && envDir.length > 0) return envDir
     var st = Quickshell.env("XDG_STATE_HOME")
-    var cfg = Quickshell.env("OPRO_CONFIG_DIR") || ""
-    var modeDir = cfg.endsWith("/omarchy") ? "/omarchy" : "/opro"
-    if (st && st.length > 0) return st + modeDir
-    return (Quickshell.env("HOME") || "") + "/.local/state" + modeDir
+    if (st && st.length > 0) return st + "/opro"
+    return (Quickshell.env("HOME") || "") + "/.local/state/opro"
   }
   readonly property string notifDir: stateBaseDir + "/notifications"
   readonly property string notesPath: stateBaseDir + "/opro-drawer-notes.txt"
@@ -230,7 +228,7 @@ Item {
       "echo '---DISK---'; df -P / 2>/dev/null | awk 'NR==2{gsub(/%/,\"\",$5); print $5}' || true; " +
       "echo '---REM---'; echo '{}'; " +
       "echo '---SUITE---'; " +
-      "cat \"${OPRO_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/omarchy}/opro-store-status.json\" 2>/dev/null | tr -d '\\n' || echo '{}'; echo; " +
+      "cat \"${OPRO_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/opro}/opro-store-status.json\" 2>/dev/null | tr -d '\\n' || echo '{}'; echo; " +
       "stat -c '%Y' \"${XDG_DATA_HOME:-$HOME/.local/share}/opro/backups\"/*.manifest.json 2>/dev/null | sort -rn | awk 'NR==1{m=$1} END{print (m+0)\" \"NR}'; " +
       "ls -1 /dev/ttyUSB* /dev/ttyACM* 2>/dev/null | wc -l; " +
       "echo '---UFW---'; " +
@@ -249,7 +247,7 @@ Item {
       "elif command -v opro-probe >/dev/null 2>&1; then exec opro-probe drawer-vitals --with-slow; fi; " +
       "t=\"$(mktemp -d)\"; trap 'rm -rf \"$t\"' EXIT; " +
       "to() { if command -v timeout >/dev/null 2>&1; then timeout 1.5s \"$@\"; else \"$@\"; fi; }; " +
-      "(if command -v omarchy >/dev/null 2>&1; then to omarchy reminder show --json 2>/dev/null; elif [ -x \"$HOME/.local/bin/opro-exec\" ]; then to \"$HOME/.local/bin/opro-exec\" reminder show --json 2>/dev/null; else echo '{}'; fi >\"$t/rem\" || true) & " +
+      "(if [ -x \"$HOME/.local/bin/opro-exec\" ]; then to \"$HOME/.local/bin/opro-exec\" reminder show --json 2>/dev/null; else echo '{}'; fi >\"$t/rem\" || true) & " +
       "(to nmcli -t -f NAME,TYPE,UUID,DEVICE connection show 2>/dev/null >\"$t/nm\" || true) & " +
       "(if command -v tailscale >/dev/null 2>&1; then to tailscale status --json 2>/dev/null; fi >\"$t/ts\" || true) & " +
       "(to wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null >\"$t/audio\" || true) & " +
@@ -259,7 +257,7 @@ Item {
       "wait; " +
       "echo '---REM---'; cat \"$t/rem\" 2>/dev/null || echo '{}'; " +
       "echo '---SUITE---'; " +
-      "cat \"${OPRO_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/omarchy}/opro-store-status.json\" 2>/dev/null | tr -d '\\n' || echo '{}'; echo; " +
+      "cat \"${OPRO_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/opro}/opro-store-status.json\" 2>/dev/null | tr -d '\\n' || echo '{}'; echo; " +
       "stat -c '%Y' \"${XDG_DATA_HOME:-$HOME/.local/share}/opro/backups\"/*.manifest.json 2>/dev/null | sort -rn | awk 'NR==1{m=$1} END{print (m+0)\" \"NR}'; " +
       "ls -1 /dev/ttyUSB* /dev/ttyACM* 2>/dev/null | wc -l; " +
       "echo '---VPN---'; cat \"$t/nm\" 2>/dev/null || true; " +
@@ -338,7 +336,7 @@ Item {
     id: panel
     shown: root.opened
     shownKeyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "omarchy-drawer"
+    WlrLayershell.namespace: "opro-drawer"
 
     // Backdrop scrim
     Rectangle {
@@ -473,7 +471,7 @@ Item {
       onStartFocusRequested: {
         Util.execArgv([
           "bash", "-c",
-          "if command -v omarchy >/dev/null 2>&1; then exec omarchy reminder 25 \"$1\"; elif [ -x \"$HOME/.local/bin/opro-exec\" ]; then exec \"$HOME/.local/bin/opro-exec\" reminder 25 \"$1\"; else exec opro-exec reminder 25 \"$1\"; fi",
+          "exec opro-exec reminder 25 \"$1\"",
           "bash", strings.t("dr.focusDoneMsg")
         ])
         root.pollNow()
@@ -497,7 +495,7 @@ Item {
         root.remindersList = []
         Util.execArgv([
           "bash", "-c",
-          "if command -v omarchy >/dev/null 2>&1; then exec omarchy reminder clear; elif [ -x \"$HOME/.local/bin/opro-exec\" ]; then exec \"$HOME/.local/bin/opro-exec\" reminder clear; else exec opro-exec reminder clear; fi"
+          "exec opro-exec reminder clear"
         ])
       }
       onClearNotificationsRequested: {

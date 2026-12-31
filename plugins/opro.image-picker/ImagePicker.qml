@@ -12,7 +12,6 @@ Item {
 
   property var shell: null
   property var manifest: null
-  property string omarchyPath: Quickshell.env("OMARCHY_PATH") || "/usr/share/omarchy"
   property string stateHome: Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")
 
   property bool opened: false
@@ -24,7 +23,7 @@ Item {
   property var wallpaperItems: []
   property var genericItems: []
 
-  // Generic IPC file round-trip support (for omarchy-menu-images callers)
+  // Generic IPC file round-trip support for image-list callers.
   property string selectionFile: ""
   property string doneFile: ""
   property string selectedImage: ""
@@ -41,6 +40,7 @@ Item {
   property bool awaitingDeleteRefresh: false
 
   readonly property string scanScriptPath: Qt.resolvedUrl("scan-themes.py").toString().replace(/^file:\/\//, "")
+  readonly property string genericScanScriptPath: Qt.resolvedUrl("list-images.py").toString().replace(/^file:\/\//, "")
 
   Translations {
     id: pickerStrings
@@ -128,7 +128,7 @@ Item {
     } else if (dirs) {
       genericItems = []
       genericScanProc.scanSerial = requestSerial
-      genericScanProc.command = [root.omarchyPath + "/shell/plugins/image-picker/list.sh", dirs]
+      genericScanProc.command = ["python3", root.genericScanScriptPath, dirs]
       genericScanProc.running = true
       opened = true
       pickerCard.resetForOpen("generic", sel)
@@ -216,7 +216,7 @@ Item {
           var vSlug = String(variant.slug)
           activeThemeSlug = vSlug
           opened = false
-          Util.execArgv(["omarchy-theme-set", vSlug])
+          Util.execArgv(["opro-theme", "set", vSlug])
           return
         }
         var sourceSlug = String(item.sourceSlug || (item.dark.exists ? item.dark.slug : item.light.slug) || "")
@@ -224,7 +224,7 @@ Item {
         opened = false
         Util.execArgv([
           "bash", "-c",
-          "helper=\"$HOME/.local/bin/opro-theme-helper\"; [ -x \"$helper\" ] || helper=opro-theme-helper; slug=\"$(\"$helper\" ensure-mode \"$1\" \"$2\")\" && [ -n \"$slug\" ] && { if command -v omarchy-theme-set >/dev/null 2>&1; then exec omarchy-theme-set \"$slug\"; else exec \"$HOME/.local/bin/opro-theme\" set \"$slug\" --standalone; fi; }",
+          "helper=\"$HOME/.local/bin/opro-theme-helper\"; [ -x \"$helper\" ] || helper=opro-theme-helper; slug=\"$(\"$helper\" ensure-mode \"$1\" \"$2\")\" && [ -n \"$slug\" ] && { exec opro-theme set \"$slug\" --standalone; }",
           "bash", sourceSlug, targetMode
         ])
         return
@@ -233,7 +233,7 @@ Item {
       if (!slug) return
       activeThemeSlug = slug
       opened = false
-      Util.execArgv(["omarchy-theme-set", slug])
+      Util.execArgv(["opro-theme", "set", slug])
       return
     }
     if (mode === "backgrounds") {
@@ -241,7 +241,7 @@ Item {
       if (!bgPath) return
       activeWallpaperPath = bgPath
       opened = false
-      Util.execArgv(["omarchy-theme-bg-set", bgPath])
+      Util.execArgv(["opro-theme", "bg-set", bgPath])
       return
     }
 
@@ -280,7 +280,7 @@ Item {
     awaitingDeleteRefresh = true
     deleteThemeProc.command = [
       "bash", "-c",
-      "if command -v omarchy-theme-remove >/dev/null 2>&1; then exec omarchy-theme-remove \"$1\"; fi; slug=\"$1\"; case \"$slug\" in \"\"|*/*|*..*) exit 1 ;; esac; rm -rf \"${OPRO_CONFIG_DIR:-$HOME/.config/opro}/themes/$slug\"",
+      "slug=\"$1\"; case \"$slug\" in \"\"|*/*|*..*) exit 1 ;; esac; rm -rf \"${OPRO_CONFIG_DIR:-$HOME/.config/opro}/themes/$slug\"",
       "bash", slug
     ]
     deleteThemeProc.running = true
@@ -295,7 +295,7 @@ Item {
 
   FileView {
     id: themeNameFile
-    path: (Quickshell.env("OPRO_STATE_DIR") || (root.stateHome + "/omarchy")) + "/current/theme.name"
+    path: (Quickshell.env("OPRO_STATE_DIR") || (root.stateHome + "/opro")) + "/current/theme.name"
     watchChanges: true
     printErrors: false
     onFileChanged: {
@@ -306,39 +306,6 @@ Item {
     onLoaded: {
       var txt = String(text() || "").trim()
       if (txt) root.activeThemeSlug = txt
-    }
-  }
-
-  // Pre-warm boot intro when browsing themes so switch transitions stay smooth
-  Timer {
-    id: introPrepareTimer
-    interval: 120
-    onTriggered: {
-      if (root.opened && root.mode === "themes" && pickerCard.selectedItem && !introPrepareProc.running) {
-        var variant = pickerCard.activeInspectorVariant
-        var slug = variant && variant.exists && variant.slug
-          ? String(variant.slug)
-          : String(pickerCard.selectedItem.sourceSlug || pickerCard.selectedItem.slug || "")
-        if (slug) {
-          introPrepareProc.theme = slug
-          introPrepareProc.command = ["bash", "-c", "command -v omarchy-theme-bg-boot-intro >/dev/null 2>&1 && exec omarchy-theme-bg-boot-intro --prepare-theme \"$1\" || exit 0", "bash", slug]
-          introPrepareProc.running = true
-        }
-      }
-    }
-  }
-
-  Process {
-    id: introPrepareProc
-    property string theme: ""
-    onExited: {
-      if (root.opened && root.mode === "themes" && pickerCard.selectedItem) {
-        var variant = pickerCard.activeInspectorVariant
-        var nextSlug = variant && variant.exists && variant.slug
-          ? String(variant.slug)
-          : String(pickerCard.selectedItem.sourceSlug || pickerCard.selectedItem.slug || "")
-        if (nextSlug !== theme) introPrepareTimer.restart()
-      }
     }
   }
 
@@ -445,7 +412,7 @@ Item {
     id: panel
     shown: root.opened
     shownKeyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "omarchy-image-selector"
+    WlrLayershell.namespace: "opro-image-selector"
 
     Rectangle {
       anchors.fill: parent
@@ -510,7 +477,7 @@ Item {
       onApplyRequested: function(item) { root.applyItem(item, "") }
       onApplyThemeVariantRequested: function(item, variantMode) { root.applyItem(item, variantMode) }
       onNextWallpaperRequested: {
-        Util.execArgv(["omarchy-theme-bg-next"])
+        Util.execArgv(["opro-theme", "bg-next"])
         nextBgRefreshTimer.restart()
       }
       onDeleteRequested: function(item) { root.requestDeleteTheme(item) }

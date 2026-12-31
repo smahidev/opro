@@ -3,7 +3,7 @@
 pkgname=opro-bin
 pkgver=2.3.5
 pkgrel=1
-pkgdesc="Opro frosted-glass desktop suite for Omarchy and Arch Linux (prebuilt binaries)"
+pkgdesc="Opro frosted-glass desktop suite for Arch Linux (prebuilt binaries)"
 arch=('x86_64')
 url="https://github.com/smahidev/opro"
 license=('MIT')

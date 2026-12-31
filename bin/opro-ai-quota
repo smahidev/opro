@@ -5,7 +5,7 @@ Privacy & Security:
   - Never prints, logs, caches, or exposes API keys, OAuth tokens, or prompt text.
   - Strict executable detection: a provider is marked installed ONLY when its real
     binary exists on PATH (skipping mise lazy-install shims). Precreated config
-    directories (e.g. ~/.claude, ~/.codex, ~/.copilot from Omarchy or VS Code)
+    directories (e.g. ~/.claude, ~/.codex, ~/.copilot from VS Code)
     never trigger false positives.
   - All provider IDs are validated against a hardcoded allowlist before any action.
 """
@@ -124,16 +124,6 @@ PROVIDER_SPECS: list[dict[str, Any]] = [
 
 SPEC_BY_ID: dict[str, dict[str, Any]] = {s["id"]: s for s in PROVIDER_SPECS}
 CANONICAL_INDEX: dict[str, int] = {s["id"]: i for i, s in enumerate(PROVIDER_SPECS)}
-
-OMARCHY_AGENT_MAP: dict[str, str] = {
-    "antigravity": "agy",
-    "claude": "claude",
-    "codex": "codex",
-    "opencode": "opencode",
-    "copilot": "copilot",
-    "cursor": "cursor-agent",
-}
-
 
 def _env_path() -> str:
     if "OPRO_AI_QUOTA_PATH" in os.environ:
@@ -357,58 +347,6 @@ def _parse_window_obj(raw: Any, default_id: str, default_label: str) -> dict[str
     }
 
 
-def _read_omarchy_usage(home: Path, agent_id: str, custom_home: bool) -> dict[str, Any] | None:
-    """Read Omarchy's pre-collected usage record when present (read-only)."""
-    if custom_home:
-        state_base = home / ".local" / "state"
-    else:
-        state_base = Path(os.environ.get("XDG_STATE_HOME") or (home / ".local" / "state"))
-    rec_path = state_base / "omarchy" / "agents" / "usage" / f"{agent_id}.json"
-    try:
-        if not rec_path.is_file() or rec_path.stat().st_size > 1024 * 1024:
-            return None
-        obj = json.loads(rec_path.read_text(encoding="utf-8", errors="ignore"))
-        return obj if isinstance(obj, dict) else None
-    except Exception:
-        return None
-
-
-def _windows_from_omarchy_limits(record: dict[str, Any] | None) -> list[dict[str, Any]]:
-    if not record or not isinstance(record.get("limits"), list):
-        return []
-    out: list[dict[str, Any]] = []
-    for entry in record["limits"][:6]:
-        if not isinstance(entry, dict):
-            continue
-        pct_raw = entry.get("percent")
-        if pct_raw is None:
-            continue
-        try:
-            used = max(0.0, min(100.0, float(pct_raw)))
-        except (TypeError, ValueError):
-            continue
-        label = str(entry.get("label") or "").strip()[:36] or "Limit"
-        lower = label.lower()
-        primary = not any(k in lower for k in ("claude", "gpt", "3p", "opus", "sonnet"))
-        if "5-hour" in lower or "5h" in lower:
-            win_id = "5h"
-        elif "week" in lower or "7-day" in lower or "7d" in lower:
-            win_id = "7d"
-        elif "month" in lower:
-            win_id = "monthly"
-        else:
-            win_id = re.sub(r"[^a-z0-9]+", "-", lower).strip("-")[:20] or "limit"
-        out.append({
-            "id": win_id,
-            "label": label,
-            "usedPct": round(used, 1),
-            "remainingPct": _clamp_pct(100.0 - used),
-            "resetsAt": _iso_from_reset(entry.get("resetsAt")),
-            "primary": primary,
-        })
-    return out
-
-
 def _primary_and_secondary_pct(windows: list[dict[str, Any]]) -> tuple[int | None, int | None]:
     primary_vals = [int(w["remainingPct"]) for w in windows if w.get("primary", True) and isinstance(w.get("remainingPct"), (int, float))]
     secondary_vals = [int(w["remainingPct"]) for w in windows if (not w.get("primary", True)) and isinstance(w.get("remainingPct"), (int, float))]
@@ -569,21 +507,6 @@ def _probe_antigravity(home: Path, custom_home: bool) -> dict[str, Any]:
             windows = live_wins
             auth_status = "signed_in"
 
-    om_rec = _read_omarchy_usage(home, "agy", custom_home)
-    if om_rec:
-        if not windows:
-            om_wins = _windows_from_omarchy_limits(om_rec)
-            if om_wins:
-                windows = om_wins
-                auth_status = "signed_in"
-        if not plan:
-            plan = str(om_rec.get("tierLabel") or "").strip()[:24]
-        try:
-            tokens_today = max(0, int(om_rec.get("todayTotalTokens") or 0))
-            requests_today = max(0, int(om_rec.get("todayPrompts") or 0))
-        except (TypeError, ValueError):
-            pass
-
     if auth_status == "not_signed_in":
         ag_dir = home / ".gemini" / "antigravity"
         cfg_dir = home / ".config" / "Antigravity"
@@ -632,15 +555,6 @@ def _probe_claude(home: Path, custom_home: bool) -> dict[str, Any]:
         root_keys, _ = _read_json_keys_safe(home / ".claude.json")
         if "oauthAccount" in root_keys:
             auth_status = "signed_in"
-
-    om_rec = _read_omarchy_usage(home, "claude", custom_home)
-    if om_rec:
-        om_wins = _windows_from_omarchy_limits(om_rec)
-        if om_wins:
-            windows = om_wins
-            auth_status = "signed_in"
-        if not plan:
-            plan = str(om_rec.get("tierLabel") or "").strip()[:24]
 
     if not windows and not _offline_mode():
         tok, exp_ms = _read_claude_oauth_in_memory(home)
@@ -825,16 +739,6 @@ def _probe_codex(home: Path, custom_home: bool) -> dict[str, Any]:
             windows.append(w1)
         if w2:
             windows.append(w2)
-
-    om_rec = _read_omarchy_usage(home, "codex", custom_home)
-    if om_rec:
-        if not windows:
-            om_wins = _windows_from_omarchy_limits(om_rec)
-            if om_wins:
-                windows = om_wins
-                auth_status = "signed_in"
-        if not plan:
-            plan = str(om_rec.get("tierLabel") or "").strip()[:24]
 
     primary_min, secondary_min = _primary_and_secondary_pct(windows)
     return {
@@ -1030,15 +934,6 @@ def _probe_copilot(home: Path, custom_home: bool) -> dict[str, Any]:
 
     windows: list[dict[str, Any]] = []
     plan = ""
-    om_rec = _read_omarchy_usage(home, "copilot", custom_home)
-    if om_rec:
-        om_wins = _windows_from_omarchy_limits(om_rec)
-        if om_wins:
-            windows = om_wins
-            auth_status = "signed_in"
-        if not plan:
-            plan = str(om_rec.get("tierLabel") or "").strip()[:24]
-
     if not windows and not _offline_mode():
         tok = _copilot_token_in_memory()
         if tok:
@@ -1106,14 +1001,6 @@ def _probe_cursor(home: Path, custom_home: bool) -> dict[str, Any]:
 
     windows: list[dict[str, Any]] = []
     plan = ""
-    om_rec = _read_omarchy_usage(home, "cursor", custom_home)
-    if om_rec:
-        om_wins = _windows_from_omarchy_limits(om_rec)
-        if om_wins:
-            windows = om_wins
-            auth_status = "signed_in"
-        plan = str(om_rec.get("tierLabel") or "").strip()[:24]
-
     primary_min, secondary_min = _primary_and_secondary_pct(windows)
     return {
         **spec,
@@ -1183,12 +1070,6 @@ PROBES = [
 def _install_command(provider_id: str) -> str:
     if provider_id not in SPEC_BY_ID:
         raise KeyError(provider_id)
-    if (
-        os.environ.get("OPRO_AI_QUOTA_PREFER_GENERIC") != "1"
-        and provider_id in OMARCHY_AGENT_MAP
-        and _find_real_binary("omarchy-install-ai-cli")
-    ):
-        return f"omarchy install ai cli {OMARCHY_AGENT_MAP[provider_id]}"
     if provider_id == "antigravity":
         if _find_real_binary("yay"):
             return "yay -S --needed antigravity"

@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 QtObject {
   id: root
@@ -14,6 +15,28 @@ QtObject {
   property real spacingScale: 1.0
   readonly property real fontScale: Math.max(1 / 12, fontBaseSize / 12)
   readonly property real effectiveSpacingScale: spacingScale * fontScale
+  readonly property string shellSettingsPath: {
+    var configured = Quickshell.env("OPRO_CONFIG_DIR")
+    if (configured && configured.length > 0) return configured + "/opro-shell-settings.toml"
+    var xdg = Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")
+    return xdg + "/opro/opro-shell-settings.toml"
+  }
+
+  function loadShellSettings(text) {
+    var match = String(text || "").match(/^\s*base-size\s*=\s*(\d+)/m)
+    if (match) {
+      var size = Number(match[1])
+      if (isFinite(size)) root.fontBaseSize = Math.max(9, Math.min(20, Math.round(size)))
+    }
+  }
+
+  property FileView _shellSettingsWatcher: FileView {
+    path: root.shellSettingsPath
+    watchChanges: true
+    printErrors: false
+    onLoaded: root.loadShellSettings(text())
+    onFileChanged: reload()
+  }
 
   readonly property var easeOut: [0.23, 1.0, 0.32, 1.0, 1.0, 1.0]
 
@@ -81,7 +104,7 @@ QtObject {
     property string monoFamily: "JetBrainsMono Nerd Font"
     readonly property string resolvedFamily: family
     readonly property string menuFamily: {
-      var override = Quickshell.env("OMARCHY_MENU_FONT")
+      var override = Quickshell.env("OPRO_MENU_FONT")
       return (override && override.length > 0) ? override : family
     }
     readonly property int baseSize: root.fontBaseSize

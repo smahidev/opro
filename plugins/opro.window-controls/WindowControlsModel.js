@@ -101,8 +101,6 @@ function formatAppName(appId, title, desktopFallback) {
     "opro disks": "Opro Disks",
     "opro-audio": "Opro Audio",
     "opro audio": "Opro Audio",
-    "omarchy terminal": "Terminal",
-    "omarchy browser": "Browser",
     "omawrite": "Omawrite",
     "omacalc": "Omacalc"
   }

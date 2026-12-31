@@ -7,5 +7,5 @@ Exec=opro-installer
 Icon=opro-installer
 Terminal=false
 Categories=System;Settings;
-Keywords=opro;installer;setup;desktop;theme;omarchy;arch;hyprland;
+Keywords=opro;installer;setup;desktop;theme;arch;hyprland;
 StartupWMClass=opro-installer

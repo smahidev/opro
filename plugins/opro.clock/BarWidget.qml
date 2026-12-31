@@ -78,7 +78,7 @@ BarWidget {
 
   FileView {
     id: featuresFile
-    path: (Quickshell.env("OPRO_CONFIG_DIR") || ((Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")) + "/omarchy")) + "/opro-features.json"
+    path: (Quickshell.env("OPRO_CONFIG_DIR") || ((Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")) + "/opro")) + "/opro-features.json"
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
@@ -160,7 +160,7 @@ BarWidget {
   function scheduleReminder(minutes) {
     if (!root.bar) return
     var title = strings.t("clock.reminderTitle")
-    root.bar.run("omarchy reminder " + String(minutes) + " " + Util.shellQuote(title))
+    root.bar.run("opro-exec reminder " + String(minutes) + " " + Util.shellQuote(title))
     root.popupOpen = false
   }
 
@@ -248,7 +248,7 @@ BarWidget {
     command: [
       "bash", "-c",
       "rec=0; (pgrep -x gpu-screen-recorder >/dev/null 2>&1 || pgrep -x wf-recorder >/dev/null 2>&1) && rec=1; " +
-      "rem_raw=$(if command -v omarchy >/dev/null 2>&1; then omarchy reminder show --json 2>/dev/null; elif [ -x \"$HOME/.local/bin/opro-exec\" ]; then \"$HOME/.local/bin/opro-exec\" reminder show --json 2>/dev/null; fi); " +
+      "rem_raw=$(if [ -x \"$HOME/.local/bin/opro-exec\" ]; then \"$HOME/.local/bin/opro-exec\" reminder show --json 2>/dev/null; fi); " +
       "rem=$(printf '%s' \"$rem_raw\" | jq -r 'if .active and (.reminders|length)>0 then (.reminders[0].remainingSeconds | if . >= 3600 then ((./3600|floor|tostring)+\"h\") elif . >= 60 then (((./60|ceil))|tostring)+\"m\" else (tostring+\"s\") end) else \"\" end' 2>/dev/null || true); " +
       "printf 'rec=%s\\nrem=%s\\n' \"$rec\" \"$rem\""
     ]
@@ -434,7 +434,7 @@ BarWidget {
           cursorShape: Qt.PointingHandCursor
           onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(recChip, strings.t("clock.recordingTip"), "Alt + Print")
           onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(recChip)
-          onClicked: if (root.bar) root.bar.run("omarchy capture screenrecord")
+          onClicked: if (root.bar) root.bar.run("opro-exec capture record")
         }
       }
 
@@ -1330,7 +1330,7 @@ BarWidget {
               onExited: root.clearInlineTip(dndBtn)
               onClicked: {
                 root.dndOn = !root.dndOn
-                if (root.bar) root.bar.run("omarchy-shell notifications toggleDnd")
+                if (root.bar) root.bar.run("opro-shell-ipc notifications toggleDnd")
               }
             }
           }

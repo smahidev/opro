@@ -10,7 +10,7 @@
   "ip.closeTip": "Close studio",
   "ip.filterAll": "All",
   "ip.filterOpro": "Opro",
-  "ip.filterOmarchy": "System",
+  "ip.filterSystem": "System",
   "ip.filterDark": "Dark",
   "ip.filterLight": "Light",
   "ip.scopeCurrent": "Current Theme",
@@ -22,7 +22,7 @@
   "ip.badgeDark": "Dark",
   "ip.badgeLight": "Light",
   "ip.oproFlagship": "Opro Flagship",
-  "ip.omarchyTheme": "System Theme",
+  "ip.systemTheme": "System Theme",
   "ip.wallpapersCount": {
     "one": "%1 wallpaper",
     "other": "%1 wallpapers"

@@ -92,8 +92,8 @@ BarWidget {
 
   function minimizeWindow() {
     var addr = activeAddress()
-    if (addr) Util.execArgv(["omarchy-hyprland-window-minimize", addr])
-    else Util.execArgv(["omarchy-hyprland-window-minimize"])
+    if (addr) Util.execArgv(["opro-exec", "minimize", addr])
+    else Util.execArgv(["opro-exec", "minimize"])
   }
 
   function maximizeWindow() {

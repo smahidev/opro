@@ -17,7 +17,7 @@ unset HYPRLAND_INSTANCE_SIGNATURE || true
 mkdir -p "$XDG_DATA_HOME/opro/presets"
 cp -r "$ROOT_DIR/presets/." "$XDG_DATA_HOME/opro/presets/"
 
-SHELL_JSON="$XDG_CONFIG_HOME/omarchy/shell.json"
+SHELL_JSON="$XDG_CONFIG_HOME/opro/shell.json"
 
 assert_eq() {
   local expected="$1"

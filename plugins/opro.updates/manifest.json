@@ -13,7 +13,7 @@
   },
   "barWidget": {
     "displayName": "Opro Updates",
-    "description": "Unified System & Opro Suite updates across Arch, Omarchy, Fedora, Debian/Ubuntu, and openSUSE",
+    "description": "Unified System & Opro Suite updates across Arch, Fedora, Debian/Ubuntu, and openSUSE",
     "category": "System",
     "allowMultiple": false,
     "defaultSection": "centerEnd"

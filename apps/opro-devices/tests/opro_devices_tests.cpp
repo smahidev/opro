@@ -675,7 +675,7 @@ private slots:
     void parsesBluetoothControllerAndPairingStates() {
         const QVariantMap ctrlOn = DevicesBackend::parseBluetoothController(
             "\x1B[0;94mController AA:BB:CC:DD:EE:FF (public)\x1B[0m\n"
-            "\tName: omarchy-box\n"
+            "\tName: opro-box\n"
             "\tAlias: Work Laptop\n"
             "\tPowered: yes\n"
             "\tDiscovering: yes\n"

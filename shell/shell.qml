@@ -18,24 +18,8 @@ ShellRoot {
   property var _loadedOverlayUrls: ({})
   property int pluginRevision: 0
 
-  readonly property var pluginAliases: ({
-    "omarchy.image-picker": "opro.image-picker",
-    "omarchy.emojis": "opro.emojis",
-    "omarchy.dock": "opro.dock",
-    "omarchy.osd": "opro.osd",
-    "omarchy.lock": "opro.lock",
-    "omarchy.clipboard": "opro.clipboard",
-    "omarchy.power": "opro.power",
-    "omarchy.menu": "opro.launcher",
-    "omarchy.system-update": "opro.updates",
-    "omarchy.tray": "opro.tray",
-    "omarchy.notifications": "opro.notifications",
-    "omarchy.polkit": "opro.polkit"
-  })
-
   function resolvePluginId(id) {
-    const raw = String(id || "")
-    return pluginAliases[raw] || raw
+    return String(id || "")
   }
 
   // Hidden visual host so dynamic service/overlay/dock components can be instantiated
@@ -292,10 +276,6 @@ ShellRoot {
       if ("barWidgetRegistry" in item) item.barWidgetRegistry = barWidgetRegistry
       if ("shell" in item) item.shell = shellApi
       if ("manifest" in item) item.manifest = root.barManifest
-      try {
-        if ("omarchyConfigDir" in item) item.omarchyConfigDir = root.configDir
-      } catch (e) {
-      }
     }
   }
 

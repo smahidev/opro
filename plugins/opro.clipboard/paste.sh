@@ -15,7 +15,7 @@ fi
 KIND="${1:-}"
 shift || true
 
-STATE_DIR="${OPRO_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/omarchy}"
+STATE_DIR="${OPRO_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/opro}"
 HISTORY_FILE="$STATE_DIR/clipboard-history.json"
 
 case "$KIND" in

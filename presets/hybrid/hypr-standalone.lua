@@ -1,4 +1,4 @@
--- opro: Hybrid preset for Vanilla Hyprland 0.57+ (pure hl.* Lua API, no Omarchy helpers)
+-- opro: Hybrid preset for Vanilla Hyprland 0.57+ (pure hl.* Lua API)
 -- Loaded safely via pcall(require, "opro") from ~/.config/hypr/hyprland.lua.
 
 local home = os.getenv("HOME") or ""
@@ -81,7 +81,7 @@ hl.animation({ leaf = "workspaces", enabled = true, speed = 3.0, bezier = "proSm
 
 -- Frosted glass blur behind Opro & shell surfaces
 hl.layer_rule({
-  match = { namespace = "^(omarchy-bar|omarchy-dock|omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-launcher|omarchy-switcher|omarchy-overview|omarchy-drawer|omarchy-snap|omarchy-power|omarchy-polkit|omarchy-reminders|omarchy-clipboard|omarchy-emojis|omarchy-capture|omarchy-shortcuts|omarchy-desktop-menu|omarchy-image-selector|omarchy-keyboard-panel|omarchy-network-qr|opro-.*)$" },
+  match = { namespace = "^opro-.*$" },
   blur = true,
   ignore_alpha = 0.25,
 })

@@ -65,7 +65,6 @@ QString quoteArg(const QString &arg) {
 InstallerBackend::Dependencies InstallerBackend::defaultDependencies() {
     Dependencies d;
     d.osReleasePath = QStringLiteral("/etc/os-release");
-    d.omarchyRootPath = QStringLiteral("/usr/share/omarchy");
     d.homeDir = QDir::homePath();
     d.xdgConfigHome = qEnvironmentVariable("XDG_CONFIG_HOME", d.homeDir + QStringLiteral("/.config"));
     d.xdgDataHome = qEnvironmentVariable("XDG_DATA_HOME", d.homeDir + QStringLiteral("/.local/share"));
@@ -96,11 +95,7 @@ InstallerBackend::Dependencies InstallerBackend::defaultDependencies() {
     return d;
 }
 
-QString InstallerBackend::detectDistroId(const QString &osReleasePath, const QString &omarchyRootPath) {
-    if (!omarchyRootPath.isEmpty() && QFileInfo::exists(omarchyRootPath)
-        && qEnvironmentVariable("OPRO_FORCE_NO_OMARCHY") != QLatin1String("1")) {
-        return QStringLiteral("omarchy");
-    }
+QString InstallerBackend::detectDistroId(const QString &osReleasePath) {
     const QString id = parseOsReleaseField(osReleasePath, QStringLiteral("ID")).toLower();
     const QString idLike = parseOsReleaseField(osReleasePath, QStringLiteral("ID_LIKE")).toLower();
 
@@ -137,8 +132,6 @@ QString InstallerBackend::detectDistroPretty(const QString &osReleasePath, const
     const QString pretty = parseOsReleaseField(osReleasePath, QStringLiteral("PRETTY_NAME"));
     if (!pretty.isEmpty())
         return pretty;
-    if (fallbackId == QLatin1String("omarchy"))
-        return QStringLiteral("Omarchy Linux");
     if (fallbackId == QLatin1String("arch"))
         return QStringLiteral("Arch Linux");
     if (fallbackId == QLatin1String("fedora"))
@@ -151,7 +144,7 @@ QString InstallerBackend::detectDistroPretty(const QString &osReleasePath, const
 }
 
 QString InstallerBackend::packageManagerForDistro(const QString &distroId) {
-    if (distroId == QLatin1String("omarchy") || distroId == QLatin1String("arch"))
+    if (distroId == QLatin1String("arch"))
         return QStringLiteral("pacman");
     if (distroId == QLatin1String("fedora"))
         return QStringLiteral("dnf");
@@ -182,31 +175,26 @@ QString InstallerBackend::detectSessionName(const QString &xdgDesktop, const QSt
 }
 
 QString InstallerBackend::recommendedModeFor(const QString &distroId, const QString &session, bool hasHyprland) {
+    Q_UNUSED(distroId);
     Q_UNUSED(session);
     Q_UNUSED(hasHyprland);
-    if (distroId == QLatin1String("omarchy"))
-        return QStringLiteral("omarchy");
     return QStringLiteral("standalone");
 }
 
 QString InstallerBackend::setupTitle() const {
-    if (m_selectedMode == QLatin1String("omarchy"))
-        return tr("Opro Desktop");
     if (m_selectedMode == QLatin1String("apps-only"))
         return tr("Opro Apps Suite");
     return tr("Opro Full Desktop");
 }
 
 QString InstallerBackend::setupSummary() const {
-    if (m_selectedMode == QLatin1String("omarchy"))
-        return tr("Installs 28 frosted-glass plugins, 8 flagship themes, presets, unified system updates, and 10 native Qt 6 apps.");
     if (m_selectedMode == QLatin1String("apps-only"))
         return tr("Installs the 10 native Qt 6 apps and 8 Opro themes without changing your current desktop bar or window manager.");
     return tr("Installs Hyprland, opro-shell, frosted login screen, 28 plugins, 8 flagship themes, and 10 native Qt 6 apps.");
 }
 
 QStringList InstallerBackend::requiredPackagesFor(const QString &distroId, const QString &mode) {
-    if (distroId == QLatin1String("arch") || distroId == QLatin1String("omarchy")) {
+    if (distroId == QLatin1String("arch")) {
         QStringList pkgs{
             QStringLiteral("qt6-base"), QStringLiteral("qt6-declarative"),
             QStringLiteral("qt6-svg"), QStringLiteral("qt6-imageformats"),
@@ -504,17 +492,14 @@ QString InstallerBackend::suiteVersion() const {
 }
 
 QString InstallerBackend::configTargetPath() const {
-    if (m_selectedMode == QLatin1String("omarchy"))
-        return m_deps.xdgConfigHome + QStringLiteral("/omarchy");
     return m_deps.xdgConfigHome + QStringLiteral("/opro");
 }
 
 void InstallerBackend::probeSystem() {
-    m_distroId = detectDistroId(m_deps.osReleasePath, m_deps.omarchyRootPath);
+    m_distroId = detectDistroId(m_deps.osReleasePath);
     m_distroPretty = detectDistroPretty(m_deps.osReleasePath, m_distroId);
     m_packageManager = packageManagerForDistro(m_distroId);
     m_session = detectSessionName(m_deps.xdgDesktopEnv, m_deps.hyprlandSig, m_deps.waylandDisplay);
-    m_hasOmarchy = (m_distroId == QLatin1String("omarchy"));
     m_hasHyprland = !m_deps.findExecutable(QStringLiteral("hyprctl")).isEmpty()
                  || !m_deps.findExecutable(QStringLiteral("Hyprland")).isEmpty();
     m_hasQuickshell = !m_deps.findExecutable(QStringLiteral("qs")).isEmpty()
@@ -528,14 +513,12 @@ void InstallerBackend::probeSystem() {
     m_recommendedMode = recommendedModeFor(m_distroId, m_session, m_hasHyprland);
     if (m_selectedMode.isEmpty() || !m_installed)
         m_selectedMode = m_recommendedMode;
-    else if (m_installedMode == QLatin1String("omarchy") || m_installedMode == QLatin1String("standalone") || m_installedMode == QLatin1String("apps-only"))
+    else if (m_installedMode == QLatin1String("standalone") || m_installedMode == QLatin1String("apps-only"))
         m_selectedMode = m_installedMode;
 
     const QString cfgDir = configTargetPath();
     const QString stateHome = qEnvironmentVariable("XDG_STATE_HOME", m_deps.homeDir + QStringLiteral("/.local/state"));
-    const QString stateDir = (m_selectedMode == QLatin1String("omarchy"))
-        ? (stateHome + QStringLiteral("/omarchy"))
-        : (stateHome + QStringLiteral("/opro"));
+    const QString stateDir = stateHome + QStringLiteral("/opro");
     m_appliedLanguage = readFirstLine(cfgDir + QStringLiteral("/language"));
     m_appliedPreset = readFirstLine(cfgDir + QStringLiteral("/opro-preset"));
     m_appliedTheme = readFirstLine(stateDir + QStringLiteral("/current/theme.name"));
@@ -700,7 +683,7 @@ void InstallerBackend::setRepoDir(const QString &dir) {
 }
 
 void InstallerBackend::setSelectedMode(const QString &mode) {
-    if (mode != QLatin1String("omarchy") && mode != QLatin1String("standalone") && mode != QLatin1String("apps-only"))
+    if (mode != QLatin1String("standalone") && mode != QLatin1String("apps-only"))
         return;
     const QString effective = mode;
     if (m_selectedMode == effective)
@@ -973,10 +956,6 @@ void InstallerBackend::cancelAuthPrompt() {
 void InstallerBackend::rebootSystem() {
     if (!m_deps.startDetached)
         return;
-    if (m_hasOmarchy && !m_deps.findExecutable(QStringLiteral("omarchy-system")).isEmpty()) {
-        m_deps.startDetached(QStringLiteral("omarchy-system"), {QStringLiteral("reboot")});
-        return;
-    }
     m_deps.startDetached(QStringLiteral("systemctl"), {QStringLiteral("reboot")});
 }
 
@@ -1745,7 +1724,6 @@ void InstallerBackend::loadDemoData() {
     m_distroPretty = QStringLiteral("Arch Linux (CachyOS)");
     m_packageManager = QStringLiteral("pacman");
     m_session = QStringLiteral("hyprland");
-    m_hasOmarchy = false;
     m_hasHyprland = true;
     m_hasQuickshell = false;
     m_freeSpaceBytes = 128LL * 1024 * 1024 * 1024;
@@ -1767,21 +1745,20 @@ void InstallerBackend::loadDemoData() {
 }
 
 void InstallerBackend::loadDemoUpdateData() {
-    m_distroId = QStringLiteral("omarchy");
-    m_distroPretty = QStringLiteral("Omarchy 4.6.3");
+    m_distroId = QStringLiteral("arch");
+    m_distroPretty = QStringLiteral("Arch Linux");
     m_packageManager = QStringLiteral("pacman");
     m_session = QStringLiteral("hyprland");
-    m_hasOmarchy = true;
     m_hasHyprland = true;
     m_hasQuickshell = true;
     m_freeSpaceBytes = 94LL * 1024 * 1024 * 1024;
     m_installed = true;
     m_installedVersion = QStringLiteral("2.0.0");
-    m_installedMode = QStringLiteral("omarchy");
+    m_installedMode = QStringLiteral("standalone");
     m_onlineUpdateAvailable = true;
     m_onlineLatestVersion = suiteVersion();
-    m_recommendedMode = QStringLiteral("omarchy");
-    m_selectedMode = QStringLiteral("omarchy");
+    m_recommendedMode = QStringLiteral("standalone");
+    m_selectedMode = QStringLiteral("standalone");
     m_selectedPreset = QStringLiteral("hybrid");
     m_selectedTheme = QStringLiteral("opro-glass-dark");
     m_missingPackages.clear();

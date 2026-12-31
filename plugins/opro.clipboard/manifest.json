@@ -11,8 +11,5 @@
   "keepLoaded": true,
   "entryPoints": {
     "overlay": "Clipboard.qml"
-  },
-  "omarchy": {
-    "clonedFrom": "omarchy.clipboard"
   }
 }

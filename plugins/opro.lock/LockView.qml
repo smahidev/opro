@@ -127,7 +127,7 @@ Item {
 
   FileView {
     id: lockFeaturesFile
-    path: (Quickshell.env("OPRO_CONFIG_DIR") || ((Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")) + "/omarchy")) + "/opro-features.json"
+    path: (Quickshell.env("OPRO_CONFIG_DIR") || ((Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")) + "/opro")) + "/opro-features.json"
     watchChanges: true
     printErrors: false
     onFileChanged: reload()

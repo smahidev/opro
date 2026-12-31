@@ -170,7 +170,7 @@ Item {
   }
 
   ShellIpc {
-    target: "omarchy.polkit"
+    target: "opro.polkit"
     function ping(): string { return "ok" }
     function expect(program: string, label: string): string {
       root.expected = {
@@ -186,7 +186,7 @@ Item {
     id: overlay
     shown: root.dialogVisible
     shownKeyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "omarchy-polkit"
+    WlrLayershell.namespace: "opro-polkit"
 
     Rectangle {
       anchors.fill: parent

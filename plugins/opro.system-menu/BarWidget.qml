@@ -28,7 +28,7 @@ BarWidget {
   property real tipH: 0
 
   FileView {
-    path: (Quickshell.env("OPRO_CONFIG_DIR") || ((Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/omarchy")) + "/opro-preset"
+    path: (Quickshell.env("OPRO_CONFIG_DIR") || ((Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/opro")) + "/opro-preset"
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
@@ -39,7 +39,7 @@ BarWidget {
   }
 
   FileView {
-    path: (Quickshell.env("OPRO_STATE_DIR") || ((Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy")) + "/current/theme.name"
+    path: (Quickshell.env("OPRO_STATE_DIR") || ((Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/opro")) + "/current/theme.name"
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
@@ -71,7 +71,7 @@ BarWidget {
         && root.bar.shell.toggle(panelId, "{}")) {
       return
     }
-    if (root.bar) root.bar.run("omarchy-shell shell toggle " + Util.shellQuote(panelId))
+    if (root.bar) root.bar.run("opro-shell-ipc shell toggle " + Util.shellQuote(panelId))
   }
 
   function openSearch() {
@@ -419,7 +419,7 @@ BarWidget {
       onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(emblemTrigger, strings.t("menu.tooltipHint"))
       onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(emblemTrigger)
       onClicked: function(mouse) {
-        if (mouse.button === Qt.RightButton) root.runAndClose("omarchy-launch-terminal")
+        if (mouse.button === Qt.RightButton) root.runAndClose("opro-exec terminal")
         else root.popupOpen = !root.popupOpen
       }
     }
@@ -594,9 +594,9 @@ BarWidget {
 
           Repeater {
             model: [
-              { icon: "\u{F024B}", label: strings.t("menu.files"), tip: strings.t("menu.files"), sc: "Super + E", cmd: "omarchy-launch-files", panel: "" },
-              { icon: "\u{F059F}", label: strings.t("menu.browser"), tip: strings.t("menu.browser"), sc: "Super + Shift + B", cmd: "omarchy-launch-browser", panel: "" },
-              { icon: "\u{F018D}", label: strings.t("menu.terminal"), tip: strings.t("menu.terminal"), sc: "Super + Return", cmd: "omarchy-launch-terminal", panel: "" },
+              { icon: "\u{F024B}", label: strings.t("menu.files"), tip: strings.t("menu.files"), sc: "Super + E", cmd: "opro-exec files", panel: "" },
+              { icon: "\u{F059F}", label: strings.t("menu.browser"), tip: strings.t("menu.browser"), sc: "Super + Shift + B", cmd: "opro-exec browser", panel: "" },
+              { icon: "\u{F018D}", label: strings.t("menu.terminal"), tip: strings.t("menu.terminal"), sc: "Super + Return", cmd: "opro-exec terminal", panel: "" },
               { icon: "\ue615", label: strings.t("menu.settings"), tip: strings.t("menu.settingsTip"), sc: "Super + I", cmd: "opro-settings", panel: "" },
               { icon: "\u{F03D7}", label: strings.t("menu.store"), tip: strings.t("menu.storeTip"), sc: "", cmd: "opro-store", panel: "" },
               { icon: "\u{F006F}", label: strings.t("menu.backup"), tip: strings.t("menu.backupTip"), sc: "", cmd: "opro-backup", panel: "" },
@@ -765,9 +765,9 @@ BarWidget {
 
             Repeater {
               model: [
-                { icon: "\uf023", tip: strings.t("menu.lock"), sc: "Super + L", cmd: "omarchy-system-lock", panel: "", urgent: false },
+                { icon: "\uf023", tip: strings.t("menu.lock"), sc: "Super + L", cmd: "opro-exec lock", panel: "", urgent: false },
                 { icon: "\u{F04B2}", tip: strings.t("menu.sleep"), sc: "", cmd: "systemctl suspend", panel: "", urgent: false },
-                { icon: "\u{F0709}", tip: strings.t("menu.restart"), sc: "", cmd: "omarchy-system reboot", panel: "", urgent: false },
+                { icon: "\u{F0709}", tip: strings.t("menu.restart"), sc: "", cmd: "opro-exec system reboot", panel: "", urgent: false },
                 { icon: "\u{F0425}", tip: strings.t("menu.powerTip"), sc: "Super + Esc", cmd: "", panel: "opro.power", urgent: true }
               ]
               delegate: Rectangle {
@@ -973,14 +973,14 @@ BarWidget {
             labelText: strings.t("menu.capture")
             tipText: strings.t("menu.captureTip")
             shortcutHint: root.isMacos ? "Super + Shift + 5" : "Super + Shift + S"
-            onTriggered: root.runAndClose("omarchy-shell shell toggle opro.capture")
+            onTriggered: root.runAndClose("opro-shell-ipc shell toggle opro.capture")
           }
           MenuActionRow {
             iconGlyph: "\u{F030C}"
             labelText: strings.t("menu.shortcuts")
             tipText: strings.t("menu.shortcutsTip")
             shortcutHint: "Super + /"
-            onTriggered: root.runAndClose("omarchy-shell shell toggle opro.shortcuts")
+            onTriggered: root.runAndClose("opro-shell-ipc shell toggle opro.shortcuts")
           }
         }
 
@@ -1235,7 +1235,7 @@ BarWidget {
                       cursorShape: Qt.PointingHandCursor
                       onEntered: root.showInlineTip(galleryPill, galleryPill.modelData.tip, galleryPill.modelData.sc)
                       onExited: root.clearInlineTip(galleryPill)
-                      onClicked: root.runAndClose("omarchy-shell shell summon opro.image-picker " + Util.shellQuote(JSON.stringify({ source: galleryPill.modelData.source })))
+                      onClicked: root.runAndClose("opro-shell-ipc shell summon opro.image-picker " + Util.shellQuote(JSON.stringify({ source: galleryPill.modelData.source })))
                     }
                   }
                 }
@@ -1397,7 +1397,7 @@ BarWidget {
                     onExited: root.clearInlineTip(themeBtn)
                     onClicked: {
                       root.activeThemeSlug = themeBtn.targetSlug
-                      root.runAndClose("omarchy theme set " + Util.shellQuote(themeBtn.targetSlug))
+                      root.runAndClose("opro-theme set " + Util.shellQuote(themeBtn.targetSlug))
                     }
                   }
                 }
@@ -1413,9 +1413,9 @@ BarWidget {
 
           Repeater {
             model: [
-              { icon: "\uf023", label: strings.t("menu.lockShort"), tip: strings.t("menu.lock"), sc: "Super + L", cmd: "omarchy-system-lock", panel: "", destructive: false },
+              { icon: "\uf023", label: strings.t("menu.lockShort"), tip: strings.t("menu.lock"), sc: "Super + L", cmd: "opro-exec lock", panel: "", destructive: false },
               { icon: "\u{F04B2}", label: strings.t("menu.sleep"), tip: strings.t("menu.sleep"), sc: "", cmd: "systemctl suspend", panel: "", destructive: false },
-              { icon: "\u{F0709}", label: strings.t("menu.restart"), tip: strings.t("menu.restart"), sc: "", cmd: "omarchy-system reboot", panel: "", destructive: false },
+              { icon: "\u{F0709}", label: strings.t("menu.restart"), tip: strings.t("menu.restart"), sc: "", cmd: "opro-exec system reboot", panel: "", destructive: false },
               { icon: "\u{F0425}", label: strings.t("menu.powerShort"), tip: strings.t("menu.powerTip"), sc: "Super + Esc", cmd: "", panel: "opro.power", destructive: true }
             ]
 

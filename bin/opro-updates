@@ -2,7 +2,7 @@
 """Unified cross-distro System + Opro Suite update checker and runner.
 
 Supports:
-  - Omarchy (omarchy-update-available, checkupdates/pacman, paru/yay, flatpak)
+  - Arch based distributions (checkupdates/pacman, paru/yay, flatpak)
   - Arch & derivatives (CachyOS, EndeavourOS, Manjaro, Garuda, ...)
   - Fedora / Nobara / Bazzite / Silverblue (dnf & rpm-ostree, flatpak)
   - Debian / Ubuntu / Pop!_OS / Mint / Zorin (apt, flatpak, snap)
@@ -108,10 +108,6 @@ def _detect_distro() -> tuple[str, str, str]:
     id_like = os_rel.get("ID_LIKE", "").lower()
     pretty = os_rel.get("PRETTY_NAME", "").strip()
 
-    omarchy_root = Path(os.environ.get("OPRO_OMARCHY_ROOT") or "/usr/share/omarchy")
-    if os.environ.get("OPRO_FORCE_NO_OMARCHY") != "1" and omarchy_root.is_dir():
-        return "omarchy", (pretty or "Omarchy"), raw_id or "omarchy"
-
     if raw_id in {
         "arch",
         "cachyos",
@@ -151,10 +147,6 @@ def _is_ostree() -> bool:
 
 
 def _detect_package_manager(distro: str) -> str:
-    if distro == "omarchy":
-        if _which("omarchy-update"):
-            return "omarchy"
-        return "pacman"
     if distro == "arch":
         if _which("paru"):
             return "paru"
@@ -350,24 +342,11 @@ def _check_snap() -> tuple[list[dict[str, str]], bool]:
     return pkgs, True
 
 
-def _check_arch_like(is_omarchy: bool) -> dict[str, Any]:
+def _check_arch_like() -> dict[str, Any]:
     repo_map: dict[str, dict[str, str]] = {}
     aur_map: dict[str, dict[str, str]] = {}
-    omarchy_update = False
     error = ""
     checked_any = False
-
-    if is_omarchy:
-        om_bin = _which("omarchy-update-available")
-        if om_bin:
-            checked_any = True
-            rc, out, _ = _run([om_bin], timeout=20.0)
-            if rc == 0:
-                omarchy_update = True
-                for item in _parse_checkupdates_lines(out, "omarchy"):
-                    repo_map[item["name"]] = item
-            elif rc == 2:
-                error = "Could not check Omarchy updates right now."
 
     cu_bin = _which("checkupdates")
     if cu_bin:
@@ -403,12 +382,9 @@ def _check_arch_like(is_omarchy: bool) -> dict[str, Any]:
 
     all_pkgs = list(repo_map.values()) + list(aur_map.values()) + flatpak_pkgs + snap_pkgs
     count = len(all_pkgs)
-    if omarchy_update and count == 0:
-        count = 1
     return {
-        "available": count > 0 or omarchy_update,
+        "available": count > 0,
         "count": count,
-        "omarchyUpdate": omarchy_update,
         "repoCount": len(repo_map),
         "aurCount": len(aur_map),
         "flatpakCount": len(flatpak_pkgs),
@@ -471,7 +447,6 @@ def _check_fedora() -> dict[str, Any]:
     return {
         "available": count > 0,
         "count": count,
-        "omarchyUpdate": False,
         "repoCount": len(repo_pkgs),
         "aurCount": 0,
         "flatpakCount": len(flatpak_pkgs),
@@ -510,7 +485,6 @@ def _check_debian() -> dict[str, Any]:
     return {
         "available": count > 0,
         "count": count,
-        "omarchyUpdate": False,
         "repoCount": len(repo_pkgs),
         "aurCount": 0,
         "flatpakCount": len(flatpak_pkgs),
@@ -548,7 +522,6 @@ def _check_opensuse() -> dict[str, Any]:
     return {
         "available": count > 0,
         "count": count,
-        "omarchyUpdate": False,
         "repoCount": len(repo_pkgs),
         "aurCount": 0,
         "flatpakCount": len(flatpak_pkgs),
@@ -560,7 +533,7 @@ def _check_opensuse() -> dict[str, Any]:
 
 def _check_fallback() -> dict[str, Any]:
     if _which("pacman") or _which("checkupdates"):
-        return _check_arch_like(False)
+        return _check_arch_like()
     if _which("dnf") or _which("dnf5") or _is_ostree():
         return _check_fedora()
     if _which("apt"):
@@ -589,7 +562,6 @@ def _check_fallback() -> dict[str, Any]:
     return {
         "available": count > 0,
         "count": count,
-        "omarchyUpdate": False,
         "repoCount": len(repo_pkgs),
         "aurCount": 0,
         "flatpakCount": len(flatpak_pkgs),
@@ -600,10 +572,8 @@ def _check_fallback() -> dict[str, Any]:
 
 
 def _check_system(distro: str) -> dict[str, Any]:
-    if distro == "omarchy":
-        return _check_arch_like(True)
     if distro == "arch":
-        return _check_arch_like(False)
+        return _check_arch_like()
     if distro == "fedora":
         return _check_fedora()
     if distro == "debian":
@@ -763,9 +733,6 @@ def _build_payload() -> dict[str, Any]:
     opro = _check_opro_release()
     system = _check_system(distro)
     sys_count = int(system.get("count") or 0)
-    if system.get("omarchyUpdate") and sys_count == 0:
-        sys_count = 1
-        system["count"] = 1
     total = sys_count + (1 if opro.get("updateAvailable") else 0)
     return {
         "schemaVersion": 1,
@@ -807,12 +774,9 @@ def _system_update_command(
     raw_id: str,
     include_flatpak: bool = True,
     include_snap: bool = True,
-    omarchy_unattended: bool = False,
 ) -> str:
     cmds: list[str] = []
-    if distro == "omarchy" and _which("omarchy-update"):
-        cmds.append("omarchy-update -y" if omarchy_unattended else "omarchy-update")
-    elif distro in ("arch", "omarchy"):
+    if distro == "arch":
         if _which("paru"):
             cmds.append("paru -Syu")
         elif _which("yay"):
@@ -875,14 +839,13 @@ def _command_for_target(target: str) -> str:
     if target == "system":
         fp_pending, sn_pending = _pending_extra_sources()
         return _system_update_command(distro, raw_id, include_flatpak=fp_pending, include_snap=sn_pending)
-    # "all": run distro system update first (merged with Omarchy hook when available), then Opro update
+    # "all": run the distribution package manager first, then Opro.
     fp_pending, sn_pending = _pending_extra_sources()
     sys_cmd = _system_update_command(
         distro,
         raw_id,
         include_flatpak=fp_pending,
         include_snap=sn_pending,
-        omarchy_unattended=True,
     )
     opro_cmd = _opro_update_command()
     return f"{sys_cmd} && {opro_cmd}"
@@ -890,10 +853,9 @@ def _command_for_target(target: str) -> str:
 
 def _build_runner_script(target: str, pause_at_end: bool) -> str:
     distro, pretty, raw_id = _detect_distro()
-    is_omarchy_merged = (distro == "omarchy" and bool(_which("omarchy-update")))
     title_map = {
-        "all": f"Updating {'Omarchy' if is_omarchy_merged else pretty} & Opro Suite",
-        "system": f"Updating {'Omarchy' if is_omarchy_merged else 'System'} Packages",
+        "all": f"Updating {pretty} & Opro Suite",
+        "system": "Updating System Packages",
         "opro": "Updating Opro Suite",
     }
     title = title_map.get(target, "Updating")
@@ -909,15 +871,7 @@ def _build_runner_script(target: str, pause_at_end: bool) -> str:
         raw_id,
         include_flatpak=fp_pending,
         include_snap=sn_pending,
-        omarchy_unattended=True,
     )
-    extra_cmds: list[str] = []
-    if fp_pending and _which("flatpak"):
-        extra_cmds.append("flatpak update -y")
-    if sn_pending and _which("snap"):
-        extra_cmds.append("sudo snap refresh")
-    extra_cmd = " && ".join(extra_cmds)
-
     total_steps = 4 if target == "all" else 3
     lines = [
         'C_ACC=""; C_OK=""; C_ERR=""; C_RST=""',
@@ -929,66 +883,33 @@ def _build_runner_script(target: str, pause_at_end: bool) -> str:
         f'set_prog 1 prepare 1 {total_steps} 8 "Preparing update..." 0 ""',
         'status=0',
         'err_msg=""',
-        'hook_marker=""',
         'if [ "$status" -eq 0 ]; then',
     ]
 
     if target == "all":
-        if is_omarchy_merged:
-            lines.extend([
-                '  hook_marker="$(mktemp)"',
-                '  trap \'[ -n "$hook_marker" ] && rm -f "$hook_marker"\' EXIT',
-                f'  printf "%b[1/4]%b Updating Omarchy & Opro Suite...\\n" "$C_ACC" "$C_RST"',
-                '  set_prog 1 system 1 4 22 "Updating Omarchy & system packages..." 0 ""',
-                '  if ! OPRO_UPDATE_HOOK_MARKER="$hook_marker" omarchy-update -y; then',
-                '    status=$?',
-                '    err_msg="Omarchy system update exited with status $status."',
-                '  fi',
-            ])
-            if extra_cmd:
-                lines.extend([
-                    '  if [ "$status" -eq 0 ]; then',
-                    f'    printf "\\n%b[2/4]%b Updating Flatpak / Snap packages...\\n" "$C_ACC" "$C_RST"',
-                    '    set_prog 1 system 2 4 58 "Updating Flatpak / Snap packages..." 0 ""',
-                    f'    if ! ( {extra_cmd} ); then status=$?; err_msg="Flatpak/Snap update exited with status $status."; fi',
-                    '  fi',
-                ])
-            lines.extend([
-                '  if [ "$status" -eq 0 ]; then',
-                '    if [ -f "$hook_marker" ]; then',
-                f'      printf "\\n%b[3/4]%b Opro Suite already updated via Omarchy hook.\\n" "$C_OK" "$C_RST"',
-                '      set_prog 1 opro 3 4 82 "Opro Suite updated with Omarchy" 0 ""',
-                '    else',
-                f'      printf "\\n%b[3/4]%b Updating Opro Suite...\\n" "$C_ACC" "$C_RST"',
-                '      set_prog 1 opro 3 4 72 "Updating Opro Suite..." 0 ""',
-                f'      if ! ( {opro_cmd} ); then status=$?; err_msg="Opro Suite update exited with status $status."; fi',
-                '    fi',
-                '  fi',
-            ])
-        else:
-            lines.extend([
-                f'  printf "%b[1/4]%b Checking & updating system packages...\\n" "$C_ACC" "$C_RST"',
-                '  set_prog 1 system 2 4 30 "Updating system packages..." 0 ""',
-                f'  if ! ( {sys_cmd} ); then status=$?; err_msg="System update exited with status $status."; fi',
-                '  if [ "$status" -eq 0 ]; then',
-                f'    printf "\\n%b[3/4]%b Updating Opro Suite...\\n" "$C_ACC" "$C_RST"',
-                '    set_prog 1 opro 3 4 72 "Updating Opro Suite..." 0 ""',
-                f'    if ! ( {opro_cmd} ); then status=$?; err_msg="Opro Suite update exited with status $status."; fi',
-                '  fi',
-            ])
+        lines.extend([
+            f'  printf "%b[1/4]%b Checking & updating system packages...\\n" "$C_ACC" "$C_RST"',
+            '  set_prog 1 system 2 4 30 "Updating system packages..." 0 ""',
+            f'  if ( {sys_cmd} ); then :; else status=$?; err_msg="System update exited with status $status."; fi',
+            '  if [ "$status" -eq 0 ]; then',
+            f'    printf "\\n%b[3/4]%b Updating Opro Suite...\\n" "$C_ACC" "$C_RST"',
+            '    set_prog 1 opro 3 4 72 "Updating Opro Suite..." 0 ""',
+            f'    if ( {opro_cmd} ); then :; else status=$?; err_msg="Opro Suite update exited with status $status."; fi',
+            '  fi',
+        ])
         refresh_step = 4
     elif target == "system":
         lines.extend([
             f'  printf "%b[1/3]%b Updating system packages...\\n" "$C_ACC" "$C_RST"',
             '  set_prog 1 system 2 3 40 "Updating system packages..." 0 ""',
-            f'  if ! ( {sys_cmd} ); then status=$?; err_msg="System update exited with status $status."; fi',
+            f'  if ( {sys_cmd} ); then :; else status=$?; err_msg="System update exited with status $status."; fi',
         ])
         refresh_step = 3
     else:
         lines.extend([
             f'  printf "%b[1/3]%b Updating Opro Suite...\\n" "$C_ACC" "$C_RST"',
             '  set_prog 1 opro 2 3 45 "Updating Opro Suite..." 0 ""',
-            f'  if ! ( {opro_cmd} ); then status=$?; err_msg="Opro Suite update exited with status $status."; fi',
+            f'  if ( {opro_cmd} ); then :; else status=$?; err_msg="Opro Suite update exited with status $status."; fi',
         ])
         refresh_step = 3
 
@@ -998,10 +919,7 @@ def _build_runner_script(target: str, pause_at_end: bool) -> str:
         f'printf "\\n%b[%s/%s]%b Refreshing desktop shell...\\n" "$C_ACC" {refresh_step} {total_steps} "$C_RST"',
         f'set_prog 1 refresh {refresh_step} {total_steps} 92 "Refreshing desktop shell..." "$status" "$err_msg"',
     ])
-    if target in ("all", "opro") and _which("omarchy-restart-shell"):
-        lines.append('omarchy-restart-shell >/dev/null 2>&1 || true')
-    elif _which("omarchy-shell"):
-        lines.append('omarchy-shell -q shell reloadPlugins >/dev/null 2>&1 || true')
+    lines.append('if [ -x "$HOME/.local/bin/opro-shell-ipc" ]; then "$HOME/.local/bin/opro-shell-ipc" -q shell reloadPlugins >/dev/null 2>&1 || true; fi')
 
     lines.extend([
         'ELAPSED=$(( $(date +%s) - START_TS ))',
@@ -1036,7 +954,7 @@ ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)
 SUDO_PROMPT_RE = re.compile(r"(?:\[sudo\]\s*password\s+for\s+[^:]+:|password\s*:)\s*$", re.IGNORECASE)
 SUDO_RETRY_RE = re.compile(r"(?:sorry,\s*try\s+again|incorrect\s+password|authentication\s+failure)", re.IGNORECASE)
 PROG_EV_RE = re.compile(r"^@@OPRO_PROGRESS\s+(\d{1,3})\s+(\S+)\s+(.+)$")
-REBOOT_HINT_RE = re.compile(r"(?:reboot\s+(?:is\s+)?(?:required|recommended)|omarchy-system\s+reboot|restart\s+your\s+(?:computer|system)|kernel\s+(?:was\s+)?updated)", re.IGNORECASE)
+REBOOT_HINT_RE = re.compile(r"(?:reboot\s+(?:is\s+)?(?:required|recommended)|restart\s+your\s+(?:computer|system)|kernel\s+(?:was\s+)?updated)", re.IGNORECASE)
 
 MILESTONE_RULES: list[tuple[re.Pattern[str], int, str, str]] = [
     (re.compile(r"snapshot", re.IGNORECASE), 18, "system", "Creating system snapshot..."),
@@ -1075,7 +993,7 @@ def _run_gui_stream(target: str) -> int:
     current_pct = 5
     current_phase = "system" if target != "opro" else "opro"
     current_label = (
-        f"Preparing {'Omarchy' if distro == 'omarchy' else pretty} & Opro update..."
+        f"Preparing {pretty} & Opro update..."
         if target == "all"
         else ("Preparing system update..." if target == "system" else "Preparing Opro update...")
     )
@@ -1272,7 +1190,8 @@ def _run_gui_stream(target: str) -> int:
     rc = proc.wait()
     if cancelled:
         rc = 126
-    if not reboot_sent and (Path.home() / ".local" / "state" / "omarchy" / "reboot-required").exists():
+    state_home = Path(os.environ.get("XDG_STATE_HOME") or (Path.home() / ".local" / "state"))
+    if not reboot_sent and (state_home / "opro" / "reboot-required").exists():
         reboot_sent = True
         _emit_gui_event("@@OPRO_REBOOT_REQUIRED")
 

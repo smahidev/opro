@@ -8,7 +8,7 @@ function getActions() {
       glyph: "\uf023",
       labelKey: "pw.lock",
       subKey: "pw.lockSub",
-      argv: ["omarchy-system-lock"],
+      argv: ["opro-exec", "lock"],
       confirm: false,
       destructive: false
     },
@@ -28,7 +28,7 @@ function getActions() {
       glyph: "\u{F0343}",
       labelKey: "pw.logout",
       subKey: "pw.logoutSub",
-      argv: ["omarchy-system", "logout"],
+      argv: ["opro-exec", "system", "logout"],
       confirm: true,
       destructive: true
     },
@@ -38,7 +38,7 @@ function getActions() {
       glyph: "\u{F0709}",
       labelKey: "pw.restart",
       subKey: "pw.restartSub",
-      argv: ["omarchy-system", "reboot"],
+      argv: ["opro-exec", "system", "reboot"],
       confirm: true,
       destructive: true
     },
@@ -48,7 +48,7 @@ function getActions() {
       glyph: "\u{F0425}",
       labelKey: "pw.shutdown",
       subKey: "pw.shutdownSub",
-      argv: ["omarchy-system", "shutdown"],
+      argv: ["opro-exec", "system", "shutdown"],
       confirm: true,
       destructive: true
     }

@@ -14,8 +14,8 @@ Item {
   readonly property string xdgConfig: Quickshell.env("XDG_CONFIG_HOME") || (homeDir + "/.config")
   readonly property string xdgState: Quickshell.env("XDG_STATE_HOME") || (homeDir + "/.local/state")
   readonly property string xdgCache: Quickshell.env("XDG_CACHE_HOME") || (homeDir + "/.cache")
-  readonly property string configDir: Quickshell.env("OPRO_CONFIG_DIR") || (xdgConfig + "/omarchy")
-  readonly property string stateDir: Quickshell.env("OPRO_STATE_DIR") || (xdgState + "/omarchy")
+  readonly property string configDir: Quickshell.env("OPRO_CONFIG_DIR") || (xdgConfig + "/opro")
+  readonly property string stateDir: Quickshell.env("OPRO_STATE_DIR") || (xdgState + "/opro")
 
   property bool widgetsEnabled: false
   property string widgetPosition: "top-right"

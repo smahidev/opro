@@ -11,8 +11,5 @@
   "keepLoaded": true,
   "entryPoints": {
     "overlay": "Emojis.qml"
-  },
-  "omarchy": {
-    "clonedFrom": "omarchy.emojis"
   }
 }

@@ -2,7 +2,7 @@
 
 <h1>opro</h1>
 
-<p><strong>A living frosted-glass desktop override suite for <a href="https://omarchy.org/">Omarchy</a></strong><br/>
+<p><strong>A living frosted-glass desktop suite for <a href="https://hyprland.org/">Hyprland</a> on Arch, Fedora, Debian/Ubuntu, and openSUSE</strong><br/>
 Refined bars, living dock, themes, studio overlays, and 10 native Qt 6 / C++ system applications designed for a cohesive experience from <strong>Windows</strong> and <strong>macOS</strong>.</p>
 
 <p>
@@ -11,10 +11,10 @@ Refined bars, living dock, themes, studio overlays, and 10 native Qt 6 / C++ sys
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/Omarchy-Desktop%20Suite-5e9eff?style=for-the-badge" alt="Omarchy Desktop Suite" />
+  <img src="https://img.shields.io/badge/Opro-Desktop%20Suite-5e9eff?style=for-the-badge" alt="Opro Desktop Suite" />
   <img src="https://img.shields.io/badge/Hyprland%20%2B%20Quickshell-28%20Plugins-2ee6a6?style=for-the-badge" alt="28 Quickshell Plugins" />
   <img src="https://img.shields.io/badge/Qt%206%20%2F%20C%2B%2B-10%20Native%20Apps-ff8c61?style=for-the-badge" alt="10 Native Apps" />
-  <img src="https://img.shields.io/badge/Themes-8%20Flagship%20%2B%2023%20Stock-8b85ff?style=for-the-badge" alt="8 Flagship and 23 Stock Themes" />
+  <img src="https://img.shields.io/badge/Themes-8%20Flagship-8b85ff?style=for-the-badge" alt="8 Flagship Themes" />
   <img src="https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge" alt="MIT License" />
 </p>
 
@@ -33,7 +33,7 @@ Refined bars, living dock, themes, studio overlays, and 10 native Qt 6 / C++ sys
 </div>
 
 > [!NOTE]
-> **Update-safe by design:** Every Opro configuration, plugin, theme, preset, and compiled binary lives strictly inside `~/.config/` and `~/.local/`. Nothing in `/usr/share/omarchy/` is ever modified, your custom pinned dock apps survive preset switches, and one command restores your original setup cleanly.
+> **Update-safe by design:** Every Opro configuration, plugin, theme, preset, and compiled binary lives strictly inside `~/.config/` and `~/.local/`. Nothing in system directories is ever modified, your custom pinned dock apps survive preset switches, and one command restores your original setup cleanly.
 
 ## Contents
 
@@ -56,7 +56,7 @@ Refined bars, living dock, themes, studio overlays, and 10 native Qt 6 / C++ sys
 - **3 Instant Desktop Layouts:** Switch between **Hybrid** *(default)*, **macOS**, and **Windows 11** ergonomics without losing your pinned dock applications or idle timers.
 - **28 Validated Quickshell Plugins:** Unified frosted-glass bar, native system tray, notification toast daemon, PolicyKit authentication dialog with native `fprintd` fingerprint badge, AI Quota monitor with real SVG logos & 1-click installer, merged cross-distro System & Opro Updates widget, Dynamic Island clock with live Open-Meteo weather, optional Desktop Widgets wallpaper layer, living magnification dock with live window previews, Spotlight-style launcher, Mission Control overview, Snap Layouts HUD, Capture Studio, Visual Clipboard, Frosted Lock Screen, and more.
 - **10 Native Qt Quick / C++ Apps:** Visual Settings & Display Studio, **Opro Files** *(with Spacebar Quick Look)*, **Opro Setup & Updater**, Multi-Source Software Store (**Arch**, **AUR**, **Flatpak/Flathub**, **Snap**, **Mise**), Device Manager & COM/Serial Console, System Monitor, Backup & Snapshots, Network/VPN/Firewall, Disks & Storage Analyzer, and PipeWire Audio Studio.
-- **8 Flagship Themes + 23 Stock Omarchy Themes:** Bespoke frosted glass and minimal matte palettes with paired wallpapers, custom accent generation, wallpaper accent matching, and universal frosted glass templating (`themed/shell.toml.tpl`) for every built-in Omarchy theme.
+- **8 Flagship Themes:** Bespoke frosted glass and minimal matte palettes with paired wallpapers, custom accent generation, wallpaper accent matching, and universal frosted glass templating (`themed/shell.toml.tpl`) across every installed theme.
 - **Shortcut-Aware Multilingual UI:** Built-in hover tooltips display Hyprland keybindings (`Super`, `Ctrl`, `Shift`, `Alt`), with localized `en`, `da`, `fr`, `es`, and RTL `ar` support across apps and plugins.
 
 ---
@@ -72,7 +72,7 @@ Switch presets anytime from **Opro Settings**, the top/start **System Menu**, or
 | **Windows 11** | Bottom unified taskbar (`Start`, `Search`, `Tray`) | Off *(no double dock)* | `8 px` radius · `4 / 6 px` gaps | Crisp snappy spring | Standard scroll |
 
 > [!TIP]
-> Custom `dock.pinned` applications and `idle` timeouts in `~/.config/omarchy/shell.json` are automatically preserved whenever you switch between `hybrid`, `macos`, and `windows`. Pass `--reset-pins` to `opro-preset apply <mode>` if you intentionally want the preset's default pin list back.
+> Custom `dock.pinned` applications and `idle` timeouts in `~/.config/opro/shell.json` are automatically preserved whenever you switch between `hybrid`, `macos`, and `windows`. Pass `--reset-pins` to `opro-preset apply <mode>` if you intentionally want the preset's default pin list back.
 
 ---
 
@@ -84,7 +84,7 @@ Switch presets anytime from **Opro Settings**, the top/start **System Menu**, or
   <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/opro-settings-themes.png" alt="Opro Settings — Appearance & Flagship Themes" width="100%" /><br/>
-      <sub><strong>Appearance &amp; Themes</strong> — Custom Accent Studio, all 8 Flagship Opro Themes, and 23 frosted stock Omarchy themes</sub>
+      <sub><strong>Appearance &amp; Themes</strong> — Custom Accent Studio and all 8 Flagship Opro Themes</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/opro-settings-displays.png" alt="Opro Settings — Visual Display Arrangement Studio" width="100%" /><br/>
@@ -161,7 +161,7 @@ Switch presets anytime from **Opro Settings**, the top/start **System Menu**, or
 
 ## Themes and Wallpapers
 
-Opro ships **8 curated flagship themes** organized into **4 Dark & Light paired families** (3 paired `2.5K` / `4K` wallpapers each) plus a universal [themed/shell.toml.tpl](themed/shell.toml.tpl) (`0.74` bar / `0.86` popup / `0.96` tooltip frosted glass) that seamlessly themes all **23 stock Omarchy themes** without touching system directories:
+Opro ships **8 curated flagship themes** organized into **4 Dark & Light paired families** (3 paired `2.5K` / `4K` wallpapers each) plus a universal [themed/shell.toml.tpl](themed/shell.toml.tpl) (`0.74` bar / `0.86` popup / `0.96` tooltip frosted glass) that seamlessly themes every installed theme without touching system directories:
 
 | Family | Dark Slug | Light Slug | Primary Accent | Chrome Opacity (Bar / Popup) | Wallpapers |
 |---|---|---|---|---|---|
@@ -170,17 +170,17 @@ Opro ships **8 curated flagship themes** organized into **4 Dark & Light paired 
 | **Opro Sunset** | `opro-sunset` (`#ff8c61`) | `opro-sunset-light` (`#d9532b`) | Sunset Coral | `0.72` / `0.86` Frosted Glass | 3 + 3 |
 | **Opro Minimal** | `opro-minimal-dark` (`#8b85ff`) | `opro-minimal-light` (`#4f46e5`) | Matte Indigo | `0.96` / `0.98` Matte Surface | 3 + 3 |
 
-In **Opro Settings -> Appearance & Themes** and the fullscreen **Frosted Theme Gallery**, every theme family appears as a **single split Dark | Light card** with instant tone toggles. Single-mode Omarchy or custom themes automatically generate a color-harmonized Light or Dark companion on demand via `opro-theme-helper` (`~/.config/omarchy/themes/`).
+In **Opro Settings -> Appearance & Themes** and the fullscreen **Frosted Theme Gallery**, every theme family appears as a **single split Dark | Light card** with instant tone toggles. Single-mode or custom themes automatically generate a color-harmonized Light or Dark companion on demand via `opro-theme-helper` (`~/.config/opro/themes/`).
 
 You can also generate live `opro-custom` overlays from any hex color, extract an accent directly from your current wallpaper (**Match Wallpaper Accent**), run **Follow-Current Auto Day/Night Theme** (`opro auto-theme enable`, switching only between Light and Dark of your current theme), and schedule **Automatic Day/Night Light** color warmth via `opro nightlight enable` (backed by native `hyprsunset`).
 
-Opro also unifies desktop branding (`Opro 2.3.5`) in **About** (`fastfetch` via `~/.config/fastfetch/config.jsonc`), **Screensaver** (`~/.config/omarchy/branding/`), and the optional **Plymouth Boot Splash** (`plymouth/opro/`, managed with `opro boot-splash`), preserving any custom user branding with automatic `.pre-opro` backups and SHA-256 customization tracking.
+Opro also unifies desktop branding (`Opro 2.3.5`) in **About** (`fastfetch` via `~/.config/fastfetch/config.jsonc`) and the optional **Plymouth Boot Splash** (`plymouth/opro/`, managed with `opro boot-splash`), preserving custom user configs.
 
 ---
 
 ## 28 Quickshell Plugins
 
-All `opro.*` plugins pass `omarchy plugin validate` and replace overlapping stock surfaces via clean `~/.config/omarchy/shell.json` overrides:
+All `opro.*` plugins are validated JSON manifests and configured via clean `~/.config/opro/shell.json` overrides:
 
 ### Bar & Status Widgets (10)
 
@@ -195,7 +195,7 @@ All `opro.*` plugins pass `omarchy plugin validate` and replace overlapping stoc
 | `opro.control-center` | Unified Control Center | Live MPRIS Now Playing card, UPower battery, Wi-Fi / Bluetooth / VPN drawers, live UFW state, audio mixer shortcut & power profiles |
 | `opro.tray` | System Tray | Frosted-glass SNI tray with HiDPI symbolic icon tinting, Nerd Font fallback, and nested submenu drill-down |
 | `opro.ai-quota` | AI Quota & Installer | Auto-detects 8 AI CLIs (Antigravity, Claude, Codex, Gemini, OpenCode, Copilot, Cursor, Aider) with real vector brand logos, shows quota/usage windows, and 1-click installs missing tools |
-| `opro.updates` | Unified Updates | Merges System Packages (Omarchy, Arch/AUR, Fedora/dnf/rpm-ostree, Debian/Ubuntu/apt, openSUSE/zypper, Flatpak, Snap) with Opro Suite releases in one bar widget |
+| `opro.updates` | Unified Updates | Merges System Packages (Arch/AUR, Fedora/dnf/rpm-ostree, Debian/Ubuntu/apt, openSUSE/zypper, Flatpak, Snap) with Opro Suite releases in one bar widget |
 
 ### Dock & Workspace Overlays (7)
 
@@ -234,7 +234,7 @@ All `opro.*` plugins pass `omarchy plugin validate` and replace overlapping stoc
 
 ## 10 Native Desktop Applications
 
-Built with **Qt 6**, **Qt Quick**, and **C++** atop the shared [apps/common](apps/common) `OproUi` kit, with live Omarchy palette hot-reload and 5-locale UI parity (`en`, `da`, `fr`, `es`, `ar`):
+Built with **Qt 6**, **Qt Quick**, and **C++** atop the shared [apps/common](apps/common) `OproUi` kit, with live Opro palette hot-reload and 5-locale UI parity (`en`, `da`, `fr`, `es`, `ar`):
 
 | App | CLI Command | Key Capabilities |
 |---|---|---|
@@ -265,7 +265,6 @@ curl -fsSL https://raw.githubusercontent.com/smahidev/opro/master/scripts/get-op
 
 | Distribution | Mode | Package Manager | Notes |
 |---|---|---|---|
-| **Omarchy** | Omarchy Overlay + Apps | `pacman` | Native overlay; zero edits to `/usr/share/omarchy/` |
 | **Arch, CachyOS, EndeavourOS, Garuda, Manjaro** | Full Standalone Desktop *(Hyprland + `opro-shell` + 28 plugins + 10 apps)* | `pacman` | Prebuilt `x86_64` bundle; auto-installs AUR deps |
 | **Fedora / Nobara / Bazzite** | Full Standalone Desktop *(Hyprland + `opro-shell` + 28 plugins + 10 apps)* | `dnf` | Native `.rpm` release asset; auto-enables COPR for `quickshell` |
 | **Ubuntu / Debian / Pop!_OS / Mint** | Full Standalone Desktop *(Hyprland + `opro-shell` + 28 plugins + 10 apps)* | `apt` | Native `.deb` release asset; auto-enables Ubuntu PPAs for `quickshell` & `hyprland` |
@@ -281,7 +280,7 @@ curl -fsSL https://raw.githubusercontent.com/smahidev/opro/master/scripts/get-op
 
 ### Build from Source / Interactive Guided Setup
 
-Automatically migrates any legacy `omarchy-pro` setup while backing up prior configs:
+Installs cleanly while backing up existing configs:
 
 ```bash
 git clone https://github.com/smahidev/opro.git opro
@@ -298,15 +297,14 @@ Re-open the GUI manager anytime with `opro setup` (or `opro setup --uninstall`).
 ```
 
 Opro automatically detects your distribution and configures the right setup with no mode flags:
-- **Omarchy:** installs the 28 frosted-glass plugins, 8 themes, presets, unified `omarchy update` hook, and 10 native Qt 6 apps.
-- **Every other supported Linux distro** (Arch/CachyOS/EndeavourOS/Manjaro, Fedora, Ubuntu/Debian/Mint, openSUSE Tumbleweed): installs the **full standalone Opro desktop** (Hyprland + `opro-shell`, frosted login screen, 28 plugins, 8 themes, and 10 native Qt 6 apps) automatically with zero mode flags, preparing required repos (`AUR`, Fedora `COPR`, Ubuntu `PPA`, openSUSE `OBS`) automatically.
+- **Supported Linux distros** (Arch/CachyOS/EndeavourOS/Manjaro, Fedora, Ubuntu/Debian/Mint, openSUSE Tumbleweed): installs the **full standalone Opro desktop** (Hyprland + `opro-shell`, frosted login screen, 28 plugins, 8 themes, and 10 native Qt 6 apps) automatically with zero mode flags, preparing required repos (`AUR`, Fedora `COPR`, Ubuntu `PPA`, openSUSE `OBS`) automatically.
 
 | Flag | Description | Default |
 |---|---|---|
 | `--install-deps` | Install missing packages & repos via `pacman`, `dnf`, `apt`, or `zypper` | Off |
 | `--prebuilt <dir>` | Install precompiled apps from an extracted `opro-bin` bundle | Build from source |
 | `--preset <hybrid\|macos\|windows>` | Initial desktop layout preset | `hybrid` |
-| `--theme <slug>` | Starting theme (`opro-*` or any stock Omarchy theme) | `opro-glass-dark` |
+| `--theme <slug>` | Starting theme (`opro-*` or any installed theme) | `opro-glass-dark` |
 | `--no-build` | Skip building & installing the Qt 6 / C++ desktop apps | Build all apps |
 | `--welcome` | Launch the 4-step Opro Welcome Wizard right after installation | Off *(prompted interactively)* |
 | `--yes`, `-y` | Skip confirmation prompts | Off |
@@ -322,7 +320,7 @@ opro version                                      # Print installed Opro suite v
 opro preset <hybrid|macos|windows>                # Switch preset (preserves pins, idle, clock 24h & plugins)
 opro-preset apply <preset> --keep-layout          # Update preset hooks while preserving bar & dock layout
 opro-preset apply <preset> --reset-pins           # Switch preset and restore default dock pins
-opro theme <slug>                                 # Apply any Opro or Omarchy theme
+opro theme <slug>                                 # Apply any Opro or installed theme
 opro theme-mode <dark|light|toggle>               # Switch current active theme family to Dark or Light
 opro themes                                       # Open fullscreen Frosted Themes Gallery (split Dark|Light cards)
 opro wallpapers                                   # Open fullscreen Frosted Wallpapers Gallery
@@ -409,13 +407,12 @@ opro/
 ├── bin/                   # Unified `opro`, `opro-preset`, `opro-plymouth`, and helper CLI tools
 ├── branding/              # Unified Opro About & Screensaver ASCII branding + `fastfetch.jsonc`
 ├── docs/screenshots/      # Curated application screenshots
-├── extensions/            # Omarchy launcher menu entries (`omarchy-menu.jsonc`)
 ├── packaging/             # Arch Linux `PKGBUILD`
 ├── plugins/               # 28 validated Quickshell plugins (`opro.*`) with `en/fr/es/ar` i18n
 ├── plymouth/              # Opro frosted-glass Plymouth boot splash theme
 ├── presets/               # `hybrid`, `macos`, and `windows` `shell.json` + Hyprland Lua configs
 ├── scripts/               # Regression checks (`test-preset-pins.sh`, `test-config-preservation.sh`) & release packager
-├── themed/                # Universal frosted-glass template (`shell.toml.tpl`) for stock themes
+├── themed/                # Universal frosted-glass template (`shell.toml.tpl`) for installed themes
 ├── themes/                # 8 flagship Opro themes (4 Dark/Light pairs) with paired 2.5K/4K wallpapers
 ├── install.sh             # Non-destructive guided & scriptable installer
 └── uninstall.sh           # Clean uninstaller & `.pre-opro` backup restorer
@@ -456,7 +453,7 @@ Remove `opro` cleanly from anywhere (even if the repository directory was moved 
 
 ```bash
 opro uninstall
-# Restore pre-install backups of shell.json, omarchy-menu.jsonc, and hyprland.lua:
+# Restore pre-install backups of shell.json and hyprland.lua:
 opro uninstall --restore-backup
 ```
 

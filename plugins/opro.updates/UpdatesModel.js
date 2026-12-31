@@ -43,7 +43,6 @@ function parsePayload(raw) {
     system: {
       available: false,
       count: 0,
-      omarchyUpdate: false,
       repoCount: 0,
       aurCount: 0,
       flatpakCount: 0,
@@ -83,9 +82,7 @@ function parsePayload(raw) {
     }
   }
 
-  var omarchyUpdate = Boolean(sysRaw.omarchyUpdate)
   var sysCount = clampCount(sysRaw.count)
-  if (omarchyUpdate && sysCount === 0) sysCount = 1
   var oproAvail = Boolean(oproRaw.updateAvailable)
   var total = sysCount + (oproAvail ? 1 : 0)
 
@@ -109,7 +106,6 @@ function parsePayload(raw) {
     system: {
       available: Boolean(sysRaw.available) || sysCount > 0,
       count: sysCount,
-      omarchyUpdate: omarchyUpdate,
       repoCount: clampCount(sysRaw.repoCount),
       aurCount: clampCount(sysRaw.aurCount),
       flatpakCount: clampCount(sysRaw.flatpakCount),

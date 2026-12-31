@@ -25,10 +25,8 @@ Item {
     var envDir = Quickshell.env("OPRO_STATE_DIR")
     if (envDir && envDir.length > 0) return envDir
     var st = Quickshell.env("XDG_STATE_HOME")
-    var cfg = Quickshell.env("OPRO_CONFIG_DIR") || ""
-    var modeDir = cfg.endsWith("/omarchy") ? "/omarchy" : "/opro"
-    if (st && st.length > 0) return st + modeDir
-    return (Quickshell.env("HOME") || "") + "/.local/state" + modeDir
+    if (st && st.length > 0) return st + "/opro"
+    return (Quickshell.env("HOME") || "") + "/.local/state/opro"
   }
   readonly property string notifDir: stateBaseDir + "/notifications"
   readonly property string barPosition: (shell && shell.bar && shell.bar.position) ? String(shell.bar.position) : "top"
@@ -316,7 +314,7 @@ Item {
     visible: root.liveToasts.length > 0 && !root.doNotDisturb
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.namespace: "omarchy-notifications"
+    WlrLayershell.namespace: "opro-notifications"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 

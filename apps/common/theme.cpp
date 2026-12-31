@@ -15,7 +15,7 @@
 
 namespace {
 
-// Without Omarchy/Opro state: neutral dark or light palette following the desktop scheme.
+// Without Opro state: neutral dark or light palette following the desktop scheme.
 const QHash<QString, QColor> &fallbackColors(bool light = false) {
     static const QHash<QString, QColor> darkColors{
         {"accent", QColor("#FFD60A")},  {"background", QColor("#0e0e10")}, {"foreground", QColor("#e6e6e9")},
@@ -42,20 +42,16 @@ bool systemPrefersLight() {
 }
 
 QString resolveDefaultStateDirectory() {
+    const QString envState = qEnvironmentVariable("OPRO_STATE_DIR");
+    if (!envState.isEmpty())
+        return envState + "/current";
     const QString xdgState = qEnvironmentVariable("XDG_STATE_HOME");
     const QString stateBase = !xdgState.isEmpty() ? xdgState : QDir::homePath() + "/.local/state";
-    const QString oproDir = stateBase + "/opro/current";
-    const QString omarchyDir = stateBase + "/omarchy/current";
-    if (QFileInfo::exists(oproDir + "/theme/colors.toml") || !QFileInfo::exists(omarchyDir + "/theme/colors.toml")) {
-        if (QFileInfo::exists(oproDir))
-            return oproDir;
-    }
-    return omarchyDir;
+    return stateBase + "/opro/current";
 }
 
 // Older and hand-made themes name some colors differently. Each key takes the
-// first of its other names the theme has, in the order omarchy-theme-color
-// (Omarchy's full resolver) tries them.
+// first of its other names the theme has.
 const QList<QStringList> &aliases() {
     static const QList<QStringList> aliases{
         {"background", "bg", "color0"}, {"foreground", "fg", "color7"}, {"red", "color1"},
@@ -85,7 +81,7 @@ Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, 
 
     // Corners follow Hyprland's effective rounding, which themes and personal
     // overrides can both set, so ask hyprctl rather than reading its config.
-    // Without Hyprland the corners stay sharp, like Omarchy's default.
+    // Without Hyprland the corners stay sharp.
     const bool hyprland = directory.isEmpty() && !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE");
     m_hyprctl = !hyprctl.isEmpty() ? hyprctl : hyprland ? QStandardPaths::findExecutable("hyprctl") : QString();
     m_roundingTimeout.setSingleShot(true);
@@ -163,7 +159,7 @@ void Theme::refreshRounding() {
 
 // Every `key = "#rrggbb"` in a colors.toml, quoted or bare, with or without a
 // trailing comment, and whether the theme is light: its `mode`, a light.mode
-// file beside it, or failing both a light background, as Omarchy decides it.
+// file beside it, or failing both a light background.
 Theme::Palette Theme::readThemeColors(const QString &path) {
     Palette palette;
     QFile file(path);
@@ -226,7 +222,7 @@ void Theme::reload() {
 
     // A theme switch replaces symlinks and files, so watch the parents too and
     // re-arm after every change. Watching the nearest existing ancestor means
-    // installing Omarchy later works without restarting the app.
+    // installing Hyprland later works without restarting the app.
     QString ancestor = m_directory;
     while (!QFileInfo::exists(ancestor) && ancestor != "/")
         ancestor = QFileInfo(ancestor).absolutePath();

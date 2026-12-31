@@ -106,7 +106,6 @@ BarWidget {
     if (s.aurCount > 0) parts.push(strings.t("up.srcAur").arg(root.fmtInt(s.aurCount)))
     if (s.flatpakCount > 0) parts.push(strings.t("up.srcFlatpak").arg(root.fmtInt(s.flatpakCount)))
     if (s.snapCount > 0) parts.push(strings.t("up.srcSnap").arg(root.fmtInt(s.snapCount)))
-    if (s.omarchyUpdate && parts.length === 0) return strings.t("up.systemPending")
     return parts.join(" · ")
   }
 

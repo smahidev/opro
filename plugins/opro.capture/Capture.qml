@@ -110,7 +110,6 @@ Item {
     id: recStatusProc
     command: [
       "bash", "-c",
-      "if command -v omarchy-capture-screenrecording >/dev/null 2>&1; then exec omarchy-capture-screenrecording --status; fi; " +
       "pgrep -x wf-recorder >/dev/null 2>&1 || pgrep -x gpu-screen-recorder >/dev/null 2>&1"
     ]
     onExited: function(exitCode) {
@@ -165,7 +164,7 @@ Item {
     id: panel
     shown: root.opened
     shownKeyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "omarchy-capture"
+    WlrLayershell.namespace: "opro-capture"
 
     Rectangle {
       anchors.fill: parent

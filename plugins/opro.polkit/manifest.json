@@ -5,9 +5,6 @@
   "version": "1.0.0",
   "author": "Opro",
   "description": "Frosted-glass PolicyKit authentication dialog for privileged actions",
-  "omarchy": {
-    "capabilities": ["authentication"]
-  },
   "kinds": ["service"],
   "keepLoaded": true,
   "entryPoints": {

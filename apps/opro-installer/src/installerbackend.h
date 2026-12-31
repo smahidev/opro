@@ -26,7 +26,6 @@ class InstallerBackend : public QObject {
     Q_PROPERTY(QString distroPretty READ distroPretty NOTIFY stateChanged)
     Q_PROPERTY(QString packageManager READ packageManager NOTIFY stateChanged)
     Q_PROPERTY(QString session READ session NOTIFY stateChanged)
-    Q_PROPERTY(bool hasOmarchy READ hasOmarchy NOTIFY stateChanged)
     Q_PROPERTY(bool hasHyprland READ hasHyprland NOTIFY stateChanged)
     Q_PROPERTY(bool hasQuickshell READ hasQuickshell NOTIFY stateChanged)
     Q_PROPERTY(qint64 freeSpaceBytes READ freeSpaceBytes NOTIFY stateChanged)
@@ -93,7 +92,6 @@ public:
 
     struct Dependencies {
         QString osReleasePath;
-        QString omarchyRootPath;
         QString homeDir;
         QString xdgConfigHome;
         QString xdgDataHome;
@@ -111,7 +109,7 @@ public:
     };
 
     static Dependencies defaultDependencies();
-    static QString detectDistroId(const QString &osReleasePath, const QString &omarchyRootPath);
+    static QString detectDistroId(const QString &osReleasePath);
     static QString detectDistroPretty(const QString &osReleasePath, const QString &fallbackId);
     static QString packageManagerForDistro(const QString &distroId);
     static QString detectSessionName(const QString &xdgDesktop, const QString &hyprSig, const QString &waylandDisplay);
@@ -143,7 +141,6 @@ public:
     QString distroPretty() const { return m_distroPretty; }
     QString packageManager() const { return m_packageManager; }
     QString session() const { return m_session; }
-    bool hasOmarchy() const { return m_hasOmarchy; }
     bool hasHyprland() const { return m_hasHyprland; }
     bool hasQuickshell() const { return m_hasQuickshell; }
     qint64 freeSpaceBytes() const { return m_freeSpaceBytes; }
@@ -268,7 +265,6 @@ private:
     QString m_distroPretty = QStringLiteral("Linux");
     QString m_packageManager;
     QString m_session = QStringLiteral("wayland");
-    bool m_hasOmarchy = false;
     bool m_hasHyprland = false;
     bool m_hasQuickshell = false;
     qint64 m_freeSpaceBytes = 0;

@@ -12,8 +12,7 @@ Item {
 
   property var shell: null
   property var manifest: null
-  property string omarchyPath: Quickshell.env("OMARCHY_PATH") || "/usr/share/omarchy"
-  readonly property string stateDir: Quickshell.env("OPRO_STATE_DIR") || ((Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/omarchy")
+  readonly property string stateDir: Quickshell.env("OPRO_STATE_DIR") || ((Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/opro")
   readonly property string recentsPath: stateDir + "/opro-emoji-recents.json"
 
   property bool opened: false
@@ -36,7 +35,7 @@ Item {
   }
 
   FileView {
-    path: root.omarchyPath + "/shell/plugins/emojis/emojis.json"
+    path: Qt.resolvedUrl("emojis.json")
     printErrors: false
     onLoaded: {
       const parsed = Model.parseEmojis(text())
@@ -150,11 +149,10 @@ Item {
     close()
     Util.execArgv([
       "bash", "-c",
-      "if [ -x \"$1\" ]; then exec \"$1\" \"$2\"; fi; " +
-      "command -v wl-copy >/dev/null 2>&1 && printf '%s' \"$2\" | wl-copy; " +
-      "if command -v wtype >/dev/null 2>&1; then exec wtype \"$2\"; fi; " +
-      "command -v notify-send >/dev/null 2>&1 && notify-send -t 1500 'Emoji copied' \"$2\"",
-      "bash", root.omarchyPath + "/bin/omarchy-menu-emoji-insert", ch
+      "if command -v wtype >/dev/null 2>&1; then exec wtype \"$1\"; fi; " +
+      "command -v wl-copy >/dev/null 2>&1 && printf '%s' \"$1\" | wl-copy; " +
+      "command -v notify-send >/dev/null 2>&1 && notify-send -t 1500 'Emoji copied' \"$1\"",
+      "bash", ch
     ])
   }
 
@@ -176,7 +174,7 @@ Item {
     id: panel
     shown: root.opened
     shownKeyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "omarchy-emojis"
+    WlrLayershell.namespace: "opro-emojis"
 
     Rectangle {
       anchors.fill: parent

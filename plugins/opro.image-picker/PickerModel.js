@@ -42,24 +42,24 @@ function filterThemes(themes, category, query) {
   var list = Array.isArray(themes) ? themes : []
   var cat = String(category || "all")
   var needle = String(query || "").trim().toLowerCase()
-  var counts = { all: 0, opro: 0, omarchy: 0, dark: 0, light: 0 }
+  var counts = { all: 0, opro: 0, system: 0, dark: 0, light: 0 }
   var filtered = []
 
   for (var i = 0; i < list.length; i++) {
     var t = list[i]
     if (!t) continue
-    var hay = (String(t.name || "") + " " + String(t.slug || "") + " " + String(t.modeLabel || "") + " " + (t.isOpro ? "opro" : "omarchy")).toLowerCase()
+    var hay = (String(t.name || "") + " " + String(t.slug || "") + " " + String(t.modeLabel || "") + " " + (t.isOpro ? "opro" : "system")).toLowerCase()
     if (needle && hay.indexOf(needle) === -1) continue
 
     counts.all += 1
     if (t.isOpro) counts.opro += 1
-    else counts.omarchy += 1
+    else counts.system += 1
     if (t.isLight) counts.light += 1
     else counts.dark += 1
 
     var matchCat = (cat === "all")
       || (cat === "opro" && !!t.isOpro)
-      || (cat === "omarchy" && !t.isOpro)
+      || (cat === "system" && !t.isOpro)
       || (cat === "dark" && !t.isLight)
       || (cat === "light" && !!t.isLight)
     if (matchCat) filtered.push(t)
@@ -72,7 +72,7 @@ function filterThemeFamilies(families, category, query) {
   var list = Array.isArray(families) ? families : []
   var cat = String(category || "all")
   var needle = String(query || "").trim().toLowerCase()
-  var counts = { all: 0, opro: 0, omarchy: 0 }
+  var counts = { all: 0, opro: 0, system: 0 }
   var filtered = []
 
   for (var i = 0; i < list.length; i++) {
@@ -80,16 +80,16 @@ function filterThemeFamilies(families, category, query) {
     if (!f) continue
     var dSlug = f.dark && f.dark.slug ? String(f.dark.slug) : ""
     var lSlug = f.light && f.light.slug ? String(f.light.slug) : ""
-    var hay = (String(f.name || "") + " " + String(f.familyId || "") + " " + dSlug + " " + lSlug + " " + (f.isOpro ? "opro" : "omarchy") + " dark light").toLowerCase()
+    var hay = (String(f.name || "") + " " + String(f.familyId || "") + " " + dSlug + " " + lSlug + " " + (f.isOpro ? "opro" : "system") + " dark light").toLowerCase()
     if (needle && hay.indexOf(needle) === -1) continue
 
     counts.all += 1
     if (f.isOpro) counts.opro += 1
-    else counts.omarchy += 1
+    else counts.system += 1
 
     var matchCat = (cat === "all")
       || (cat === "opro" && !!f.isOpro)
-      || (cat === "omarchy" && !f.isOpro)
+      || (cat === "system" && !f.isOpro)
     if (matchCat) filtered.push(f)
   }
 

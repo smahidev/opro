@@ -12,7 +12,7 @@
 #include <functional>
 
 // Owns Opro Settings state and delegates every desktop mutation asynchronously
-// to Omarchy CLI tools and atomic config writes (never waitForFinished).
+// to Opro CLI tools and atomic config writes (never waitForFinished).
 class Backend : public QObject {
     Q_OBJECT
 
@@ -31,7 +31,7 @@ class Backend : public QObject {
     Q_PROPERTY(int autoNightHour READ autoNightHour NOTIFY stateChanged)
     Q_PROPERTY(QString extractedAccent READ extractedAccent NOTIFY stateChanged)
 
-    // Deep Feature Controls (persisted to ~/.config/omarchy/opro-features.json)
+    // Deep Feature Controls (persisted to ~/.config/opro/opro-features.json)
     Q_PROPERTY(double dockMagnification READ dockMagnification NOTIFY stateChanged)
     Q_PROPERTY(int snapOuterGap READ snapOuterGap NOTIFY stateChanged)
     Q_PROPERTY(bool islandMedia READ islandMedia NOTIFY stateChanged)
@@ -113,9 +113,7 @@ class Backend : public QObject {
     Q_PROPERTY(QString gesture4Up READ gesture4Up NOTIFY stateChanged)
     Q_PROPERTY(QVariantList customShortcuts READ customShortcuts NOTIFY stateChanged)
     Q_PROPERTY(QString oproVersion READ oproVersion CONSTANT)
-    Q_PROPERTY(bool hasOmarchy READ hasOmarchy NOTIFY stateChanged)
     Q_PROPERTY(QString platformLabel READ platformLabel NOTIFY stateChanged)
-    Q_PROPERTY(QString omarchyVersion READ omarchyVersion NOTIFY stateChanged)
     Q_PROPERTY(QString doctorOutput READ doctorOutput NOTIFY stateChanged)
     Q_PROPERTY(QString updateState READ updateState NOTIFY stateChanged)
     Q_PROPERTY(QString latestOproVersion READ latestOproVersion NOTIFY stateChanged)
@@ -270,9 +268,7 @@ public:
     QString gesture4Up() const { return m_gesture4Up; }
     QVariantList customShortcuts() const { return m_customShortcuts; }
     QString oproVersion() const;
-    bool hasOmarchy() const { return m_hasOmarchy; }
     QString platformLabel() const;
-    QString omarchyVersion() const { return m_omarchyVersion; }
     QString doctorOutput() const { return m_doctorOutput; }
     QString updateState() const { return m_updateState; }
     QString latestOproVersion() const { return m_latestOproVersion; }
@@ -414,7 +410,6 @@ public:
     Q_INVOKABLE void setBackupSchedule(const QString &frequency, int keepCount = 10);
     Q_INVOKABLE void applyFirewallSafetyProfile(const QString &profile);
     Q_INVOKABLE void launchSuiteApp(const QString &appName, const QStringList &args = {});
-    Q_INVOKABLE void resetToOmarchyDefaults();
     Q_INVOKABLE void clearFeedback();
     Q_INVOKABLE void reportError(const QString &message);
 
@@ -575,8 +570,6 @@ private:
     QString m_defaultEditor = "plain";
     QVariantList m_startupApps;
     QVariantList m_fileAssociations;
-    QString m_omarchyVersion = "4.6";
-    bool m_hasOmarchy = false;
     QString m_distroPretty;
     QString m_doctorOutput;
     QString m_updateState = QStringLiteral("idle");

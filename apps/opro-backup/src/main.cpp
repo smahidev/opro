@@ -100,9 +100,7 @@ int runHeadlessCli(int argc, char *argv[]) {
     const QString xdgConfig = qEnvironmentVariable("XDG_CONFIG_HOME", deps.homeDir + QStringLiteral("/.config"));
     const QString xdgData = qEnvironmentVariable("XDG_DATA_HOME", deps.homeDir + QStringLiteral("/.local/share"));
     const QString envCfg = qEnvironmentVariable("OPRO_CONFIG_DIR");
-    const bool hasOmarchy = QFileInfo::exists(QStringLiteral("/usr/share/omarchy"))
-        && qEnvironmentVariable("OPRO_FORCE_NO_OMARCHY") != QLatin1String("1");
-    deps.configDir = !envCfg.isEmpty() ? envCfg : (xdgConfig + (hasOmarchy ? QStringLiteral("/omarchy") : QStringLiteral("/opro")));
+    deps.configDir = !envCfg.isEmpty() ? envCfg : (xdgConfig + QStringLiteral("/opro"));
     deps.hyprDir = xdgConfig + QStringLiteral("/hypr");
     deps.backupDir = xdgData + QStringLiteral("/opro/backups");
     deps.systemdUserDir = xdgConfig + QStringLiteral("/systemd/user");
@@ -191,11 +189,11 @@ int main(int argc, char *argv[]) {
     if (engine.rootObjects().isEmpty())
         return 1;
 
-    if (const QString shot = qEnvironmentVariable("OMARCHY_LOOK_SCREENSHOT"); !shot.isEmpty()) {
-        const QStringList size = qEnvironmentVariable("OMARCHY_LOOK_SIZE").split('x');
+    if (const QString shot = qEnvironmentVariable("OPRO_LOOK_SCREENSHOT"); !shot.isEmpty()) {
+        const QStringList size = qEnvironmentVariable("OPRO_LOOK_SIZE").split('x');
         if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()); window && size.size() == 2)
             window->resize(size[0].toInt(), size[1].toInt());
-        const QStringList keys = qEnvironmentVariable("OMARCHY_LOOK_KEYS").split(' ', Qt::SkipEmptyParts);
+        const QStringList keys = qEnvironmentVariable("OPRO_LOOK_KEYS").split(' ', Qt::SkipEmptyParts);
         for (int i = 0; i < keys.size(); ++i) {
             QTimer::singleShot(800 + i * 300, &app, [&engine, key = QKeySequence(keys[i])] {
                 for (QObject *shortcut : engine.rootObjects().constFirst()->findChildren<QObject *>()) {
@@ -206,8 +204,8 @@ int main(int argc, char *argv[]) {
                 }
             });
         }
-        const int delay = qEnvironmentVariableIsSet("OMARCHY_LOOK_DELAY_MS")
-            ? qEnvironmentVariableIntValue("OMARCHY_LOOK_DELAY_MS")
+        const int delay = qEnvironmentVariableIsSet("OPRO_LOOK_DELAY_MS")
+            ? qEnvironmentVariableIntValue("OPRO_LOOK_DELAY_MS")
             : 1500;
         QTimer::singleShot(800 + keys.size() * 300 + delay, &app, [&engine, shot] {
             if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst()))

@@ -702,7 +702,7 @@ Item {
             model: [
               { id: "all", label: cardRoot.strings.t("ip.filterAll"), count: cardRoot.themeBundle.counts.all },
               { id: "opro", label: cardRoot.strings.t("ip.filterOpro"), count: cardRoot.themeBundle.counts.opro },
-              { id: "omarchy", label: cardRoot.strings.t("ip.filterOmarchy"), count: cardRoot.themeBundle.counts.omarchy }
+              { id: "system", label: cardRoot.strings.t("ip.filterSystem"), count: cardRoot.themeBundle.counts.system }
             ]
             delegate: PillChip {
               required property var modelData
@@ -1611,7 +1611,7 @@ Item {
                   var s = cardRoot.selectedItem
                   if (!s) return ""
                   if (cardRoot.mode === "themes") {
-                    var origin = s.isOpro ? cardRoot.strings.t("ip.oproFlagship") : cardRoot.strings.t("ip.omarchyTheme")
+                    var origin = s.isOpro ? cardRoot.strings.t("ip.oproFlagship") : cardRoot.strings.t("ip.systemTheme")
                     var tone = cardRoot.activeInspectorModeKey === "light" ? cardRoot.strings.t("ip.badgeLight") : cardRoot.strings.t("ip.badgeDark")
                     var cnt = cardRoot.strings.tn("ip.wallpapersCount", s.wallpaperCount || 0).arg(Commons.I18n.formatNumber(s.wallpaperCount || 0))
                     return origin + " · " + tone + " · " + cnt

@@ -1,7 +1,7 @@
 # Opro global shell template.
 # Provides frosted glass surfaces, crisp hairline borders, airy spacing, and
-# legible tooltips across every Omarchy theme when installed to
-# ~/.config/omarchy/themed/shell.toml.tpl.
+# legible tooltips across every theme when installed to
+# ~/.config/opro/themed/shell.toml.tpl.
 
 [bar]
 background       = "{{ background }}"

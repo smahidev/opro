@@ -801,7 +801,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F056F}",
       keywords: "mission control overview workspaces expose task view",
-      command: "omarchy-shell shell toggle opro.overview"
+      command: "opro-shell-ipc shell toggle opro.overview"
     },
     {
       id: "cmd:drawer",
@@ -811,7 +811,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F009A}",
       keywords: "notifications drawer widgets vitals notes scratchpad alerts",
-      command: "omarchy-shell shell toggle opro.drawer"
+      command: "opro-shell-ipc shell toggle opro.drawer"
     },
     {
       id: "cmd:snap",
@@ -821,7 +821,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F0570}",
       keywords: "snap layout split half quadrant stage tile window",
-      command: "omarchy-shell shell toggle opro.snap"
+      command: "opro-shell-ipc shell toggle opro.snap"
     },
     {
       id: "cmd:power",
@@ -831,7 +831,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F0425}",
       keywords: "power lock suspend sleep restart reboot shutdown logout session",
-      command: "omarchy-shell shell toggle opro.power"
+      command: "opro-shell-ipc shell toggle opro.power"
     },
     {
       id: "cmd:clipboard",
@@ -841,7 +841,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F014C}",
       keywords: "clipboard history paste pins colors images links copy",
-      command: "omarchy-shell shell toggle opro.clipboard"
+      command: "opro-shell-ipc shell toggle opro.clipboard"
     },
     {
       id: "cmd:capture",
@@ -851,7 +851,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\uF030",
       keywords: "capture screenshot screenrecord record ocr qr color picker snip studio",
-      command: "omarchy-shell shell toggle opro.capture"
+      command: "opro-shell-ipc shell toggle opro.capture"
     },
     {
       id: "cmd:shortcuts",
@@ -861,7 +861,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F030C}",
       keywords: "shortcuts keybindings cheatsheet hotkeys help keys super alt",
-      command: "omarchy-shell shell toggle opro.shortcuts"
+      command: "opro-shell-ipc shell toggle opro.shortcuts"
     },
     {
       id: "cmd:emojis",
@@ -871,7 +871,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F01F5}",
       keywords: "emoji emojis symbols unicode kaomoji math arrow currency copy insert",
-      command: "omarchy-shell shell toggle opro.emojis"
+      command: "opro-shell-ipc shell toggle opro.emojis"
     },
     {
       id: "cmd:preset-hybrid",
@@ -910,8 +910,8 @@ function builtinCommands(tFn) {
       badge: tr("pl.badgeTheme", "Theme"),
       badgeAccent: true,
       glyph: "\u{F03D8}",
-      keywords: "themes gallery switcher browse appearance glass omarchy",
-      command: "omarchy-shell shell summon opro.image-picker '{\"source\":\"themes\"}'"
+      keywords: "themes gallery switcher browse appearance glass opro",
+      command: "opro-shell-ipc shell summon opro.image-picker '{\"source\":\"themes\"}'"
     },
     {
       id: "cmd:browse-wallpapers",
@@ -921,7 +921,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F02E9}",
       keywords: "wallpapers background picker gallery browse image",
-      command: "omarchy-shell shell summon opro.image-picker '{\"source\":\"backgrounds\"}'"
+      command: "opro-shell-ipc shell summon opro.image-picker '{\"source\":\"backgrounds\"}'"
     },
     {
       id: "cmd:next-wallpaper",
@@ -931,7 +931,7 @@ function builtinCommands(tFn) {
       badgeAccent: false,
       glyph: "\u{F04AD}",
       keywords: "wallpaper background next cycle random",
-      command: "omarchy theme bg next"
+      command: "opro-theme bg-next"
     },
     {
       id: "cmd:theme-glass-dark",
@@ -941,7 +941,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F03D8}",
       keywords: "theme dark glass frosted sapphire opro",
-      command: "omarchy theme set opro-glass-dark"
+      command: "opro-theme set opro-glass-dark"
     },
     {
       id: "cmd:theme-glass-light",
@@ -951,7 +951,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F03D8}",
       keywords: "theme light glass frosted cobalt white opro",
-      command: "omarchy theme set opro-glass-light"
+      command: "opro-theme set opro-glass-light"
     },
     {
       id: "cmd:theme-aurora",
@@ -961,7 +961,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F03D8}",
       keywords: "theme dark aurora emerald cyan nordic opro",
-      command: "omarchy theme set opro-aurora"
+      command: "opro-theme set opro-aurora"
     },
     {
       id: "cmd:theme-aurora-light",
@@ -971,7 +971,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F03D8}",
       keywords: "theme light aurora emerald mint bright nordic opro",
-      command: "omarchy theme set opro-aurora-light"
+      command: "opro-theme set opro-aurora-light"
     },
     {
       id: "cmd:theme-sunset",
@@ -981,7 +981,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F03D8}",
       keywords: "theme dark sunset amber rose warm dusk opro",
-      command: "omarchy theme set opro-sunset"
+      command: "opro-theme set opro-sunset"
     },
     {
       id: "cmd:theme-sunset-light",
@@ -991,7 +991,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F03D8}",
       keywords: "theme light sunset ivory coral terracotta warm opro",
-      command: "omarchy theme set opro-sunset-light"
+      command: "opro-theme set opro-sunset-light"
     },
     {
       id: "cmd:theme-min-dark",
@@ -1001,7 +1001,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F03D8}",
       keywords: "theme dark minimal matte charcoal opro",
-      command: "omarchy theme set opro-minimal-dark"
+      command: "opro-theme set opro-minimal-dark"
     },
     {
       id: "cmd:theme-min-light",
@@ -1011,7 +1011,7 @@ function builtinCommands(tFn) {
       badgeAccent: true,
       glyph: "\u{F03D8}",
       keywords: "theme light minimal matte porcelain opro",
-      command: "omarchy theme set opro-minimal-light"
+      command: "opro-theme set opro-minimal-light"
     },
     {
       id: "cmd:theme-mode-toggle",
@@ -1031,7 +1031,7 @@ function builtinCommands(tFn) {
       badgeAccent: false,
       glyph: "\u{F050E}",
       keywords: "night light blue warmth eye comfort",
-      command: "omarchy toggle nightlight"
+      command: "opro-exec nightlight toggle"
     },
     {
       id: "cmd:dnd",
@@ -1041,7 +1041,7 @@ function builtinCommands(tFn) {
       badgeAccent: false,
       glyph: "\u{F009B}",
       keywords: "dnd silence notifications mute focus",
-      command: "omarchy toggle notification silencing"
+      command: "opro-exec dnd toggle"
     },
     {
       id: "cmd:stayawake",
@@ -1051,7 +1051,7 @@ function builtinCommands(tFn) {
       badgeAccent: false,
       glyph: "\uef59",
       keywords: "stay awake caffeine idle sleep lock",
-      command: "omarchy toggle idle"
+      command: "opro-exec idle toggle"
     },
     {
       id: "cmd:layout",
@@ -1061,7 +1061,7 @@ function builtinCommands(tFn) {
       badgeAccent: false,
       glyph: "\u{F0570}",
       keywords: "layout float tile workspace scroll",
-      command: "omarchy-hyprland-workspace-layout-toggle"
+      command: "opro-exec layout-toggle"
     },
     {
       id: "cmd:screenshot",
@@ -1071,7 +1071,7 @@ function builtinCommands(tFn) {
       badgeAccent: false,
       glyph: "\u{F0100}",
       keywords: "screenshot capture snip image",
-      command: "omarchy capture screenshot"
+      command: "opro-exec capture region"
     },
     {
       id: "cmd:lock",
@@ -1081,7 +1081,7 @@ function builtinCommands(tFn) {
       badgeAccent: false,
       glyph: "\uf023",
       keywords: "lock screen security session",
-      command: "omarchy-system-lock"
+      command: "opro-exec lock"
     },
     {
       id: "cmd:sleep",

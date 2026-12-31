@@ -10,35 +10,35 @@ function getShortcuts(preset) {
 
   var items = [
     // Essentials
-    { id: "sc:launcher", cat: "essentials", keys: "Super + Space", titleKey: "sc.launcher", subKey: "sc.launcherSub", argv: ["omarchy-shell", "shell", "toggle", "opro.launcher"] },
-    { id: "sc:menu", cat: "essentials", keys: "Super + Alt + Space", titleKey: "sc.menu", subKey: "sc.menuSub", argv: ["omarchy-shell", "shell", "toggle", "opro.launcher"] },
+    { id: "sc:launcher", cat: "essentials", keys: "Super + Space", titleKey: "sc.launcher", subKey: "sc.launcherSub", argv: ["opro-shell-ipc", "shell", "toggle", "opro.launcher"] },
+    { id: "sc:menu", cat: "essentials", keys: "Super + Alt + Space", titleKey: "sc.menu", subKey: "sc.menuSub", argv: ["opro-shell-ipc", "shell", "toggle", "opro.launcher"] },
     { id: "sc:settings", cat: "essentials", keys: mode === "macos" ? "Super + ," : "Super + I", titleKey: "sc.settings", subKey: "sc.settingsSub", argv: ["opro-settings"] },
-    { id: "sc:drawer", cat: "essentials", keys: "Super + N", titleKey: "sc.drawer", subKey: "sc.drawerSub", argv: ["omarchy-shell", "shell", "toggle", "opro.drawer"] },
-    { id: "sc:clipboard", cat: "essentials", keys: "Super + Shift + V", titleKey: "sc.clipboard", subKey: "sc.clipboardSub", argv: ["omarchy-shell", "shell", "toggle", "opro.clipboard"] },
-    { id: "sc:emojis", cat: "essentials", keys: "Super + .", titleKey: "sc.emojis", subKey: "sc.emojisSub", argv: ["omarchy-shell", "shell", "toggle", "opro.emojis"] },
-    { id: "sc:terminal", cat: "essentials", keys: "Super + Return", titleKey: "sc.terminal", subKey: "sc.terminalSub", argv: ["omarchy-launch-terminal"] },
-    { id: "sc:files", cat: "essentials", keys: "Super + E", titleKey: "sc.files", subKey: "sc.filesSub", argv: ["omarchy", "launch", "files"] },
-    { id: "sc:lock", cat: "essentials", keys: "Super + L", titleKey: "sc.lock", subKey: "sc.lockSub", argv: ["omarchy-system-lock"] },
-    { id: "sc:power", cat: "essentials", keys: "Super + Esc", titleKey: "sc.power", subKey: "sc.powerSub", argv: ["omarchy-shell", "shell", "toggle", "opro.power"] },
+    { id: "sc:drawer", cat: "essentials", keys: "Super + N", titleKey: "sc.drawer", subKey: "sc.drawerSub", argv: ["opro-shell-ipc", "shell", "toggle", "opro.drawer"] },
+    { id: "sc:clipboard", cat: "essentials", keys: "Super + Shift + V", titleKey: "sc.clipboard", subKey: "sc.clipboardSub", argv: ["opro-shell-ipc", "shell", "toggle", "opro.clipboard"] },
+    { id: "sc:emojis", cat: "essentials", keys: "Super + .", titleKey: "sc.emojis", subKey: "sc.emojisSub", argv: ["opro-shell-ipc", "shell", "toggle", "opro.emojis"] },
+    { id: "sc:terminal", cat: "essentials", keys: "Super + Return", titleKey: "sc.terminal", subKey: "sc.terminalSub", argv: ["opro-exec", "terminal"] },
+    { id: "sc:files", cat: "essentials", keys: "Super + E", titleKey: "sc.files", subKey: "sc.filesSub", argv: ["opro-exec", "files"] },
+    { id: "sc:lock", cat: "essentials", keys: "Super + L", titleKey: "sc.lock", subKey: "sc.lockSub", argv: ["opro-exec", "lock"] },
+    { id: "sc:power", cat: "essentials", keys: "Super + Esc", titleKey: "sc.power", subKey: "sc.powerSub", argv: ["opro-shell-ipc", "shell", "toggle", "opro.power"] },
 
     // Windows & Snap
-    { id: "sc:switcher", cat: "windows", keys: "Alt + Tab", titleKey: "sc.switcher", subKey: "sc.switcherSub", argv: ["omarchy-shell", "switcher", "next"] },
-    { id: "sc:snap", cat: "windows", keys: "Super + Z", titleKey: "sc.snap", subKey: "sc.snapSub", argv: ["omarchy-shell", "shell", "toggle", "opro.snap"] },
+    { id: "sc:switcher", cat: "windows", keys: "Alt + Tab", titleKey: "sc.switcher", subKey: "sc.switcherSub", argv: ["opro-shell-ipc", "switcher", "next"] },
+    { id: "sc:snap", cat: "windows", keys: "Super + Z", titleKey: "sc.snap", subKey: "sc.snapSub", argv: ["opro-shell-ipc", "shell", "toggle", "opro.snap"] },
     { id: "sc:closeWin", cat: "windows", keys: "Super + W", titleKey: "sc.closeWin", subKey: "sc.closeWinSub", argv: [] },
     { id: "sc:minimize", cat: "windows", keys: "Super + M", titleKey: "sc.minimize", subKey: "sc.minimizeSub", argv: [] },
     { id: "sc:max", cat: "windows", keys: mode === "windows" ? "Super + Up" : "Super + F", titleKey: "sc.maximize", subKey: "sc.maximizeSub", argv: [] },
     { id: "sc:float", cat: "windows", keys: "Super + T", titleKey: "sc.floatTile", subKey: "sc.floatTileSub", argv: [] },
 
     // Workspaces
-    { id: "sc:overview", cat: "workspaces", keys: "Super + Tab", titleKey: "sc.overview", subKey: "sc.overviewSub", argv: ["omarchy-shell", "shell", "toggle", "opro.overview"] },
+    { id: "sc:overview", cat: "workspaces", keys: "Super + Tab", titleKey: "sc.overview", subKey: "sc.overviewSub", argv: ["opro-shell-ipc", "shell", "toggle", "opro.overview"] },
     { id: "sc:wsNums", cat: "workspaces", keys: "Super + 1-9", titleKey: "sc.wsJump", subKey: "sc.wsJumpSub", argv: [] },
     { id: "sc:wsMove", cat: "workspaces", keys: "Super + Shift + 1-9", titleKey: "sc.wsMove", subKey: "sc.wsMoveSub", argv: [] },
-    { id: "sc:wsLayout", cat: "workspaces", keys: "Super + Alt + L", titleKey: "sc.wsLayout", subKey: "sc.wsLayoutSub", argv: ["omarchy-hyprland-workspace-layout-toggle"] },
+    { id: "sc:wsLayout", cat: "workspaces", keys: "Super + Alt + L", titleKey: "sc.wsLayout", subKey: "sc.wsLayoutSub", argv: ["opro-exec", "layout-toggle"] },
 
     // Capture & Appearance
-    { id: "sc:capture", cat: "capture", keys: mode === "macos" ? "Super + Shift + 5" : "Super + Shift + S", titleKey: "sc.capture", subKey: "sc.captureSub", argv: ["omarchy-shell", "shell", "toggle", "opro.capture"] },
-    { id: "sc:themes", cat: "capture", keys: "Super + Ctrl + T", titleKey: "sc.themes", subKey: "sc.themesSub", argv: ["omarchy-shell", "shell", "summon", "opro.image-picker", "{\"source\":\"themes\"}"] },
-    { id: "sc:wallpapers", cat: "capture", keys: "Super + Ctrl + Space", titleKey: "sc.wallpapers", subKey: "sc.wallpapersSub", argv: ["omarchy-shell", "shell", "summon", "opro.image-picker", "{\"source\":\"backgrounds\"}"] },
+    { id: "sc:capture", cat: "capture", keys: mode === "macos" ? "Super + Shift + 5" : "Super + Shift + S", titleKey: "sc.capture", subKey: "sc.captureSub", argv: ["opro-shell-ipc", "shell", "toggle", "opro.capture"] },
+    { id: "sc:themes", cat: "capture", keys: "Super + Ctrl + T", titleKey: "sc.themes", subKey: "sc.themesSub", argv: ["opro-shell-ipc", "shell", "summon", "opro.image-picker", "{\"source\":\"themes\"}"] },
+    { id: "sc:wallpapers", cat: "capture", keys: "Super + Ctrl + Space", titleKey: "sc.wallpapers", subKey: "sc.wallpapersSub", argv: ["opro-shell-ipc", "shell", "summon", "opro.image-picker", "{\"source\":\"backgrounds\"}"] },
     { id: "sc:shortcuts", cat: "capture", keys: "Super + /", titleKey: "sc.shortcuts", subKey: "sc.shortcutsSub", argv: [] },
 
     // Opro Suite Apps

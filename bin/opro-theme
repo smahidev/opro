@@ -1,6 +1,6 @@
 #!/bin/bash
-# Standalone theme & wallpaper engine for Opro (works without Omarchy).
-# Delegates to `omarchy theme set` in Omarchy mode unless --standalone is passed.
+# Theme & wallpaper engine managed by Opro.
+# Applies themes through Opro's own theme engine on all supported distributions.
 
 set -euo pipefail
 
@@ -27,7 +27,6 @@ theme_search_dirs() {
     "$LOCAL_SHARE/themes"
     "$OPRO_REPO_DIR/themes"
     "/usr/share/opro/themes"
-    "/usr/share/omarchy/themes"
   )
   local d
   for d in "${dirs[@]}"; do
@@ -156,10 +155,6 @@ cmd_set() {
     esac
   done
   [[ -n "$slug" ]] || { echo "Usage: opro-theme set <slug> [--standalone]" >&2; exit 1; }
-
-  if [[ "$standalone" != true && "${OPRO_ACTIVE_MODE:-standalone}" == "omarchy" ]] && command -v omarchy >/dev/null 2>&1; then
-    exec omarchy theme set "$slug"
-  fi
 
   local tdir
   if ! tdir="$(resolve_theme_dir "$slug")"; then

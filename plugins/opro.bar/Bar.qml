@@ -11,8 +11,7 @@ import "BarModel.js" as BarModel
 Item {
   id: root
 
-  // Host-injected properties matching Omarchy's kind: "bar" contract.
-  property string omarchyPath: Quickshell.env("OMARCHY_PATH")
+  // Host-injected properties matching Opro's bar contract.
   property var barWidgetRegistry: fallbackBarWidgetRegistry
   property var pluginRegistry: null
   property var barConfig: ({})
@@ -30,7 +29,6 @@ Item {
   property bool barHidden: false
   property string home: Quickshell.env("HOME")
   property string stateHome: Quickshell.env("XDG_STATE_HOME") || (home + "/.local/state")
-  property string omarchyConfigDir: Quickshell.env("OPRO_CONFIG_DIR") || ((Quickshell.env("XDG_CONFIG_HOME") || (home + "/.config")) + "/omarchy")
 
   readonly property string position: BarModel.normalizePosition(barConfig ? barConfig.position : "top")
   readonly property bool vertical: position === "left" || position === "right"
@@ -209,10 +207,10 @@ Item {
     interval: 260
   }
 
-  // Watch the toggle file written by `omarchy toggle bar`.
+  // Watch Opro's bar visibility toggle file.
   FileView {
     id: barOffWatcher
-    path: (Quickshell.env("OPRO_STATE_DIR") || (root.stateHome + "/omarchy")) + "/toggles/bar-off"
+    path: (Quickshell.env("OPRO_STATE_DIR") || (root.stateHome + "/opro")) + "/toggles/bar-off"
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
@@ -411,7 +409,7 @@ Item {
       exclusiveZone: root.barHidden ? 0 : root.barSize + root.outerMargin
       color: "transparent"
 
-      WlrLayershell.namespace: "omarchy-bar"
+      WlrLayershell.namespace: "opro-bar"
       WlrLayershell.layer: WlrLayer.Top
       WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 

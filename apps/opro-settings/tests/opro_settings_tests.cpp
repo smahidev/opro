@@ -250,14 +250,14 @@ private slots:
         backend.toggleMute();
         QVERIFY(calls.contains("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"));
         backend.setBrightness(75);
-        QVERIFY(calls.contains("omarchy brightness display --no-osd 75%"));
+        QVERIFY(calls.contains("brightnessctl set 75%"));
 
         backend.setDefaultBrowser("firefox");
-        QVERIFY(calls.contains("omarchy default browser firefox"));
+        QVERIFY(calls.contains("opro-exec default browser firefox"));
         backend.setDefaultTerminal("ghostty");
-        QVERIFY(calls.contains("omarchy default terminal ghostty"));
+        QVERIFY(calls.contains("opro-exec default terminal ghostty"));
         backend.setDefaultEditor("zed");
-        QVERIFY(calls.contains("omarchy default editor zed"));
+        QVERIFY(calls.contains("opro-exec default editor zed"));
 
         backend.setIdleTimeouts(240, 900);
         QCOMPARE(backend.idleScreensaverSeconds(), 240);
@@ -266,7 +266,7 @@ private slots:
         QCOMPARE(saved.value("idle").toObject().value("lock").toInt(), 900);
 
         backend.setPowerProfile("performance");
-        QVERIFY(calls.contains("omarchy powerprofiles set autodetect performance"));
+        QVERIFY(calls.contains("powerprofilesctl set performance"));
 
         backend.runDoctor();
         QVERIFY(backend.doctorOutput().contains("ok"));
@@ -331,7 +331,7 @@ private slots:
 
         backend.createAndApplyCustomTheme("#34d399", "dark", "glass");
         QCOMPARE(backend.activeTheme(), QString("opro-custom"));
-        QVERIFY(calls.contains("omarchy theme set opro-custom"));
+        QVERIFY(calls.contains("opro-theme set opro-custom"));
         QFile customColors(dir.path() + "/config/themes/opro-custom/colors.toml");
         QVERIFY(customColors.open(QIODevice::ReadOnly));
         QVERIFY(QString::fromUtf8(customColors.readAll()).contains("#34d399"));
@@ -349,7 +349,6 @@ private slots:
         QCOMPARE(backend.dockPinned(), QStringList({"ghostty", "folio", "chromium"}));
         backend.unpinDockApp("chromium");
         QCOMPARE(backend.dockPinned(), QStringList({"ghostty", "folio"}));
-        QVERIFY(calls.contains("omarchy dock pinned ghostty folio"));
         const QJsonObject savedShell = readCatalog(dir.path() + "/config/shell.json");
         QCOMPARE(savedShell.value("dock").toObject().value("pinned").toArray().size(), 2);
 
@@ -357,7 +356,7 @@ private slots:
         QCOMPARE(backend.availableLanguages().size(), 3);
         backend.setLanguage("fr");
         QCOMPARE(backend.activeLanguage(), QString("fr"));
-        QVERIFY(calls.contains("omarchy language fr"));
+        QVERIFY(calls.contains("opro-shell-ipc -q shell reloadPlugins"));
 
         backend.toggleKeyboardLayout("fr");
         backend.setKeyboardSwitchOption("grp:caps_toggle");
@@ -366,7 +365,7 @@ private slots:
         QVERIFY(effectsLua.open(QIODevice::ReadOnly));
         const QString lua = QString::fromUtf8(effectsLua.readAll());
         QVERIFY(lua.contains("kb_layout = \"us,fr\""));
-        QVERIFY(lua.contains("kb_options = \"omarchy:shift_caps_compose,grp:caps_toggle\""));
+        QVERIFY(lua.contains("kb_options = \"grp:caps_toggle\""));
         QVERIFY(!lua.contains("tap-to-click"));
         QVERIFY(!lua.contains("tap_to_click"));
 
@@ -648,7 +647,7 @@ private slots:
 
         // Apply mode triggers command + 15s revert safety timer
         backend.applyMonitorMode("DP-1", "2560x1440@60");
-        QVERIFY(calls.contains("omarchy hyprland monitor resolution --monitor DP-1 2560x1440@60"));
+        QVERIFY(calls.contains("opro-exec monitor resolution DP-1 2560x1440@60"));
         QCOMPARE(backend.revertSecondsRemaining(), 15);
         QCOMPARE(backend.selectedMonitor().value("currentMode").toString(), QString("2560x1440@60"));
 
@@ -657,19 +656,19 @@ private slots:
         backend.revertDisplayChanges();
         QCOMPARE(backend.revertSecondsRemaining(), 0);
         QCOMPARE(backend.selectedMonitor().value("currentMode").toString(), QString("2560x1440@144"));
-        QVERIFY(calls.contains("omarchy hyprland monitor resolution --monitor DP-1 2560x1440@144"));
+        QVERIFY(calls.contains("opro-exec monitor resolution DP-1 2560x1440@144"));
 
         // Scale + rotation + keep changes
         calls.clear();
         backend.applyMonitorScale("eDP-1", 1.5);
-        QVERIFY(calls.contains("omarchy hyprland monitor scaling --monitor eDP-1 1.5"));
+        QVERIFY(calls.contains("opro-exec monitor scaling eDP-1 1.5"));
         QCOMPARE(backend.revertSecondsRemaining(), 15);
         backend.keepDisplayChanges();
         QCOMPARE(backend.revertSecondsRemaining(), 0);
 
         calls.clear();
         backend.applyMonitorRotation("HDMI-A-1", 0);
-        QVERIFY(calls.contains("omarchy hyprland monitor rotate --monitor HDMI-A-1 0"));
+        QVERIFY(calls.contains("opro-exec monitor rotate HDMI-A-1 0"));
         backend.keepDisplayChanges();
 
         // Save profile, reload from disk, apply profile, delete profile
@@ -683,7 +682,7 @@ private slots:
         reloaded.loadMonitorsFromJson(sampleJson);
         calls.clear();
         reloaded.applyDisplayProfile("Desk Triple");
-        QVERIFY(calls.contains("omarchy-hyprland-monitor-layout eDP-1=0x360 DP-1=1536x0 HDMI-A-1=4096x0"));
+        QVERIFY(calls.contains("opro-exec monitor layout eDP-1=0x360 DP-1=1536x0 HDMI-A-1=4096x0"));
         reloaded.keepDisplayChanges();
         reloaded.deleteDisplayProfile("Desk Triple");
         QCOMPARE(reloaded.displayProfiles().size(), 0);
@@ -691,11 +690,11 @@ private slots:
         // Internal off succeeds with external connected, refuses when alone
         calls.clear();
         backend.setInternalMonitorEnabled(false);
-        QVERIFY(calls.contains("omarchy hyprland monitor internal off"));
+        QVERIFY(calls.contains("opro-exec monitor internal eDP-1 off"));
         backend.setMirrorMode(true);
-        QVERIFY(calls.contains("omarchy hyprland monitor internal mirror on"));
+        QVERIFY(calls.contains("opro-exec monitor mirror eDP-1 DP-1 on"));
         backend.identifyDisplays();
-        QVERIFY(calls.last().startsWith("omarchy-notification-send -g"));
+        QVERIFY(calls.last().startsWith("notify-send -i video-display"));
 
         const QByteArray singleJson = QByteArrayLiteral(
             "[{\"name\":\"eDP-1\",\"width\":1920,\"height\":1080,\"refreshRate\":60.0,\"x\":0,\"y\":0,\"scale\":1.0,\"transform\":0,\"focused\":true}]");
@@ -799,12 +798,12 @@ private slots:
     }
 
     void translatorSeesAFirstPick() {
-        // Before the first pick there is no ~/.config/omarchy to watch.
+        // Before the first pick there is no ~/.config/opro to watch.
         QTemporaryDir dir;
         QVERIFY(write(dir.path() + "/da.json", R"({"Save": "Gem"})"));
-        Translator translator(dir.path() + "/omarchy/language", dir.path());
-        QVERIFY(QDir(dir.path()).mkpath("omarchy"));
-        QVERIFY(write(dir.path() + "/omarchy/language", "da\n"));
+        Translator translator(dir.path() + "/opro/language", dir.path());
+        QVERIFY(QDir(dir.path()).mkpath("opro"));
+        QVERIFY(write(dir.path() + "/opro/language", "da\n"));
         QTRY_COMPARE(translator.translate("Main", "Save"), QString("Gem"));
     }
 
@@ -991,14 +990,6 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!welcomeDlg->property("visible").toBool());
 
-        // Reset confirmation dialog opens cleanly.
-        auto *resetDlg = window->findChild<QObject *>("resetDialog");
-        QVERIFY(resetDlg);
-        QMetaObject::invokeMethod(resetDlg, "open");
-        QTRY_VERIFY(resetDlg->property("opened").toBool());
-        QTest::keyClick(window, Qt::Key_Escape);
-        QTRY_VERIFY(!resetDlg->property("visible").toBool());
-
         filePicker.nextPath = QStringLiteral("/tmp/demo-profile.tar.gz");
         filePicker.pickFile(QStringLiteral("importProfile"), QStringLiteral("Pick"), QString());
         auto *importField = item(window->contentItem(), "importPathField");
@@ -1150,13 +1141,13 @@ private slots:
         const QString copiedPath = dir.path() + "/config/backgrounds/opro-glass-dark/upload.webp";
         QVERIFY(QFileInfo::exists(copiedPath));
         QCOMPARE(backend.activeWallpaper(), QFileInfo(copiedPath).canonicalFilePath());
-        QVERIFY(calls.contains(QStringLiteral("omarchy theme bg set ") + copiedPath));
+        QVERIFY(calls.contains(QStringLiteral("opro-theme bg-set ") + copiedPath));
 
         calls.clear();
         backend.openVisualThemePicker();
         backend.openVisualWallpaperPicker();
-        QVERIFY(calls.contains(QStringLiteral("omarchy-shell shell summon opro.image-picker {\"source\":\"themes\"}")));
-        QVERIFY(calls.contains(QStringLiteral("omarchy-shell shell summon opro.image-picker {\"source\":\"backgrounds\"}")));
+        QVERIFY(calls.contains(QStringLiteral("opro-shell-ipc shell summon opro.image-picker {\"source\":\"themes\"}")));
+        QVERIFY(calls.contains(QStringLiteral("opro-shell-ipc shell summon opro.image-picker {\"source\":\"backgrounds\"}")));
     }
 
     void startupAppsScanToggleAddAndRemove() {
@@ -1463,18 +1454,18 @@ private slots:
         // Switching Aurora to light uses existing opro-aurora-light directly.
         backend.setThemeVariant("opro-aurora", "light");
         QCOMPARE(backend.activeTheme(), QStringLiteral("opro-aurora-light"));
-        QVERIFY(calls.contains(QStringLiteral("omarchy theme set opro-aurora-light")));
+        QVERIFY(calls.contains(QStringLiteral("opro-theme set opro-aurora-light")));
 
         // Catppuccin pairs with catppuccin-latte automatically.
         backend.setThemeVariant("catppuccin", "light");
         QCOMPARE(backend.activeTheme(), QStringLiteral("catppuccin-latte"));
-        QVERIFY(calls.contains(QStringLiteral("omarchy theme set catppuccin-latte")));
+        QVERIFY(calls.contains(QStringLiteral("opro-theme set catppuccin-latte")));
 
         // Switching single-mode Tokyo Night to light synthesizes tokyo-night-light with valid TOML & wallpapers.
         calls.clear();
         backend.setThemeVariant("tokyo-night", "light");
         QCOMPARE(backend.activeTheme(), QStringLiteral("tokyo-night-light"));
-        QVERIFY(calls.contains(QStringLiteral("omarchy theme set tokyo-night-light")));
+        QVERIFY(calls.contains(QStringLiteral("opro-theme set tokyo-night-light")));
         QFile synthColors(dir.path() + "/config/themes/tokyo-night-light/colors.toml");
         QVERIFY(synthColors.open(QIODevice::ReadOnly));
         const QString synthText = QString::fromUtf8(synthColors.readAll());
@@ -1602,7 +1593,7 @@ private slots:
             "{\"distro\":\"fedora\",\"distroPretty\":\"Fedora Linux 41\",\"packageManager\":\"dnf\","
             "\"opro\":{\"currentVersion\":\"2.1.5\",\"latestVersion\":\"2.2.0\",\"updateAvailable\":true,"
             "\"releaseUrl\":\"https://github.com/smahidev/opro/releases/tag/v2.2.0\",\"releaseNotes\":\"Unified updates\"},"
-            "\"system\":{\"available\":true,\"count\":5,\"omarchyUpdate\":false,\"repoCount\":3,\"flatpakCount\":2}}"));
+            "\"system\":{\"available\":true,\"count\":5,\"oproUpdate\":false,\"repoCount\":3,\"flatpakCount\":2}}"));
         QVERIFY(both.value("ok").toBool());
         QVERIFY(both.value("updateAvailable").toBool());
         QCOMPARE(both.value("latestVersion").toString(), QString("2.2.0"));
@@ -1614,7 +1605,7 @@ private slots:
         const QVariantMap okEmpty = Backend::parseUnifiedUpdatesJson(QStringLiteral(
             "{\"distro\":\"debian\",\"distroPretty\":\"Ubuntu 24.04\",\"packageManager\":\"apt\","
             "\"opro\":{\"currentVersion\":\"2.1.5\",\"latestVersion\":\"2.1.5\",\"updateAvailable\":false},"
-            "\"system\":{\"available\":false,\"count\":0,\"omarchyUpdate\":false}}"));
+            "\"system\":{\"available\":false,\"count\":0,\"oproUpdate\":false}}"));
         QVERIFY(okEmpty.value("ok").toBool());
         QVERIFY(!okEmpty.value("updateAvailable").toBool());
         QCOMPARE(okEmpty.value("systemCount").toInt(), 0);

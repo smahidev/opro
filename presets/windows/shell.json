@@ -39,23 +39,11 @@
     "background": "glassy",
     "pinned": [
       "opro-files",
-      "omarchy-browser",
-      "omarchy-terminal",
+      "opro-browser",
+      "opro-terminal",
       "opro-settings"
     ]
   },
-  "disabledPlugins": [
-    "omarchy.osd",
-    "omarchy.dock",
-    "omarchy.lock",
-    "omarchy.clipboard",
-    "omarchy.image-picker",
-    "omarchy.emojis",
-    "omarchy.system-update",
-    "omarchy.menu",
-    "omarchy.notifications",
-    "omarchy.polkit"
-  ],
   "plugins": [
     { "id": "opro.osd" },
     { "id": "opro.dock" },

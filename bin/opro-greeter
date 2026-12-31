@@ -334,7 +334,6 @@ cmd_enable() {
   for cand in \
     "$target_home/.local/state/opro/current/background" \
     "$target_home/.config/opro/themes/opro-glass-dark/backgrounds/1-opro-glass-night.jpg" \
-    "$target_home/.config/omarchy/themes/opro-glass-dark/backgrounds/1-opro-glass-night.jpg" \
     "$OPRO_REPO_DIR/themes/opro-glass-dark/backgrounds/1-opro-glass-night.jpg" \
     "$SCRIPT_DIR/../share/opro/themes/opro-glass-dark/backgrounds/1-opro-glass-night.jpg"; do
     if [[ -n "$cand" && -f "$cand" ]]; then
@@ -401,19 +400,28 @@ ENVEOF
   install -m 644 "$tmp_env" "$GREETER_DEST/login-session.env"
   rm -f "$tmp_env"
 
-  local pam_base="login"
-  if pam_service_exists greetd; then
-    pam_base="greetd"
+  # Build Opro's PAM stack from the distro's shared auth/account/session
+  # stacks. Including the greetd service here nests its login stack, which
+  # emits missing optional-module warnings on Ubuntu and can confuse login.
+  local pam_auth="login" pam_account="login" pam_session="login"
+  if pam_service_exists system-auth; then
+    pam_auth="system-auth"
+    pam_account="system-auth"
+    pam_session="system-auth"
+  else
+    pam_service_exists common-auth && pam_auth="common-auth"
+    pam_service_exists common-account && pam_account="common-account"
+    pam_service_exists common-session && pam_session="common-session"
   fi
 
   tmp_pam_login="$(mktemp)"
   cat > "$tmp_pam_login" <<PAMEOF
 #%PAM-1.0
 # Managed by opro-greeter
-auth       include   ${pam_base}
-account    include   ${pam_base}
+auth       include   ${pam_auth}
+account    include   ${pam_account}
 session    required  pam_env.so conffile=/usr/share/opro/greeter/login-session.env readenv=0
-session    include   ${pam_base}
+session    include   ${pam_session}
 PAMEOF
   install -m 644 "$tmp_pam_login" "$PAM_LOGIN"
   rm -f "$tmp_pam_login"

@@ -11,8 +11,5 @@
   "keepLoaded": true,
   "entryPoints": {
     "panel": "Osd.qml"
-  },
-  "omarchy": {
-    "clonedFrom": "omarchy.osd"
   }
 }

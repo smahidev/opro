@@ -1945,16 +1945,16 @@ void DisksBackend::loadDemoData() {
                 },
                 QVariantMap{
                     {"name", "nvme0n1p2"}, {"path", "/dev/nvme0n1p2"}, {"diskPath", "/dev/nvme0n1"},
-                    {"type", "part"}, {"fstype", "crypto_LUKS"}, {"label", "OMARCHY_LUKS"}, {"uuid", "1111-2222"},
+                    {"type", "part"}, {"fstype", "crypto_LUKS"}, {"label", "OPRO_LUKS"}, {"uuid", "1111-2222"},
                     {"sizeBytes", 256000000000LL}, {"sizeText", formatBytes(256000000000LL)},
                     {"usedBytes", 0LL}, {"usedText", "0 B"}, {"availBytes", 0LL}, {"availText", "0 B"},
                     {"usagePercent", 0}, {"mountpoint", ""}, {"mounted", false},
                     {"isSystem", true}, {"isCrypt", false}, {"isLuks", true}, {"luksUnlocked", true},
-                    {"cryptMapperPath", "/dev/mapper/omarchy_root"}
+                    {"cryptMapperPath", "/dev/mapper/opro_root"}
                 },
                 QVariantMap{
-                    {"name", "omarchy_root"}, {"path", "/dev/mapper/omarchy_root"}, {"diskPath", "/dev/nvme0n1"},
-                    {"type", "crypt"}, {"fstype", "btrfs"}, {"label", "omarchy_root"}, {"uuid", "3333-4444"},
+                    {"name", "opro_root"}, {"path", "/dev/mapper/opro_root"}, {"diskPath", "/dev/nvme0n1"},
+                    {"type", "crypt"}, {"fstype", "btrfs"}, {"label", "opro_root"}, {"uuid", "3333-4444"},
                     {"sizeBytes", 256000000000LL}, {"sizeText", formatBytes(256000000000LL)},
                     {"usedBytes", 148000000000LL}, {"usedText", formatBytes(148000000000LL)},
                     {"availBytes", 102000000000LL}, {"availText", formatBytes(102000000000LL)},
@@ -2008,7 +2008,7 @@ void DisksBackend::loadDemoData() {
     m_mountedVolumeCount = 4;
     m_hottestDriveTempC = 43;
     m_selectedDrivePath = QStringLiteral("/dev/nvme0n1");
-    m_selectedPartitionPath = QStringLiteral("/dev/mapper/omarchy_root");
+    m_selectedPartitionPath = QStringLiteral("/dev/mapper/opro_root");
 
     m_analyzerPath = QStringLiteral("/home/demo");
     rebuildBreadcrumbs();
@@ -2046,8 +2046,8 @@ void DisksBackend::loadDemoData() {
         "Data,single: Size:140.01GiB, Used:134.12GiB (95.79%)\n"
         "Metadata,DUP: Size:6.00GiB, Used:3.72GiB (62.00%)");
 
-    m_flashImagePath = QStringLiteral("/home/demo/Downloads/omarchy-4.6.3-x86_64.iso");
-    m_flashImageName = QStringLiteral("omarchy-4.6.3-x86_64.iso");
+    m_flashImagePath = QStringLiteral("/home/demo/Downloads/opro-2.3.5-x86_64.iso");
+    m_flashImageName = QStringLiteral("opro-2.3.5-x86_64.iso");
     m_flashImageSizeBytes = 3221225472LL;
     m_flashImageSizeText = formatBytes(m_flashImageSizeBytes);
     m_flashImageSha256 = QStringLiteral("8f4e2a91c0d4e55f9100a3c47b89c12e8842aa9007d1123a6f45e12c9a0b4410");

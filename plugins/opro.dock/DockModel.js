@@ -28,7 +28,11 @@ function sanitizeId(raw) {
 
 function isVirtualBuiltinId(id) {
   var norm = stripDesktopSuffix(id)
-  return norm === "omarchy-terminal" || norm === "omarchy-browser" || norm === "omarchy-files"
+  return norm === "opro-terminal" || norm === "opro-browser" || norm === "opro-files"
+}
+
+function pinnedBuiltinKey(pinnedMap, kind) {
+  return pinnedMap["opro-" + kind] || ""
 }
 
 function sanitizeAddress(addr) {
@@ -93,23 +97,23 @@ function matchKeyForWindow(winAppId, winTitle, entriesByNorm, pinnedKeys) {
   if (ent) {
     var entNorm = stripDesktopSuffix(ent.id)
     if (entNorm && pinnedNormMap[entNorm]) return pinnedNormMap[entNorm]
-    if (hasCategory(ent, "TerminalEmulator") && pinnedNormMap["omarchy-terminal"]) return pinnedNormMap["omarchy-terminal"]
-    if (hasCategory(ent, "WebBrowser") && pinnedNormMap["omarchy-browser"]) return pinnedNormMap["omarchy-browser"]
-    if (hasCategory(ent, "FileManager") && pinnedNormMap["omarchy-files"]) return pinnedNormMap["omarchy-files"]
+    if (hasCategory(ent, "TerminalEmulator") && pinnedBuiltinKey(pinnedNormMap, "terminal")) return pinnedBuiltinKey(pinnedNormMap, "terminal")
+    if (hasCategory(ent, "WebBrowser") && pinnedBuiltinKey(pinnedNormMap, "browser")) return pinnedBuiltinKey(pinnedNormMap, "browser")
+    if (hasCategory(ent, "FileManager") && pinnedBuiltinKey(pinnedNormMap, "files")) return pinnedBuiltinKey(pinnedNormMap, "files")
     return ent.id
   }
 
   if (raw && pinnedNormMap[raw]) return pinnedNormMap[raw]
 
   if (raw) {
-    if (pinnedNormMap["omarchy-terminal"] && /^(com\.mitchellh\.ghostty|ghostty|kitty|alacritty|foot|footclient|org\.wezfurlong\.wezterm|wezterm)$/.test(raw)) {
-      return pinnedNormMap["omarchy-terminal"]
+    if (pinnedBuiltinKey(pinnedNormMap, "terminal") && /^(com\.mitchellh\.ghostty|ghostty|kitty|alacritty|foot|footclient|org\.wezfurlong\.wezterm|wezterm)$/.test(raw)) {
+      return pinnedBuiltinKey(pinnedNormMap, "terminal")
     }
-    if (pinnedNormMap["omarchy-browser"] && /^(google-chrome|com\.google\.chrome|chromium|firefox|brave-browser|zen|zen-browser|microsoft-edge|vivaldi(-stable)?)$/.test(raw)) {
-      return pinnedNormMap["omarchy-browser"]
+    if (pinnedBuiltinKey(pinnedNormMap, "browser") && /^(google-chrome|com\.google\.chrome|chromium|firefox|brave-browser|zen|zen-browser|microsoft-edge|vivaldi(-stable)?)$/.test(raw)) {
+      return pinnedBuiltinKey(pinnedNormMap, "browser")
     }
-    if (pinnedNormMap["omarchy-files"] && /^(folio|org\.gnome\.nautilus|nautilus|dolphin|thunar)$/.test(raw)) {
-      return pinnedNormMap["omarchy-files"]
+    if (pinnedBuiltinKey(pinnedNormMap, "files") && /^(folio|org\.gnome\.nautilus|nautilus|dolphin|thunar)$/.test(raw)) {
+      return pinnedBuiltinKey(pinnedNormMap, "files")
     }
   }
 
@@ -246,11 +250,11 @@ function parseRecentFiles(rawText, nowMs) {
 function shortcutForApp(key) {
   var norm = stripDesktopSuffix(key)
   if (!norm) return ""
-  if (norm === "opro-files" || norm === "folio" || norm === "omarchy-files" || norm === "org.gnome.nautilus" || norm === "nautilus" || norm === "dolphin" || norm === "thunar") {
+  if (norm === "opro-files" || norm === "folio" || norm === "org.gnome.nautilus" || norm === "nautilus" || norm === "dolphin" || norm === "thunar") {
     return "Super + E"
   }
-  if (norm === "omarchy-browser") return "Super + Shift + B"
-  if (norm === "omarchy-terminal") return "Super + Return"
+  if (norm === "opro-browser") return "Super + Shift + B"
+  if (norm === "opro-terminal") return "Super + Return"
   if (norm === "opro-settings") return "Super + I"
   if (norm === "opro-monitor") return "Ctrl + Shift + Esc"
   return ""

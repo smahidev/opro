@@ -73,15 +73,15 @@ BarWidget {
       glyph: "\u{F059F}",
       tip: strings.t("tb.browser"),
       shortcut: "Super + Shift + B",
-      cmd: "omarchy-launch-browser",
-      desktopIds: ["omarchy-browser", "chromium", "firefox", "google-chrome", "brave-browser"]
+      cmd: "opro-exec browser",
+      desktopIds: ["opro-browser", "chromium", "firefox", "google-chrome", "brave-browser"]
     },
     {
       glyph: "\u{F018D}",
       tip: strings.t("tb.terminal"),
       shortcut: "Super + Return",
-      cmd: "omarchy-launch-terminal",
-      desktopIds: ["omarchy-terminal", "com.mitchellh.ghostty", "ghostty", "Alacritty", "kitty", "foot"]
+      cmd: "opro-exec terminal",
+      desktopIds: ["opro-terminal", "com.mitchellh.ghostty", "ghostty", "Alacritty", "kitty", "foot"]
     },
     {
       glyph: "\ue615",
@@ -125,7 +125,7 @@ BarWidget {
         && root.bar.shell.toggle("opro.launcher", "{}")) {
       return
     }
-    root.bar.run("omarchy-shell shell toggle opro.launcher")
+    root.bar.run("opro-shell-ipc shell toggle opro.launcher")
   }
 
   function launchCmd(cmd) {
@@ -152,7 +152,7 @@ BarWidget {
       focusWindow(entry)
     } else if (action === "minimize") {
       if (clean) {
-        Util.execArgv(["omarchy-hyprland-window-minimize", "0x" + clean])
+        Util.execArgv(["opro-exec", "minimize", "0x" + clean])
       }
     } else if (action === "maximize") {
       focusWindow(entry)

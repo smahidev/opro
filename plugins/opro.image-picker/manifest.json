@@ -4,15 +4,12 @@
   "name": "Opro Theme & Wallpaper Picker",
   "version": "1.0.0",
   "author": "opro",
-  "description": "Frosted-glass visual gallery for switching Opro & Omarchy themes and desktop wallpapers",
+  "description": "Frosted-glass visual gallery for switching Opro themes and desktop wallpapers",
   "kinds": [
     "overlay"
   ],
   "keepLoaded": true,
   "entryPoints": {
     "overlay": "ImagePicker.qml"
-  },
-  "omarchy": {
-    "clonedFrom": "omarchy.image-picker"
   }
 }

@@ -274,7 +274,7 @@ private:
     QString m_checkupdatesBin;
     QString m_paccacheBin;
     QString m_pkexecBin;
-    QString m_omarchyShellBin;
+    QString m_shellIpcBin;
     QString m_flatpakBin;
     QString m_snapBin;
     QString m_systemctlBin;

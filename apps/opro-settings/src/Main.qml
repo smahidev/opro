@@ -51,7 +51,7 @@ ApplicationWindow {
     property int nlStartHour: backend.nightLightStartHour
     property int nlEndHour: backend.nightLightEndHour
     property int nlTemp: backend.nightLightTemperature
-    readonly property bool typing: displayRevertDialog.opened || helpDialog.opened || resetDialog.opened || welcomeDialog.opened
+    readonly property bool typing: displayRevertDialog.opened || helpDialog.opened || welcomeDialog.opened
                                    || addStartupDialog.opened
                                    || shortcutFilter.activeFocus || customAccentField.activeFocus
                                    || dockAppFilter.activeFocus || importPathField.activeFocus
@@ -1434,7 +1434,6 @@ ApplicationWindow {
                                         Layout.fillWidth: true; spacing: 8
                                         Label { Layout.preferredWidth: 130; text: qsTr("Engine"); color: win.mutedText }
                                         ChoiceButton { text: qsTr("Opro Bar"); activeChoice: backend.activeBarId === "opro.bar"; onClicked: backend.setActiveBar("opro.bar") }
-                                        ChoiceButton { visible: backend.hasOmarchy; text: qsTr("Stock Omarchy"); activeChoice: backend.activeBarId === "omarchy.bar"; onClicked: backend.setActiveBar("omarchy.bar") }
                                         Item { Layout.fillWidth: true }
                                     }
                                     RowLayout {
@@ -3069,7 +3068,7 @@ ApplicationWindow {
                                                 }
                                                 if (backend.updateState === "up-to-date" || backend.updateState === "available")
                                                     return qsTr("System packages are up to date")
-                                                return qsTr("Works across Arch, Omarchy, Fedora, Debian/Ubuntu, and openSUSE.")
+                                                return qsTr("Works across Arch, Fedora, Debian/Ubuntu, and openSUSE.")
                                             }
                                         }
                                     }
@@ -3334,18 +3333,6 @@ ApplicationWindow {
                                             onClicked: backend.importProfile(importPathField.text)
                                         }
                                     }
-                                }
-
-                                SectionCard {
-                                    visible: backend.hasOmarchy
-                                    Label { Layout.fillWidth: true; text: qsTr("Rollback to Stock Omarchy"); font.pixelSize: 15; font.bold: true }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: qsTr("Restore Omarchy's default status bar and shell configuration cleanly without touching system files.")
-                                        wrapMode: Text.Wrap
-                                        color: win.mutedText
-                                    }
-                                    ChoiceButton { text: qsTr("Reset to Defaults"); onClicked: resetDialog.open() }
                                 }
 
                                 Item { Layout.fillHeight: true }
@@ -3975,36 +3962,6 @@ ApplicationWindow {
                         }
                     }
                 }
-            }
-        }
-    }
-
-    Dialog {
-        id: resetDialog
-        objectName: "resetDialog"
-        anchors.centerIn: Overlay.overlay
-        modal: true
-        title: qsTr("Reset to Omarchy Defaults?")
-        background: Rectangle {
-            color: theme.background
-            border.color: theme.colors.selection || theme.foreground
-            radius: win.cardRadius
-        }
-        standardButtons: Dialog.Ok | Dialog.Cancel
-        onAccepted: backend.resetToOmarchyDefaults()
-
-        Item {
-            implicitWidth: 360
-            implicitHeight: resetLbl.implicitHeight
-            LayoutMirroring.enabled: win.rightToLeft
-            LayoutMirroring.childrenInherit: true
-
-            Label {
-                id: resetLbl
-                anchors.left: parent.left
-                anchors.right: parent.right
-                wrapMode: Text.Wrap
-                text: qsTr("This will back up your current shell.json and switch back to the stock Omarchy bar.")
             }
         }
     }

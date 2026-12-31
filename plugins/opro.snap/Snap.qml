@@ -27,8 +27,8 @@ Item {
     var envDir = Quickshell.env("OPRO_CONFIG_DIR")
     if (envDir && envDir.length > 0) return envDir
     var cfg = Quickshell.env("XDG_CONFIG_HOME")
-    if (cfg && cfg.length > 0) return cfg + "/omarchy"
-    return (Quickshell.env("HOME") || "") + "/.config/omarchy"
+    if (cfg && cfg.length > 0) return cfg + "/opro"
+    return (Quickshell.env("HOME") || "") + "/.config/opro"
   }
 
   Translations {
@@ -159,7 +159,7 @@ Item {
     id: overlay
     shown: root.opened
     shownKeyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "omarchy-snap"
+    WlrLayershell.namespace: "opro-snap"
 
     // Scrim click dismisses HUD
     Rectangle {

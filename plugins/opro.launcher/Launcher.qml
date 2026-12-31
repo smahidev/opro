@@ -43,8 +43,8 @@ Item {
     var envDir = Quickshell.env("OPRO_STATE_DIR")
     if (envDir && envDir.length > 0) return envDir
     var st = Quickshell.env("XDG_STATE_HOME")
-    if (st && st.length > 0) return st + "/omarchy"
-    return (Quickshell.env("HOME") || "") + "/.local/state/omarchy"
+    if (st && st.length > 0) return st + "/opro"
+    return (Quickshell.env("HOME") || "") + "/.local/state/opro"
   }
   readonly property string recentsPath: stateDir + "/opro-launcher-recents.json"
 
@@ -267,9 +267,9 @@ Item {
       var app = item.payload
       recordRecent(app.id)
       if (app.runInTerminal && app.terminalCommand && app.terminalCommand.length > 0) {
-        Util.execArgv(["omarchy-launch-tui"].concat(app.terminalCommand))
+        Util.execArgv(["opro-exec", "terminal"].concat(app.terminalCommand))
       } else {
-        Util.execArgv(["uwsm-app", "--", "gtk-launch", "--", String(app.id) + ".desktop"])
+        Util.execArgv(["opro-exec", "app-launch", String(app.id)])
       }
       return
     }
@@ -297,7 +297,7 @@ Item {
         Util.execArgv(["wl-copy", "--", val])
         var toastMsg = strings.t("pl.copiedToast").replace("%1", val)
         Util.execArgv([
-          "omarchy-shell", "osd", "show",
+          "opro-shell-ipc", "osd", "show",
           JSON.stringify({ icon: "\u{F00EC}", message: toastMsg, duration: 1100 })
         ])
       }
@@ -310,7 +310,7 @@ Item {
     }
 
     if (item.kind === "web" && item.payload && item.payload.url) {
-      Util.execArgv(["omarchy-launch-browser", String(item.payload.url)])
+      Util.execArgv(["opro-exec", "browser", String(item.payload.url)])
     }
   }
 
@@ -361,7 +361,7 @@ Item {
     id: panel
     shown: root.opened
     shownKeyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "omarchy-launcher"
+    WlrLayershell.namespace: "opro-launcher"
 
     // Fullscreen dimmed backdrop — clicking outside closes the launcher.
     Rectangle {

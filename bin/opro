@@ -22,10 +22,10 @@ if [[ -n "$LIB_PATH" ]]; then
   LOCAL_BIN="$OPRO_LOCAL_BIN"
   LOCAL_SHARE="$OPRO_LOCAL_SHARE"
 else
-  OPRO_ACTIVE_MODE="omarchy"
-  CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy"
+  OPRO_ACTIVE_MODE="standalone"
+  CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/opro"
   HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
-  STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+  STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/opro"
   LOCAL_BIN="${HOME}/.local/bin"
   LOCAL_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/opro"
 fi
@@ -117,9 +117,9 @@ USAGE
 
 cmd_status() {
   echo "=== opro status ==="
-  echo "mode: ${OPRO_ACTIVE_MODE:-omarchy}"
+  echo "mode: ${OPRO_ACTIVE_MODE:-standalone}"
   local preset_bin
-  if [[ "${OPRO_ACTIVE_MODE:-omarchy}" == "apps-only" ]]; then
+  if [[ "${OPRO_ACTIVE_MODE:-standalone}" == "apps-only" ]]; then
     echo "preset: n/a (apps-only mode)"
   elif preset_bin="$(resolve_bin opro-preset)"; then
     "$preset_bin" status
@@ -233,7 +233,7 @@ cmd_doctor() {
   echo "=== opro doctor ==="
 
   local -a req_bins=(opro opro-preset opro-theme-helper)
-  if [[ "${OPRO_ACTIVE_MODE:-omarchy}" == "apps-only" ]]; then
+  if [[ "${OPRO_ACTIVE_MODE:-standalone}" == "apps-only" ]]; then
     req_bins=(opro opro-theme opro-theme-helper)
   fi
   for bin in "${req_bins[@]}"; do
@@ -293,7 +293,7 @@ cmd_doctor() {
     echo "[WARN] opro-files not built (run install.sh without --no-build)"
   fi
 
-  if [[ "${OPRO_ACTIVE_MODE:-omarchy}" == "apps-only" ]]; then
+  if [[ "${OPRO_ACTIVE_MODE:-standalone}" == "apps-only" ]]; then
     if [[ -x "$LOCAL_BIN/opro-theme" ]] || command -v opro-theme >/dev/null 2>&1; then
       pass "binary opro-theme"
     else
@@ -311,7 +311,7 @@ cmd_doctor() {
     err "shell.json missing or invalid JSON"
   fi
 
-  if [[ "${OPRO_ACTIVE_MODE:-omarchy}" == "standalone" ]]; then
+  if [[ "${OPRO_ACTIVE_MODE:-standalone}" == "standalone" ]]; then
     local shell_dir="${OPRO_SHELL_DIR:-$LOCAL_SHARE/shell}"
     if [[ -f "$shell_dir/shell.qml" ]]; then
       pass "standalone opro-shell host ($shell_dir/shell.qml)"
@@ -322,13 +322,7 @@ cmd_doctor() {
 
   for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.ai-quota opro.updates opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis opro.tray opro.notifications opro.polkit opro.desktop-widgets; do
     if [[ -d "$CONFIG_DIR/plugins/$id" ]]; then
-      if [[ "${OPRO_ACTIVE_MODE:-omarchy}" == "omarchy" ]] && command -v omarchy >/dev/null 2>&1; then
-        if omarchy plugin validate "$CONFIG_DIR/plugins/$id" >/dev/null 2>&1; then
-          pass "plugin $id"
-        else
-          err "plugin $id failed validation"
-        fi
-      elif [[ -f "$CONFIG_DIR/plugins/$id/manifest.json" ]] && jq empty "$CONFIG_DIR/plugins/$id/manifest.json" >/dev/null 2>&1; then
+      if [[ -f "$CONFIG_DIR/plugins/$id/manifest.json" ]] && jq empty "$CONFIG_DIR/plugins/$id/manifest.json" >/dev/null 2>&1; then
         pass "plugin $id"
       else
         err "plugin $id invalid manifest.json"
@@ -572,7 +566,7 @@ cmd_update() {
   distro="$(opro_detect_distro)"
   mode="${OPRO_ACTIVE_MODE:-standalone}"
   use_prebuilt=false
-  if [[ ( "$distro" == "arch" || "$distro" == "omarchy" ) && "$arch" == "x86_64" ]]; then
+  if [[ "$distro" == "arch" && "$arch" == "x86_64" ]]; then
     use_prebuilt=true
     archive="opro-bin-${lat_ver}-${arch}.tar.gz"
   else
@@ -645,8 +639,6 @@ cmd_update() {
     if [[ -x "$LOCAL_BIN/opro-shell" ]]; then
       "$LOCAL_BIN/opro-shell" restart >/dev/null 2>&1 || true
     fi
-  elif [[ "$mode" == "omarchy" && -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && command -v omarchy-restart-shell >/dev/null 2>&1; then
-    omarchy-restart-shell >/dev/null 2>&1 || true
   fi
 
   local _upd_elapsed=$(( $(date +%s) - _upd_start_ts ))
@@ -722,12 +714,14 @@ cmd_auto_theme() {
       if [[ "$mode" == "fixed" ]]; then
         local target="$night_theme"
         [[ "$is_day" == true ]] && target="$day_theme"
-        local state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+        local state_dir="$STATE_DIR"
         local cur_theme=""
         [[ -f "$state_dir/current/theme.name" ]] && cur_theme="$(head -n 1 "$state_dir/current/theme.name" | tr -d '[:space:]')"
         echo "auto-theme: target=$target (hour=$hour)"
-        if [[ "${OPRO_AUTO_THEME_DRY_RUN:-0}" != "1" && "$target" != "$cur_theme" ]] && command -v omarchy >/dev/null 2>&1; then
-          omarchy theme set "$target" >/dev/null 2>&1 || true
+        if [[ "${OPRO_AUTO_THEME_DRY_RUN:-0}" != "1" && "$target" != "$cur_theme" ]]; then
+          local theme_bin
+          theme_bin="$(resolve_bin opro-theme || printf '%s' "$LOCAL_BIN/opro-theme")"
+          "$theme_bin" set "$target" >/dev/null 2>&1 || true
         fi
       else
         local helper sw_args=()
@@ -845,10 +839,8 @@ cmd_nightlight() {
 
   case "$sub" in
     status)
-      local live_state=""
-      if command -v omarchy >/dev/null 2>&1 && [[ "${OPRO_NIGHTLIGHT_NO_RELOAD:-0}" != "1" ]]; then
-        live_state="$(omarchy toggle nightlight --status 2>/dev/null || true)"
-      fi
+      local live_state="off"
+      if pgrep -x hyprsunset >/dev/null 2>&1; then live_state="on"; fi
       printf 'nightlight: scheduled=%s start=%02d:00 end=%02d:00 temp=%dK%s\n' \
         "$scheduled" "$start_hour" "$end_hour" "$temp" "${live_state:+ ($live_state)}"
       ;;
@@ -907,11 +899,9 @@ cmd_nightlight() {
           if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
             hyprctl reload >/dev/null 2>&1 || true
           fi
-          if command -v omarchy >/dev/null 2>&1 && [[ -n "${WAYLAND_DISPLAY:-}" || -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
-            omarchy restart hyprsunset >/dev/null 2>&1 || true
-          fi
-          if command -v omarchy-shell >/dev/null 2>&1; then
-            omarchy-shell -q nightlight refresh || true
+          if [[ -n "${WAYLAND_DISPLAY:-}${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && command -v hyprsunset >/dev/null 2>&1; then
+            pkill -x hyprsunset >/dev/null 2>&1 || true
+            setsid -f hyprsunset >/dev/null 2>&1 || true
           fi
         fi
       else
@@ -956,9 +946,6 @@ CONF
           hyprctl hyprsunset identity >/dev/null 2>&1 || true
           hyprctl reload >/dev/null 2>&1 || true
         fi
-        if command -v omarchy-shell >/dev/null 2>&1; then
-          omarchy-shell -q nightlight refresh || true
-        fi
       fi
       echo "nightlight: schedule disabled"
       ;;
@@ -979,7 +966,7 @@ case "${1:-status}" in
     else
       echo "distro:  $(opro_detect_distro) ($(opro_distro_pretty))"
       echo "session: $(opro_detect_session)"
-      echo "mode:    ${OPRO_ACTIVE_MODE:-omarchy}"
+      echo "mode:    ${OPRO_ACTIVE_MODE:-standalone}"
       echo "config:  $CONFIG_DIR"
       echo "state:   $STATE_DIR"
     fi
@@ -1002,9 +989,6 @@ case "${1:-status}" in
     ;;
   theme)
     shift || true
-    if [[ "${OPRO_ACTIVE_MODE:-omarchy}" == "omarchy" ]] && command -v omarchy >/dev/null 2>&1; then
-      exec omarchy theme set "$@"
-    fi
     theme_bin="$(resolve_bin opro-theme || printf '%s' "$LOCAL_BIN/opro-theme")"
     exec "$theme_bin" set "$@"
     ;;
@@ -1012,12 +996,12 @@ case "${1:-status}" in
   themes)
     shift || true
     ipc_bin="$(resolve_bin opro-shell-ipc || printf '%s' "$LOCAL_BIN/opro-shell-ipc")"
-    exec "$ipc_bin" shell summon omarchy.image-picker '{"source":"themes"}'
+    exec "$ipc_bin" shell summon opro.image-picker '{"source":"themes"}'
     ;;
   wallpapers)
     shift || true
     ipc_bin="$(resolve_bin opro-shell-ipc || printf '%s' "$LOCAL_BIN/opro-shell-ipc")"
-    exec "$ipc_bin" shell summon omarchy.image-picker '{"source":"backgrounds"}'
+    exec "$ipc_bin" shell summon opro.image-picker '{"source":"backgrounds"}'
     ;;
   capture)
     shift || true
@@ -1032,7 +1016,7 @@ case "${1:-status}" in
   emojis)
     shift || true
     ipc_bin="$(resolve_bin opro-shell-ipc || printf '%s' "$LOCAL_BIN/opro-shell-ipc")"
-    exec "$ipc_bin" shell toggle omarchy.emojis
+    exec "$ipc_bin" shell toggle opro.emojis
     ;;
   ai-quota)
     shift || true

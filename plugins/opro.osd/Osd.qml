@@ -32,8 +32,8 @@ Item {
     var envDir = Quickshell.env("OPRO_CONFIG_DIR")
     if (envDir && envDir.length > 0) return envDir + "/shell.json"
     var cfg = Quickshell.env("XDG_CONFIG_HOME")
-    if (cfg && cfg.length > 0) return cfg + "/omarchy/shell.json"
-    return (Quickshell.env("HOME") || "") + "/.config/omarchy/shell.json"
+    if (cfg && cfg.length > 0) return cfg + "/opro/shell.json"
+    return (Quickshell.env("HOME") || "") + "/.config/opro/shell.json"
   }
 
   FileView {
@@ -136,7 +136,7 @@ Item {
     id: panel
     shown: root.opened
     shownKeyboardFocus: WlrKeyboardFocus.None
-    WlrLayershell.namespace: "omarchy-osd"
+    WlrLayershell.namespace: "opro-osd"
     mask: Region {}
 
     GlassPill {

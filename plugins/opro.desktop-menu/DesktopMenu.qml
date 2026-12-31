@@ -106,7 +106,7 @@ Item {
         onDoubleClicked: function(mouse) {
           if (mouse.button === Qt.LeftButton) {
             root.close()
-            Util.execArgv(["omarchy-shell", "shell", "summon", "opro.image-picker", "{\"source\":\"backgrounds\"}"])
+            Util.execArgv(["opro-shell-ipc", "shell", "summon", "opro.image-picker", "{\"source\":\"backgrounds\"}"])
             mouse.accepted = true
           }
         }
@@ -123,7 +123,7 @@ Item {
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.namespace: "omarchy-desktop-menu"
+    WlrLayershell.namespace: "opro-desktop-menu"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: root.menuOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 

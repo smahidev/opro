@@ -7,7 +7,7 @@ function getMenuItems() {
       labelKey: "dm.wallpapers",
       shortcut: "Super+Ctrl+Space",
       urgent: false,
-      argv: ["omarchy-shell", "shell", "summon", "opro.image-picker", "{\"source\":\"backgrounds\"}"]
+      argv: ["opro-shell-ipc", "shell", "summon", "opro.image-picker", "{\"source\":\"backgrounds\"}"]
     },
     {
       type: "action",
@@ -16,7 +16,7 @@ function getMenuItems() {
       labelKey: "dm.nextBg",
       shortcut: "",
       urgent: false,
-      argv: ["omarchy-theme-bg-next"]
+      argv: ["opro-theme", "bg-next"]
     },
     {
       type: "action",
@@ -25,7 +25,7 @@ function getMenuItems() {
       labelKey: "dm.themes",
       shortcut: "Super+Ctrl+T",
       urgent: false,
-      argv: ["omarchy-shell", "shell", "summon", "opro.image-picker", "{\"source\":\"themes\"}"]
+      argv: ["opro-shell-ipc", "shell", "summon", "opro.image-picker", "{\"source\":\"themes\"}"]
     },
     { type: "separator", id: "sep1" },
     {
@@ -35,7 +35,7 @@ function getMenuItems() {
       labelKey: "dm.capture",
       shortcut: "Super+Shift+S",
       urgent: false,
-      argv: ["omarchy-shell", "shell", "toggle", "opro.capture"]
+      argv: ["opro-shell-ipc", "shell", "toggle", "opro.capture"]
     },
     {
       type: "action",
@@ -44,7 +44,7 @@ function getMenuItems() {
       labelKey: "dm.terminal",
       shortcut: "Super+Return",
       urgent: false,
-      argv: ["omarchy-launch-terminal"]
+      argv: ["opro-exec", "terminal"]
     },
     {
       type: "action",
@@ -53,7 +53,7 @@ function getMenuItems() {
       labelKey: "dm.files",
       shortcut: "Super+E",
       urgent: false,
-      argv: ["omarchy", "launch", "files"]
+      argv: ["opro-exec", "files"]
     },
     { type: "separator", id: "sep2" },
     {
@@ -81,7 +81,7 @@ function getMenuItems() {
       labelKey: "dm.shortcuts",
       shortcut: "Super+/",
       urgent: false,
-      argv: ["omarchy-shell", "shell", "toggle", "opro.shortcuts"]
+      argv: ["opro-shell-ipc", "shell", "toggle", "opro.shortcuts"]
     },
     { type: "separator", id: "sep3" },
     {
@@ -91,7 +91,7 @@ function getMenuItems() {
       labelKey: "dm.lock",
       shortcut: "Super+L",
       urgent: true,
-      argv: ["omarchy-system-lock"]
+      argv: ["opro-exec", "lock"]
     }
   ]
 }

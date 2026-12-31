@@ -40,24 +40,12 @@
     "pinned": [
       "opro-settings",
       "opro-files",
-      "omarchy-browser",
-      "omarchy-terminal",
+      "opro-browser",
+      "opro-terminal",
       "opro-store",
       "opro-monitor"
     ]
   },
-  "disabledPlugins": [
-    "omarchy.osd",
-    "omarchy.dock",
-    "omarchy.lock",
-    "omarchy.clipboard",
-    "omarchy.image-picker",
-    "omarchy.emojis",
-    "omarchy.system-update",
-    "omarchy.menu",
-    "omarchy.notifications",
-    "omarchy.polkit"
-  ],
   "plugins": [
     { "id": "opro.osd" },
     { "id": "opro.dock" },

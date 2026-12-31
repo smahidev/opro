@@ -76,8 +76,6 @@ void OproInstallerTests::distroDetectionAndRecommendations() {
     QTemporaryDir tmp;
     QVERIFY(tmp.isValid());
 
-    const QString omarchyRoot = tmp.filePath(QStringLiteral("omarchy-root"));
-    QDir().mkpath(omarchyRoot);
     const QString archOs = tmp.filePath(QStringLiteral("arch-os"));
     QVERIFY(writeFile(archOs, QStringLiteral("ID=cachyos\nID_LIKE=arch\nPRETTY_NAME=\"CachyOS Linux\"\n")));
     const QString fedoraOs = tmp.filePath(QStringLiteral("fedora-os"));
@@ -91,19 +89,17 @@ void OproInstallerTests::distroDetectionAndRecommendations() {
     const QString garudaOs = tmp.filePath(QStringLiteral("garuda-os"));
     QVERIFY(writeFile(garudaOs, QStringLiteral("ID=garuda\nID_LIKE=arch\nPRETTY_NAME=\"Garuda Linux\"\n")));
 
-    QCOMPARE(InstallerBackend::detectDistroId(archOs, omarchyRoot), QStringLiteral("omarchy"));
-    QCOMPARE(InstallerBackend::detectDistroId(archOs, tmp.filePath(QStringLiteral("none"))), QStringLiteral("arch"));
-    QCOMPARE(InstallerBackend::detectDistroId(manjaroOs, tmp.filePath(QStringLiteral("none"))), QStringLiteral("arch"));
-    QCOMPARE(InstallerBackend::detectDistroId(eosOs, tmp.filePath(QStringLiteral("none"))), QStringLiteral("arch"));
-    QCOMPARE(InstallerBackend::detectDistroId(garudaOs, tmp.filePath(QStringLiteral("none"))), QStringLiteral("arch"));
+    QCOMPARE(InstallerBackend::detectDistroId(archOs), QStringLiteral("arch"));
+    QCOMPARE(InstallerBackend::detectDistroId(manjaroOs), QStringLiteral("arch"));
+    QCOMPARE(InstallerBackend::detectDistroId(eosOs), QStringLiteral("arch"));
+    QCOMPARE(InstallerBackend::detectDistroId(garudaOs), QStringLiteral("arch"));
     QCOMPARE(InstallerBackend::detectDistroPretty(archOs, QStringLiteral("arch")), QStringLiteral("CachyOS Linux"));
     QCOMPARE(InstallerBackend::packageManagerForDistro(QStringLiteral("arch")), QStringLiteral("pacman"));
-    QCOMPARE(InstallerBackend::detectDistroId(fedoraOs, tmp.filePath(QStringLiteral("none"))), QStringLiteral("fedora"));
+    QCOMPARE(InstallerBackend::detectDistroId(fedoraOs), QStringLiteral("fedora"));
     QCOMPARE(InstallerBackend::packageManagerForDistro(QStringLiteral("fedora")), QStringLiteral("dnf"));
-    QCOMPARE(InstallerBackend::detectDistroId(ubuntuOs, tmp.filePath(QStringLiteral("none"))), QStringLiteral("debian"));
+    QCOMPARE(InstallerBackend::detectDistroId(ubuntuOs), QStringLiteral("debian"));
     QCOMPARE(InstallerBackend::packageManagerForDistro(QStringLiteral("debian")), QStringLiteral("apt"));
 
-    QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("omarchy"), QStringLiteral("hyprland"), true), QStringLiteral("omarchy"));
     QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("arch"), QStringLiteral("hyprland"), true), QStringLiteral("standalone"));
     QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("arch"), QStringLiteral("tty"), false), QStringLiteral("standalone"));
     QCOMPARE(InstallerBackend::recommendedModeFor(QStringLiteral("arch"), QStringLiteral("kde"), false), QStringLiteral("standalone"));
@@ -143,7 +139,6 @@ void OproInstallerTests::distroDetectionAndRecommendations() {
     // Non-Arch distros default to full standalone desktop and query rpm/dpkg
     InstallerBackend::Dependencies fedDeps;
     fedDeps.osReleasePath = fedoraOs;
-    fedDeps.omarchyRootPath = tmp.filePath(QStringLiteral("none"));
     fedDeps.homeDir = tmp.filePath(QStringLiteral("fed-home"));
     fedDeps.xdgConfigHome = fedDeps.homeDir + QStringLiteral("/.config");
     fedDeps.xdgDataHome = fedDeps.homeDir + QStringLiteral("/.local/share");
@@ -165,7 +160,6 @@ void OproInstallerTests::distroDetectionAndRecommendations() {
 
     InstallerBackend::Dependencies debDeps;
     debDeps.osReleasePath = ubuntuOs;
-    debDeps.omarchyRootPath = tmp.filePath(QStringLiteral("none"));
     debDeps.homeDir = tmp.filePath(QStringLiteral("deb-home"));
     debDeps.xdgConfigHome = debDeps.homeDir + QStringLiteral("/.config");
     debDeps.xdgDataHome = debDeps.homeDir + QStringLiteral("/.local/share");
@@ -205,7 +199,6 @@ void OproInstallerTests::commandBuildersReflectOptions() {
 
     InstallerBackend::Dependencies deps;
     deps.osReleasePath = archOs;
-    deps.omarchyRootPath = tmp.filePath(QStringLiteral("no-omarchy"));
     deps.homeDir = tmp.filePath(QStringLiteral("home"));
     deps.xdgConfigHome = deps.homeDir + QStringLiteral("/.config");
     deps.xdgDataHome = deps.homeDir + QStringLiteral("/.local/share");

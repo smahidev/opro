@@ -97,9 +97,7 @@ bool availabilityIsAvailable(const QJsonValue &val) {
 AudioBackend::Dependencies AudioBackend::defaultDependencies() {
     Dependencies deps;
     const QString envCfg = qEnvironmentVariable("OPRO_CONFIG_DIR");
-    const bool hasOmarchy = QFileInfo::exists(QStringLiteral("/usr/share/omarchy"))
-        && qEnvironmentVariable("OPRO_FORCE_NO_OMARCHY") != QLatin1String("1");
-    deps.configPath = (!envCfg.isEmpty() ? envCfg : (QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + (hasOmarchy ? QStringLiteral("/omarchy") : QStringLiteral("/opro"))))
+    deps.configPath = (!envCfg.isEmpty() ? envCfg : (QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/opro")))
         + QStringLiteral("/opro-audio.json");
     deps.enableLiveMonitor = true;
     deps.autoLoad = true;
@@ -206,9 +204,7 @@ AudioBackend::AudioBackend(const Dependencies &deps, QObject *parent)
     : QObject(parent), m_deps(deps) {
     if (m_deps.configPath.isEmpty()) {
         const QString envCfg = qEnvironmentVariable("OPRO_CONFIG_DIR");
-        const bool hasOmarchy = QFileInfo::exists(QStringLiteral("/usr/share/omarchy"))
-            && qEnvironmentVariable("OPRO_FORCE_NO_OMARCHY") != QLatin1String("1");
-        m_deps.configPath = (!envCfg.isEmpty() ? envCfg : (QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + (hasOmarchy ? QStringLiteral("/omarchy") : QStringLiteral("/opro"))))
+        m_deps.configPath = (!envCfg.isEmpty() ? envCfg : (QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + QStringLiteral("/opro")))
             + QStringLiteral("/opro-audio.json");
     }
 

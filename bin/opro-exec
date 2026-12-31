@@ -1,6 +1,6 @@
 #!/bin/bash
 # Standard Linux desktop action shim for Opro.
-# Uses Omarchy helper binaries when present, falling back to native Wayland/XDG tools.
+# Uses Opro commands and native Linux/Wayland tools on every supported distro.
 
 set -euo pipefail
 
@@ -28,14 +28,38 @@ find_shell_ipc() {
   fi
 }
 
-cmd_terminal() {
-  if command -v omarchy-launch-terminal >/dev/null 2>&1; then
-    exec omarchy-launch-terminal "$@"
+read_default_app() {
+  local kind="$1"
+  local defaults_file="${OPRO_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opro}/opro-defaults.json"
+  [[ -f "$defaults_file" ]] || return 0
+  if command -v jq >/dev/null 2>&1; then
+    jq -r --arg kind "$kind" '.[$kind] // empty | strings' "$defaults_file" 2>/dev/null || true
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 - "$defaults_file" "$kind" <<'PY'
+import json, pathlib, sys
+try:
+    value = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+    result = value.get(sys.argv[2], "") if isinstance(value, dict) else ""
+    if isinstance(result, str):
+        print(result)
+except Exception:
+    pass
+PY
   fi
+}
+
+cmd_terminal() {
   local term=""
-  if [[ -n "${TERMINAL:-}" ]] && command -v "$TERMINAL" >/dev/null 2>&1; then
+  if [[ -z "${TERMINAL:-}" ]]; then
+    local configured_term
+    configured_term="$(read_default_app terminal)"
+    if [[ -n "$configured_term" ]] && command -v "$configured_term" >/dev/null 2>&1; then
+      term="$configured_term"
+    fi
+  fi
+  if [[ -z "$term" && -n "${TERMINAL:-}" ]] && command -v "$TERMINAL" >/dev/null 2>&1; then
     term="$TERMINAL"
-  else
+  elif [[ -z "$term" ]]; then
     for cand in ghostty kitty alacritty foot wezterm konsole gnome-terminal xfce4-terminal xterm; do
       if command -v "$cand" >/dev/null 2>&1; then
         term="$cand"
@@ -54,8 +78,14 @@ cmd_terminal() {
 }
 
 cmd_browser() {
-  if command -v omarchy-launch-browser >/dev/null 2>&1; then
-    exec omarchy-launch-browser "$@"
+  local configured_browser
+  configured_browser="$(read_default_app browser)"
+  if [[ -n "$configured_browser" ]]; then
+    if command -v "$configured_browser" >/dev/null 2>&1; then
+      exec "$configured_browser" "$@"
+    elif command -v gtk-launch >/dev/null 2>&1; then
+      exec gtk-launch "${configured_browser%.desktop}" "$@"
+    fi
   fi
   if command -v xdg-open >/dev/null 2>&1 && [[ $# -gt 0 ]]; then
     exec xdg-open "$1"
@@ -77,9 +107,6 @@ cmd_files() {
   if command -v opro-files >/dev/null 2>&1; then
     exec opro-files "$@"
   fi
-  if command -v omarchy-launch-files >/dev/null 2>&1; then
-    exec omarchy-launch-files "$@"
-  fi
   local target="${1:-$HOME}"
   if command -v xdg-open >/dev/null 2>&1; then
     exec xdg-open "$target"
@@ -93,10 +120,60 @@ cmd_files() {
   exit 1
 }
 
-cmd_lock() {
-  if command -v omarchy-system-lock >/dev/null 2>&1; then
-    exec omarchy-system-lock
+cmd_app_launch() {
+  local app_id="${1:-}"
+  [[ -n "$app_id" ]] || { echo "opro-exec: app-launch requires a desktop application id" >&2; exit 2; }
+  app_id="${app_id%.desktop}"
+  if command -v gtk-launch >/dev/null 2>&1; then
+    if command -v uwsm-app >/dev/null 2>&1; then
+      exec uwsm-app -- gtk-launch "$app_id"
+    fi
+    exec gtk-launch "$app_id"
   fi
+  local desktop_file dir data_home data_dirs
+  data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+  data_dirs="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+  for dir in "$data_home/applications" ${data_dirs//:/ }; do
+    desktop_file="$dir/$app_id.desktop"
+    if [[ -f "$desktop_file" ]] && command -v gio >/dev/null 2>&1; then
+      exec gio launch "$desktop_file"
+    fi
+  done
+  echo "opro-exec: no launcher found for desktop application '$app_id'" >&2
+  exit 1
+}
+
+cmd_default() {
+  local kind="${1:-}" name="${2:-}"
+  [[ "$kind" =~ ^(browser|terminal|editor)$ && -n "$name" && "$name" != *$'\n'* && "$name" != *$'\r'* ]] || {
+    echo "Usage: opro-exec default <browser|terminal|editor> <application>" >&2
+    exit 2
+  }
+  if [[ "$kind" == "terminal" && "$name" != "plain" ]] && ! command -v "$name" >/dev/null 2>&1; then
+    echo "opro-exec: terminal '$name' is not installed" >&2
+    exit 1
+  fi
+  local cfg_dir="${OPRO_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opro}"
+  local defaults_file="$cfg_dir/opro-defaults.json" tmp
+  mkdir -p -- "$cfg_dir"
+  tmp="$(mktemp "${defaults_file}.XXXXXX")"
+  if [[ -s "$defaults_file" ]]; then
+    jq --arg kind "$kind" --arg name "$name" '.[$kind] = $name' "$defaults_file" > "$tmp"
+  else
+    jq -n --arg kind "$kind" --arg name "$name" '{($kind): $name}' > "$tmp"
+  fi
+  chmod 0644 "$tmp"
+  mv -f -- "$tmp" "$defaults_file"
+  if [[ "$kind" == "browser" ]] && command -v xdg-settings >/dev/null 2>&1; then
+    local desktop_id="${name%.desktop}.desktop"
+    xdg-settings set default-web-browser "$desktop_id" >/dev/null 2>&1 || true
+  elif [[ "$kind" == "editor" && "$name" != "plain" ]] && command -v xdg-mime >/dev/null 2>&1; then
+    local desktop_id="${name%.desktop}.desktop"
+    xdg-mime default "$desktop_id" text/plain >/dev/null 2>&1 || true
+  fi
+}
+
+cmd_lock() {
   local ipc="" out=""
   if ipc="$(find_shell_ipc)"; then
     out="$("$ipc" lock lock 2>/dev/null | tail -n1 | tr -d '\r' || true)"
@@ -118,13 +195,7 @@ cmd_lock() {
 cmd_notify() {
   local title="${1:-Opro}"
   local body="${2:-}"
-  if command -v omarchy-notification-send >/dev/null 2>&1; then
-    if [[ -n "$body" ]]; then
-      exec omarchy-notification-send "$title" "$body"
-    else
-      exec omarchy-notification-send "$title"
-    fi
-  elif command -v notify-send >/dev/null 2>&1; then
+  if command -v notify-send >/dev/null 2>&1; then
     if [[ -n "$body" ]]; then
       exec notify-send "$title" "$body"
     else
@@ -136,31 +207,41 @@ cmd_notify() {
 cmd_capture() {
   local kind="${1:-region}"
   shift || true
+  local output_mode="save"
+  if [[ "${1:-}" == "copy" || "${1:-}" == "save" ]]; then
+    output_mode="$1"
+    shift
+  fi
   case "$kind" in
-    region|window|output)
-      if command -v omarchy-capture-screenshot >/dev/null 2>&1; then
-        exec omarchy-capture-screenshot "$kind" "$@"
-      fi
+    region|window|windows|output|fullscreen)
       command -v grim >/dev/null 2>&1 || { echo "opro-exec: grim not installed" >&2; exit 1; }
       local out_dir="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
-      mkdir -p "$out_dir"
-      local file="$out_dir/opro-$(date +%Y%m%d-%H%M%S).png"
-      if [[ "$kind" == "region" ]] && command -v slurp >/dev/null 2>&1; then
+      local file=""
+      if [[ "$output_mode" == "copy" ]]; then
+        file="$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/opro-screenshot.XXXXXX.png")"
+      else
+        mkdir -p "$out_dir"
+        file="$out_dir/opro-$(date +%Y%m%d-%H%M%S).png"
+      fi
+      if [[ "$kind" == "region" || "$kind" == "window" || "$kind" == "windows" ]]; then
+        command -v slurp >/dev/null 2>&1 || { rm -f -- "$file"; echo "opro-exec: slurp not installed" >&2; exit 1; }
         grim -g "$(slurp)" "$file"
       else
         grim "$file"
       fi
-      if command -v wl-copy >/dev/null 2>&1; then
-        wl-copy < "$file" || true
+      if [[ "$output_mode" == "copy" ]]; then
+        command -v wl-copy >/dev/null 2>&1 || { rm -f -- "$file"; echo "opro-exec: wl-copy not installed" >&2; exit 1; }
+        wl-copy --type image/png < "$file"
+        rm -f -- "$file"
+        cmd_notify "Screenshot copied" || true
+        return 0
       fi
       cmd_notify "Screenshot saved" "$file" || true
       ;;
     record)
-      if command -v omarchy-capture-screenrecording >/dev/null 2>&1; then
-        exec omarchy-capture-screenrecording "$@"
-      fi
-      if pgrep -x wf-recorder >/dev/null 2>&1; then
-        pkill -INT -x wf-recorder
+      if [[ "${1:-}" == "--stop-recording" ]] || pgrep -x wf-recorder >/dev/null 2>&1 || pgrep -x gpu-screen-recorder >/dev/null 2>&1; then
+        pkill -INT -x wf-recorder >/dev/null 2>&1 || true
+        pkill -INT -x gpu-screen-recorder >/dev/null 2>&1 || true
         cmd_notify "Recording stopped" || true
         return 0
       fi
@@ -171,12 +252,18 @@ cmd_capture() {
       fi
       local vid_dir="${XDG_VIDEOS_DIR:-$HOME/Videos}"
       mkdir -p "$vid_dir"
-      exec wf-recorder -f "$vid_dir/opro-$(date +%Y%m%d-%H%M%S).mp4" "$@"
+      local audio_args=() arg
+      for arg in "$@"; do
+        case "$arg" in
+          --with-desktop-audio|--with-microphone-audio) audio_args=(-a) ;;
+          --fullscreen) ;;
+          --with-webcam) cmd_notify "Webcam recording unavailable" "Install a recorder with webcam support to use this option." || true; exit 1 ;;
+          *) audio_args+=("$arg") ;;
+        esac
+      done
+      exec wf-recorder "${audio_args[@]}" -f "$vid_dir/opro-$(date +%Y%m%d-%H%M%S).mp4"
       ;;
     ocr)
-      if command -v omarchy-capture-text >/dev/null 2>&1; then
-        exec omarchy-capture-text
-      fi
       if ! { command -v grim >/dev/null 2>&1 && command -v slurp >/dev/null 2>&1 && command -v tesseract >/dev/null 2>&1; }; then
         cmd_notify "Text capture unavailable" "Install tesseract from Opro Store to extract text from screen." || true
         echo "opro-exec: ocr requires grim, slurp, and tesseract" >&2
@@ -194,9 +281,6 @@ cmd_capture() {
       fi
       ;;
     qr)
-      if command -v omarchy-capture-qr >/dev/null 2>&1; then
-        exec omarchy-capture-qr
-      fi
       if ! { command -v grim >/dev/null 2>&1 && command -v slurp >/dev/null 2>&1 && command -v zbarimg >/dev/null 2>&1; }; then
         cmd_notify "QR scanner unavailable" "Install zbar from Opro Store to scan QR codes." || true
         echo "opro-exec: qr requires grim, slurp, and zbarimg" >&2
@@ -221,9 +305,6 @@ cmd_capture() {
 }
 
 cmd_layout_toggle() {
-  if command -v omarchy-hyprland-workspace-layout-toggle >/dev/null 2>&1; then
-    exec omarchy-hyprland-workspace-layout-toggle
-  fi
   command -v hyprctl >/dev/null 2>&1 || exit 0
   local cur="dwindle"
   if command -v jq >/dev/null 2>&1; then
@@ -237,9 +318,6 @@ cmd_layout_toggle() {
 }
 
 cmd_layout_current() {
-  if command -v omarchy-hyprland-workspace-layout-current >/dev/null 2>&1; then
-    exec omarchy-hyprland-workspace-layout-current "$@"
-  fi
   if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
     local cur
     cur="$(hyprctl -j getoption general:layout 2>/dev/null | jq -r '.str // "dwindle"' || echo "dwindle")"
@@ -252,11 +330,98 @@ cmd_layout_current() {
   printf '%s\n' "tile"
 }
 
+monitor_details() {
+  local name="$1" monitors
+  [[ "$name" =~ ^[A-Za-z0-9_.:-]{1,128}$ ]] || { echo "opro-exec: invalid monitor name" >&2; return 2; }
+  command -v hyprctl >/dev/null 2>&1 || { echo "opro-exec: hyprctl not installed" >&2; return 1; }
+  command -v jq >/dev/null 2>&1 || { echo "opro-exec: jq not installed" >&2; return 1; }
+  monitors="$(hyprctl -j monitors all)" || return 1
+  printf '%s' "$monitors" | jq -er --arg name "$name" '
+    [ .[] | select(.name == $name) ] | if length == 0 then error("monitor not found") else .[0] |
+    [(.width // 0), (.height // 0), (.refreshRate // 60), (.x // 0), (.y // 0), (.scale // 1), (.transform // 0)] | @tsv
+  '
+}
+
+monitor_apply() {
+  local name="$1" mode="$2" pos="$3" scale="$4" transform="$5"
+  [[ "$name" =~ ^[A-Za-z0-9_.:-]{1,128}$ ]] || { echo "opro-exec: invalid monitor name" >&2; return 2; }
+  [[ "$mode" == "preferred" || "$mode" =~ ^[0-9]{2,5}x[0-9]{2,5}(@[0-9]+([.][0-9]+)?)?$ ]] || { echo "opro-exec: invalid monitor mode" >&2; return 2; }
+  [[ "$pos" =~ ^-?[0-9]+x-?[0-9]+$ ]] || { echo "opro-exec: invalid monitor position" >&2; return 2; }
+  [[ "$scale" =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo "opro-exec: invalid monitor scale" >&2; return 2; }
+  [[ "$transform" =~ ^[0-7]$ ]] || { echo "opro-exec: invalid monitor transform" >&2; return 2; }
+  hyprctl keyword monitor "$name,$mode,$pos,$scale,transform,$transform"
+}
+
+cmd_monitor() {
+  local sub="${1:-}"
+  shift || true
+  local name mode x y scale transform width height rate row
+  case "$sub" in
+    resolution|scaling|rotate)
+      name="${1:-}"; local value="${2:-}"
+      [[ -n "$name" && -n "$value" ]] || { echo "Usage: opro-exec monitor <$sub> <name> <value>" >&2; exit 2; }
+      row="$(monitor_details "$name")" || exit $?
+      IFS=$'\t' read -r width height rate x y scale transform <<< "$row"
+      mode="preferred"
+      [[ "$width" =~ ^[0-9]+$ && "$height" =~ ^[0-9]+$ && "$width" -gt 0 && "$height" -gt 0 ]] && mode="${width}x${height}@${rate}"
+      case "$sub" in
+        resolution) mode="$value" ;;
+        scaling) scale="$value" ;;
+        rotate)
+          case "$value" in 0) transform=0 ;; 90) transform=1 ;; 180) transform=2 ;; 270) transform=3 ;; *) echo "opro-exec: rotation must be 0, 90, 180, or 270" >&2; exit 2 ;; esac
+          ;;
+      esac
+      monitor_apply "$name" "$mode" "${x}x${y}" "$scale" "$transform"
+      ;;
+    layout)
+      (($# > 0)) || { echo "Usage: opro-exec monitor layout <name=xxy> [...]" >&2; exit 2; }
+      local spec pos
+      for spec in "$@"; do
+        [[ "$spec" =~ ^([A-Za-z0-9_.:-]{1,128})=(-?[0-9]+x-?[0-9]+)$ ]] || { echo "opro-exec: invalid layout item '$spec'" >&2; exit 2; }
+        name="${BASH_REMATCH[1]}"; pos="${BASH_REMATCH[2]}"
+        row="$(monitor_details "$name")" || exit $?
+        IFS=$'\t' read -r width height rate x y scale transform <<< "$row"
+        mode="preferred"
+        [[ "$width" =~ ^[0-9]+$ && "$height" =~ ^[0-9]+$ && "$width" -gt 0 && "$height" -gt 0 ]] && mode="${width}x${height}@${rate}"
+        monitor_apply "$name" "$mode" "$pos" "$scale" "$transform" || exit $?
+      done
+      ;;
+    internal)
+      name="${1:-}"; local state="${2:-}"
+      [[ -n "$name" && ( "$state" == "on" || "$state" == "off" ) ]] || { echo "Usage: opro-exec monitor internal <name> <on|off>" >&2; exit 2; }
+      if [[ "$state" == "off" ]]; then
+        hyprctl keyword monitor "$name,disable"
+      else
+        row="$(monitor_details "$name")" || exit $?
+        IFS=$'\t' read -r width height rate x y scale transform <<< "$row"
+        mode="preferred"
+        [[ "$width" =~ ^[0-9]+$ && "$height" =~ ^[0-9]+$ && "$width" -gt 0 && "$height" -gt 0 ]] && mode="${width}x${height}@${rate}"
+        monitor_apply "$name" "$mode" "${x}x${y}" "$scale" "$transform"
+      fi
+      ;;
+    mirror)
+      local source="${1:-}" target="${2:-}" state="${3:-}"
+      [[ -n "$source" && -n "$target" && ( "$state" == "on" || "$state" == "off" ) ]] || { echo "Usage: opro-exec monitor mirror <source> <target> <on|off>" >&2; exit 2; }
+      if [[ "$state" == "on" ]]; then
+        row="$(monitor_details "$source")" || exit $?
+        IFS=$'\t' read -r width height rate x y scale transform <<< "$row"
+        mode="preferred"
+        [[ "$width" =~ ^[0-9]+$ && "$height" =~ ^[0-9]+$ && "$width" -gt 0 && "$height" -gt 0 ]] && mode="${width}x${height}@${rate}"
+        hyprctl keyword monitor "$target,$mode,0x0,$scale,transform,$transform,mirror,$source"
+      else
+        row="$(monitor_details "$target")" || exit $?
+        IFS=$'\t' read -r width height rate x y scale transform <<< "$row"
+        mode="preferred"
+        [[ "$width" =~ ^[0-9]+$ && "$height" =~ ^[0-9]+$ && "$width" -gt 0 && "$height" -gt 0 ]] && mode="${width}x${height}@${rate}"
+        monitor_apply "$target" "$mode" "${x}x${y}" "$scale" "$transform"
+      fi
+      ;;
+    *) echo "Usage: opro-exec monitor <resolution|scaling|rotate|layout|internal|mirror> ..." >&2; exit 2 ;;
+  esac
+}
+
 cmd_system() {
   local sub="${1:-}"
-  if command -v omarchy-system >/dev/null 2>&1; then
-    exec omarchy-system "$@"
-  fi
   case "$sub" in
     logout)
       command -v hyprctl >/dev/null 2>&1 && exec hyprctl dispatch exit
@@ -279,9 +444,6 @@ cmd_system() {
 }
 
 cmd_minimize() {
-  if command -v omarchy-hyprland-window-minimize >/dev/null 2>&1; then
-    exec omarchy-hyprland-window-minimize "$@"
-  fi
   command -v hyprctl >/dev/null 2>&1 || exit 0
   local addr="${1:-}"
   if [[ -n "$addr" ]]; then
@@ -298,9 +460,6 @@ cmd_about() {
     elif command -v opro-settings >/dev/null 2>&1; then
       exec opro-settings --about
     fi
-  fi
-  if command -v omarchy-launch-about >/dev/null 2>&1; then
-    exec omarchy-launch-about
   fi
   if command -v fastfetch >/dev/null 2>&1; then
     cmd_terminal bash -lc 'fastfetch; echo; read -n1 -r -p "Press any key to close..."'
@@ -437,9 +596,6 @@ cmd_dnd() {
 }
 
 cmd_dock() {
-  if command -v omarchy-dock >/dev/null 2>&1; then
-    exec omarchy-dock "$@"
-  fi
   local sub="${1:-}"
   shift || true
   local cfg_dir="${OPRO_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opro}"
@@ -549,6 +705,8 @@ ACTION="${1:-}"
 shift || true
 case "$ACTION" in
   terminal) cmd_terminal "$@" ;;
+  app-launch) cmd_app_launch "$@" ;;
+  default) cmd_default "$@" ;;
   browser) cmd_browser "$@" ;;
   files) cmd_files "$@" ;;
   lock) cmd_lock "$@" ;;
@@ -556,6 +714,7 @@ case "$ACTION" in
   capture) cmd_capture "$@" ;;
   layout-toggle) cmd_layout_toggle "$@" ;;
   layout-current) cmd_layout_current "$@" ;;
+  monitor) cmd_monitor "$@" ;;
   system) cmd_system "$@" ;;
   minimize) cmd_minimize "$@" ;;
   about) cmd_about "$@" ;;
@@ -565,7 +724,7 @@ case "$ACTION" in
   dock) cmd_dock "$@" ;;
   reminder) cmd_reminder "$@" ;;
   -h|--help|"")
-    echo "Usage: opro-exec <terminal|browser|files|lock|notify|capture|layout-toggle|layout-current|system|minimize|about|nightlight|idle|dnd|dock|reminder> [args...]"
+    echo "Usage: opro-exec <terminal|app-launch|browser|files|lock|notify|capture|layout-toggle|layout-current|monitor|system|minimize|about|nightlight|idle|dnd|dock|reminder> [args...]"
     exit 0
     ;;
   *)

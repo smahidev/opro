@@ -1,6 +1,6 @@
 #!/bin/bash
 # Non-destructive, interactive or scriptable installer for opro.
-# Strictly writes to ~/.config/ and ~/.local/ — NEVER modifies /usr/share/omarchy/.
+# Installs Opro into ~/.config and ~/.local without touching other desktops.
 
 set -euo pipefail
 
@@ -82,154 +82,6 @@ prune_backups() {
     idx=$((idx + 1))
     (( idx > keep )) && rm -f "$sorted_file"
   done < <(printf '%s\n' "${files[@]}" | LC_ALL=C sort -r)
-}
-
-record_branding_hash() {
-  local name="$1" hash="$2"
-  local db="$LOCAL_SHARE/branding.sha256"
-  mkdir -p "$(dirname "$db")"
-  local tmp_db
-  tmp_db="$(mktemp "${db}.tmp.XXXXXX")"
-  if [[ -f "$db" ]]; then
-    grep -v -E "^${name}=" "$db" > "$tmp_db" || true
-  fi
-  printf '%s=%s\n' "$name" "$hash" >> "$tmp_db"
-  mv "$tmp_db" "$db"
-}
-
-recorded_branding_hash() {
-  local name="$1"
-  local db="$LOCAL_SHARE/branding.sha256"
-  [[ -f "$db" ]] || return 0
-  awk -F= -v k="$name" '$1 == k { print $2; exit }' "$db"
-}
-
-install_branding_file() {
-  local src="$1" dst="$2" name="$3"
-  [[ -f "$src" ]] || return 0
-  mkdir -p "$(dirname "$dst")"
-
-  local src_hash dst_hash recorded_hash
-  src_hash="$(sha256sum "$src" | awk '{print $1}')"
-  recorded_hash="$(recorded_branding_hash "$name")"
-
-  if [[ -f "$dst" ]]; then
-    dst_hash="$(sha256sum "$dst" | awk '{print $1}')"
-    if [[ -n "$recorded_hash" && "$dst_hash" != "$recorded_hash" && "$dst_hash" != "$src_hash" ]]; then
-      echo "  Preserved user-customized branding: $dst"
-      return 0
-    fi
-    cp "$dst" "${dst}.bak.${STAMP}"
-    prune_backups "$dst" 5
-    [[ -f "${dst}.pre-opro" ]] || cp "$dst" "${dst}.pre-opro"
-  fi
-
-  cp "$src" "$dst"
-  record_branding_hash "$name" "$src_hash"
-}
-
-merge_menu_jsonc() {
-  local src="$1" dst="$2"
-  if [[ ! -f "$dst" ]] || ! command -v python3 >/dev/null 2>&1; then
-    cp "$src" "$dst"
-    return 0
-  fi
-
-  if python3 - "$src" "$dst" <<'PY'
-import json, re, sys
-
-src_path, dst_path = sys.argv[1], sys.argv[2]
-
-def strip_jsonc(text: str) -> str:
-    out = []
-    i = 0
-    n = len(text)
-    in_str = False
-    esc = False
-    while i < n:
-        ch = text[i]
-        if in_str:
-            out.append(ch)
-            if esc:
-                esc = False
-            elif ch == "\\":
-                esc = True
-            elif ch == '"':
-                in_str = False
-            i += 1
-            continue
-        if ch == '"':
-            in_str = True
-            out.append(ch)
-            i += 1
-        elif ch == "/" and i + 1 < n and text[i + 1] == "/":
-            i += 2
-            while i < n and text[i] not in "\r\n":
-                i += 1
-        elif ch == "/" and i + 1 < n and text[i + 1] == "*":
-            i += 2
-            while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
-                i += 1
-            i += 2
-        else:
-            out.append(ch)
-            i += 1
-    cleaned = "".join(out)
-    # Remove trailing commas before } or ] outside strings
-    res = []
-    i = 0
-    in_str = False
-    esc = False
-    while i < len(cleaned):
-        ch = cleaned[i]
-        if in_str:
-            res.append(ch)
-            if esc:
-                esc = False
-            elif ch == "\\":
-                esc = True
-            elif ch == '"':
-                in_str = False
-            i += 1
-            continue
-        if ch == '"':
-            in_str = True
-            res.append(ch)
-            i += 1
-            continue
-        if ch == ",":
-            j = i + 1
-            while j < len(cleaned) and cleaned[j] in " \t\r\n":
-                j += 1
-            if j < len(cleaned) and cleaned[j] in "}]":
-                i += 1
-                continue
-        res.append(ch)
-        i += 1
-    return "".join(res)
-
-repo_data = json.loads(strip_jsonc(open(src_path, encoding="utf-8").read()))
-user_data = json.loads(strip_jsonc(open(dst_path, encoding="utf-8").read()))
-if not isinstance(repo_data, dict) or not isinstance(user_data, dict):
-    sys.exit(1)
-
-merged = {}
-for k, v in repo_data.items():
-    merged[k] = v
-for k, v in user_data.items():
-    if k not in repo_data:
-        merged[k] = v
-
-with open(dst_path, "w", encoding="utf-8") as f:
-    f.write("// Opro menu extensions for ~/.config/omarchy/extensions/omarchy-menu.jsonc\n")
-    json.dump(merged, f, ensure_ascii=False, indent=2)
-    f.write("\n")
-PY
-  then
-    return 0
-  fi
-
-  cp "$src" "$dst"
 }
 
 usage() {
@@ -332,7 +184,7 @@ HYPR_DIR="$OPRO_HYPR_DIR"
 STATE_DIR="$OPRO_STATE_DIR"
 LOCAL_BIN="$OPRO_LOCAL_BIN"
 LOCAL_SHARE="$OPRO_LOCAL_SHARE"
-LEGACY_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-pro"
+
 DISTRO_PRETTY="$(opro_distro_pretty)"
 
 # Interactive guided setup when run directly in a terminal without flags.
@@ -856,19 +708,8 @@ if [[ "$INSTALL_MODE" == "apps-only" ]]; then
   exit 0
 fi
 
-mkdir -p "$CONFIG_DIR/themes" "$CONFIG_DIR/themed" "$CONFIG_DIR/plugins" "$CONFIG_DIR/extensions" \
+mkdir -p "$CONFIG_DIR/themes" "$CONFIG_DIR/themed" "$CONFIG_DIR/plugins" \
          "$HYPR_DIR" "$LOCAL_SHARE/presets"
-
-# Migrate any prior omarchy-pro installation cleanly into opro without losing backups or user settings.
-for file in "$CONFIG_DIR/shell.json" "$CONFIG_DIR/extensions/omarchy-menu.jsonc" "$HYPR_DIR/hyprland.lua"; do
-  if [[ -f "${file}.pre-omarchy-pro" ]]; then
-    if [[ ! -f "${file}.pre-opro" ]]; then
-      mv "${file}.pre-omarchy-pro" "${file}.pre-opro"
-    else
-      rm -f "${file}.pre-omarchy-pro"
-    fi
-  fi
-done
 
 migrate_file() {
   local src="$1" dst="$2"
@@ -892,8 +733,6 @@ if [[ -f "$CONFIG_DIR/pro-auto-theme.json" ]]; then
   fi
   rm -f "$CONFIG_DIR/pro-auto-theme.json"
 fi
-migrate_file "$HYPR_DIR/omarchy-pro-effects.json" "$HYPR_DIR/opro-effects.json"
-migrate_file "$HYPR_DIR/omarchy-pro-effects.lua" "$HYPR_DIR/opro-effects.lua"
 migrate_file "$STATE_DIR/pro-launcher-recents.json" "$STATE_DIR/opro-launcher-recents.json"
 migrate_file "$STATE_DIR/pro-drawer-notes.txt" "$STATE_DIR/opro-drawer-notes.txt"
 migrate_file "$STATE_DIR/pro-clipboard-pins.json" "$STATE_DIR/opro-clipboard-pins.json"
@@ -906,11 +745,7 @@ if [[ -d "$CONFIG_DIR/themes/pro-custom" ]]; then
   fi
 fi
 
-if command -v systemctl >/dev/null 2>&1; then
-  systemctl --user disable --now omarchy-pro-auto-theme.timer >/dev/null 2>&1 || true
-fi
-rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/omarchy-pro-auto-theme.service" \
-      "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/omarchy-pro-auto-theme.timer"
+
 
 for old_plugin in pro.bar pro.system-menu pro.window-controls pro.workspace-pills pro.control-center pro.taskbar-apps pro.clock pro.osd pro.dock pro.lock pro.launcher pro.switcher pro.overview pro.drawer pro.snap pro.power pro.clipboard; do
   rm -rf "$CONFIG_DIR/plugins/$old_plugin"
@@ -918,22 +753,12 @@ done
 for old_theme in pro-glass-dark pro-glass-light pro-minimal-dark pro-minimal-light; do
   rm -rf "$CONFIG_DIR/themes/$old_theme"
 done
-rm -f "$LOCAL_BIN/omarchy-pro" "$LOCAL_BIN/omarchy-pro-preset" "$LOCAL_BIN/prosettings" \
+rm -f "$LOCAL_BIN/prosettings" \
       "${XDG_DATA_HOME:-$HOME/.local/share}/applications/prosettings.desktop" \
-      "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/prosettings.svg" \
-      "$HYPR_DIR/omarchy-pro.lua"
-rm -rf "$LEGACY_SHARE"
-if [[ -f "$HYPR_DIR/hyprland.lua" ]]; then
-  sed -i '/-- omarchy-pro overrides/d;/pcall(require, "hypr\.omarchy-pro")/d' "$HYPR_DIR/hyprland.lua"
-fi
+      "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/prosettings.svg"
 
 opro_step 1 6 "backup" "Backing up existing user configs..."
-backup_targets=("$CONFIG_DIR/shell.json" "$HYPR_DIR/hyprsunset.conf")
-if [[ "$INSTALL_MODE" == "omarchy" ]]; then
-  backup_targets+=("$CONFIG_DIR/extensions/omarchy-menu.jsonc" "$HYPR_DIR/hyprland.lua")
-else
-  backup_targets+=("$HYPR_DIR/hyprland.lua" "$HYPR_DIR/hyprland.conf")
-fi
+backup_targets=("$CONFIG_DIR/shell.json" "$HYPR_DIR/hyprland.lua" "$HYPR_DIR/hyprland.conf" "$HYPR_DIR/hyprsunset.conf")
 for file in "${backup_targets[@]}"; do
   if [[ -f "$file" ]]; then
     cp "$file" "${file}.bak.${STAMP}"
@@ -971,29 +796,7 @@ for plugin in "$REPO_DIR"/plugins/opro.*; do
   cp -r "$plugin" "$target"
 done
 
-opro_step 4 6 "shell" "Installing menu extension, branding, presets, and CLI tools..."
-if [[ "$INSTALL_MODE" == "omarchy" ]]; then
-  merge_menu_jsonc "$REPO_DIR/extensions/omarchy-menu.jsonc" "$CONFIG_DIR/extensions/omarchy-menu.jsonc"
-  mkdir -p "$CONFIG_DIR/hooks/post-update.d"
-  cat > "$CONFIG_DIR/hooks/post-update.d/50-opro-update" <<'HOOK'
-#!/usr/bin/env bash
-# Managed by Opro — updates Opro Suite as part of `omarchy update`.
-set -euo pipefail
-[[ "${OPRO_UPDATE_HOOK_SKIP:-0}" == "1" ]] && exit 0
-
-OPRO_BIN="${HOME}/.local/bin/opro"
-[[ -x "$OPRO_BIN" ]] || OPRO_BIN="$(command -v opro 2>/dev/null || true)"
-[[ -n "$OPRO_BIN" ]] || exit 0
-
-printf '\n=== Updating Opro Suite ===\n'
-if "$OPRO_BIN" update --yes; then
-  if [[ -n "${OPRO_UPDATE_HOOK_MARKER:-}" ]]; then
-    touch "$OPRO_UPDATE_HOOK_MARKER" 2>/dev/null || true
-  fi
-fi
-HOOK
-  chmod +x "$CONFIG_DIR/hooks/post-update.d/50-opro-update"
-fi
+opro_step 4 6 "shell" "Installing presets, branding, and CLI tools..."
 rm -rf "$LOCAL_SHARE/presets"
 mkdir -p "$LOCAL_SHARE/presets" "$LOCAL_SHARE/branding"
 cp -r "$REPO_DIR/presets/." "$LOCAL_SHARE/presets/"
@@ -1012,10 +815,6 @@ if [[ "$INSTALL_MODE" == "standalone" && -d "$REPO_DIR/greeter" ]]; then
 fi
 if [[ -d "$REPO_DIR/branding" ]]; then
   cp -r "$REPO_DIR/branding/." "$LOCAL_SHARE/branding/"
-  if [[ "$INSTALL_MODE" == "omarchy" ]]; then
-    install_branding_file "$REPO_DIR/branding/about.txt" "$CONFIG_DIR/branding/about.txt" "about"
-    install_branding_file "$REPO_DIR/branding/screensaver.txt" "$CONFIG_DIR/branding/screensaver.txt" "screensaver"
-  fi
   if [[ -f "$REPO_DIR/branding/fastfetch.jsonc" ]]; then
     mkdir -p "$(dirname "$FASTFETCH_CONFIG")"
     if [[ ! -e "$FASTFETCH_CONFIG" ]]; then
@@ -1031,18 +830,6 @@ if [[ -d "$REPO_DIR/branding" ]]; then
 fi
 atomic_install_bin "$REPO_DIR/bin/opro-preset" "$LOCAL_BIN/opro-preset"
 
-if [[ "$INSTALL_MODE" == "omarchy" ]]; then
-  if [[ ! -f "$HYPR_DIR/hyprland.lua" && -f /usr/share/omarchy/config/hypr/hyprland.lua ]]; then
-    cp /usr/share/omarchy/config/hypr/hyprland.lua "$HYPR_DIR/hyprland.lua"
-  fi
-  if [[ -f "$HYPR_DIR/hyprland.lua" ]] && ! grep -q "hypr\.opro" "$HYPR_DIR/hyprland.lua"; then
-    cat >> "$HYPR_DIR/hyprland.lua" <<'LUA'
-
--- opro overrides (managed by install.sh / uninstall.sh)
-pcall(require, "hypr.opro")
-LUA
-  fi
-else
   [[ -f "$HYPR_DIR/opro-colors.lua" ]] || printf '%s\n' '-- Generated by opro-theme' > "$HYPR_DIR/opro-colors.lua"
   [[ -f "$HYPR_DIR/opro-effects.lua" ]] || printf '%s\n' '-- Optional Opro effects overrides' > "$HYPR_DIR/opro-effects.lua"
   [[ -f "$HYPR_DIR/opro-colors.conf" ]] || printf '%s\n' '# Generated by opro-theme' > "$HYPR_DIR/opro-colors.conf"
@@ -1330,7 +1117,6 @@ fi
 BASHRC
     fi
   fi
-fi
 
 if [[ "$BUILD_APP" == true ]]; then
   opro_step 5 6 "apps" "Installing standalone Opro apps..."
@@ -1360,13 +1146,7 @@ else
 fi
 ACTIVE_THEME=""
 [[ -f "$STATE_DIR/current/theme.name" ]] && ACTIVE_THEME="$(tr -d '[:space:]' < "$STATE_DIR/current/theme.name" || true)"
-if [[ "$INSTALL_MODE" == "omarchy" ]] && command -v omarchy >/dev/null 2>&1; then
-  if [[ "$THEME_EXPLICIT" == true || -z "$ACTIVE_THEME" ]]; then
-    omarchy theme set "$THEME" >/dev/null 2>&1 || echo "Note: theme '$THEME' copied; run 'omarchy theme set $THEME' inside your desktop session to apply."
-  else
-    echo "  Preserved active theme: $ACTIVE_THEME"
-  fi
-elif [[ "$THEME_EXPLICIT" == true || -z "$ACTIVE_THEME" ]]; then
+if [[ "$THEME_EXPLICIT" == true || -z "$ACTIVE_THEME" ]]; then
   OPRO_MODE="$INSTALL_MODE" "$LOCAL_BIN/opro-theme" set "$THEME" --standalone >/dev/null 2>&1 || echo "Note: theme '$THEME' copied; run 'opro theme $THEME' inside your session."
 else
   OPRO_MODE="$INSTALL_MODE" "$LOCAL_BIN/opro-theme" sync-current >/dev/null 2>&1 || true
@@ -1387,8 +1167,6 @@ if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}
   if [[ "$INSTALL_MODE" == "standalone" ]]; then
     "$LOCAL_BIN/opro-shell" restart >/dev/null 2>&1 || true
     "$LOCAL_BIN/opro-theme" apply-current >/dev/null 2>&1 || true
-  elif [[ "$INSTALL_MODE" == "omarchy" && "${OPRO_PRESET_NO_RELOAD:-0}" != "1" ]] && command -v omarchy-restart-shell >/dev/null 2>&1; then
-    omarchy-restart-shell >/dev/null 2>&1 || true
   fi
 fi
 

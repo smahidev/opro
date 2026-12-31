@@ -1110,7 +1110,7 @@ private slots:
             pacmanFull += QString("extra/tool-%1 2.0-1\n    Tool %1\n").arg(i, 2, 10, QLatin1Char('0'));
         }
         for (int i = 0; i < 4; ++i) {
-            pacmanFull += QString("omarchy/opro-app-%1 1.2-1\n    Omarchy App %1\n").arg(i);
+            pacmanFull += QString("opro/opro-app-%1 1.2-1\n    Opro App %1\n").arg(i);
         }
 
         QString pacmanSearchNode;
@@ -1187,8 +1187,8 @@ private slots:
         QCOMPARE(backend.catalogItems().size(), 48);
         QCOMPARE(backend.catalogTotalCount(), 80);
         QVERIFY(backend.catalogHasMore());
-        QCOMPARE(backend.catalogItems().at(0).toMap().value("repo").toString(), QString("omarchy"));
-        QCOMPARE(backend.catalogItems().at(3).toMap().value("repo").toString(), QString("omarchy"));
+        QCOMPARE(backend.catalogItems().at(0).toMap().value("repo").toString(), QString("opro"));
+        QCOMPARE(backend.catalogItems().at(3).toMap().value("repo").toString(), QString("opro"));
         QCOMPARE(backend.catalogItems().at(4).toMap().value("name").toString(), QString("tool-00"));
 
         backend.loadMoreCatalog();

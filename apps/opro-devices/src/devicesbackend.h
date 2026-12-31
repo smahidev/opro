@@ -239,7 +239,7 @@ private:
     QString m_lsofBin;
     QString m_pkexecBin;
     QString m_setfaclBin;
-    QString m_omarchyShellBin;
+    QString m_shellIpcBin;
     QString m_launchFilesBin;
     QString m_xdgOpenBin;
 

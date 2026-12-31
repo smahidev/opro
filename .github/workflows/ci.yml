@@ -275,20 +275,20 @@ jobs:
             assert.ok(DK.parabolicScale(1, 1.36, 2.2) > 1.25 && DK.parabolicScale(1, 1.36, 2.2) < 1.36);
             assert.strictEqual(DK.parabolicScale(3, 1.36, 2.2), 1.0);
             const dItems = DK.buildDockItems(
-              ["omarchy-terminal", "omarchy-browser"],
-              [{ id: "omarchy-terminal", name: "Terminal", iconSource: "", hasEntry: true }],
+              ["opro-terminal", "opro-browser"],
+              [{ id: "opro-terminal", name: "Terminal", iconSource: "", hasEntry: true }],
               [{ address: "0xabc", appId: "ghostty", title: "zsh", active: true }]
             );
-            assert.strictEqual(dItems[0].key, "omarchy-terminal");
+            assert.strictEqual(dItems[0].key, "opro-terminal");
             assert.strictEqual(dItems[0].running, true);
             assert.strictEqual(dItems[0].pinned, true);
             assert.strictEqual(dItems[1].running, false);
             assert.strictEqual(DK.sanitizeId("Game Vibes"), "Game Vibes");
             assert.strictEqual(DK.sanitizeId("foo/../bar;rm"), "foo..barrm");
-            assert.strictEqual(DK.isVirtualBuiltinId("omarchy-browser.desktop"), true);
-            assert.strictEqual(DK.isVirtualBuiltinId("omawrite"), false);
+            assert.strictEqual(DK.isVirtualBuiltinId("opro-browser.desktop"), true);
+            assert.strictEqual(DK.isVirtualBuiltinId("example-editor"), false);
             const dFiltered = DK.buildDockItems(
-              ["omarchy-terminal", "omarchy-browser", "omawrite", "omacalc"],
+              ["opro-terminal", "opro-browser", "example-editor", "example-sheet"],
               [
                 { id: "foot", name: "Foot", iconSource: "", categories: ["System", "TerminalEmulator"], hasEntry: true },
                 { id: "google-chrome", name: "Chrome", iconSource: "", categories: ["Network", "WebBrowser"], hasEntry: true },
@@ -300,9 +300,9 @@ jobs:
                 { address: "0x333", appId: "code", title: "README.md", active: false }
               ]
             );
-            assert.strictEqual(dFiltered.filter(x => x.key === "omawrite" || x.key === "omacalc").length, 0);
-            assert.strictEqual(dFiltered.find(x => x.key === "omarchy-terminal").windows.length, 1);
-            assert.strictEqual(dFiltered.find(x => x.key === "omarchy-browser").windows.length, 1);
+            assert.strictEqual(dFiltered.filter(x => x.key === "example-editor" || x.key === "example-sheet").length, 0);
+            assert.strictEqual(dFiltered.find(x => x.key === "opro-terminal").windows.length, 1);
+            assert.strictEqual(dFiltered.find(x => x.key === "opro-browser").windows.length, 1);
             assert.strictEqual(dFiltered.filter(x => x.key === "foot").length, 0);
             assert.strictEqual(dFiltered.some(x => x.key === "code"), true);
             assert.strictEqual(dFiltered.some(x => x.key === "ai.arcode"), false);
@@ -312,7 +312,7 @@ jobs:
             assert.strictEqual(recents[0].ageKey, "pd.minutesAgo");
             assert.strictEqual(recents[1].kind, "archive");
             assert.strictEqual(DK.shortcutForApp("folio"), "Super + E");
-            assert.strictEqual(DK.shortcutForApp("omarchy-terminal"), "Super + Return");
+            assert.strictEqual(DK.shortcutForApp("opro-terminal"), "Super + Return");
             assert.strictEqual(DK.shortcutForApp("opro-settings.desktop"), "Super + I");
             assert.strictEqual(DK.shortcutForApp("opro-monitor"), "Ctrl + Shift + Esc");
             assert.strictEqual(DK.shortcutForApp("unknown-app"), "");
@@ -358,13 +358,13 @@ jobs:
 
             const CB = require("./plugins/opro.clipboard/ClipboardModel.js");
             assert.deepStrictEqual(CB.normalizeHexColor("#38f"), { hex: "#3388ff", rgb: "rgb(51, 136, 255)" });
-            assert.strictEqual(CB.classifyEntry({ type: "text", text: "https://omarchy.org" }), "link");
+            assert.strictEqual(CB.classifyEntry({ type: "text", text: "https://example.com" }), "link");
             assert.strictEqual(CB.classifyEntry({ type: "text", text: "#38bdf8" }), "color");
             const cbHist = [
               { type: "text", text: "First plain clip" },
               { type: "text", text: "#38bdf8" },
               { type: "image", path: "/tmp/shot.png", mime: "image/png" },
-              { type: "text", text: "https://github.com/basecamp/omarchy" }
+              { type: "text", text: "https://github.com/example/project" }
             ];
             const cbRes = CB.buildDisplayItems(cbHist, { "text:#38bdf8": true }, "all", "");
             assert.strictEqual(cbRes.counts.all, 4);
@@ -417,7 +417,7 @@ jobs:
             const tfOpro = IP.filterThemes(ipThemes, "opro", "");
             assert.strictEqual(tfOpro.items.length, 2);
             assert.strictEqual(tfOpro.counts.all, 4);
-            assert.strictEqual(tfOpro.counts.omarchy, 2);
+            assert.strictEqual(tfOpro.counts.system, 2);
             assert.strictEqual(tfOpro.counts.light, 1);
             assert.strictEqual(IP.filterThemes(ipThemes, "dark", "tokyo").items[0].slug, "tokyo-night");
             const wf = IP.filterWallpapers([
@@ -443,7 +443,7 @@ jobs:
             const ffOpro = IP.filterThemeFamilies(ipFamilies, "opro", "");
             assert.strictEqual(ffOpro.items.length, 1);
             assert.strictEqual(ffOpro.counts.all, 2);
-            assert.strictEqual(ffOpro.counts.omarchy, 1);
+            assert.strictEqual(ffOpro.counts.system, 1);
             assert.strictEqual(IP.filterThemeFamilies(ipFamilies, "all", "tokyo").items[0].familyId, "tokyo-night");
 
             const LauncherMod = require("./plugins/opro.launcher/LauncherModel.js");
@@ -463,12 +463,12 @@ jobs:
             assert.strictEqual(CapMod.indexForKey("4"), 3);
             assert.strictEqual(CapMod.indexForKey("q"), 5);
             assert.strictEqual(CapMod.stepIndex(0, 7, -1), 6);
-            assert.deepStrictEqual(CapMod.buildCommand("region", { shotOutput: "copy" }), ["omarchy-capture-screenshot", "region", "copy"]);
-            assert.deepStrictEqual(CapMod.buildCommand("record", { isRecording: true }), ["omarchy-capture-screenrecording", "--stop-recording"]);
+            assert.deepStrictEqual(CapMod.buildCommand("region", { shotOutput: "copy" }), ["opro-exec", "capture", "region", "copy"]);
+            assert.deepStrictEqual(CapMod.buildCommand("record", { isRecording: true }), ["opro-exec", "capture", "record", "--stop-recording"]);
             const recCmd = CapMod.buildCommand("record", { recordFullscreen: true, desktopAudio: true, micAudio: false, webcam: true });
             assert(recCmd.includes("--fullscreen") && recCmd.includes("--with-desktop-audio") && recCmd.includes("--with-webcam"));
-            assert.deepStrictEqual(CapMod.buildCommand("ocr"), ["omarchy-capture-text"]);
-            assert.deepStrictEqual(CapMod.buildCommand("qr"), ["omarchy-capture-qr"]);
+            assert.deepStrictEqual(CapMod.buildCommand("ocr"), ["opro-exec", "capture", "ocr"]);
+            assert.deepStrictEqual(CapMod.buildCommand("qr"), ["opro-exec", "capture", "qr"]);
 
             const DMMod = require("./plugins/opro.desktop-menu/DesktopMenuModel.js");
             const dmItems = DMMod.getMenuItems();
@@ -607,7 +607,6 @@ jobs:
           grep -q "^pkgver=${VER}$" packaging/PKGBUILD
           test "$(bash bin/opro version)" = "$VER"
           grep -q "28 Quickshell plugins" packaging/PKGBUILD
-          ! grep -rnE 'omarchy-shell["'"'"' ,]+ipc["'"'"' ,]+call' presets/ plugins/ apps/ bin/ scripts/ extensions/ --exclude-dir=build
           python3 - <<'PY'
           import json, os, pathlib, stat, subprocess, tempfile, time
           with tempfile.TemporaryDirectory() as td:
@@ -697,7 +696,7 @@ jobs:
               mk_tool(ab, "checkupdates", 'printf "mesa 24.3.0-1 -> 24.3.1-1\\nlinux 6.12.1-1 -> 6.12.2-1\\n"; exit 0')
               mk_tool(ab, "yay", 'printf "opro-bin 2.1.5-1 -> 2.1.6-1\\n"; exit 0')
               aos = root / "arch.os"; aos.write_text("ID=arch\nPRETTY_NAME=\"Arch Linux\"\n", encoding="utf-8")
-              aenv = dict(os.environ, OPRO_UPDATES_PATH=str(ab), OPRO_OS_RELEASE=str(aos), OPRO_FORCE_NO_OMARCHY="1", OPRO_UPDATES_OFFLINE="1", OPRO_UPDATES_NO_CACHE="1", OPRO_VERSION_FILE=str(ver))
+              aenv = dict(os.environ, OPRO_UPDATES_PATH=str(ab), OPRO_OS_RELEASE=str(aos), OPRO_UPDATES_OFFLINE="1", OPRO_UPDATES_NO_CACHE="1", OPRO_VERSION_FILE=str(ver))
               ad = json.loads(subprocess.check_output(["python3", "bin/opro-updates", "--json"], env=aenv, text=True))
               assert ad["distro"] == "arch" and ad["system"]["repoCount"] == 2 and ad["system"]["aurCount"] == 1 and ad["totalUpdates"] == 3, ad
               acmd = subprocess.check_output(["python3", "bin/opro-updates", "--print-command", "all"], env=aenv, text=True).strip()
@@ -706,7 +705,7 @@ jobs:
               fb = root / "fed-bin"; fb.mkdir()
               mk_tool(fb, "dnf", 'printf "curl.x86_64 8.10.0-1.fc41 updates\\n"; exit 100')
               fos = root / "fed.os"; fos.write_text("ID=fedora\nPRETTY_NAME=\"Fedora Linux 41\"\n", encoding="utf-8")
-              fenv = dict(os.environ, OPRO_UPDATES_PATH=str(fb), OPRO_OS_RELEASE=str(fos), OPRO_FORCE_NO_OMARCHY="1", OPRO_UPDATES_OFFLINE="1", OPRO_UPDATES_NO_CACHE="1", OPRO_VERSION_FILE=str(ver))
+              fenv = dict(os.environ, OPRO_UPDATES_PATH=str(fb), OPRO_OS_RELEASE=str(fos), OPRO_UPDATES_OFFLINE="1", OPRO_UPDATES_NO_CACHE="1", OPRO_VERSION_FILE=str(ver))
               fd = json.loads(subprocess.check_output(["python3", "bin/opro-updates", "--json"], env=fenv, text=True))
               assert fd["distro"] == "fedora" and fd["packageManager"] == "dnf" and fd["system"]["count"] == 1, fd
               assert "dnf upgrade --refresh" in subprocess.check_output(["python3", "bin/opro-updates", "--print-command", "system"], env=fenv, text=True)
@@ -714,7 +713,7 @@ jobs:
               db = root / "deb-bin"; db.mkdir()
               mk_tool(db, "apt", 'printf "Listing...\\ncurl/noble-updates 8.5.0-2ubuntu10.6 amd64 [upgradable from: 8.5.0-2ubuntu10.5]\\n"; exit 0')
               dos = root / "deb.os"; dos.write_text("ID=ubuntu\nPRETTY_NAME=\"Ubuntu 24.04\"\n", encoding="utf-8")
-              denv = dict(os.environ, OPRO_UPDATES_PATH=str(db), OPRO_OS_RELEASE=str(dos), OPRO_FORCE_NO_OMARCHY="1", OPRO_UPDATES_OFFLINE="1", OPRO_UPDATES_NO_CACHE="1", OPRO_VERSION_FILE=str(ver))
+              denv = dict(os.environ, OPRO_UPDATES_PATH=str(db), OPRO_OS_RELEASE=str(dos), OPRO_UPDATES_OFFLINE="1", OPRO_UPDATES_NO_CACHE="1", OPRO_VERSION_FILE=str(ver))
               dd = json.loads(subprocess.check_output(["python3", "bin/opro-updates", "--json"], env=denv, text=True))
               assert dd["distro"] == "debian" and dd["system"]["count"] == 1 and dd["system"]["packages"][0]["name"] == "curl", dd
               assert "apt-get update && sudo apt-get upgrade" in subprocess.check_output(["python3", "bin/opro-updates", "--print-command", "system"], env=denv, text=True)
@@ -722,7 +721,7 @@ jobs:
               sb = root / "suse-bin"; sb.mkdir()
               mk_tool(sb, "zypper", 'printf "S | Repository | Name | Current Version | Available Version | Arch\\nv | repo-oss | curl | 8.9.0 | 8.10.0 | x86_64\\n"; exit 0')
               sos = root / "suse.os"; sos.write_text("ID=opensuse-tumbleweed\nPRETTY_NAME=\"openSUSE Tumbleweed\"\n", encoding="utf-8")
-              senv = dict(os.environ, OPRO_UPDATES_PATH=str(sb), OPRO_OS_RELEASE=str(sos), OPRO_FORCE_NO_OMARCHY="1", OPRO_UPDATES_OFFLINE="1", OPRO_UPDATES_NO_CACHE="1", OPRO_VERSION_FILE=str(ver))
+              senv = dict(os.environ, OPRO_UPDATES_PATH=str(sb), OPRO_OS_RELEASE=str(sos), OPRO_UPDATES_OFFLINE="1", OPRO_UPDATES_NO_CACHE="1", OPRO_VERSION_FILE=str(ver))
               sd = json.loads(subprocess.check_output(["python3", "bin/opro-updates", "--json"], env=senv, text=True))
               assert sd["distro"] == "opensuse" and sd["system"]["count"] == 1 and sd["system"]["packages"][0]["next"] == "8.10.0", sd
               assert "zypper dup" in subprocess.check_output(["python3", "bin/opro-updates", "--print-command", "system"], env=senv, text=True)
@@ -741,25 +740,20 @@ jobs:
           PY
           FAKE="$(mktemp -d)"
           trap 'rm -rf "$FAKE"' EXIT
-          mkdir -p "$FAKE/omarchy-root" "$FAKE/.config/omarchy/branding" "$FAKE/.config/hypr" "$FAKE/.config/omarchy/extensions" "$FAKE/.local/state/omarchy/current"
-          echo '{"bar":{"id":"omarchy.bar","position":"top"},"dock":{"pinned":["my-app"]}}' > "$FAKE/.config/omarchy/shell.json"
+          mkdir -p "$FAKE/.config/opro" "$FAKE/.config/hypr"
+          echo '{"bar":{"id":"custom.bar","position":"top"},"dock":{"pinned":["my-app"]}}' > "$FAKE/.config/opro/shell.json"
           echo '-- user hypr' > "$FAKE/.config/hypr/hyprland.lua"
-          echo 'STOCK_ABOUT' > "$FAKE/.config/omarchy/branding/about.txt"
-          echo 'STOCK_SCREENSAVER' > "$FAKE/.config/omarchy/branding/screensaver.txt"
-          HOME="$FAKE" XDG_CONFIG_HOME="$FAKE/.config" XDG_DATA_HOME="$FAKE/.local/share" XDG_STATE_HOME="$FAKE/.local/state" OPRO_OMARCHY_ROOT="$FAKE/omarchy-root" OPRO_PRESET_NO_RELOAD=1 bash install.sh --no-build --yes
-          test "$(jq -r '.dock.pinned[0]' "$FAKE/.config/omarchy/shell.json")" = "my-app"
-          test "$(ls -1 "$FAKE/.config/omarchy/plugins" | wc -l)" -eq 28
+          HOME="$FAKE" XDG_CONFIG_HOME="$FAKE/.config" XDG_DATA_HOME="$FAKE/.local/share" XDG_STATE_HOME="$FAKE/.local/state" OPRO_PRESET_NO_RELOAD=1 OPRO_THEME_NO_APPLY=1 bash install.sh --no-build --yes
+          test "$(jq -r '.dock.pinned[0]' "$FAKE/.config/opro/shell.json")" = "my-app"
+          test "$(ls -1 "$FAKE/.config/opro/plugins" | wc -l)" -eq 28
           HOME="$FAKE" XDG_CONFIG_HOME="$FAKE/.config" XDG_DATA_HOME="$FAKE/.local/share" XDG_STATE_HOME="$FAKE/.local/state" bash "$FAKE/.local/share/opro/uninstall.sh" --yes --restore-backup
-          test -z "$(ls -A "$FAKE/.config/omarchy/plugins" 2>/dev/null || true)"
-          test "$(cat "$FAKE/.config/omarchy/branding/about.txt")" = "STOCK_ABOUT"
-          test "$(jq -r '.bar.id' "$FAKE/.config/omarchy/shell.json")" = "omarchy.bar"
+          test -z "$(ls -A "$FAKE/.config/opro/plugins" 2>/dev/null || true)"
+          test "$(jq -r '.bar.id' "$FAKE/.config/opro/shell.json")" = "custom.bar"
 
       - name: Run preset pin and config preservation regression tests
         run: |
-          FAKE_OM="$(mktemp -d)"
-          trap 'rm -rf "$FAKE_OM"' EXIT
-          OPRO_MODE=omarchy OPRO_OMARCHY_ROOT="$FAKE_OM" bash scripts/test-preset-pins.sh
-          OPRO_MODE=omarchy OPRO_OMARCHY_ROOT="$FAKE_OM" bash scripts/test-config-preservation.sh
+          bash scripts/test-preset-pins.sh
+          bash scripts/test-config-preservation.sh
           bash scripts/test-arch-standalone.sh
           bash scripts/test-opro-update.sh
 

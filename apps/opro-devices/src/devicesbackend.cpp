@@ -198,9 +198,9 @@ DevicesBackend::Dependencies DevicesBackend::defaultDependencies() {
     };
 
     d.notifyPolkit = [this](const QStringList &cmdArgs, const QString &reason) {
-        if (m_omarchyShellBin.isEmpty() || cmdArgs.isEmpty() || reason.isEmpty())
+        if (m_shellIpcBin.isEmpty() || cmdArgs.isEmpty() || reason.isEmpty())
             return;
-        QProcess::startDetached(m_omarchyShellBin, {"-q", "omarchy.polkit", "expect", cmdArgs.join(' '), reason});
+        QProcess::startDetached(m_shellIpcBin, {"-q", "opro.polkit", "expect", cmdArgs.join(' '), reason});
     };
 
     return d;
@@ -221,8 +221,13 @@ void DevicesBackend::init() {
     m_lsofBin = m_deps.findExecutable("lsof");
     m_pkexecBin = m_deps.findExecutable("pkexec");
     m_setfaclBin = m_deps.findExecutable("setfacl");
-    m_omarchyShellBin = m_deps.findExecutable("omarchy-shell");
-    m_launchFilesBin = m_deps.findExecutable("omarchy-launch-files");
+    m_shellIpcBin = m_deps.findExecutable("opro-shell-ipc");
+    if (m_shellIpcBin.isEmpty()) {
+        const QString localIpc = QDir::homePath() + QStringLiteral("/.local/bin/opro-shell-ipc");
+        if (QFileInfo::exists(localIpc))
+            m_shellIpcBin = localIpc;
+    }
+    m_launchFilesBin = m_deps.findExecutable("opro-exec");
     if (m_launchFilesBin.isEmpty()) {
         const QString localExec = QDir::homePath() + QStringLiteral("/.local/bin/opro-exec");
         if (QFileInfo::exists(localExec))

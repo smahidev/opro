@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Opro web installer: auto-detects your Linux distro, downloads the right
-# release artifact (prebuilt bundle on Arch/Omarchy x86_64, source tarball on
+# release artifact (prebuilt bundle on Arch x86_64, source tarball on
 # other distros or architectures), verifies SHA-256, and opens Opro Setup or
 # runs a headless install.
 #   curl -fsSL https://raw.githubusercontent.com/smahidev/opro/master/scripts/get-opro.sh | bash
@@ -51,12 +51,6 @@ step_msg() {
 }
 
 detect_distro() {
-  local omarchy_root="${OPRO_OMARCHY_ROOT:-/usr/share/omarchy}"
-  if [[ "${OPRO_FORCE_NO_OMARCHY:-0}" != "1" && -d "$omarchy_root" ]]; then
-    printf '%s\n' "omarchy"
-    return 0
-  fi
-
   local os_release="${OPRO_OS_RELEASE:-/etc/os-release}"
   local id="" id_like=""
   if [[ -f "$os_release" ]]; then
@@ -87,10 +81,6 @@ detect_distro() {
 detect_distro_pretty() {
   local distro="$1"
   local os_release="${OPRO_OS_RELEASE:-/etc/os-release}"
-  if [[ "$distro" == "omarchy" ]]; then
-    printf '%s\n' "Omarchy"
-    return 0
-  fi
   if [[ -f "$os_release" ]]; then
     local pretty
     pretty="$(awk -F= '/^PRETTY_NAME=/{sub(/^PRETTY_NAME=/,""); gsub(/^"|"$/,""); print; exit}' "$os_release")"
@@ -138,7 +128,7 @@ fi
 VER="${TAG#v}"
 
 USE_PREBUILT=false
-if [[ ( "$DISTRO" == "arch" || "$DISTRO" == "omarchy" ) && "$ARCH" == "x86_64" ]]; then
+if [[ "$DISTRO" == "arch" && "$ARCH" == "x86_64" ]]; then
   USE_PREBUILT=true
   ARCHIVE="opro-bin-${VER}-${ARCH}.tar.gz"
 else
