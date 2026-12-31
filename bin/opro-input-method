@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Cycle Fcitx5 input methods and compositor keyboard layouts for Opro."""
+
+from __future__ import annotations
+
+from collections import Counter
+import json
+import re
+import subprocess
+import sys
+
+
+def run(command: list[str]) -> subprocess.CompletedProcess[str] | None:
+    try:
+        return subprocess.run(command, text=True, capture_output=True, check=False)
+    except OSError:
+        return None
+
+
+def keyboards() -> list[dict[str, object]]:
+    proc = run(["hyprctl", "-j", "devices"])
+    if not proc or proc.returncode != 0:
+        return []
+    try:
+        data = json.loads(proc.stdout)
+        return data.get("keyboards", []) if isinstance(data, dict) else []
+    except Exception:
+        return []
+
+
+def primary_keyboard(devices: list[dict[str, object]]) -> dict[str, object] | None:
+    typed = [
+        item
+        for item in devices
+        if not re.match(
+            r"^(hl-virtual-keyboard|power-button|sleep-button|lid-switch|video-bus)",
+            str(item.get("name", "")),
+        )
+    ]
+    multi = [item for item in typed if len(str(item.get("layout", "")).split(",")) > 1]
+    if not multi:
+        return None
+    counts = Counter(str(item.get("layout", "")) for item in typed)
+    layout = max((str(item["layout"]) for item in multi), key=lambda value: counts[value])
+    return max(
+        (item for item in multi if str(item.get("layout", "")) == layout),
+        key=lambda item: int(item.get("active_layout_index", 0) or 0),
+    )
+
+
+def switch_layout(devices: list[dict[str, object]], index: int | None) -> None:
+    kb = primary_keyboard(devices)
+    if kb is None or index is None:
+        return
+    layout = str(kb.get("layout", ""))
+    for item in devices:
+        if str(item.get("layout", "")) == layout and item.get("name"):
+            run(["hyprctl", "switchxkblayout", "--", str(item["name"]), str(index)])
+
+
+def fcitx_call(method: str, *args: str) -> list[object] | None:
+    proc = run(
+        [
+            "busctl",
+            "--user",
+            "--json=short",
+            "call",
+            "org.fcitx.Fcitx5",
+            "/controller",
+            "org.fcitx.Fcitx.Controller1",
+            method,
+            *args,
+        ]
+    )
+    if not proc or proc.returncode != 0:
+        return None
+    try:
+        data = json.loads(proc.stdout)
+        return data.get("data", []) if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def cycle(step: int) -> int:
+    devices = keyboards()
+    methods: list[str] = []
+    current = ""
+    try:
+        group_data = fcitx_call("CurrentInputMethodGroup")
+        if not group_data:
+            raise RuntimeError("fcitx unavailable")
+        group = str(group_data[0])
+        info = fcitx_call("InputMethodGroupInfo", "s", group)
+        if info and len(info) > 1 and isinstance(info[1], list):
+            methods = list(
+                dict.fromkeys(
+                    str(item[0])
+                    for item in info[1]
+                    if isinstance(item, list) and item and item[0]
+                )
+            )
+        current_info = fcitx_call("CurrentInputMethodInfo")
+        if current_info and current_info[0]:
+            current = str(current_info[0])
+    except Exception:
+        methods = []
+
+    if methods:
+        kb = primary_keyboard(devices)
+        primary = next((method for method in methods if method.startswith("keyboard-")), None)
+        target_method: str | None = None
+        target_index: int | None = None
+        if kb is not None and primary is not None and primary in methods:
+            layouts = str(kb.get("layout", "")).split(",")
+            choices: list[tuple[str, int | None]] = [(primary, idx) for idx in range(len(layouts))]
+            choices += [(method, None) for method in methods if method != primary]
+            active_index = int(kb.get("active_layout_index", 0) or 0)
+            position = (
+                current if current in methods else primary,
+                active_index if current == primary else None,
+            )
+            if position not in choices:
+                position = choices[0]
+            target_method, target_index = choices[(choices.index(position) + step) % len(choices)]
+        elif len(methods) > 1:
+            index = methods.index(current) if current in methods else 0
+            target_method = methods[(index + step) % len(methods)]
+        if target_index is not None:
+            switch_layout(devices, target_index)
+        if target_method and target_method != current:
+            if fcitx_call("SetCurrentIM", "s", target_method) is None:
+                run(["fcitx5-remote", "-s", target_method])
+        return 0
+
+    kb = primary_keyboard(devices)
+    if kb is not None:
+        layouts = str(kb.get("layout", "")).split(",")
+        if len(layouts) > 1:
+            index = (int(kb.get("active_layout_index", 0) or 0) + step) % len(layouts)
+            switch_layout(devices, index)
+    return 0
+
+
+def main() -> int:
+    if len(sys.argv) < 2 or sys.argv[1] != "cycle":
+        print("Usage: opro-input-method cycle [back]", file=sys.stderr)
+        return 2
+    direction = sys.argv[2] if len(sys.argv) > 2 else "next"
+    if direction not in ("next", "back"):
+        print("Usage: opro-input-method cycle [back]", file=sys.stderr)
+        return 2
+    return cycle(-1 if direction == "back" else 1)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

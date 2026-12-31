@@ -1,7 +1,7 @@
 # Maintainer: opro contributors
 # Prebuilt (zero-compile) package. Update pkgver + sha256sums on each release.
 pkgname=opro-bin
-pkgver=2.3.8
+pkgver=2.3.9
 pkgrel=1
 pkgdesc="Opro frosted-glass desktop suite for Arch Linux (prebuilt binaries)"
 arch=('x86_64')

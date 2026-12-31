@@ -921,6 +921,149 @@ PY
   esac
 }
 
+cmd_window_transparency() {
+  command -v hyprctl >/dev/null 2>&1 || exit 0
+  command -v jq >/dev/null 2>&1 || exit 0
+  local win addr
+  win="$(hyprctl activewindow -j 2>/dev/null || true)"
+  addr="$(printf '%s' "$win" | jq -r '.address // empty' 2>/dev/null || true)"
+  [[ -n "$addr" ]] || exit 0
+  if printf '%s' "$win" | jq -e '.tags[]? == "opro-transparent"' >/dev/null 2>&1; then
+    hyprctl dispatch "hl.dsp.window.tag({ window = \"address:$addr\", tag = \"-opro-transparent\" })" >/dev/null 2>&1 || true
+  else
+    hyprctl dispatch "hl.dsp.window.tag({ window = \"address:$addr\", tag = \"+opro-transparent\" })" >/dev/null 2>&1 || true
+  fi
+}
+
+cmd_window_gaps() {
+  command -v hyprctl >/dev/null 2>&1 || exit 0
+  command -v jq >/dev/null 2>&1 || exit 0
+  local hypr_dir="${OPRO_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}"
+  local state_dir="${OPRO_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/opro}/toggles"
+  local flag="$hypr_dir/opro-no-gaps.lua" saved="$state_dir/window-no-gaps.json"
+  mkdir -p "$hypr_dir" "$state_dir"
+  if [[ -f "$flag" ]]; then
+    if [[ -f "$saved" ]]; then
+      local gi go bs rd
+      gi="$(jq -r '.gaps_in // 6' "$saved" 2>/dev/null || echo 6)"
+      go="$(jq -r '.gaps_out // 10' "$saved" 2>/dev/null || echo 10)"
+      bs="$(jq -r '.border_size // 1' "$saved" 2>/dev/null || echo 1)"
+      rd="$(jq -r '.rounding // 12' "$saved" 2>/dev/null || echo 12)"
+      [[ "$gi" =~ ^[0-9]+$ ]] || gi=6
+      [[ "$go" =~ ^[0-9]+$ ]] || go=10
+      [[ "$bs" =~ ^[0-9]+$ ]] || bs=1
+      [[ "$rd" =~ ^[0-9]+$ ]] || rd=12
+      hyprctl eval "hl.config({ general = { gaps_in = $gi, gaps_out = $go, border_size = $bs }, decoration = { rounding = $rd } })" >/dev/null 2>&1 || true
+    fi
+    rm -f "$flag" "$saved"
+  else
+    local gi go bs rd
+    gi="$(hyprctl -j getoption general:gaps_in 2>/dev/null | jq -r '(.css // .int // 6 | tostring) | split(" ")[0]' 2>/dev/null || echo 6)"
+    go="$(hyprctl -j getoption general:gaps_out 2>/dev/null | jq -r '(.css // .int // 10 | tostring) | split(" ")[0]' 2>/dev/null || echo 10)"
+    bs="$(hyprctl -j getoption general:border_size 2>/dev/null | jq -r '.int // 1' 2>/dev/null || echo 1)"
+    rd="$(hyprctl -j getoption decoration:rounding 2>/dev/null | jq -r '.int // 12' 2>/dev/null || echo 12)"
+    [[ "$gi" =~ ^[0-9]+$ ]] || gi=6
+    [[ "$go" =~ ^[0-9]+$ ]] || go=10
+    [[ "$bs" =~ ^[0-9]+$ ]] || bs=1
+    [[ "$rd" =~ ^[0-9]+$ ]] || rd=12
+    jq -n --argjson gi "$gi" --argjson go "$go" --argjson bs "$bs" --argjson rd "$rd" \
+      '{gaps_in:$gi,gaps_out:$go,border_size:$bs,rounding:$rd}' > "$saved"
+    cat > "$flag" <<'LUA'
+-- Managed by Opro window gaps toggle
+hl.config({
+  general = { gaps_in = 0, gaps_out = 0, border_size = 0 },
+  decoration = { rounding = 0 },
+})
+LUA
+    hyprctl eval "hl.config({ general = { gaps_in = 0, gaps_out = 0, border_size = 0 }, decoration = { rounding = 0 } })" >/dev/null 2>&1 || true
+  fi
+}
+
+cmd_window_square_aspect() {
+  command -v hyprctl >/dev/null 2>&1 || exit 0
+  local hypr_dir="${OPRO_HYPR_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/hypr}"
+  local flag="$hypr_dir/opro-square-aspect.lua"
+  mkdir -p "$hypr_dir"
+  if [[ -f "$flag" ]]; then
+    rm -f "$flag"
+    hyprctl eval 'hl.config({ layout = { single_window_aspect_ratio = { 0, 0 } } })' >/dev/null 2>&1 || true
+  else
+    cat > "$flag" <<'LUA'
+-- Managed by Opro single-window square aspect toggle
+hl.config({ layout = { single_window_aspect_ratio = { 1, 1 } } })
+LUA
+    hyprctl eval 'hl.config({ layout = { single_window_aspect_ratio = { 1, 1 } } })' >/dev/null 2>&1 || true
+  fi
+}
+
+lid_has_external_monitor() {
+  local status
+  local drm_path="${OPRO_DRM_PATH:-/sys/class/drm}"
+  for status in "$drm_path"/card*-*/status; do
+    [[ -r "$status" ]] || continue
+    [[ "$status" =~ -(eDP|LVDS|DSI)-[^/]+/status$ ]] && continue
+    [[ "$(< "$status")" == "connected" ]] && return 0
+  done
+  return 1
+}
+
+cmd_lid() {
+  local action="${1:-}"
+  case "$action" in
+    close|open) ;;
+    *) echo "Usage: opro-exec lid <close|open>" >&2; exit 2 ;;
+  esac
+  local state_dir="${OPRO_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/opro}/lid"
+  local state_file="$state_dir/internal-monitor.json"
+  command -v hyprctl >/dev/null 2>&1 || exit 0
+  command -v jq >/dev/null 2>&1 || exit 0
+  if [[ "$action" == "close" ]]; then
+    if lid_has_external_monitor; then
+      local internal
+      internal="$(hyprctl -j monitors all 2>/dev/null | jq -r 'first(.[] | select(.name | test("^(eDP|LVDS|DSI)")) | .name) // empty' 2>/dev/null || true)"
+      if [[ -n "$internal" ]]; then
+        mkdir -p "$state_dir"
+        hyprctl -j monitors all 2>/dev/null | jq -c --arg n "$internal" \
+          'first(.[] | select(.name == $n)) | {name:.name,width:(.width//1920),height:(.height//1080),refreshRate:(.refreshRate//60),x:(.x//0),y:(.y//0),scale:(.scale//1),transform:(.transform//0)}' \
+          > "$state_file" 2>/dev/null || true
+        hyprctl eval "hl.monitor({ output = \"$internal\", disabled = true })" >/dev/null 2>&1 || true
+      fi
+      return 0
+    fi
+    ( cmd_lock >/dev/null 2>&1 || true ) &
+    disown 2>/dev/null || true
+    return 0
+  fi
+  if [[ -f "$state_file" ]]; then
+    local name mode pos scale transform
+    name="$(jq -r '.name // empty' "$state_file" 2>/dev/null || true)"
+    if [[ -n "$name" ]]; then
+      mode="$(jq -r '((.width // 1920)|tostring) + "x" + ((.height // 1080)|tostring) + "@" + ((.refreshRate // 60)|floor|tostring)' "$state_file" 2>/dev/null || true)"
+      pos="$(jq -r '((.x // 0)|tostring) + "x" + ((.y // 0)|tostring)' "$state_file" 2>/dev/null || true)"
+      scale="$(jq -r '.scale // 1' "$state_file" 2>/dev/null || true)"
+      transform="$(jq -r '.transform // 0' "$state_file" 2>/dev/null || true)"
+      hyprctl eval "hl.monitor({ output = \"$name\", disabled = false, mirror = \"\", mode = \"$mode\", position = \"$pos\", scale = ${scale:-1}, transform = ${transform:-0} })" >/dev/null 2>&1 || true
+    fi
+    rm -f "$state_file"
+  fi
+  hyprctl dispatch 'hl.dsp.dpms({ action = "on" })' >/dev/null 2>&1 || true
+}
+
+cmd_input_method() {
+  local helper=""
+  for cand in "$SCRIPT_DIR/opro-input-method" "${OPRO_LOCAL_BIN:-$HOME/.local/bin}/opro-input-method"; do
+    if [[ -x "$cand" ]]; then
+      helper="$cand"
+      break
+    fi
+  done
+  if [[ -z "$helper" ]] && command -v opro-input-method >/dev/null 2>&1; then
+    helper="$(command -v opro-input-method)"
+  fi
+  [[ -n "$helper" ]] || { echo "opro-exec: opro-input-method not installed" >&2; exit 1; }
+  exec "$helper" "$@"
+}
+
 ACTION="${1:-}"
 shift || true
 case "$ACTION" in
@@ -943,8 +1086,13 @@ case "$ACTION" in
   dnd) cmd_dnd "$@" ;;
   dock) cmd_dock "$@" ;;
   reminder) cmd_reminder "$@" ;;
+  window-transparency) cmd_window_transparency "$@" ;;
+  window-gaps) cmd_window_gaps "$@" ;;
+  window-square-aspect) cmd_window_square_aspect "$@" ;;
+  lid) cmd_lid "$@" ;;
+  input-method) cmd_input_method "$@" ;;
   -h|--help|"")
-    echo "Usage: opro-exec <terminal|app-launch|browser|files|lock|notify|capture|layout-toggle|layout-current|monitor|system|minimize|about|nightlight|idle|dnd|dock|reminder> [args...]"
+    echo "Usage: opro-exec <terminal|app-launch|browser|files|lock|notify|capture|layout-toggle|layout-current|monitor|system|minimize|about|nightlight|idle|dnd|dock|reminder|window-transparency|window-gaps|window-square-aspect|lid|input-method> [args...]"
     exit 0
     ;;
   *)

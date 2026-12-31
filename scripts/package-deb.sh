@@ -40,7 +40,7 @@ for item in lib themes themed branding plymouth; do
   [[ -d "$ROOT_DIR/$item" ]] && cp -a "$ROOT_DIR/$item" "$STAGE/usr/share/opro/$item"
 done
 cp "$ROOT_DIR/VERSION" "$STAGE/usr/share/opro/VERSION"
-for tool in opro opro-theme opro-theme-helper opro-exec opro-ai-quota opro-updates opro-plymouth; do
+for tool in opro opro-theme opro-theme-helper opro-exec opro-input-method opro-ai-quota opro-updates opro-plymouth; do
   [[ -f "$ROOT_DIR/bin/$tool" ]] && install -m755 "$ROOT_DIR/bin/$tool" "$STAGE/usr/bin/$tool"
 done
 

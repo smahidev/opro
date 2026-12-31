@@ -6,7 +6,7 @@
 Refined bars, living dock, themes, studio overlays, and 10 native Qt 6 / C++ system applications designed for a cohesive experience from <strong>Windows</strong> and <strong>macOS</strong>.</p>
 
 <p>
-  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.3.8-5e9eff?style=for-the-badge&logo=github" alt="Release v2.3.8" /></a>
+  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.3.9-5e9eff?style=for-the-badge&logo=github" alt="Release v2.3.9" /></a>
   <a href="https://github.com/smahidev/opro/actions/workflows/ci.yml"><img src="https://github.com/smahidev/opro/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
 </p>
 
@@ -161,7 +161,7 @@ Switch presets anytime from **Opro Settings**, the top/start **System Menu**, or
 
 ## Themes and Wallpapers
 
-Opro ships **8 curated flagship themes** organized into **4 Dark & Light paired families** (3 paired `2.5K` / `4K` wallpapers each) plus a universal [themed/shell.toml.tpl](themed/shell.toml.tpl) (`0.74` bar / `0.86` popup / `0.96` tooltip frosted glass) that seamlessly themes every installed theme without touching system directories:
+Opro ships **32 themes**: **8 curated flagship themes** organized into **4 Dark & Light paired families** (3 paired `2.5K` / `4K` wallpapers each), plus **24 ported Omarchy themes** with their palettes and wallpapers, and a universal [themed/shell.toml.tpl](themed/shell.toml.tpl) (`0.74` bar / `0.86` popup / `0.96` tooltip frosted glass) that seamlessly themes every installed theme without touching system directories:
 
 | Family | Dark Slug | Light Slug | Primary Accent | Chrome Opacity (Bar / Popup) | Wallpapers |
 |---|---|---|---|---|---|
@@ -174,7 +174,7 @@ In **Opro Settings -> Appearance & Themes** and the fullscreen **Frosted Theme G
 
 You can also generate live `opro-custom` overlays from any hex color, extract an accent directly from your current wallpaper (**Match Wallpaper Accent**), run **Follow-Current Auto Day/Night Theme** (`opro auto-theme enable`, switching only between Light and Dark of your current theme), and schedule **Automatic Day/Night Light** color warmth via `opro nightlight enable` (backed by native `hyprsunset`).
 
-Opro also unifies desktop branding (`Opro 2.3.8`) in **About** (`fastfetch` via `~/.config/fastfetch/config.jsonc`) and the optional **Plymouth Boot Splash** (`plymouth/opro/`, managed with `opro boot-splash`), preserving custom user configs.
+Opro also unifies desktop branding (`Opro 2.3.9`) in **About** (`fastfetch` via `~/.config/fastfetch/config.jsonc`) and the optional **Plymouth Boot Splash** (`plymouth/opro/`, managed with `opro boot-splash`), preserving custom user configs.
 
 ---
 
@@ -297,7 +297,7 @@ Re-open the GUI manager anytime with `opro setup` (or `opro setup --uninstall`).
 ```
 
 Opro automatically detects your distribution and configures the right setup with no mode flags:
-- **Supported Linux distros** (Arch/CachyOS/EndeavourOS/Manjaro, Fedora, Ubuntu/Debian/Mint, openSUSE Tumbleweed): installs the **full standalone Opro desktop** (Hyprland + `opro-shell`, frosted login screen, 28 plugins, 8 themes, and 10 native Qt 6 apps) automatically with zero mode flags, preparing required repos (`AUR`, Fedora `COPR`, Ubuntu `PPA`, openSUSE `OBS`) automatically.
+- **Supported Linux distros** (Arch/CachyOS/EndeavourOS/Manjaro, Fedora, Ubuntu/Debian/Mint, openSUSE Tumbleweed): installs the **full standalone Opro desktop** (Hyprland + `opro-shell`, frosted login screen, 28 plugins, 32 themes, and 10 native Qt 6 apps) automatically with zero mode flags, preparing required repos (`AUR`, Fedora `COPR`, Ubuntu `PPA`, openSUSE `OBS`) automatically.
 
 | Flag | Description | Default |
 |---|---|---|
@@ -372,6 +372,10 @@ Presets bind consistent ergonomics inside `presets/*/hypr-preset.lua`:
 | `Super + E` | Open **Opro Files** |
 | `Super + L` | Lock Screen |
 | `Super + Alt + L` | Cycle Workspace Layout (`Tile` / `Float` / `Scroll`) |
+| `Super + Backspace` / `Super + Shift + Backspace` / `Super + Ctrl + Backspace` | Toggle Window Transparency · Window Gaps · Single-Window Square Aspect |
+| `Super + S` / `Super + Alt + S` | Toggle Scratchpad · Move Window to Scratchpad |
+| `Super + \`` / `Super + Shift + \`` | Toggle Quake Console · Move Window to Quake Console |
+| `Super + Alt + I` / `Super + Alt + Shift + I` | Cycle Input Method / Keyboard Layout (forward / back) |
 | `Super + T` / `Super + M` / `Super + Q` | Toggle Floating · Minimize to Dock · Close Window |
 | `Super + Up` *(Windows 11 preset)* | Maximize Active Window |
 | `Ctrl + Shift + Esc` | Open **Opro Monitor** |
@@ -413,7 +417,7 @@ opro/
 ├── presets/               # `hybrid`, `macos`, and `windows` `shell.json` + Hyprland Lua configs
 ├── scripts/               # Regression checks (`test-preset-pins.sh`, `test-config-preservation.sh`) & release packager
 ├── themed/                # Universal frosted-glass template (`shell.toml.tpl`) for installed themes
-├── themes/                # 8 flagship Opro themes (4 Dark/Light pairs) with paired 2.5K/4K wallpapers
+├── themes/                # 8 flagship Opro themes (4 Dark/Light pairs) + 24 ported Omarchy themes with wallpapers
 ├── install.sh             # Non-destructive guided & scriptable installer
 └── uninstall.sh           # Clean uninstaller & `.pre-opro` backup restorer
 ```
@@ -438,9 +442,9 @@ done
 Build reproducible release archives (`.tar.gz`, `opro-bin`, `.deb`, `.rpm`) with verified `SHA256SUMS`:
 
 ```bash
-bash scripts/package-release.sh v2.3.8 dist
-bash scripts/package-deb.sh v2.3.8 dist
-bash scripts/package-rpm.sh v2.3.8 dist
+bash scripts/package-release.sh v2.3.9 dist
+bash scripts/package-deb.sh v2.3.9 dist
+bash scripts/package-rpm.sh v2.3.9 dist
 ```
 
 Or build an Arch Linux package using [packaging/PKGBUILD](packaging/PKGBUILD).

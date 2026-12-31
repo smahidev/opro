@@ -110,11 +110,8 @@ BarWidget {
   }
 
   function focusWorkspace(id) {
-    if (root.blockOf(id) === root.block) {
-      var expr = root.monitorName
-        ? ("o.workspaces.focus(" + root.slotOf(id) + ", \"" + root.monitorName + "\")")
-        : ("o.workspaces.focus(" + root.slotOf(id) + ")")
-      Hyprland.dispatch(expr)
+    if (root.blockOf(id) === root.block && root.monitorName) {
+      Hyprland.dispatch("opro_workspaces.focus(" + root.slotOf(id) + ", \"" + root.monitorName + "\")")
     } else {
       Hyprland.dispatch("hl.dsp.focus({ workspace = \"" + id + "\" })")
     }

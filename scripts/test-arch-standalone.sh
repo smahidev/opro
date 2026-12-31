@@ -5,6 +5,9 @@
 
 set -euo pipefail
 export OPRO_NO_LIVE_SESSION=1
+# Isolate from any OPRO_* variables exported by the caller's live desktop.
+unset OPRO_CONFIG_DIR OPRO_STATE_DIR OPRO_HYPR_DIR OPRO_LOCAL_BIN OPRO_LOCAL_SHARE \
+  OPRO_THEMES_DIR OPRO_PLUGINS_DIR OPRO_SHELL_DIR OPRO_ACTIVE_MODE
 export OPRO_SKIP_FONT_DOWNLOAD=1
 export OPRO_SKIP_QUICKSHELL_APPIMAGE=1
 
@@ -42,7 +45,7 @@ env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XD
 assert_eq "$(cat "$H2/.local/share/opro/mode")" "standalone" "standalone mode persisted"
 assert_file "$H2/.config/opro/shell.json"
 assert_eq "$(ls -1 "$H2/.config/opro/plugins" | wc -l)" "28" "standalone installs 28 plugins"
-assert_eq "$(ls -1 "$H2/.config/opro/themes" | wc -l)" "8" "standalone installs 8 flagship themes"
+assert_eq "$(ls -1 "$H2/.config/opro/themes" | wc -l)" "32" "standalone installs 32 themes (8 Opro + 24 Omarchy)"
 assert_file "$H2/.local/share/opro/shell/shell.qml"
 assert_file "$H2/.local/share/opro/shell/Commons/qmldir"
 assert_file "$H2/.local/share/opro/shell/Ui/qmldir"
@@ -177,11 +180,11 @@ assert_file "$H2/.local/state/opro/current/alacritty.toml"
 grep -q "2ee6a6" "$H2/.config/hypr/opro-colors.conf" || { echo "FAIL: opro-colors.conf missing aurora accent" >&2; exit 1; }
 grep -q "2ee6a6" "$H2/.config/hypr/opro-colors.lua" || { echo "FAIL: opro-colors.lua missing aurora accent" >&2; exit 1; }
 
-# Verify standalone theme & wallpaper scanner finds all 8 flagship themes, 4 families, and wallpapers
+# Verify standalone theme & wallpaper scanner finds all 32 themes (8 Opro + 24 Omarchy), 27 families, and wallpapers
 themes_json="$(env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
   python3 "$H2/.config/opro/plugins/opro.image-picker/scan-themes.py" --mode themes --no-thumbs)"
-assert_eq "$(printf '%s' "$themes_json" | jq -r '.themes | length')" "8" "scan-themes.py finds 8 standalone themes"
-assert_eq "$(printf '%s' "$themes_json" | jq -r '.themeFamilies | length')" "4" "scan-themes.py finds 4 standalone theme families"
+assert_eq "$(printf '%s' "$themes_json" | jq -r '.themes | length')" "32" "scan-themes.py finds 32 standalone themes"
+assert_eq "$(printf '%s' "$themes_json" | jq -r '.themeFamilies | length')" "27" "scan-themes.py finds 27 standalone theme families"
 walls_json="$(env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
   python3 "$H2/.config/opro/plugins/opro.image-picker/scan-themes.py" --mode wallpapers --no-thumbs)"
 wall_count="$(printf '%s' "$walls_json" | jq -r '.wallpapers | length')"
@@ -259,10 +262,31 @@ for p in hybrid macos windows; do
       exit 1
     }
   done
-  grep -qF '"opro-workspace-layouts"' "$standalone_preset" || {
-    echo "FAIL: $p preset does not load saved workspace layouts" >&2
-    exit 1
-  }
+  for mod in "opro-workspace-layouts" "opro-qconsole" "opro-no-gaps" "opro-square-aspect"; do
+    grep -qF "\"$mod\"" "$standalone_preset" || {
+      echo "FAIL: $p preset does not load $mod" >&2
+      exit 1
+    }
+  done
+  for binding in \
+    'hl.bind("SUPER + BACKSPACE", hl.dsp.exec_cmd(local_bin .. "/opro-exec window-transparency"))' \
+    'hl.bind("SUPER + SHIFT + BACKSPACE", hl.dsp.exec_cmd(local_bin .. "/opro-exec window-gaps"))' \
+    'hl.bind("SUPER + CTRL + BACKSPACE", hl.dsp.exec_cmd(local_bin .. "/opro-exec window-square-aspect"))' \
+    'hl.bind("SUPER + S", hl.dsp.workspace.toggle_special("scratchpad"))' \
+    'hl.bind("SUPER + ALT + S", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))' \
+    'hl.bind("SUPER + code:49", hl.dsp.workspace.toggle_special("qconsole"))' \
+    'hl.bind("SUPER + SHIFT + code:49", hl.dsp.window.move({ workspace = "special:qconsole", follow = false }))' \
+    'hl.bind("SUPER + ALT + I", hl.dsp.exec_cmd(local_bin .. "/opro-exec input-method cycle"))' \
+    'hl.bind("SUPER + ALT + SHIFT + I", hl.dsp.exec_cmd(local_bin .. "/opro-exec input-method cycle back"))' \
+    'hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd(local_bin .. "/opro-exec lid close"), { locked = true })' \
+    'hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd(local_bin .. "/opro-exec lid open"), { locked = true })'; do
+    grep -qF "$binding" "$standalone_preset" || {
+      echo "FAIL: $p preset missing ported binding: $binding" >&2
+      exit 1
+    }
+  done
+  assert_file "$H2/.config/hypr/opro-monitor-workspaces.lua"
+  assert_file "$H2/.config/hypr/opro-qconsole.lua"
   if command -v Hyprland >/dev/null 2>&1; then
     env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_RUNTIME_DIR="/tmp" \
       Hyprland --verify-config -c "$H2/.config/hypr/hyprland.lua" >/tmp/opro-hypr-verify.log 2>&1 || {
@@ -349,29 +373,63 @@ grep -qF 'hl.dsp.dpms' "$REPO_DIR/plugins/opro.lock/Service.qml" || { echo "FAIL
 LAYOUT_TMP="$TMP_ROOT/hypr-api-test"
 mkdir -p "$LAYOUT_TMP/bin" "$LAYOUT_TMP/.local/bin" "$LAYOUT_TMP/.config" "$LAYOUT_TMP/.local/state"
 cat > "$LAYOUT_TMP/monitors.json" <<'JSON'
-[{"name":"DP-1","width":1920,"height":1080,"refreshRate":60,"x":0,"y":0,"scale":1.5,"transform":0}]
+[{"name":"eDP-1","width":1920,"height":1080,"refreshRate":60,"x":0,"y":0,"scale":1.5,"transform":0},{"name":"DP-1","width":1920,"height":1080,"refreshRate":60,"x":0,"y":0,"scale":1.5,"transform":0}]
 JSON
+cat > "$LAYOUT_TMP/activewindow.json" <<'JSON'
+{"address":"0xabc","tags":[]}
+JSON
+cat > "$LAYOUT_TMP/devices.json" <<'JSON'
+{"keyboards":[{"name":"kbd1","layout":"fr,us","active_layout_index":0}]}
+JSON
+mkdir -p "$LAYOUT_TMP/drm/card0-eDP-1" "$LAYOUT_TMP/drm/card0-DP-1"
+printf 'connected\n' > "$LAYOUT_TMP/drm/card0-eDP-1/status"
+printf 'connected\n' > "$LAYOUT_TMP/drm/card0-DP-1/status"
 cat > "$LAYOUT_TMP/bin/hyprctl" <<SH
 #!/bin/bash
 printf '%s\n' "\$*" >> "$LAYOUT_TMP/hyprctl.calls"
 case " \$* " in
   *" activeworkspace -j "*) printf '%s\n' '{"id":1}' ;;
   *" workspaces -j "*) printf '%s\n' '[{"id":1,"tiledLayout":"dwindle"}]' ;;
+  *" activewindow -j "*) cat "$LAYOUT_TMP/activewindow.json" ;;
+  *" devices "*|*" -j devices "*) cat "$LAYOUT_TMP/devices.json" ;;
   *" monitors all "*|*" -j monitors all "*) cat "$LAYOUT_TMP/monitors.json" ;;
+  *" getoption general:gaps_in "*) printf '%s\n' '{"option":"general:gaps_in","css":"6 6 6 6","set":true}' ;;
+  *" getoption general:gaps_out "*) printf '%s\n' '{"option":"general:gaps_out","css":"10 10 10 10","set":true}' ;;
+  *" getoption general:border_size "*) printf '%s\n' '{"option":"general:border_size","int":1,"set":true}' ;;
+  *" getoption decoration:rounding "*) printf '%s\n' '{"option":"decoration:rounding","int":12,"set":true}' ;;
+  *" switchxkblayout "*)
+    args=("\$@")
+    name="\${args[@]: -2:1}"; idx="\${args[@]: -1:1}"
+    jq --arg name "\$name" --argjson idx "\$idx" '(.keyboards[] | select(.name == \$name) | .active_layout_index) = \$idx' "$LAYOUT_TMP/devices.json" > "$LAYOUT_TMP/devices.tmp" && mv "$LAYOUT_TMP/devices.tmp" "$LAYOUT_TMP/devices.json"
+    printf '%s\n' ok
+    ;;
   *) printf '%s\n' ok ;;
+esac
+SH
+cat > "$LAYOUT_TMP/bin/busctl" <<SH
+#!/bin/bash
+[[ -f "$LAYOUT_TMP/fcitx-on" ]] || exit 1
+printf '%s\n' "\$*" >> "$LAYOUT_TMP/busctl.calls"
+case " \$* " in
+  *" CurrentInputMethodGroup "*) printf '%s\n' '{"type":"s","data":["Default"]}' ;;
+  *" InputMethodGroupInfo "*) printf '%s\n' '{"type":"sa(ss)","data":["fr",[["keyboard-fr",""],["pinyin",""]]]}' ;;
+  *" CurrentInputMethodInfo "*) printf '%s\n' '{"type":"sssssssbsa(ss)","data":["keyboard-fr","Keyboard - French","","input-keyboard","fr","fr","keyboard",true,"",{}]}' ;;
+  *" SetCurrentIM "*) exit 0 ;;
+  *) exit 0 ;;
 esac
 SH
 cat > "$LAYOUT_TMP/.local/bin/opro-shell-ipc" <<'SH'
 #!/bin/sh
 exit 0
 SH
-chmod 755 "$LAYOUT_TMP/bin/hyprctl" "$LAYOUT_TMP/.local/bin/opro-shell-ipc"
+chmod 755 "$LAYOUT_TMP/bin/hyprctl" "$LAYOUT_TMP/bin/busctl" "$LAYOUT_TMP/.local/bin/opro-shell-ipc"
 run_hypr_exec() {
   env HOME="$LAYOUT_TMP" XDG_CONFIG_HOME="$LAYOUT_TMP/.config" XDG_STATE_HOME="$LAYOUT_TMP/.local/state" \
     XDG_DATA_HOME="$LAYOUT_TMP/.local/share" \
     OPRO_CONFIG_DIR="$LAYOUT_TMP/.config/opro" OPRO_STATE_DIR="$LAYOUT_TMP/.local/state/opro" \
     OPRO_HYPR_DIR="$LAYOUT_TMP/.config/hypr" OPRO_LOCAL_BIN="$LAYOUT_TMP/.local/bin" \
     OPRO_LOCAL_SHARE="$LAYOUT_TMP/.local/share/opro" OPRO_SHELL_DIR="$LAYOUT_TMP/.local/share/opro/shell" \
+    OPRO_DRM_PATH="$LAYOUT_TMP/drm" \
     PATH="$LAYOUT_TMP/bin:/usr/bin:/bin" "$H2/.local/bin/opro-exec" "$@"
 }
 run_hypr_exec layout-toggle
@@ -417,6 +475,78 @@ grep -qF 'dispatch hl.dsp.exit()' "$LAYOUT_TMP/hyprctl.calls" || {
   echo "FAIL: logout did not use hl.dsp.exit" >&2
   exit 1
 }
+
+# Window transparency / gaps / square aspect toggles
+: > "$LAYOUT_TMP/hyprctl.calls"
+run_hypr_exec window-transparency
+grep -qF 'dispatch hl.dsp.window.tag({ window = "address:0xabc", tag = "+opro-transparent" })' "$LAYOUT_TMP/hyprctl.calls" || {
+  echo "FAIL: window-transparency did not tag active window" >&2
+  exit 1
+}
+printf '{"address":"0xabc","tags":["opro-transparent"]}\n' > "$LAYOUT_TMP/activewindow.json"
+: > "$LAYOUT_TMP/hyprctl.calls"
+run_hypr_exec window-transparency
+grep -qF 'tag = "-opro-transparent"' "$LAYOUT_TMP/hyprctl.calls" || {
+  echo "FAIL: window-transparency did not remove tag" >&2
+  exit 1
+}
+: > "$LAYOUT_TMP/hyprctl.calls"
+run_hypr_exec window-gaps
+assert_file "$LAYOUT_TMP/.config/hypr/opro-no-gaps.lua"
+assert_eq "$(jq -r '.gaps_in' "$LAYOUT_TMP/.local/state/opro/toggles/window-no-gaps.json")" "6" "window-gaps saves previous inner gap"
+grep -qF 'gaps_in = 0, gaps_out = 0, border_size = 0' "$LAYOUT_TMP/hyprctl.calls" || {
+  echo "FAIL: window-gaps did not apply zero gaps" >&2
+  exit 1
+}
+: > "$LAYOUT_TMP/hyprctl.calls"
+run_hypr_exec window-gaps
+[[ ! -f "$LAYOUT_TMP/.config/hypr/opro-no-gaps.lua" ]] || { echo "FAIL: window-gaps flag not removed" >&2; exit 1; }
+grep -qF 'gaps_in = 6, gaps_out = 10, border_size = 1' "$LAYOUT_TMP/hyprctl.calls" || {
+  echo "FAIL: window-gaps did not restore saved values" >&2
+  exit 1
+}
+: > "$LAYOUT_TMP/hyprctl.calls"
+run_hypr_exec window-square-aspect
+assert_file "$LAYOUT_TMP/.config/hypr/opro-square-aspect.lua"
+grep -qF 'single_window_aspect_ratio = { 1, 1 }' "$LAYOUT_TMP/hyprctl.calls" || { echo "FAIL: square aspect not applied" >&2; exit 1; }
+run_hypr_exec window-square-aspect
+[[ ! -f "$LAYOUT_TMP/.config/hypr/opro-square-aspect.lua" ]] || { echo "FAIL: square aspect flag not removed" >&2; exit 1; }
+
+# Lid clamshell policy: external connected disables internal, open restores it
+: > "$LAYOUT_TMP/hyprctl.calls"
+run_hypr_exec lid close
+assert_file "$LAYOUT_TMP/.local/state/opro/lid/internal-monitor.json"
+grep -qF 'eval hl.monitor({ output = "eDP-1", disabled = true })' "$LAYOUT_TMP/hyprctl.calls" || {
+  echo "FAIL: lid close did not disable internal display in clamshell" >&2
+  exit 1
+}
+: > "$LAYOUT_TMP/hyprctl.calls"
+run_hypr_exec lid open
+grep -qF 'output = "eDP-1", disabled = false, mirror = "", mode = "1920x1080@60"' "$LAYOUT_TMP/hyprctl.calls" || {
+  echo "FAIL: lid open did not restore internal display" >&2
+  cat "$LAYOUT_TMP/hyprctl.calls" >&2
+  exit 1
+}
+grep -qF 'hl.dsp.dpms({ action = "on" })' "$LAYOUT_TMP/hyprctl.calls" || { echo "FAIL: lid open did not wake displays" >&2; exit 1; }
+[[ ! -f "$LAYOUT_TMP/.local/state/opro/lid/internal-monitor.json" ]] || { echo "FAIL: lid state not cleared" >&2; exit 1; }
+
+# Input method switching: compositor layout fallback, then Fcitx5 path
+: > "$LAYOUT_TMP/hyprctl.calls"
+run_hypr_exec input-method cycle
+assert_eq "$(jq -r '.keyboards[0].active_layout_index' "$LAYOUT_TMP/devices.json")" "1" "input-method cycles compositor layout without Fcitx"
+run_hypr_exec input-method cycle back
+assert_eq "$(jq -r '.keyboards[0].active_layout_index' "$LAYOUT_TMP/devices.json")" "0" "input-method cycles compositor layout back"
+touch "$LAYOUT_TMP/fcitx-on"
+: > "$LAYOUT_TMP/busctl.calls"
+run_hypr_exec input-method cycle
+assert_eq "$(jq -r '.keyboards[0].active_layout_index' "$LAYOUT_TMP/devices.json")" "1" "input-method advances layout while on Fcitx keyboard IM"
+run_hypr_exec input-method cycle
+grep -qF 'SetCurrentIM s pinyin' "$LAYOUT_TMP/busctl.calls" || {
+  echo "FAIL: input-method did not switch Fcitx engine" >&2
+  cat "$LAYOUT_TMP/busctl.calls" >&2
+  exit 1
+}
+rm -f "$LAYOUT_TMP/fcitx-on"
 
 # Uninstall and verify original hyprland.conf & hyprland.lua are restored cleanly
 env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \

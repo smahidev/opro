@@ -632,7 +632,7 @@ cp "$REPO_DIR/lib/opro-platform.sh" "$LOCAL_SHARE/lib/opro-platform.sh"
 chmod +x "$LOCAL_SHARE/lib/opro-platform.sh"
 
 # Always install helper CLI tools atomically so a running script keeps its old inode.
-for helper in opro opro-theme opro-exec opro-shell-ipc opro-theme-helper opro-ai-quota opro-updates opro-greeter opro-plymouth; do
+for helper in opro opro-theme opro-exec opro-input-method opro-shell-ipc opro-theme-helper opro-ai-quota opro-updates opro-greeter opro-plymouth; do
   if [[ -f "$REPO_DIR/bin/$helper" ]]; then
     atomic_install_bin "$REPO_DIR/bin/$helper" "$LOCAL_BIN/$helper"
   fi
@@ -676,7 +676,7 @@ printf '%s\n' "$REPO_DIR" > "$LOCAL_SHARE/repo-dir"
 if [[ "$INSTALL_MODE" == "apps-only" ]]; then
   opro_step 1 3 "themes" "Installing Opro themes for standalone apps..."
   mkdir -p "$CONFIG_DIR/themes"
-  for theme_dir in "$REPO_DIR"/themes/opro-*; do
+  for theme_dir in "$REPO_DIR"/themes/*; do
     [[ -d "$theme_dir" ]] || continue
     slug="$(basename "$theme_dir")"
     case "$slug" in opro-custom*) continue ;; esac
@@ -773,7 +773,7 @@ for file in "${backup_targets[@]}"; do
 done
 
 opro_step 2 6 "themes" "Installing themes and global shell template..."
-for theme_dir in "$REPO_DIR"/themes/opro-*; do
+for theme_dir in "$REPO_DIR"/themes/*; do
   [[ -d "$theme_dir" ]] || continue
   slug="$(basename "$theme_dir")"
   case "$slug" in opro-custom*) continue ;; esac

@@ -1,6 +1,6 @@
 # Maintainer: opro contributors
 pkgname=opro
-pkgver=2.3.8
+pkgver=2.3.9
 pkgrel=1
 pkgdesc="Opro — premium frosted-glass desktop override suite (28 Quickshell plugins, themes, presets, Opro Settings, Opro Store, Opro Devices, Opro Monitor, Opro Backup, Opro Network, Opro Disks, Opro Audio, Opro Files, and the Opro Setup installer) for Arch Linux"
 arch=('x86_64')
@@ -60,7 +60,7 @@ package() {
   install -Dm755 bin/opro "${pkgdir}/usr/bin/opro"
   install -Dm755 bin/opro-preset "${pkgdir}/usr/bin/opro-preset"
   install -Dm755 bin/opro-theme-helper "${pkgdir}/usr/bin/opro-theme-helper"
-  for tool in opro-theme opro-exec opro-shell opro-shell-ipc opro-ai-quota opro-updates opro-greeter opro-plymouth; do
+  for tool in opro-theme opro-exec opro-input-method opro-shell opro-shell-ipc opro-ai-quota opro-updates opro-greeter opro-plymouth; do
     install -Dm755 "bin/${tool}" "${pkgdir}/usr/bin/${tool}"
   done
   install -Dm755 install.sh "${pkgdir}/usr/share/opro/install.sh"

@@ -2,6 +2,16 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.3.9] - 2026-12-31
+
+### Added
+- **Ported Omarchy themes:** 24 Omarchy themes (`catppuccin`, `catppuccin-latte`, `gruvbox`, `tokyo-night`, `nord`, `rose-pine`, `everforest`, `kanagawa`, `kanagawa`, `retro-82`, `matte-black`, `vantablack`, `white`, and more) with their palettes and wallpapers, alongside the 8 Opro flagship themes (32 themes / 27 families).
+- **Per-monitor workspace blocks:** Each monitor owns workspaces 1–10 (`11–20`, etc. for additional monitors), persisted by monitor identity and loaded at startup; workspace pills and `Super+1…0` follow the focused monitor.
+- **Scratchpad & Quake console:** `Super+S` toggles scratchpad, `Super+Alt+S` moves a window there; `Super+\`` toggles the drop-down Quake console (auto-seeds a terminal), `Super+Shift+\`` moves a window there.
+- **Window toggles:** `Super+Backspace` toggles active-window transparency, `Super+Shift+Backspace` toggles gaps/borders/rounding, `Super+Ctrl+Backspace` toggles single-window square aspect.
+- **Lid policy:** Hyprland lid-switch bindings lock on undocked lid close and disable the internal display in clamshell mode with external monitors, restoring monitor state on lid open.
+- **Input-method switching:** `opro-input-method` cycles Fcitx5 input methods and compositor keyboard layouts via `Super+Alt+I` / `Super+Alt+Shift+I`.
+
 ## [2.3.8] - 2026-12-31
 
 ### Fixed

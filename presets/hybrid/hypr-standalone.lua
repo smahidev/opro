@@ -4,6 +4,10 @@
 local home = os.getenv("HOME") or ""
 local local_bin = home .. "/.local/bin"
 local cur_path = os.getenv("PATH") or "/usr/local/bin:/usr/bin:/bin"
+
+-- Per-monitor workspace blocks (workspace 1-10 on each monitor).
+package.loaded["opro-monitor-workspaces"] = nil
+pcall(require, "opro-monitor-workspaces")
 if not cur_path:find(local_bin, 1, true) then
   hl.env("PATH", local_bin .. ":" .. cur_path)
 end
@@ -86,6 +90,12 @@ hl.layer_rule({
   ignore_alpha = 0.25,
 })
 
+-- Hotkey window transparency opt-in tag
+hl.window_rule({
+  match = { tag = "opro-transparent" },
+  opacity = "0.85 0.80",
+})
+
 -- Autostart standalone Opro Quickshell host, active wallpaper, idle locker & notifications
 hl.on("hyprland.start", function()
   hl.exec_cmd(local_bin .. "/opro-shell start")
@@ -111,10 +121,18 @@ for i = 1, 10 do
   local code = "code:" .. tostring(i + 9)
   hl.unbind("SUPER + " .. num)
   hl.unbind("SUPER + SHIFT + " .. num)
+  hl.unbind("SUPER + SHIFT + ALT + " .. num)
   hl.unbind("SUPER + " .. code)
   hl.unbind("SUPER + SHIFT + " .. code)
-  hl.bind("SUPER + " .. code, hl.dsp.focus({ workspace = i }))
-  hl.bind("SUPER + SHIFT + " .. code, hl.dsp.window.move({ workspace = i }))
+  hl.unbind("SUPER + SHIFT + ALT + " .. code)
+  if opro_workspaces and opro_workspaces.focus then
+    hl.bind("SUPER + " .. code, opro_workspaces.focus(i))
+    hl.bind("SUPER + SHIFT + " .. code, opro_workspaces.move_window(i))
+    hl.bind("SUPER + SHIFT + ALT + " .. code, opro_workspaces.move_window(i, false))
+  else
+    hl.bind("SUPER + " .. code, hl.dsp.focus({ workspace = i }))
+    hl.bind("SUPER + SHIFT + " .. code, hl.dsp.window.move({ workspace = i }))
+  end
 end
 
 -- Super+M is advertised as minimize-to-dock; replace the base exit bind.
@@ -186,6 +204,23 @@ hl.bind("SUPER + CTRL + H", hl.dsp.exec_cmd(local_bin .. "/opro-devices"))
 hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd(local_bin .. "/opro-monitor"))
 hl.bind("SUPER + E", hl.dsp.exec_cmd(local_bin .. "/opro-exec files"))
 hl.bind("SUPER + L", hl.dsp.exec_cmd(local_bin .. "/opro-exec lock"))
+hl.bind("SUPER + BACKSPACE", hl.dsp.exec_cmd(local_bin .. "/opro-exec window-transparency"))
+hl.bind("SUPER + SHIFT + BACKSPACE", hl.dsp.exec_cmd(local_bin .. "/opro-exec window-gaps"))
+hl.bind("SUPER + CTRL + BACKSPACE", hl.dsp.exec_cmd(local_bin .. "/opro-exec window-square-aspect"))
+hl.bind("SUPER + S", hl.dsp.workspace.toggle_special("scratchpad"))
+hl.bind("SUPER + ALT + S", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
+hl.bind("SUPER + code:49", hl.dsp.workspace.toggle_special("qconsole"))
+hl.bind("SUPER + SHIFT + code:49", hl.dsp.window.move({ workspace = "special:qconsole", follow = false }))
+hl.bind("SUPER + ALT + I", hl.dsp.exec_cmd(local_bin .. "/opro-exec input-method cycle"))
+hl.bind("SUPER + ALT + SHIFT + I", hl.dsp.exec_cmd(local_bin .. "/opro-exec input-method cycle back"))
+hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd(local_bin .. "/opro-exec lid close"), { locked = true })
+hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd(local_bin .. "/opro-exec lid open"), { locked = true })
+hl.bind("switch:on:Apple SMC power/lid events", hl.dsp.exec_cmd(local_bin .. "/opro-exec lid close"), { locked = true })
+hl.bind("switch:off:Apple SMC power/lid events", hl.dsp.exec_cmd(local_bin .. "/opro-exec lid open"), { locked = true })
+hl.bind("switch:on:cros_ec_buttons", hl.dsp.exec_cmd(local_bin .. "/opro-exec lid close"), { locked = true })
+hl.bind("switch:off:cros_ec_buttons", hl.dsp.exec_cmd(local_bin .. "/opro-exec lid open"), { locked = true })
+hl.bind("switch:on:gpio-keys", hl.dsp.exec_cmd(local_bin .. "/opro-exec lid close"), { locked = true })
+hl.bind("switch:off:gpio-keys", hl.dsp.exec_cmd(local_bin .. "/opro-exec lid open"), { locked = true })
 hl.bind("SUPER + ALT + L", hl.dsp.exec_cmd(local_bin .. "/opro-exec layout-toggle"))
 hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.capture"))
 hl.bind("SUPER + CTRL + C", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.capture"))
@@ -203,7 +238,7 @@ hl.bind("SUPER + CTRL + ALT + comma", hl.dsp.exec_cmd(local_bin .. "/opro-shell-
 hl.bind("CTRL + SHIFT + ESCAPE", hl.dsp.exec_cmd(local_bin .. "/opro-monitor"))
 
 -- Generated theme accent colors, effects, and night light overrides
-for _, mod in ipairs({ "opro-colors", "opro-effects", "opro-nightlight", "opro-gestures", "opro-workspace-layouts" }) do
+for _, mod in ipairs({ "opro-colors", "opro-effects", "opro-nightlight", "opro-gestures", "opro-workspace-layouts", "opro-qconsole", "opro-no-gaps", "opro-square-aspect" }) do
   package.loaded[mod] = nil
   pcall(require, mod)
 end
