@@ -5,6 +5,7 @@ import Quickshell.Services.Mpris
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "../opro.bar" as OproPopup
 import "CalendarModel.js" as Cal
 import "WeatherModel.js" as Weather
 
@@ -633,7 +634,7 @@ BarWidget {
   }
 
   // Frosted-glass Calendar PopupCard matching opro.control-center
-  PopupCard {
+  OproPopup.PopupCard {
     id: popup
     anchorItem: root
     bar: root.bar

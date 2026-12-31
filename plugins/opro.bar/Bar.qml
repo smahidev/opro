@@ -429,6 +429,25 @@ Item {
           NumberAnimation { duration: Style.duration(150); easing.type: Easing.OutCubic }
         }
 
+        TapHandler {
+          id: barClickAway
+          acceptedButtons: Qt.AllButtons
+          gesturePolicy: TapHandler.ReleaseWithinBounds
+          property var popoutAtPress: null
+          onPressedChanged: {
+            if (pressed) popoutAtPress = root.activePopout
+          }
+          onTapped: function(eventPoint, button) {
+            var owner = barClickAway.popoutAtPress
+            barClickAway.popoutAtPress = null
+            if (!owner) return
+            if (root.activePopout !== owner) return
+            if ("closeForPopoutSwitch" in owner) owner.closeForPopoutSwitch()
+            else if ("close" in owner) owner.close()
+            else root.releasePopout(owner)
+          }
+        }
+
         // Main bar surface with subtle glass tint and crisp 1px hairline border.
         Rectangle {
           id: barSurface

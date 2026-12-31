@@ -44,8 +44,10 @@ Item {
     var envDir = Quickshell.env("OPRO_STATE_DIR")
     if (envDir && envDir.length > 0) return envDir
     var st = Quickshell.env("XDG_STATE_HOME")
-    if (st && st.length > 0) return st + "/omarchy"
-    return (Quickshell.env("HOME") || "") + "/.local/state/omarchy"
+    var cfg = Quickshell.env("OPRO_CONFIG_DIR") || ""
+    var modeDir = cfg.endsWith("/omarchy") ? "/omarchy" : "/opro"
+    if (st && st.length > 0) return st + modeDir
+    return (Quickshell.env("HOME") || "") + "/.local/state" + modeDir
   }
   readonly property string notifDir: stateBaseDir + "/notifications"
   readonly property string notesPath: stateBaseDir + "/opro-drawer-notes.txt"
@@ -466,7 +468,7 @@ Item {
 
       onToggleDndRequested: {
         root.dndEnabled = !root.dndEnabled
-        Util.execArgv(["omarchy-shell", "notifications", "toggleDnd"])
+        Util.execArgv(["opro-shell-ipc", "notifications", "toggleDnd"])
       }
       onStartFocusRequested: {
         Util.execArgv([
@@ -499,10 +501,7 @@ Item {
         ])
       }
       onClearNotificationsRequested: {
-        root.notificationItems = []
-        root.liveNotifRaw = "[]"
-        root.histNotifRaw = "[]"
-        Util.execArgv(["omarchy-shell", "notifications", "dismissAll"])
+        Util.execArgv(["opro-shell-ipc", "notifications", "dismissAll"])
       }
       onOpenStoreRequested: {
         root.close()

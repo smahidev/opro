@@ -2,6 +2,13 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.3.4] - 2026-12-31
+
+### Fixed
+- **Popup dismissal across Omarchy and standalone:** Opro bar popup widgets now load an Opro-owned `PopupCard`; clicking another area of the bar or desktop dismisses the current popup without changing files under `/usr/share/omarchy`.
+- **Notification drawer actions and badge:** Clear All routes through Opro notification IPC and clears both live and history records; the bar badge counts deduplicated live and historical notifications.
+- **Ubuntu native package install:** The verified `.deb` is made accessible to apt's `_apt` sandbox, and package metadata now includes the Qt Quick Controls QML runtime modules used by Opro Setup.
+
 ## [2.3.3] - 2026-12-30
 
 ### Added

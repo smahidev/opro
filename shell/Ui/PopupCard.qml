@@ -76,7 +76,9 @@ PopupWindow {
 
   HyprlandFocusGrab {
     active: root.open && root.triggerMode === "click"
-    windows: root.anchorWindow ? [root, root.anchorWindow] : [root]
+    // Treat other widgets on the bar as outside clicks too. Including the
+    // anchor window here makes the focus grab ignore clicks anywhere on it.
+    windows: [root]
     onCleared: root.close()
   }
 

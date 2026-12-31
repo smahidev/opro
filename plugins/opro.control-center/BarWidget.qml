@@ -6,6 +6,7 @@ import Quickshell.Services.UPower
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "../opro.bar" as OproPopup
 import "ControlCenterModel.js" as Model
 
 BarWidget {
@@ -46,10 +47,74 @@ BarWidget {
     }
   }
   property bool dndOn: false
+  property int notificationCount: 0
+  property string liveNotificationsJson: "[]"
+  property string historyNotificationsJson: "[]"
   property real volumeLevel: 0.65
   property bool audioMuted: false
   property real brightnessLevel: 0.80
   property string activeProfile: "balanced"
+
+  readonly property string notificationStateDir: {
+    var stateDir = Quickshell.env("OPRO_STATE_DIR")
+    if (stateDir && stateDir.length > 0) return stateDir + "/notifications"
+    var stateHome = Quickshell.env("XDG_STATE_HOME")
+    var cfg = Quickshell.env("OPRO_CONFIG_DIR") || ""
+    var modeDir = cfg.endsWith("/omarchy") ? "/omarchy" : "/opro"
+    if (stateHome && stateHome.length > 0) return stateHome + modeDir + "/notifications"
+    return (Quickshell.env("HOME") || "") + "/.local/state" + modeDir + "/notifications"
+  }
+
+  FileView {
+    id: notificationLiveFile
+    path: root.notificationStateDir + "/live.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      root.liveNotificationsJson = String(text() || "[]")
+      root.updateNotificationCount()
+    }
+    onLoadFailed: {
+      root.liveNotificationsJson = "[]"
+      root.updateNotificationCount()
+    }
+  }
+
+  FileView {
+    id: notificationHistoryFile
+    path: root.notificationStateDir + "/history.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      root.historyNotificationsJson = String(text() || "[]")
+      root.updateNotificationCount()
+    }
+    onLoadFailed: {
+      root.historyNotificationsJson = "[]"
+      root.updateNotificationCount()
+    }
+  }
+
+  function updateNotificationCount() {
+    try {
+      var live = JSON.parse(root.liveNotificationsJson || "[]")
+      var history = JSON.parse(root.historyNotificationsJson || "[]")
+      var seen = ({})
+      var count = 0
+      var rows = (Array.isArray(live) ? live : []).concat(Array.isArray(history) ? history : [])
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i]
+        if (!row || typeof row !== "object") continue
+        var key = String(row.key || row.originalId || ("row-" + i))
+        if (seen[key]) continue
+        seen[key] = true
+        count++
+      }
+      root.notificationCount = count
+    } catch (e) { root.notificationCount = 0 }
+  }
 
   // Live radio, VPN & firewall drawer state
   property string expandedDrawer: ""
@@ -778,6 +843,26 @@ BarWidget {
         font.pixelSize: Style.font.bodySmall
       }
 
+      Rectangle {
+        visible: root.notificationCount > 0
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.rightMargin: Style.space(1)
+        anchors.topMargin: Style.space(1)
+        width: Math.max(Style.space(14), badgeLabel.implicitWidth + Style.space(6))
+        height: Style.space(14)
+        radius: height / 2
+        color: Commons.Color.urgent
+        Text {
+          id: badgeLabel
+          anchors.centerIn: parent
+          text: root.notificationCount > 99 ? "99+" : String(root.notificationCount)
+          color: "white"
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+        }
+      }
+
       MouseArea {
         id: drawerMouse
         anchors.fill: parent
@@ -790,7 +875,7 @@ BarWidget {
     }
   }
 
-  PopupCard {
+  OproPopup.PopupCard {
     id: popup
     anchorItem: root
     bar: root.bar

@@ -5,6 +5,7 @@ import Quickshell.Services.SystemTray
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "../opro.bar" as OproPopup
 import "TrayModel.js" as Model
 
 BarWidget {
@@ -228,7 +229,7 @@ BarWidget {
     }
   }
 
-  PopupCard {
+  OproPopup.PopupCard {
     id: menuPopup
     anchorItem: root.activeTrayAnchor || root
     bar: root.bar

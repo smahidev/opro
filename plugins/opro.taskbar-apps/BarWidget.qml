@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "../opro.bar" as OproPopup
 
 BarWidget {
   id: root
@@ -536,7 +537,7 @@ BarWidget {
   }
 
   // Right-click Window Context Menu PopupCard
-  PopupCard {
+  OproPopup.PopupCard {
     id: ctxPopup
     anchorItem: root.ctxAnchor
     bar: root.bar

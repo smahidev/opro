@@ -236,6 +236,11 @@ if [[ "$ARCH" == "x86_64" && "$NO_BUILD" != true ]]; then
       elif [[ "$DISTRO" == "opensuse" ]]; then
         run_privileged zypper --non-interactive install --allow-unsigned-rpm "$WORK/$PKG_FILE" || echo "Note: native RPM install failed; will fall back to building from source."
       elif [[ "$DISTRO" == "debian" ]]; then
+        # apt drops privileges to _apt while opening local package files.
+        # mktemp creates WORK as 0700, so expose only this verified public
+        # release artifact to apt's sandbox.
+        chmod 755 "$WORK"
+        chmod 644 "$WORK/$PKG_FILE"
         run_privileged apt-get update -qq || true
         run_privileged env DEBIAN_FRONTEND=noninteractive apt-get install -y "$WORK/$PKG_FILE" || echo "Note: native DEB install failed; will fall back to building from source."
       fi
