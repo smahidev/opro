@@ -2,6 +2,17 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.3.6] - 2026-12-31
+
+### Changed
+- **Fully standalone:** Removed the Omarchy mode, paths, commands, update hook, menu extension, and branding hooks. Opro now installs a unified standalone Hyprland desktop across Arch, Fedora, Debian/Ubuntu, and openSUSE, with an explicit apps-only mode and clean backup/restore of `~/.config/opro`.
+
+### Removed
+- Omarchy-specific configuration/state paths and `omarchy` CLI integrations, including legacy Omarchy-shell branding and menu extensions.
+
+### Fixed
+- Restored `hyprland.lua` and `hyprland.conf` to installer backup targets so standalone restores work reliably.
+
 ## [2.3.5] - 2026-12-31
 
 ### Fixed
