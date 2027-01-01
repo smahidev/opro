@@ -14,8 +14,9 @@ Refined bars, living dock, themes, studio overlays, and 10 native Qt 6 / C++ sys
   <img src="https://img.shields.io/badge/Opro-Desktop%20Suite-5e9eff?style=for-the-badge" alt="Opro Desktop Suite" />
   <img src="https://img.shields.io/badge/Hyprland%20%2B%20Quickshell-28%20Plugins-2ee6a6?style=for-the-badge" alt="28 Quickshell Plugins" />
   <img src="https://img.shields.io/badge/Qt%206%20%2F%20C%2B%2B-10%20Native%20Apps-ff8c61?style=for-the-badge" alt="10 Native Apps" />
-  <img src="https://img.shields.io/badge/Themes-8%20Flagship-8b85ff?style=for-the-badge" alt="8 Flagship Themes" />
+  <img src="https://img.shields.io/badge/Themes-32%20Total-8b85ff?style=for-the-badge" alt="32 Total Themes" />
   <img src="https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge" alt="MIT License" />
+  <img src="https://img.shields.io/badge/Version-v2.3.10-5e9eff?style=for-the-badge" alt="v2.3.10" />
 </p>
 
 <p>
@@ -56,7 +57,7 @@ Refined bars, living dock, themes, studio overlays, and 10 native Qt 6 / C++ sys
 - **3 Instant Desktop Layouts:** Switch between **Hybrid** *(default)*, **macOS**, and **Windows 11** ergonomics without losing your pinned dock applications or idle timers.
 - **28 Validated Quickshell Plugins:** Unified frosted-glass bar, native system tray, notification toast daemon, PolicyKit authentication dialog with native `fprintd` fingerprint badge, AI Quota monitor with real SVG logos & 1-click installer, merged cross-distro System & Opro Updates widget, Dynamic Island clock with live Open-Meteo weather, optional Desktop Widgets wallpaper layer, living magnification dock with live window previews, Spotlight-style launcher, Mission Control overview, Snap Layouts HUD, Capture Studio, Visual Clipboard, Frosted Lock Screen, and more.
 - **10 Native Qt Quick / C++ Apps:** Visual Settings & Display Studio, **Opro Files** *(with Spacebar Quick Look)*, **Opro Setup & Updater**, Multi-Source Software Store (**Arch**, **AUR**, **Flatpak/Flathub**, **Snap**, **Mise**), Device Manager & COM/Serial Console, System Monitor, Backup & Snapshots, Network/VPN/Firewall, Disks & Storage Analyzer, and PipeWire Audio Studio.
-- **8 Flagship Themes:** Bespoke frosted glass and minimal matte palettes with paired wallpapers, custom accent generation, wallpaper accent matching, and universal frosted glass templating (`themed/shell.toml.tpl`) across every installed theme.
+- **32 Themes:** 8 curated Opro flagship themes (4 Dark/Light pairs) + 24 ported Omarchy themes with palettes and wallpapers, featuring a universal frosted glass templating (`themed/shell.toml.tpl`) across every installed theme.
 - **Shortcut-Aware Multilingual UI:** Built-in hover tooltips display Hyprland keybindings (`Super`, `Ctrl`, `Shift`, `Alt`), with localized `en`, `da`, `fr`, `es`, and RTL `ar` support across apps and plugins.
 
 ---
@@ -84,7 +85,7 @@ Switch presets anytime from **Opro Settings**, the top/start **System Menu**, or
   <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/opro-settings-themes.png" alt="Opro Settings — Appearance & Flagship Themes" width="100%" /><br/>
-      <sub><strong>Appearance &amp; Themes</strong> — Custom Accent Studio and all 8 Flagship Opro Themes</sub>
+      <sub><strong>Appearance &amp; Themes</strong> — Custom Accent Studio and all 32 Themes (8 Opro + 24 Omarchy ported)</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/opro-settings-displays.png" alt="Opro Settings — Visual Display Arrangement Studio" width="100%" /><br/>
@@ -344,7 +345,8 @@ opro capture | shortcuts | emojis | welcome
 # Maintenance
 opro updates [--json|--refresh|--print-command <target>] # Check unified System & Opro updates across distros
 opro update [--all|--system] [--no-build] [--no-pull] [--repo dir] # Update Opro (or System + Opro) while preserving custom tweaks
-opro doctor                                       # Validate binaries, shell.json, 28 plugins & Hyprland
+opro doctor                                       # Check binaries, plugins, PAM/greeter, keybindings & all 32 themes
+opro repair                                       # Repair Opro greeter setup; report theme/keybinding issues safely
 opro uninstall [--yes] [--restore-backup]         # Cleanly remove opro from anywhere
 ```
 

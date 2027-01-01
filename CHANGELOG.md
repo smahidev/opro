@@ -2,6 +2,12 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [Unreleased]
+
+### Added
+- **System health diagnostics:** `opro doctor` checks binaries, plugin manifests, PAM/greetd setup, Omarchy keybinding remnants, and all 32 installed themes.
+- **Safer repair flow:** `opro repair` delegates greeter/PAM changes to the supported `opro-greeter` helper and leaves user keybindings and theme files untouched when manual repair is needed.
+
 ## [2.3.10] - 2026-12-31
 
 ### Changed
