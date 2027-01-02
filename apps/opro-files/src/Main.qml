@@ -72,8 +72,24 @@ ApplicationWindow {
         else if (backend.quickLookOpen) backend.closeQuickLook()
         else if (win.editingPath) win.editingPath = false
     } }
-    Shortcut { sequence: "Up"; enabled: backend.quickLookOpen && !win.typing; onActivated: backend.stepQuickLook(-1) }
-    Shortcut { sequence: "Down"; enabled: backend.quickLookOpen && !win.typing; onActivated: backend.stepQuickLook(1) }
+    Shortcut { sequence: "Up"; enabled: !win.typing && !contextMenu.opened && backend.itemCount > 0; onActivated: {
+        if (backend.quickLookOpen) backend.stepQuickLook(-1)
+        else {
+            const next = Math.max(0, backend.selectedIndex - 1)
+            backend.selectIndex(next)
+            if (backend.viewMode === "list") fileList.positionViewAtIndex(next, ListView.Contain)
+        }
+    } }
+    Shortcut { sequence: "Down"; enabled: !win.typing && !contextMenu.opened && backend.itemCount > 0; onActivated: {
+        if (backend.quickLookOpen) backend.stepQuickLook(1)
+        else {
+            const next = Math.min(backend.itemCount - 1, backend.selectedIndex + 1)
+            backend.selectIndex(next)
+            if (backend.viewMode === "list") fileList.positionViewAtIndex(next, ListView.Contain)
+        }
+    } }
+    Shortcut { sequence: "Return"; enabled: !win.typing && !backend.quickLookOpen && !contextMenu.opened && backend.selectedPath !== ""; onActivated: backend.openItem(backend.selectedPath) }
+    Shortcut { sequence: "Enter"; enabled: !win.typing && !backend.quickLookOpen && !contextMenu.opened && backend.selectedPath !== ""; onActivated: backend.openItem(backend.selectedPath) }
     Shortcut { sequence: "Backspace"; enabled: !win.typing && !backend.quickLookOpen; onActivated: backend.goUp() }
     Shortcut { sequence: "Alt+Left"; enabled: !win.dialogOpen; onActivated: backend.goBack() }
     Shortcut { sequence: "Alt+Right"; enabled: !win.dialogOpen; onActivated: backend.goForward() }
@@ -168,11 +184,24 @@ ApplicationWindow {
                             Repeater {
                                 model: backend.places
                                 delegate: Rectangle {
+                                    id: placeItem
+                                    objectName: "place_" + index
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 32
                                     radius: 7
+                                    activeFocusOnTab: true
                                     readonly property bool active: backend.currentPath === modelData.path
                                     color: active ? Qt.alpha(theme.accent, 0.2) : (placeMouse.containsMouse ? Qt.alpha(theme.foreground, 0.06) : "transparent")
+                                    border.width: placeItem.activeFocus ? 2 : 0
+                                    border.color: theme.accent
+                                    Accessible.role: Accessible.PageTab
+                                    Accessible.name: modelData.name
+                                    Accessible.selectable: true
+                                    Accessible.selected: placeItem.active
+                                    Accessible.focusable: true
+                                    Keys.onReturnPressed: backend.navigate(modelData.path)
+                                    Keys.onEnterPressed: backend.navigate(modelData.path)
+                                    Keys.onSpacePressed: backend.navigate(modelData.path)
                                     RowLayout {
                                         anchors.fill: parent
                                         anchors.leftMargin: 8
@@ -214,10 +243,33 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                 }
                                 Text {
+                                    id: pinToggleBtn
                                     text: backend.isBookmarked(backend.currentPath) ? qsTr("Pinned") : qsTr("+ Pin")
                                     color: theme.accent
                                     font.pixelSize: 11
                                     Layout.rightMargin: 8
+                                    activeFocusOnTab: true
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: text
+                                    Accessible.focusable: true
+                                    Keys.onReturnPressed: {
+                                        if (backend.isBookmarked(backend.currentPath))
+                                            backend.removeBookmark(backend.currentPath)
+                                        else
+                                            backend.addBookmark(backend.currentPath)
+                                    }
+                                    Keys.onEnterPressed: {
+                                        if (backend.isBookmarked(backend.currentPath))
+                                            backend.removeBookmark(backend.currentPath)
+                                        else
+                                            backend.addBookmark(backend.currentPath)
+                                    }
+                                    Keys.onSpacePressed: {
+                                        if (backend.isBookmarked(backend.currentPath))
+                                            backend.removeBookmark(backend.currentPath)
+                                        else
+                                            backend.addBookmark(backend.currentPath)
+                                    }
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
@@ -233,11 +285,23 @@ ApplicationWindow {
                             Repeater {
                                 model: backend.bookmarks
                                 delegate: Rectangle {
+                                    id: bookmarkItem
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 30
                                     radius: 7
+                                    activeFocusOnTab: true
                                     readonly property bool active: backend.currentPath === modelData.path
                                     color: active ? Qt.alpha(theme.accent, 0.2) : (bmMouse.containsMouse ? Qt.alpha(theme.foreground, 0.06) : "transparent")
+                                    border.width: bookmarkItem.activeFocus ? 2 : 0
+                                    border.color: theme.accent
+                                    Accessible.role: Accessible.PageTab
+                                    Accessible.name: modelData.name
+                                    Accessible.selectable: true
+                                    Accessible.selected: bookmarkItem.active
+                                    Accessible.focusable: true
+                                    Keys.onReturnPressed: backend.navigate(modelData.path)
+                                    Keys.onEnterPressed: backend.navigate(modelData.path)
+                                    Keys.onSpacePressed: backend.navigate(modelData.path)
                                     RowLayout {
                                         anchors.fill: parent
                                         anchors.leftMargin: 8
@@ -298,12 +362,21 @@ ApplicationWindow {
                             Repeater {
                                 model: backend.drives
                                 delegate: Rectangle {
+                                    id: driveItem
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 46
                                     radius: 8
+                                    activeFocusOnTab: true
                                     color: driveMouse.containsMouse ? Qt.alpha(theme.foreground, 0.06) : Qt.alpha(theme.foreground, 0.03)
-                                    border.width: 1
-                                    border.color: win.hairlineColor
+                                    border.width: driveItem.activeFocus ? 2 : 1
+                                    border.color: driveItem.activeFocus ? theme.accent : win.hairlineColor
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: modelData.name
+                                    Accessible.description: modelData.usedText
+                                    Accessible.focusable: true
+                                    Keys.onReturnPressed: backend.navigate(modelData.path)
+                                    Keys.onEnterPressed: backend.navigate(modelData.path)
+                                    Keys.onSpacePressed: backend.navigate(modelData.path)
                                     ColumnLayout {
                                         anchors.fill: parent
                                         anchors.margins: 8
@@ -386,18 +459,21 @@ ApplicationWindow {
 
                         OproOutlineButton {
                             text: "‹"
+                            Accessible.name: "Back"
                             enabled: backend.canGoBack
                             implicitWidth: 34
                             onClicked: backend.goBack()
                         }
                         OproOutlineButton {
                             text: "›"
+                            Accessible.name: "Forward"
                             enabled: backend.canGoForward
                             implicitWidth: 34
                             onClicked: backend.goForward()
                         }
                         OproOutlineButton {
                             text: "↑"
+                            Accessible.name: "Up"
                             enabled: backend.canGoUp
                             implicitWidth: 34
                             onClicked: backend.goUp()
@@ -445,10 +521,20 @@ ApplicationWindow {
                                                     anchors.verticalCenter: parent.verticalCenter
                                                 }
                                                 Rectangle {
+                                                    id: crumbItem
                                                     width: crumbText.implicitWidth + 12
                                                     height: 24
                                                     radius: 6
+                                                    activeFocusOnTab: true
                                                     color: crumbMouse.containsMouse ? Qt.alpha(theme.foreground, 0.08) : "transparent"
+                                                    border.width: crumbItem.activeFocus ? 2 : 0
+                                                    border.color: theme.accent
+                                                    Accessible.role: Accessible.Button
+                                                    Accessible.name: modelData.name
+                                                    Accessible.focusable: true
+                                                    Keys.onReturnPressed: backend.navigate(modelData.path)
+                                                    Keys.onEnterPressed: backend.navigate(modelData.path)
+                                                    Keys.onSpacePressed: backend.navigate(modelData.path)
                                                     Text {
                                                         id: crumbText
                                                         anchors.centerIn: parent
@@ -493,6 +579,7 @@ ApplicationWindow {
                                 font.pixelSize: 12
                                 leftPadding: 10
                                 rightPadding: 10
+                                Accessible.name: "Path"
                                 background: Item {}
                                 onAccepted: {
                                     win.editingPath = false
@@ -506,10 +593,12 @@ ApplicationWindow {
 
                         TextField {
                             id: searchField
+                            objectName: "searchField"
                             Layout.preferredWidth: win.width < 1000 ? 112 : 144
                             Layout.minimumWidth: 96
                             Layout.preferredHeight: 34
                             placeholderText: qsTr("Search…")
+                            Accessible.name: placeholderText
                             font.pixelSize: 12
                             text: backend.searchQuery
                             onTextChanged: backend.setSearchQuery(text)
@@ -673,6 +762,12 @@ ApplicationWindow {
                         color: selected ? Qt.alpha(theme.accent, 0.22) : (rowMouse.containsMouse ? Qt.alpha(theme.foreground, 0.06) : "transparent")
                         border.width: selected ? 1 : 0
                         border.color: Qt.alpha(theme.accent, 0.45)
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: modelData.name
+                        Accessible.description: (modelData.isDir ? qsTr("Folder") : (modelData.extension || qsTr("File"))) + " " + modelData.sizeText
+                        Accessible.selectable: true
+                        Accessible.selected: selected
+                        Accessible.focusable: true
 
                         RowLayout {
                             anchors.fill: parent
@@ -750,6 +845,12 @@ ApplicationWindow {
                         width: fileGrid.cellWidth
                         height: fileGrid.cellHeight
                         readonly property bool selected: backend.selectedIndex === index
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: modelData.name
+                        Accessible.description: (modelData.isDir ? qsTr("Folder") : (modelData.extension || qsTr("File"))) + " " + modelData.sizeText
+                        Accessible.selectable: true
+                        Accessible.selected: selected
+                        Accessible.focusable: true
                         Rectangle {
                             anchors.fill: parent
                             anchors.margins: 6
@@ -1079,6 +1180,8 @@ ApplicationWindow {
         visible: false
         color: Qt.alpha("#05070d", 0.55)
         z: 60
+        Accessible.role: Accessible.Dialog
+        Accessible.name: qsTr("New Folder")
         MouseArea { anchors.fill: parent; onClicked: newFolderDialog.visible = false }
         Rectangle {
             width: 380
@@ -1120,6 +1223,8 @@ ApplicationWindow {
         visible: false
         color: Qt.alpha("#05070d", 0.55)
         z: 60
+        Accessible.role: Accessible.Dialog
+        Accessible.name: qsTr("Rename Item")
         MouseArea { anchors.fill: parent; onClicked: renameDialog.visible = false }
         Rectangle {
             width: 380
@@ -1161,6 +1266,8 @@ ApplicationWindow {
         visible: false
         color: Qt.alpha("#05070d", 0.55)
         z: 60
+        Accessible.role: Accessible.Dialog
+        Accessible.name: qsTr("Delete Permanently?")
         MouseArea { anchors.fill: parent; onClicked: deleteDialog.visible = false }
         Rectangle {
             width: 400

@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <QAccessible>
+#include <QAccessibleInterface>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -464,6 +466,15 @@ void OproAudioTests::windowLoadsNavigatesAllTabsDialogsWithoutWarnings() {
     QTRY_VERIFY(helpDlg->property("opened").toBool());
     QVERIFY(triggerShortcut(root, QStringLiteral("Escape")));
     QTRY_VERIFY(!helpDlg->property("visible").toBool());
+
+    if (QObject *navTab = root->findChild<QObject *>(QStringLiteral("nav_overview"))) {
+        if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(navTab))
+            QVERIFY(!iface->text(QAccessible::Name).isEmpty());
+    }
+    if (QObject *sf = root->findChild<QObject *>(QStringLiteral("streamSearchField"))) {
+        if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(sf))
+            QVERIFY(!iface->text(QAccessible::Name).isEmpty());
+    }
 
     QVERIFY(writeTextFile(langFile, QStringLiteral("ar\n")));
     QTRY_COMPARE(translator.language(), QStringLiteral("ar"));

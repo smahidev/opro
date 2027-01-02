@@ -108,6 +108,8 @@ Item {
     color: Util.alpha(Commons.Color.popups.background, 0.92)
     border.width: Style.normalBorderWidth
     border.color: Util.alpha(Commons.Color.popups.border, 0.58)
+    Accessible.role: Accessible.Dialog
+    Accessible.name: powerStrings.t("pw.title")
 
     // Top inner white sheen
     Rectangle {
@@ -273,15 +275,22 @@ Item {
         Item {
           id: closeBtn
           anchors.verticalCenter: parent.verticalCenter
+          activeFocusOnTab: true
           width: Style.space(26)
           height: Style.space(26)
+          Accessible.role: Accessible.Button
+          Accessible.name: powerStrings.t("pw.cancel")
+          Accessible.focusable: true
+          Keys.onReturnPressed: cardRoot.closeRequested()
+          Keys.onEnterPressed: cardRoot.closeRequested()
+          Keys.onSpacePressed: cardRoot.closeRequested()
 
           Rectangle {
             anchors.fill: parent
             radius: Math.round(height / 2)
             color: closeMa.containsMouse ? Util.alpha(Commons.Color.urgent, 0.24) : Util.alpha(Commons.Color.popups.text, 0.10)
-            border.width: 1
-            border.color: Util.alpha(Commons.Color.popups.border, 0.35)
+            border.width: closeBtn.activeFocus ? 2 : 1
+            border.color: closeBtn.activeFocus ? Commons.Color.accent : Util.alpha(Commons.Color.popups.border, 0.35)
           }
 
           Text {
@@ -326,6 +335,11 @@ Item {
 
             width: Math.floor((tilesRow.width - tilesRow.spacing * 4) / 5)
             height: Style.space(132)
+            Accessible.role: Accessible.Button
+            Accessible.name: powerStrings.t(modelData.labelKey)
+            Accessible.description: powerStrings.t(modelData.subKey)
+            Accessible.selectable: true
+            Accessible.selected: tileItem.isActive
 
             Rectangle {
               anchors.fill: parent
@@ -448,6 +462,12 @@ Item {
         border.width: 1
         border.color: Util.alpha(Commons.Color.urgent, 0.58)
         clip: true
+        Accessible.role: Accessible.AlertMessage
+        Accessible.name: cardRoot.pendingAction
+          ? powerStrings.t("pw.confirmBanner")
+              .replace("%1", powerStrings.t(cardRoot.pendingAction.labelKey))
+              .replace("%2", Commons.I18n.formatNumber(cardRoot.confirmSecondsLeft))
+          : ""
 
         // Countdown progress bar at bottom edge
         Rectangle {
@@ -498,13 +518,22 @@ Item {
           Item {
             id: nowBtn
             anchors.verticalCenter: parent.verticalCenter
+            activeFocusOnTab: true
             width: Math.round(nowTxt.implicitWidth) + Style.space(16)
             height: Style.space(30)
+            Accessible.role: Accessible.Button
+            Accessible.name: powerStrings.t("pw.confirmNow")
+            Accessible.focusable: true
+            Keys.onReturnPressed: cardRoot.confirmNow()
+            Keys.onEnterPressed: cardRoot.confirmNow()
+            Keys.onSpacePressed: cardRoot.confirmNow()
 
             Rectangle {
               anchors.fill: parent
               radius: Math.round(height / 2)
               color: nowMa.containsMouse ? Commons.Color.urgent : Util.alpha(Commons.Color.urgent, 0.86)
+              border.width: nowBtn.activeFocus ? 2 : 0
+              border.color: Commons.Color.popups.text
             }
 
             Text {
@@ -530,15 +559,22 @@ Item {
           Item {
             id: cancelBtn
             anchors.verticalCenter: parent.verticalCenter
+            activeFocusOnTab: true
             width: Math.round(cancelTxt.implicitWidth) + Style.space(16)
             height: Style.space(30)
+            Accessible.role: Accessible.Button
+            Accessible.name: powerStrings.t("pw.cancel")
+            Accessible.focusable: true
+            Keys.onReturnPressed: cardRoot.cancelPending()
+            Keys.onEnterPressed: cardRoot.cancelPending()
+            Keys.onSpacePressed: cardRoot.cancelPending()
 
             Rectangle {
               anchors.fill: parent
               radius: Math.round(height / 2)
               color: cancelMa.containsMouse ? Util.alpha(Commons.Color.popups.text, 0.18) : Util.alpha(Commons.Color.popups.text, 0.10)
-              border.width: 1
-              border.color: Util.alpha(Commons.Color.popups.border, 0.42)
+              border.width: cancelBtn.activeFocus ? 2 : 1
+              border.color: cancelBtn.activeFocus ? Commons.Color.accent : Util.alpha(Commons.Color.popups.border, 0.42)
             }
 
             Text {

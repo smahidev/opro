@@ -1,3 +1,5 @@
+#include <QAccessible>
+#include <QAccessibleInterface>
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
@@ -657,6 +659,11 @@ private slots:
         QTRY_VERIFY(detailDlg->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!detailDlg->property("visible").toBool());
+
+        auto *nav0 = findItem(window->contentItem(), "nav_0");
+        QVERIFY(nav0);
+        if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(nav0))
+            QVERIFY(!iface->text(QAccessible::Name).isEmpty());
 
         // Live RTL Arabic switch works cleanly with zero QML warnings.
         QVERIFY(writeFile(dir.path() + "/language", "ar\n"));

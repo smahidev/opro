@@ -10,6 +10,8 @@ Item {
     LayoutMirroring.enabled: hdr.rightToLeft
     LayoutMirroring.childrenInherit: true
     implicitHeight: 52
+    Accessible.role: Accessible.Heading
+    Accessible.name: hdr.titleText
 
     Label {
         anchors.fill: parent

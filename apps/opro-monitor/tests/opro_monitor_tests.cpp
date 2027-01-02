@@ -1,3 +1,5 @@
+#include <QAccessible>
+#include <QAccessibleInterface>
 #include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
@@ -585,6 +587,15 @@ void OproMonitorTests::windowLoadsNavigatesAllTabsAndDialogsWithoutWarnings() {
     QTRY_VERIFY(procDlg->property("opened").toBool());
     QVERIFY(triggerShortcut(root, QStringLiteral("Escape")));
     QTRY_VERIFY(!procDlg->property("opened").toBool());
+
+    if (QObject *navTab = root->findChild<QObject *>(QStringLiteral("nav_overview"))) {
+        if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(navTab))
+            QVERIFY(!iface->text(QAccessible::Name).isEmpty());
+    }
+    if (QObject *sf = root->findChild<QObject *>(QStringLiteral("processSearchField"))) {
+        if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(sf))
+            QVERIFY(!iface->text(QAccessible::Name).isEmpty());
+    }
 
     // Live language swap to RTL Arabic and French with zero QML warnings.
     QVERIFY(writeTextFile(langFile, QStringLiteral("ar\n")));

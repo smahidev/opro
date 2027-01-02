@@ -395,18 +395,30 @@ BarWidget {
 
     width: Math.floor(((parent ? parent.width : Style.space(296)) - Style.space(8)) / 2)
     height: Style.space(46)
+    activeFocusOnTab: true
     radius: Math.max(Style.space(8), Math.min(Style.cornerRadius, Style.space(12)))
     color: tile.tileActive
       ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, tileMouse.containsMouse ? 0.30 : 0.22)
       : (tileMouse.containsMouse
           ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
           : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.06))
-    border.width: 1
-    border.color: tile.expanded
+    border.width: tile.activeFocus ? 2 : 1
+    border.color: tile.activeFocus
       ? Commons.Color.accent
-      : (tile.tileActive
-          ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.55)
-          : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12))
+      : (tile.expanded
+          ? Commons.Color.accent
+          : (tile.tileActive
+              ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.55)
+              : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)))
+    Accessible.role: Accessible.CheckBox
+    Accessible.name: tile.labelText
+    Accessible.description: tile.subText || tile.tipText
+    Accessible.checkable: true
+    Accessible.checked: tile.tileActive
+    Accessible.focusable: true
+    Keys.onReturnPressed: tile.toggled()
+    Keys.onEnterPressed: tile.toggled()
+    Keys.onSpacePressed: tile.toggled()
 
     Behavior on color {
       ColorAnimation { duration: Style.duration(130); easing.type: Easing.OutCubic }
@@ -503,13 +515,20 @@ BarWidget {
     width: primary ? Style.space(30) : Style.space(26)
     height: width
     radius: width / 2
+    activeFocusOnTab: true
     color: mb.primary
       ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, mbMouse.containsMouse ? 0.38 : 0.24)
       : (mbMouse.containsMouse
           ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.16)
           : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08))
-    border.width: mb.primary ? 1 : 0
-    border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
+    border.width: mb.activeFocus ? 2 : (mb.primary ? 1 : 0)
+    border.color: mb.activeFocus ? Commons.Color.accent : Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
+    Accessible.role: Accessible.Button
+    Accessible.name: mb.tipText || mb.glyph
+    Accessible.focusable: true
+    Keys.onReturnPressed: mb.clicked()
+    Keys.onEnterPressed: mb.clicked()
+    Keys.onSpacePressed: mb.clicked()
     scale: mbMouse.pressed ? 0.90 : 1.0
 
     Behavior on scale {
@@ -579,12 +598,20 @@ BarWidget {
         width: actionLbl.implicitWidth + Style.space(10)
         height: Style.space(18)
         anchors.verticalCenter: parent.verticalCenter
+        activeFocusOnTab: true
         radius: Style.space(5)
         color: actionMouse.containsMouse
           ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.28)
           : Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.16)
-        border.width: 1
-        border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.35)
+        border.width: actionBtn.activeFocus ? 2 : 1
+        border.color: actionBtn.activeFocus ? Commons.Color.accent : Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.35)
+        Accessible.role: Accessible.Button
+        Accessible.name: sliderRoot.actionLabel
+        Accessible.description: sliderRoot.actionTip
+        Accessible.focusable: true
+        Keys.onReturnPressed: sliderRoot.actionClicked()
+        Keys.onEnterPressed: sliderRoot.actionClicked()
+        Keys.onSpacePressed: sliderRoot.actionClicked()
 
         Text {
           id: actionLbl
@@ -613,10 +640,21 @@ BarWidget {
         visible: sliderRoot.showMuteButton
         width: Style.space(20)
         height: Style.space(18)
+        activeFocusOnTab: true
         radius: Style.space(5)
         color: sliderRoot.muted
           ? Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.25)
           : (muteMouse.containsMouse ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14) : "transparent")
+        border.width: muteBtn.activeFocus ? 2 : 0
+        border.color: Commons.Color.accent
+        Accessible.role: Accessible.CheckBox
+        Accessible.name: sliderRoot.muteTip || sliderRoot.titleText
+        Accessible.checkable: true
+        Accessible.checked: sliderRoot.muted
+        Accessible.focusable: true
+        Keys.onReturnPressed: sliderRoot.muteToggled()
+        Keys.onEnterPressed: sliderRoot.muteToggled()
+        Keys.onSpacePressed: sliderRoot.muteToggled()
 
         Text {
           anchors.centerIn: parent
@@ -655,8 +693,35 @@ BarWidget {
       id: track
       width: parent.width
       height: Style.space(18)
+      activeFocusOnTab: true
       radius: height / 2
       color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.12)
+      border.width: track.activeFocus ? 2 : 0
+      border.color: Commons.Color.accent
+      Accessible.role: Accessible.Slider
+      Accessible.name: sliderRoot.titleText
+      Accessible.description: sliderRoot.muted ? strings.t("cc.muted") : (Math.round(sliderRoot.value * 100) + "%")
+      Accessible.focusable: true
+      function stepValue(delta) {
+        var v = Math.max(0, Math.min(1, sliderRoot.value + delta))
+        sliderRoot.value = v
+        sliderRoot.userChanged(v)
+      }
+      Keys.onLeftPressed: stepValue(-0.05)
+      Keys.onDownPressed: stepValue(-0.05)
+      Keys.onRightPressed: stepValue(0.05)
+      Keys.onUpPressed: stepValue(0.05)
+      Keys.onPressed: function(event) {
+        if (event.key === Qt.Key_Home) {
+          sliderRoot.value = 0
+          sliderRoot.userChanged(0)
+          event.accepted = true
+        } else if (event.key === Qt.Key_End) {
+          sliderRoot.value = 1
+          sliderRoot.userChanged(1)
+          event.accepted = true
+        }
+      }
 
       Rectangle {
         width: Math.max(height, parent.width * Math.max(0, Math.min(1, sliderRoot.value)))
@@ -883,10 +948,17 @@ BarWidget {
     contentWidth: popup.fittedContentWidth(Style.space(324))
     contentHeight: popup.fittedContentHeight(popupStage.implicitHeight)
     onContentHeightChanged: if (open && anchor) Qt.callLater(function() { if (open && anchor) anchor.updateAnchor() })
-    onOpenChanged: if (open && anchor) Qt.callLater(function() { if (open && anchor) anchor.updateAnchor() })
+    onOpenChanged: if (open) Qt.callLater(function() { if (open && anchor) anchor.updateAnchor(); popupStage.forceActiveFocus() })
 
     Item {
       id: popupStage
+      focus: root.popupOpen
+      Accessible.role: Accessible.Dialog
+      Accessible.name: strings.t("cc.title")
+      Keys.onEscapePressed: {
+        if (root.expandedDrawer !== "") root.expandedDrawer = ""
+        else root.close()
+      }
       readonly property real maxStageHeight: popup.availableCardHeight > 0
         ? Math.max(Style.space(220), popup.availableCardHeight - popup.verticalContentInset)
         : contentCol.implicitHeight
@@ -1338,9 +1410,18 @@ BarWidget {
               id: toggleRadioBtn
               anchors.right: parent.right
               anchors.verticalCenter: parent.verticalCenter
+              activeFocusOnTab: true
               width: toggleRadioLbl.implicitWidth + Style.space(16)
               height: Style.space(22)
               radius: height / 2
+              border.width: toggleRadioBtn.activeFocus ? 2 : 0
+              border.color: Commons.Color.popups.text
+              Accessible.role: Accessible.Button
+              Accessible.name: toggleRadioLbl.text
+              Accessible.focusable: true
+              Keys.onReturnPressed: toggleRadioMouse.clicked(null)
+              Keys.onEnterPressed: toggleRadioMouse.clicked(null)
+              Keys.onSpacePressed: toggleRadioMouse.clicked(null)
               color: (drawerCard.isWifi ? root.wifiEnabled : (drawerCard.isVpn ? root.vpnActive : root.btEnabled))
                 ? Commons.Color.accent
                 : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14)
@@ -1361,6 +1442,7 @@ BarWidget {
               }
 
               MouseArea {
+                id: toggleRadioMouse
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
@@ -1400,7 +1482,17 @@ BarWidget {
             id: fullPanelBtn
             width: parent.width
             height: Style.space(26)
+            activeFocusOnTab: true
             radius: Style.space(6)
+            border.width: fullPanelBtn.activeFocus ? 2 : 0
+            border.color: Commons.Color.accent
+            Accessible.role: Accessible.Button
+            Accessible.name: strings.t("cc.openFullPanel")
+            Accessible.description: strings.t("cc.openFullPanelTip")
+            Accessible.focusable: true
+            Keys.onReturnPressed: fullPanelMouse.clicked(null)
+            Keys.onEnterPressed: fullPanelMouse.clicked(null)
+            Keys.onSpacePressed: fullPanelMouse.clicked(null)
             color: fullPanelMouse.containsMouse
               ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14)
               : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08)
@@ -1521,9 +1613,29 @@ BarWidget {
               id: profBtn
               required property var modelData
               readonly property bool selected: root.activeProfile === modelData.id
+              activeFocusOnTab: true
               width: Math.floor((contentCol.width - Style.space(12)) / 3)
               height: Style.space(28)
               radius: Math.max(Style.space(6), Math.min(Style.cornerRadius, Style.space(8)))
+              border.width: profBtn.activeFocus ? 2 : 0
+              border.color: profBtn.selected ? Commons.Color.popups.text : Commons.Color.accent
+              Accessible.role: Accessible.RadioButton
+              Accessible.name: profBtn.modelData.label
+              Accessible.checkable: true
+              Accessible.checked: profBtn.selected
+              Accessible.focusable: true
+              Keys.onReturnPressed: {
+                root.activeProfile = profBtn.modelData.id
+                root.runCmd("powerprofilesctl set " + Util.shellQuote(profBtn.modelData.id))
+              }
+              Keys.onEnterPressed: {
+                root.activeProfile = profBtn.modelData.id
+                root.runCmd("powerprofilesctl set " + Util.shellQuote(profBtn.modelData.id))
+              }
+              Keys.onSpacePressed: {
+                root.activeProfile = profBtn.modelData.id
+                root.runCmd("powerprofilesctl set " + Util.shellQuote(profBtn.modelData.id))
+              }
               color: selected
                 ? Commons.Color.accent
                 : (profMouse.containsMouse
@@ -1575,9 +1687,19 @@ BarWidget {
           delegate: Rectangle {
             id: footBtn
             required property var modelData
+            activeFocusOnTab: true
             width: Math.floor((contentCol.width - Style.space(18)) / 4)
             height: Style.space(30)
             radius: Math.max(Style.space(6), Math.min(Style.cornerRadius, Style.space(8)))
+            border.width: footBtn.activeFocus ? 2 : 0
+            border.color: Commons.Color.accent
+            Accessible.role: Accessible.Button
+            Accessible.name: footBtn.modelData.label
+            Accessible.description: footBtn.modelData.tip
+            Accessible.focusable: true
+            Keys.onReturnPressed: footMouse.clicked(null)
+            Keys.onEnterPressed: footMouse.clicked(null)
+            Keys.onSpacePressed: footMouse.clicked(null)
             color: footMouse.containsMouse
               ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.14)
               : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.06)

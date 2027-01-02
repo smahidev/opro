@@ -329,6 +329,11 @@ ApplicationWindow {
         rightPadding: 11
         topPadding: 0
         bottomPadding: 0
+        Accessible.role: Accessible.RadioButton
+        Accessible.name: chipBtn.text
+        Accessible.checkable: true
+        Accessible.checked: chipBtn.selected
+        Accessible.focusable: true
         contentItem: Label {
             id: chipLbl
             text: chipBtn.text
@@ -347,8 +352,10 @@ ApplicationWindow {
                 ? theme.accent
                 : (chipBtn.hovered ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
                                    : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.04))
-            border.width: chipBtn.selected ? 0 : 1
-            border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.14)
+            border.width: chipBtn.activeFocus ? 2 : (chipBtn.selected ? 0 : 1)
+            border.color: chipBtn.activeFocus
+                ? (chipBtn.selected ? theme.foreground : theme.accent)
+                : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.14)
         }
     }
 
@@ -550,15 +557,44 @@ ApplicationWindow {
                         delegate: Rectangle {
                             id: navItem
                             required property var modelData
+                            required property int index
                             readonly property bool active: win.section === modelData.idx
+                            objectName: "nav_" + modelData.idx
+                            activeFocusOnTab: true
                             width: ListView.view.width
                             height: 40
                             radius: win.smallRadius
                             color: active
                                 ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, theme.light ? 0.16 : 0.22)
                                 : (navMouse.containsMouse ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.06) : "transparent")
-                            border.width: active ? 1 : 0
-                            border.color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.45)
+                            border.width: (active || navItem.activeFocus) ? (navItem.activeFocus ? 2 : 1) : 0
+                            border.color: navItem.activeFocus ? theme.accent : Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.45)
+                            Accessible.role: Accessible.PageTab
+                            Accessible.name: modelData.title
+                            Accessible.selectable: true
+                            Accessible.selected: navItem.active
+                            Accessible.focusable: true
+                            Keys.onReturnPressed: win.section = modelData.idx
+                            Keys.onEnterPressed: win.section = modelData.idx
+                            Keys.onSpacePressed: win.section = modelData.idx
+                            Keys.onUpPressed: {
+                                if (navItem.index > 0) {
+                                    const nextIdx = navItem.index - 1
+                                    navList.currentIndex = nextIdx
+                                    win.section = navList.model[nextIdx].idx
+                                    const nextItem = navList.itemAtIndex(nextIdx)
+                                    if (nextItem) nextItem.forceActiveFocus()
+                                }
+                            }
+                            Keys.onDownPressed: {
+                                if (navItem.index + 1 < navList.count) {
+                                    const nextIdx = navItem.index + 1
+                                    navList.currentIndex = nextIdx
+                                    win.section = navList.model[nextIdx].idx
+                                    const nextItem = navList.itemAtIndex(nextIdx)
+                                    if (nextItem) nextItem.forceActiveFocus()
+                                }
+                            }
 
                             RowLayout {
                                 anchors.fill: parent
@@ -712,6 +748,7 @@ ApplicationWindow {
                                 leftPadding: 12
                                 rightPadding: 12
                                 placeholderText: qsTr("Search system, Flatpak, Snap, and Mise packages…")
+                                Accessible.name: placeholderText
                                 horizontalAlignment: Text.AlignLeft
                                 background: Rectangle {
                                     radius: Math.max(6, theme.radius)
@@ -2528,6 +2565,8 @@ Loader {
         }
 
         contentItem: ColumnLayout {
+            Accessible.role: Accessible.Dialog
+            Accessible.name: detailContent.pkg.title || detailContent.pkg.name || ""
             id: detailContent
             implicitWidth: Math.min(560, win.width - 32)
             spacing: 12
@@ -2740,6 +2779,8 @@ Loader {
         }
 
         contentItem: ColumnLayout {
+            Accessible.role: Accessible.Dialog
+            Accessible.name: qsTr("PKGBUILD Review")
             implicitWidth: Math.min(660, win.width - 32)
             implicitHeight: Math.min(440, win.height - 32)
             spacing: 10
@@ -2839,6 +2880,8 @@ Loader {
         }
 
         contentItem: ColumnLayout {
+            Accessible.role: Accessible.Dialog
+            Accessible.name: qsTr("Keyboard Shortcuts")
             implicitWidth: 420
             spacing: 10
             LayoutMirroring.enabled: win.rightToLeft

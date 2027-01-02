@@ -178,15 +178,44 @@ ApplicationWindow {
                         delegate: Rectangle {
                             id: navItem
                             required property var modelData
+                            required property int index
                             readonly property bool selected: backend.activeTab === modelData.key
+                            objectName: "nav_" + modelData.key
+                            activeFocusOnTab: true
                             width: ListView.view.width
                             height: 40
                             radius: Math.min(8, theme.radius)
                             color: selected
                                 ? Qt.alpha(theme.accent, theme.light ? 0.16 : 0.20)
                                 : (navMouse.containsMouse ? Qt.alpha(theme.foreground, 0.06) : "transparent")
-                            border.width: selected ? 1 : 0
-                            border.color: selected ? Qt.alpha(theme.accent, 0.55) : "transparent"
+                            border.width: (selected || navItem.activeFocus) ? (navItem.activeFocus ? 2 : 1) : 0
+                            border.color: navItem.activeFocus ? theme.accent : (selected ? Qt.alpha(theme.accent, 0.55) : "transparent")
+                            Accessible.role: Accessible.PageTab
+                            Accessible.name: modelData.title
+                            Accessible.selectable: true
+                            Accessible.selected: navItem.selected
+                            Accessible.focusable: true
+                            Keys.onReturnPressed: backend.activeTab = navItem.modelData.key
+                            Keys.onEnterPressed: backend.activeTab = navItem.modelData.key
+                            Keys.onSpacePressed: backend.activeTab = navItem.modelData.key
+                            Keys.onUpPressed: {
+                                if (navItem.index > 0) {
+                                    const nextIdx = navItem.index - 1
+                                    navList.currentIndex = nextIdx
+                                    backend.activeTab = navList.model[nextIdx].key
+                                    const nextItem = navList.itemAtIndex(nextIdx)
+                                    if (nextItem) nextItem.forceActiveFocus()
+                                }
+                            }
+                            Keys.onDownPressed: {
+                                if (navItem.index + 1 < navList.count) {
+                                    const nextIdx = navItem.index + 1
+                                    navList.currentIndex = nextIdx
+                                    backend.activeTab = navList.model[nextIdx].key
+                                    const nextItem = navList.itemAtIndex(nextIdx)
+                                    if (nextItem) nextItem.forceActiveFocus()
+                                }
+                            }
 
                             RowLayout {
                                 anchors.fill: parent
@@ -744,6 +773,7 @@ Loader {
                                                     Component.onCompleted: oproControls.streamSearchField = streamSearchField
                                                     width: Math.min(220, parent.width)
                                                     placeholderText: qsTr("Filter apps or titles...")
+                                                    Accessible.name: placeholderText
                                                     text: backend.streamFilter
                                                     onTextChanged: backend.streamFilter = text
                                                 }
@@ -1792,6 +1822,8 @@ Loader {
             border.color: win.borderColor
         }
         contentItem: Label {
+            Accessible.role: Accessible.Dialog
+            Accessible.name: title
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
             text: qsTr("Restart PipeWire, pipewire-pulse, and WirePlumber user services? Active audio streams will pause briefly.")
@@ -1838,6 +1870,8 @@ Loader {
             border.color: win.borderColor
         }
         contentItem: ColumnLayout {
+            Accessible.role: Accessible.Dialog
+            Accessible.name: title
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
             spacing: 8

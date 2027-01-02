@@ -1,3 +1,5 @@
+#include <QAccessible>
+#include <QAccessibleInterface>
 #include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
@@ -531,6 +533,15 @@ void OproBackupTests::windowLoadsNavigatesAllTabsAndDialogsWithoutWarnings() {
     QTRY_VERIFY(snapDlg->property("opened").toBool());
     QVERIFY(triggerShortcut(root, QStringLiteral("Escape")));
     QTRY_VERIFY(!snapDlg->property("visible").toBool());
+
+    if (QObject *navTab = root->findChild<QObject *>(QStringLiteral("nav_overview"))) {
+        if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(navTab))
+            QVERIFY(!iface->text(QAccessible::Name).isEmpty());
+    }
+    if (QObject *sf = root->findChild<QObject *>(QStringLiteral("snapshotSearchField"))) {
+        if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(sf))
+            QVERIFY(!iface->text(QAccessible::Name).isEmpty());
+    }
 
     // Language switch to Arabic RTL and French with zero QML warnings
     QVERIFY(writeTextFile(langFile, QStringLiteral("ar\n")));

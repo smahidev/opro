@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <QAccessible>
+#include <QAccessibleInterface>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -484,6 +486,15 @@ void OproNetworkTests::windowLoadsNavigatesAllTabsDialogsAndPickerWithoutWarning
     QTRY_VERIFY(helpDlg->property("opened").toBool());
     QVERIFY(triggerShortcut(root, QStringLiteral("Escape")));
     QTRY_VERIFY(!helpDlg->property("visible").toBool());
+
+    if (QObject *navTab = root->findChild<QObject *>(QStringLiteral("nav_overview"))) {
+        if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(navTab))
+            QVERIFY(!iface->text(QAccessible::Name).isEmpty());
+    }
+    if (QObject *sf = root->findChild<QObject *>(QStringLiteral("wifiSearchField"))) {
+        if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(sf))
+            QVERIFY(!iface->text(QAccessible::Name).isEmpty());
+    }
 
     // FilePicker integration & error propagation
     filePicker.nextError = QStringLiteral("Portal offline");

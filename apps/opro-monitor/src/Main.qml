@@ -362,16 +362,44 @@ ApplicationWindow {
                         delegate: Rectangle {
                             id: navItem
                             required property var modelData
+                            required property int index
                             readonly property bool selected: backend.activeTab === modelData.key
                             objectName: "nav_" + modelData.key
+                            activeFocusOnTab: true
                             width: ListView.view.width
                             height: 40
                             radius: Math.min(8, theme.radius)
                             color: selected
                                 ? Qt.alpha(theme.accent, theme.light ? 0.16 : 0.20)
                                 : (navMouse.containsMouse ? Qt.alpha(theme.foreground, 0.06) : "transparent")
-                            border.width: selected ? 1 : 0
-                            border.color: selected ? Qt.alpha(theme.accent, 0.55) : "transparent"
+                            border.width: (selected || navItem.activeFocus) ? (navItem.activeFocus ? 2 : 1) : 0
+                            border.color: navItem.activeFocus ? theme.accent : (selected ? Qt.alpha(theme.accent, 0.55) : "transparent")
+                            Accessible.role: Accessible.PageTab
+                            Accessible.name: modelData.title
+                            Accessible.selectable: true
+                            Accessible.selected: navItem.selected
+                            Accessible.focusable: true
+                            Keys.onReturnPressed: backend.activeTab = navItem.modelData.key
+                            Keys.onEnterPressed: backend.activeTab = navItem.modelData.key
+                            Keys.onSpacePressed: backend.activeTab = navItem.modelData.key
+                            Keys.onUpPressed: {
+                                if (navItem.index > 0) {
+                                    const nextIdx = navItem.index - 1
+                                    navList.currentIndex = nextIdx
+                                    backend.activeTab = navList.model[nextIdx].key
+                                    const nextItem = navList.itemAtIndex(nextIdx)
+                                    if (nextItem) nextItem.forceActiveFocus()
+                                }
+                            }
+                            Keys.onDownPressed: {
+                                if (navItem.index + 1 < navList.count) {
+                                    const nextIdx = navItem.index + 1
+                                    navList.currentIndex = nextIdx
+                                    backend.activeTab = navList.model[nextIdx].key
+                                    const nextItem = navList.itemAtIndex(nextIdx)
+                                    if (nextItem) nextItem.forceActiveFocus()
+                                }
+                            }
 
                             RowLayout {
                                 anchors.fill: parent
@@ -1213,6 +1241,7 @@ Loader {
                                             Component.onCompleted: oproControls.processSearchField = processSearchField
                                             Layout.fillWidth: true
                                             placeholderText: qsTr("Filter by name, command, user, or PID…")
+                                            Accessible.name: placeholderText
                                             text: backend.processFilter
                                             onTextChanged: backend.processFilter = text
                                         }
@@ -1557,6 +1586,7 @@ Loader {
                                             Component.onCompleted: oproControls.serviceSearchField = serviceSearchField
                                             Layout.fillWidth: true
                                             placeholderText: qsTr("Filter service unit or description…")
+                                            Accessible.name: placeholderText
                                             text: backend.serviceFilter
                                             onTextChanged: backend.serviceFilter = text
                                         }
@@ -1810,6 +1840,7 @@ Loader {
                                             Component.onCompleted: oproControls.portSearchField = portSearchField
                                             Layout.fillWidth: true
                                             placeholderText: qsTr("Filter by port, local address, or process…")
+                                            Accessible.name: placeholderText
                                             text: backend.portFilter
                                             onTextChanged: backend.portFilter = text
                                         }
@@ -2087,6 +2118,7 @@ Loader {
                                             Component.onCompleted: oproControls.startupSearchField = startupSearchField
                                             Layout.fillWidth: true
                                             placeholderText: qsTr("Filter unit file name or state…")
+                                            Accessible.name: placeholderText
                                             text: backend.startupFilter
                                             onTextChanged: backend.startupFilter = text
                                         }
@@ -2260,6 +2292,8 @@ Loader {
         }
 
         contentItem: ColumnLayout {
+            Accessible.role: Accessible.Dialog
+            Accessible.name: title
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
             spacing: 12
@@ -2422,6 +2456,8 @@ Loader {
         }
 
         contentItem: Label {
+            Accessible.role: Accessible.Dialog
+            Accessible.name: title
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
             text: confirmSignalDialog.forceKill
@@ -2502,6 +2538,8 @@ Loader {
         }
 
         contentItem: ScrollView {
+            Accessible.role: Accessible.Dialog
+            Accessible.name: title
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
             clip: true
@@ -2574,6 +2612,8 @@ Loader {
         }
 
         contentItem: ColumnLayout {
+            Accessible.role: Accessible.Dialog
+            Accessible.name: title
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
             spacing: 8

@@ -352,13 +352,21 @@ Item {
       spacing: Style.space(8)
 
       Rectangle {
+        id: kbChip
         visible: root.kbLayoutLabel !== ""
+        activeFocusOnTab: root.kbLayoutCount > 1
         width: Math.round(kbChipRow.implicitWidth) + Style.space(18)
         height: Style.space(30)
         radius: Math.round(height / 2)
         color: kbChipMouse.containsMouse ? Util.alpha(Commons.Color.accent, 0.25) : Util.alpha(Commons.Color.popups.background, 0.72)
-        border.width: 1
-        border.color: kbChipMouse.containsMouse ? Commons.Color.accent : Util.alpha(Commons.Color.popups.border, 0.45)
+        border.width: kbChip.activeFocus ? 2 : 1
+        border.color: (kbChip.activeFocus || kbChipMouse.containsMouse) ? Commons.Color.accent : Util.alpha(Commons.Color.popups.border, 0.45)
+        Accessible.role: Accessible.Button
+        Accessible.name: root.kbLayoutLabel
+        Accessible.focusable: root.kbLayoutCount > 1
+        Keys.onReturnPressed: { root.switchKeyboardLayout(); root.forcePasswordFocus() }
+        Keys.onEnterPressed: { root.switchKeyboardLayout(); root.forcePasswordFocus() }
+        Keys.onSpacePressed: { root.switchKeyboardLayout(); root.forcePasswordFocus() }
 
         Row {
           id: kbChipRow
@@ -512,6 +520,8 @@ Item {
         color: Util.alpha(Commons.Color.popups.background, 0.78)
         border.width: Style.normalBorderWidth
         border.color: Util.alpha(Commons.Color.popups.border, 0.52)
+        Accessible.role: Accessible.Dialog
+        Accessible.name: lockStrings.t("lk.lockedBadge") + " · " + root.displayUserName
 
         // Inner top white sheen
         Rectangle {
@@ -622,6 +632,9 @@ Item {
               echoMode: TextInput.Password
               passwordCharacter: "\u25CF"
               passwordMaskDelay: 0
+              Accessible.role: Accessible.EditableText
+              Accessible.name: root.placeholderText
+              Accessible.description: lockStrings.t("lk.unlockHint")
               color: Commons.Color.foreground
               selectionColor: Util.alpha(Commons.Color.accent, 0.45)
               selectedTextColor: Commons.Color.foreground
@@ -703,16 +716,37 @@ Item {
             Item {
               id: submitBtn
               visible: root.passwordText.length > 0 && !root.authenticatingPassword
+              activeFocusOnTab: true
               anchors.right: parent.right
               anchors.rightMargin: Style.space(9)
               anchors.verticalCenter: parent.verticalCenter
               width: Style.space(34)
               height: Style.space(34)
+              Accessible.role: Accessible.Button
+              Accessible.name: lockStrings.t("lk.unlockHint")
+              Accessible.focusable: true
+              Keys.onReturnPressed: {
+                var submitted = root.passwordText
+                root.passwordTextEdited("")
+                if (submitted.length > 0) root.submitPassword(submitted)
+              }
+              Keys.onEnterPressed: {
+                var submitted = root.passwordText
+                root.passwordTextEdited("")
+                if (submitted.length > 0) root.submitPassword(submitted)
+              }
+              Keys.onSpacePressed: {
+                var submitted = root.passwordText
+                root.passwordTextEdited("")
+                if (submitted.length > 0) root.submitPassword(submitted)
+              }
 
               Rectangle {
                 anchors.fill: parent
                 radius: Math.round(width / 2)
                 color: submitMa.containsMouse ? Commons.Color.accent : Util.alpha(Commons.Color.accent, 0.85)
+                border.width: submitBtn.activeFocus ? 2 : 0
+                border.color: Commons.Color.foreground
               }
 
               Text {
@@ -742,6 +776,8 @@ Item {
           // Helpful hint / fingerprint error notice below field
           Text {
             objectName: "fingerprintUnavailableNotice"
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: text
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             textFormat: Text.PlainText
@@ -768,6 +804,8 @@ Item {
         color: Util.alpha(Commons.Color.popups.background, 0.82)
         border.width: Style.normalBorderWidth
         border.color: Util.alpha(Commons.Color.popups.border, 0.52)
+        Accessible.role: Accessible.Dialog
+        Accessible.name: lockStrings.t("lk.lockedBadge") + " · " + root.displayUserName
 
         Rectangle {
           anchors.top: parent.top
@@ -852,9 +890,24 @@ Item {
               ]
 
               delegate: Item {
+                id: mCtrlBtn
                 required property var modelData
+                activeFocusOnTab: true
                 width: Style.space(28)
                 height: Style.space(28)
+                Accessible.role: Accessible.Button
+                Accessible.name: modelData.id === "prev" ? "Previous track" : (modelData.id === "next" ? "Next track" : (root.mediaPlaying ? "Pause" : "Play"))
+                Accessible.focusable: true
+                function activateMedia() {
+                  var p = root.activePlayer
+                  if (!p) return
+                  if (modelData.id === "prev" && p.canGoPrevious) p.previous()
+                  else if (modelData.id === "toggle" && p.canTogglePlaying) p.togglePlaying()
+                  else if (modelData.id === "next" && p.canGoNext) p.next()
+                }
+                Keys.onReturnPressed: activateMedia()
+                Keys.onEnterPressed: activateMedia()
+                Keys.onSpacePressed: activateMedia()
 
                 Rectangle {
                   anchors.fill: parent
@@ -862,6 +915,8 @@ Item {
                   color: modelData.id === "toggle"
                     ? (mCtrlMa.containsMouse ? Commons.Color.accent : Util.alpha(Commons.Color.accent, 0.25))
                     : (mCtrlMa.containsMouse ? Util.alpha(Commons.Color.popups.text, 0.16) : "transparent")
+                  border.width: mCtrlBtn.activeFocus ? 2 : 0
+                  border.color: Commons.Color.accent
                 }
 
                 Text {
@@ -878,13 +933,7 @@ Item {
                   anchors.fill: parent
                   hoverEnabled: true
                   cursorShape: Qt.PointingHandCursor
-                  onClicked: {
-                    var p = root.activePlayer
-                    if (!p) return
-                    if (modelData.id === "prev" && p.canGoPrevious) p.previous()
-                    else if (modelData.id === "toggle" && p.canTogglePlaying) p.togglePlaying()
-                    else if (modelData.id === "next" && p.canGoNext) p.next()
-                  }
+                  onClicked: mCtrlBtn.activateMedia()
                 }
               }
             }

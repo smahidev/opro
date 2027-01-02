@@ -17,6 +17,8 @@ RowLayout {
 
     Layout.fillWidth: true
     spacing: 12
+    Accessible.role: Accessible.Heading
+    Accessible.name: hdr.titleText
 
     ColumnLayout {
         Layout.fillWidth: true

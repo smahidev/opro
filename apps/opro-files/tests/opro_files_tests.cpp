@@ -1,14 +1,22 @@
+#include <QAccessible>
+#include <QAccessibleInterface>
 #include <QDir>
 #include <QFile>
 #include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QKeySequence>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickStyle>
+#include <QQuickWindow>
 #include <QRegularExpression>
 #include <QSet>
 #include <QTemporaryDir>
 #include <QtTest>
 
 #include "filesbackend.h"
+#include "theme.h"
 #include "translator.h"
 
 namespace {
@@ -245,6 +253,74 @@ private slots:
                 problems << QStringLiteral("unused in en.json: ") + k;
         }
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join(QLatin1Char('\n'))));
+    }
+
+    void windowLoadsWithAccessibleItemsAndKeyboardNav() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QFile a(dir.filePath("alpha.txt"));
+        QVERIFY(a.open(QIODevice::WriteOnly));
+        a.write("a");
+        a.close();
+        QFile b(dir.filePath("beta.txt"));
+        QVERIFY(b.open(QIODevice::WriteOnly));
+        b.write("b");
+        b.close();
+
+        QQuickStyle::setStyle(QStringLiteral("Material"));
+        Translator translator(dir.filePath("missing-lang"));
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path());
+        FilesBackend::Dependencies deps = FilesBackend::defaultDependencies();
+        deps.autoLoad = false;
+        FilesBackend backend(deps, nullptr);
+        backend.navigate(dir.path());
+        QVERIFY(backend.itemCount() >= 2);
+
+        QQmlApplicationEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errs) {
+            for (const auto &e : errs)
+                warnings << e.toString();
+        });
+        engine.rootContext()->setContextProperty(QStringLiteral("translator"), &translator);
+        engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);
+        engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
+        engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        if (QObject *place0 = window->findChild<QObject *>(QStringLiteral("place_0"))) {
+            if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(place0))
+                QVERIFY(!iface->text(QAccessible::Name).isEmpty());
+        }
+        auto *sf = window->findChild<QObject *>(QStringLiteral("searchField"));
+        QVERIFY(sf);
+        if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(sf))
+            QVERIFY(!iface->text(QAccessible::Name).isEmpty());
+
+        auto triggerShortcut = [&](const QString &seq) {
+            for (QObject *obj : window->findChildren<QObject *>()) {
+                if (qstrcmp(obj->metaObject()->className(), "QQuickShortcut") == 0
+                    && obj->property("enabled").toBool()
+                    && QKeySequence(obj->property("sequence").toString()) == QKeySequence(seq)) {
+                    QMetaObject::invokeMethod(obj, "activated");
+                    return true;
+                }
+            }
+            return false;
+        };
+        backend.selectIndex(0);
+        QVERIFY(triggerShortcut(QStringLiteral("Down")));
+        QCOMPARE(backend.selectedIndex(), 1);
+        QVERIFY(triggerShortcut(QStringLiteral("Up")));
+        QCOMPARE(backend.selectedIndex(), 0);
+
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QLatin1Char('\n'))));
+        QCoreApplication::removeTranslator(&translator);
     }
 };
 

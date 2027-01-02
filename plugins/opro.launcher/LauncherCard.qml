@@ -134,6 +134,32 @@ Item {
       activateCurrent()
       return true
     }
+    if (event.key === Qt.Key_Home && resultItems.length > 0) {
+      event.accepted = true
+      pointerArmed = false
+      selectedIndex = 0
+      resultsList.positionViewAtIndex(0, ListView.Contain)
+      return true
+    }
+    if (event.key === Qt.Key_End && resultItems.length > 0) {
+      event.accepted = true
+      pointerArmed = false
+      selectedIndex = resultItems.length - 1
+      resultsList.positionViewAtIndex(selectedIndex, ListView.Contain)
+      return true
+    }
+    if (event.key === Qt.Key_PageDown && resultItems.length > 0) {
+      event.accepted = true
+      pointerArmed = false
+      moveSelection(6)
+      return true
+    }
+    if (event.key === Qt.Key_PageUp && resultItems.length > 0) {
+      event.accepted = true
+      pointerArmed = false
+      moveSelection(-6)
+      return true
+    }
     return false
   }
 
@@ -164,6 +190,7 @@ Item {
     required property string catId
     required property string labelText
     readonly property bool selected: cardRoot.activeCategory === catId
+    activeFocusOnTab: true
     width: tpText.implicitWidth + Style.space(20)
     height: Style.space(25)
     radius: height / 2
@@ -172,10 +199,29 @@ Item {
       : (tpMouse.containsMouse
           ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.10)
           : "transparent")
-    border.width: 1
-    border.color: tp.selected
-      ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.55)
-      : "transparent"
+    border.width: tp.activeFocus ? 2 : 1
+    border.color: tp.activeFocus
+      ? Commons.Color.accent
+      : (tp.selected
+          ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.55)
+          : "transparent")
+    Accessible.role: Accessible.PageTab
+    Accessible.name: tp.labelText
+    Accessible.selectable: true
+    Accessible.selected: tp.selected
+    Accessible.focusable: true
+    Keys.onReturnPressed: {
+      cardRoot.categorySelected(tp.catId)
+      cardRoot.focusSearch()
+    }
+    Keys.onEnterPressed: {
+      cardRoot.categorySelected(tp.catId)
+      cardRoot.focusSearch()
+    }
+    Keys.onSpacePressed: {
+      cardRoot.categorySelected(tp.catId)
+      cardRoot.focusSearch()
+    }
 
     Behavior on color {
       ColorAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
@@ -225,6 +271,8 @@ Item {
     color: Util.alpha(Commons.Color.background, 0.90)
     border.width: 1
     border.color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.18)
+    Accessible.role: Accessible.Dialog
+    Accessible.name: cardRoot.placeholderText
 
     // Absorb clicks inside the modal so the scrim MouseArea never closes it
     MouseArea {
@@ -295,6 +343,8 @@ Item {
             font.pixelSize: Style.font.title
             clip: true
             focus: true
+            Accessible.role: Accessible.EditableText
+            Accessible.name: cardRoot.placeholderText
             onTextEdited: cardRoot.queryEdited(text)
             Keys.onPressed: function(event) {
               cardRoot.handleKeyEvent(event)
@@ -310,14 +360,24 @@ Item {
           spacing: Style.space(8)
 
           Rectangle {
+            id: clearBtn
             visible: searchInput.text.length > 0
             anchors.verticalCenter: parent.verticalCenter
+            activeFocusOnTab: true
             width: Style.space(22)
             height: Style.space(22)
             radius: width / 2
             color: clearMouse.containsMouse
               ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.18)
               : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08)
+            border.width: clearBtn.activeFocus ? 2 : 0
+            border.color: Commons.Color.accent
+            Accessible.role: Accessible.Button
+            Accessible.name: "Clear"
+            Accessible.focusable: true
+            Keys.onReturnPressed: { cardRoot.queryEdited(""); searchInput.text = ""; cardRoot.focusSearch() }
+            Keys.onEnterPressed: { cardRoot.queryEdited(""); searchInput.text = ""; cardRoot.focusSearch() }
+            Keys.onSpacePressed: { cardRoot.queryEdited(""); searchInput.text = ""; cardRoot.focusSearch() }
 
             Text {
               anchors.centerIn: parent
@@ -408,6 +468,9 @@ Item {
           color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, calcMouse.containsMouse ? 0.22 : 0.16)
           border.width: 1
           border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
+          Accessible.role: Accessible.Button
+          Accessible.name: cardRoot.calcResult ? ("= " + String(cardRoot.calcResult.formatted || "")) : ""
+          Accessible.description: cardRoot.calcCopyHintText
 
           Column {
             anchors.left: parent.left
@@ -524,6 +587,8 @@ Item {
           clip: true
           boundsBehavior: Flickable.StopAtBounds
           interactive: contentHeight > height
+          Accessible.role: Accessible.List
+          Accessible.name: cardRoot.activeCategory
 
           delegate: Rectangle {
             id: rowItem
@@ -543,6 +608,11 @@ Item {
             border.color: rowItem.selected
               ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
               : "transparent"
+            Accessible.role: Accessible.ListItem
+            Accessible.name: String(rowItem.modelData.title || "")
+            Accessible.description: String(rowItem.modelData.subtitle || "")
+            Accessible.selectable: true
+            Accessible.selected: rowItem.selected
 
             Behavior on color {
               ColorAnimation { duration: Style.duration(90); easing.type: Easing.OutCubic }

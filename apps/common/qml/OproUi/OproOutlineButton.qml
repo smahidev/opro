@@ -20,6 +20,8 @@ Button {
     rightPadding: 14
     topPadding: 6
     bottomPadding: 6
+    Accessible.name: btn.text
+    Accessible.checked: btn.checked || btn.activeChoice
 
     contentItem: Label {
         id: lbl
@@ -43,9 +45,9 @@ Button {
             : (btn.down
                 ? Qt.alpha(theme.foreground, 0.14)
                 : (btn.hovered ? Qt.alpha(theme.foreground, 0.08) : Qt.alpha(theme.foreground, 0.03)))
-        border.width: btn.activeChoice ? 0 : 1
+        border.width: btn.activeFocus ? 2 : (btn.activeChoice ? 0 : 1)
         border.color: btn.activeFocus
-            ? theme.accent
+            ? (btn.activeChoice ? theme.foreground : theme.accent)
             : (btn.destructive
                 ? Qt.alpha(btn.dangerColor, 0.48)
                 : Qt.alpha(theme.foreground, 0.16))

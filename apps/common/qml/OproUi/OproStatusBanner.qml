@@ -33,6 +33,8 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 0
     visible: banner.messageText.length > 0 || banner.showBusy
+    Accessible.role: Accessible.AlertMessage
+    Accessible.name: banner.messageText
 
     Rectangle {
         Layout.fillWidth: true
@@ -74,6 +76,7 @@ ColumnLayout {
                 text: banner.dismissLabel
                 buttonHeight: banner.framed ? 28 : 32
                 minButtonWidth: banner.dismissLabel.length <= 2 ? 32 : 76
+                Accessible.name: banner.dismissLabel === "\u2715" ? "Dismiss" : banner.dismissLabel
                 onClicked: banner.dismissed()
             }
         }

@@ -13,6 +13,7 @@ Button {
     rightPadding: 16
     topPadding: 6
     bottomPadding: 6
+    Accessible.name: btn.text
 
     contentItem: Label {
         id: lbl
@@ -34,7 +35,7 @@ Button {
         color: !btn.enabled
             ? Qt.alpha(btn.accentColor, 0.36)
             : (btn.down ? Qt.darker(btn.accentColor, 1.14) : (btn.hovered ? Qt.lighter(btn.accentColor, 1.08) : btn.accentColor))
-        border.width: btn.activeFocus ? 1 : 0
+        border.width: btn.activeFocus ? 2 : 0
         border.color: btn.activeFocus ? theme.foreground : "transparent"
     }
 }
