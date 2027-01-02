@@ -13,6 +13,14 @@
   "up.updateSystemAll": "Actualizar sistema y Opro",
   "up.starting": "Iniciando actualización…",
   "up.updatingPct": "Actualizando %1%",
+  "up.authPrompt": "Introduce tu contraseña de administrador para continuar.",
+  "up.authRetry": "La contraseña no es correcta. Inténtalo de nuevo.",
+  "up.submit": "Continuar",
+  "up.cancel": "Cancelar",
+  "up.complete": "Actualizaciones completadas.",
+  "up.failed": "La actualización falló. Revisa la salida e inténtalo de nuevo.",
+  "up.cancelled": "Actualización cancelada.",
+  "up.rebootRequired": "Actualizaciones completadas. Reinicia el equipo para aplicarlas.",
   "up.oproTitle": "Suite Opro",
   "up.systemTitle": "Paquetes del sistema",
   "up.upToDate": "Al día",
@@ -26,6 +34,5 @@
   "up.srcSnap": "%1 Snap",
   "up.systemPending": "Actualización del sistema lista",
   "up.openStore": "Abrir tienda",
-  "up.launchedAll": "Actualizador de Opro abierto",
   "up.footerHint": "Comprueba cada 6h · Clic derecho para actualizar"
 }

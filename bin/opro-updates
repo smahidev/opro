@@ -769,6 +769,18 @@ def _resolve_opro_exec() -> str:
     return found or "opro-exec"
 
 
+def _has_omarchy_pacman_guard() -> bool:
+    override = os.environ.get("OPRO_OMARCHY_PACMAN_GUARD")
+    if override is not None:
+        return override == "1"
+    if "OPRO_UPDATES_PATH" in os.environ:
+        return False
+    return (
+        Path("/usr/share/libalpm/hooks/00-omarchy-update-guard.hook").is_file()
+        or Path("/usr/bin/omarchy-update-pacman-guard").is_file()
+    )
+
+
 def _system_update_command(
     distro: str,
     raw_id: str,
@@ -778,7 +790,21 @@ def _system_update_command(
 ) -> str:
     cmds: list[str] = []
     if distro == "arch":
-        if _which("paru"):
+        if _has_omarchy_pacman_guard():
+            cmds.append(
+                "sudo env OMARCHY_ALLOW_DIRECT_PACMAN=1 pacman -Syu --noconfirm"
+                if non_interactive
+                else "sudo env OMARCHY_ALLOW_DIRECT_PACMAN=1 pacman -Syu"
+            )
+            if _which("paru"):
+                cmds.append("paru -Sua --noconfirm --skipreview" if non_interactive else "paru -Sua")
+            elif _which("yay"):
+                cmds.append(
+                    "yay -Sua --noconfirm --answerdiff None --answerclean None --answeredit None --answerupgrade None"
+                    if non_interactive
+                    else "yay -Sua"
+                )
+        elif _which("paru"):
             cmds.append("paru -Syu --noconfirm --skipreview" if non_interactive else "paru -Syu")
         elif _which("yay"):
             cmds.append(
@@ -1012,6 +1038,7 @@ def _run_gui_stream(target: str) -> int:
         else ("Preparing system update..." if target == "system" else "Preparing Opro update...")
     )
     reboot_sent = False
+    shell_restart_sent = False
     saw_sudo_retry = False
     pending_pw_redact = ""
     in_opro_section = (target == "opro")
@@ -1050,6 +1077,7 @@ def _run_gui_stream(target: str) -> int:
 
     child_env = os.environ.copy()
     child_env["OPRO_PROGRESS_EVENTS"] = "1"
+    child_env["OPRO_DEFER_SHELL_RESTART"] = "1"
     child_env["NO_COLOR"] = "1"
     child_env["TERM"] = "xterm-256color"
     child_env["LC_ALL"] = "C"
@@ -1091,7 +1119,7 @@ def _run_gui_stream(target: str) -> int:
     update_state(8, current_phase, current_label)
 
     def handle_line(raw_line: str) -> None:
-        nonlocal in_opro_section, saw_sudo_retry, reboot_sent, pending_pw_redact
+        nonlocal in_opro_section, saw_sudo_retry, reboot_sent, shell_restart_sent, pending_pw_redact
         cleaned = _strip_ansi(raw_line).strip()
         if not cleaned:
             return
@@ -1123,6 +1151,9 @@ def _run_gui_stream(target: str) -> int:
                 if pattern.search(cleaned):
                     update_state(pct, phase, lbl)
                     break
+        if not shell_restart_sent and "Opro updated cleanly to v" in cleaned:
+            shell_restart_sent = True
+            _emit_gui_event("@@OPRO_SHELL_RESTART_NEEDED")
         if not reboot_sent and REBOOT_HINT_RE.search(cleaned):
             reboot_sent = True
             _emit_gui_event("@@OPRO_REBOOT_REQUIRED")
@@ -1184,6 +1215,7 @@ def _run_gui_stream(target: str) -> int:
                     pending = pending[sep + 1:]
                     if part.strip():
                         handle_line(part)
+            if pending and proc.poll() is None:
                 tail_clean = _strip_ansi(pending)
                 if tail_clean and SUDO_PROMPT_RE.search(tail_clean):
                     now = time.monotonic()

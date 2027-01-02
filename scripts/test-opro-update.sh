@@ -222,4 +222,16 @@ if grep -q "secret123" <<<"$YAY_GUI_OUT"; then
   exit 1
 fi
 
+# Verify Omarchy pacman guard bypass runs pacman with OMARCHY_ALLOW_DIRECT_PACMAN=1 followed by yay -Sua.
+GUARD_GUI_OUT="$(printf 'secret123\nsecret123\n' | env OPRO_OS_RELEASE="$ARCH_OS" OPRO_UPDATES_PATH="$MOCK_YAY_BIN" OPRO_OMARCHY_PACMAN_GUARD=1 XDG_CACHE_HOME="$FAKE_HOME/.cache" \
+  python3 "$REPO_DIR/bin/opro-updates" --run-system --gui-stream)"
+grep -q "SUDO_ARGS:env OMARCHY_ALLOW_DIRECT_PACMAN=1 pacman -Syu --noconfirm" <<<"$GUARD_GUI_OUT" || { echo "FAIL: missing Omarchy guard bypass: $GUARD_GUI_OUT"; exit 1; }
+grep -q "YAY_ARGS:-Sua --noconfirm --answerdiff None --answerclean None --answeredit None --answerupgrade None" <<<"$GUARD_GUI_OUT" || { echo "FAIL: missing yay -Sua non-interactive args: $GUARD_GUI_OUT"; exit 1; }
+grep -q "@@OPRO_AUTH_PROMPT" <<<"$GUARD_GUI_OUT" || { echo "FAIL: guard missing @@OPRO_AUTH_PROMPT: $GUARD_GUI_OUT"; exit 1; }
+grep -q "@@OPRO_PROGRESS 100 done" <<<"$GUARD_GUI_OUT" || { echo "FAIL: guard missing @@OPRO_PROGRESS 100 done: $GUARD_GUI_OUT"; exit 1; }
+if grep -q "secret123" <<<"$GUARD_GUI_OUT"; then
+  echo "FAIL: password leaked into guard stdout!"
+  exit 1
+fi
+
 echo "PASS: Opro self-updater checks, atomically swaps bin/opro, detects stale greeter files, verifies SHA-256, handles GUI PTY auth without leaking password, and rejects tampered downloads."

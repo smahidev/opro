@@ -1039,7 +1039,7 @@ cmd_update() {
 
   _opro_emit_progress 92 refresh "Refreshing Opro shell..."
   echo "[4/4] Refreshing Opro shell..."
-  if [[ "$mode" == "standalone" ]] && command -v pgrep >/dev/null 2>&1 && pgrep -f 'quickshell.*opro/shell' >/dev/null 2>&1; then
+  if [[ "${OPRO_DEFER_SHELL_RESTART:-0}" != "1" ]] && [[ "$mode" == "standalone" ]] && command -v pgrep >/dev/null 2>&1 && (pgrep -f 'quickshell.*opro/shell' >/dev/null 2>&1 || pgrep -f 'qs -p .*opro/shell' >/dev/null 2>&1); then
     if [[ -x "$LOCAL_BIN/opro-shell" ]]; then
       "$LOCAL_BIN/opro-shell" restart >/dev/null 2>&1 || true
     fi

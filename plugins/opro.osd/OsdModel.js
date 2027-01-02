@@ -47,7 +47,7 @@ function stateForShow(iconName, rawMessage, rawValue, rawMax, rawProgressText, r
   var number = typeof fmt === "function" ? fmt : function(v) { return String(v) }
   var maxValue = Math.max(1, parseInt(rawMax || "100", 10))
   var parsedValue = parseInt(rawValue || "0", 10)
-  var hasProgress = rawValue !== "" && !isNaN(parsedValue) && rawMessage === ""
+  var hasProgress = rawValue !== "" && !isNaN(parsedValue)
   var value = hasProgress ? clamp(parsedValue, 0, maxValue) : 0
   var percent = hasProgress ? Math.round(value * 100 / maxValue) : -1
   var parsedDuration = parseInt(rawDuration || "1200", 10)

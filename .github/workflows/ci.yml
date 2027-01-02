@@ -14,7 +14,7 @@ jobs:
 
       - name: Check shell script syntax
         run: |
-          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc bin/opro-greeter bin/opro-plymouth greeter/launch-greeter greeter/session plugins/opro.clipboard/*.sh plugins/opro.lock/poster.sh scripts/package-release.sh scripts/package-binaries.sh scripts/package-deb.sh scripts/package-rpm.sh scripts/get-opro.sh scripts/test-distros-docker.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh scripts/test-arch-standalone.sh scripts/test-opro-update.sh apps/*/bin/build apps/*/bin/test packaging/PKGBUILD packaging/opro-bin/PKGBUILD packaging/opro-git/PKGBUILD
+          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc bin/opro-greeter bin/opro-plymouth greeter/launch-greeter greeter/session plugins/opro.clipboard/*.sh plugins/opro.lock/poster.sh scripts/package-release.sh scripts/package-binaries.sh scripts/package-deb.sh scripts/package-rpm.sh scripts/get-opro.sh scripts/test-distros-docker.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh scripts/test-arch-standalone.sh scripts/test-opro-shell-ipc.sh scripts/test-opro-update.sh apps/*/bin/build apps/*/bin/test packaging/PKGBUILD packaging/opro-bin/PKGBUILD packaging/opro-git/PKGBUILD
           python3 -m py_compile bin/opro-theme-helper bin/opro-input-method bin/opro-ai-quota bin/opro-updates plugins/opro.image-picker/scan-themes.py plugins/opro.image-picker/list-images.py greeter/greetd-login
           for f in bin/*; do if [ -f "$f" ]; then test -x "$f" || exit 1; fi; done
 
@@ -502,7 +502,7 @@ jobs:
             assert(SCMod.getShortcuts("hybrid").some(x => x.id === "sc:network"));
             assert(SCMod.getShortcuts("hybrid").some(x => x.id === "sc:audio"));
             const hybridSc = SCMod.getShortcuts("hybrid");
-            for (const id of ["sc:browser", "sc:privateBrowser", "sc:copy", "sc:paste", "sc:fullscreen", "sc:split", "sc:swap", "sc:scratchpad", "sc:quake", "sc:screenshotRegion", "sc:screenshotWindow", "sc:screenshot", "sc:record", "sc:ocr", "sc:qr", "sc:colorPicker", "sc:transparency", "sc:gaps", "sc:squareAspect", "sc:inputMethod", "sc:dismissNotifications", "sc:toggleDnd", "sc:bluetooth", "sc:displays"]) {
+            for (const id of ["sc:browser", "sc:privateBrowser", "sc:copy", "sc:paste", "sc:fullscreen", "sc:split", "sc:swap", "sc:scratchpad", "sc:quake", "sc:screenshotRegion", "sc:screenshotWindow", "sc:screenshot", "sc:record", "sc:ocr", "sc:qr", "sc:colorPicker", "sc:transparency", "sc:gaps", "sc:squareAspect", "sc:inputMethod", "sc:dismissNotifications", "sc:toggleDnd", "sc:volumeUp", "sc:volumeDown", "sc:volumeMute", "sc:micMute", "sc:brightnessUp", "sc:brightnessDown", "sc:bluetooth", "sc:displays"]) {
               assert(hybridSc.some(x => x.id === id), `Missing configured shortcut ${id}`);
             }
             for (const entry of hybridSc) {
@@ -538,6 +538,17 @@ jobs:
               assert(conf.includes("bind = , PRINT, exec, ~/.local/bin/opro-exec capture fullscreen"), `${preset} Hyprland config misses direct Screenshot`);
               assert(conf.includes("bind = SHIFT, PRINT, exec, ~/.local/bin/opro-exec capture region"), `${preset} Hyprland config misses Region Screenshot`);
               assert(conf.includes("bind = CTRL, PRINT, exec, ~/.local/bin/opro-exec capture window"), `${preset} Hyprland config misses Window Screenshot`);
+              for (const [key, action] of [
+                ["XF86AudioRaiseVolume", "osd-volume up"],
+                ["XF86AudioLowerVolume", "osd-volume down"],
+                ["XF86AudioMute", "osd-volume mute"],
+                ["XF86AudioMicMute", "osd-volume mic-mute"],
+                ["XF86MonBrightnessUp", "osd-brightness up"],
+                ["XF86MonBrightnessDown", "osd-brightness down"]
+              ]) {
+                assert(standalone.includes(`"${key}"`) && standalone.includes(`/opro-exec ${action}`), `${preset} standalone misses ${key}`);
+                assert(conf.includes(`${key}, exec, ~/.local/bin/opro-exec ${action}`), `${preset} Hyprland config misses ${key}`);
+              }
               assert.strictEqual(standaloneShortcutBinds.length, 1, `${preset} standalone has duplicate guide bindings`);
               assert(standaloneShortcutBinds[0].includes('hl.bind("SUPER + K"'), `${preset} standalone misses Super+K`);
               assert.strictEqual(confShortcutBinds.length, 1, `${preset} Hyprland config has duplicate guide bindings`);
@@ -558,6 +569,19 @@ jobs:
             assert.deepStrictEqual(EMMod.recordRecent(["😀", "🔥"], "🔥", 5), ["🔥", "😀"]);
             assert.deepStrictEqual(EMMod.filterEmojis(emParsed, ["🔥"], "recent", "", 10).map(x => x.e), ["🔥"]);
             assert(EMMod.filterEmojis(emParsed, [], "symbols", "arrow", 50).length >= 5);
+
+            const OSDMod = require("./plugins/opro.osd/OsdModel.js");
+            for (const [icon, message, value, expected] of [
+              ["audio-volume-high", "Volume", "62", 62],
+              ["display-brightness", "Brightness", "45", 45],
+              ["microphone-sensitivity-muted", "Microphone Muted", "0", 0]
+            ]) {
+              const osd = OSDMod.stateForShow(icon, message, value, "100", "", "1300");
+              assert.strictEqual(osd.hasProgress, true);
+              assert.strictEqual(osd.value, expected);
+              assert.strictEqual(osd.message, message);
+            }
+            assert.strictEqual(OSDMod.stateForShow("media-play", "Playing", "", "100", "", "1300").hasProgress, false);
 
             const AQMod = require("./plugins/opro.ai-quota/AiQuotaModel.js");
             assert.strictEqual(AQMod.sanitizeText("<img src=x>hi\nthere", 20), "img src=xhi there");
@@ -840,6 +864,7 @@ jobs:
           bash scripts/test-preset-pins.sh
           bash scripts/test-config-preservation.sh
           bash scripts/test-arch-standalone.sh
+          bash scripts/test-opro-shell-ipc.sh
           bash scripts/test-opro-update.sh
 
       - name: Verify release tarball packaging

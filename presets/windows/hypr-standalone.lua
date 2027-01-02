@@ -244,6 +244,18 @@ hl.bind("SUPER + CTRL + T", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell 
 hl.bind("SUPER + SHIFT + comma", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc notifications dismissAll"))
 hl.bind("SUPER + CTRL + ALT + comma", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc notifications toggleDnd"))
 hl.bind("XF86PowerOff", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.power"))
+hl.unbind("XF86AudioRaiseVolume")
+hl.unbind("XF86AudioLowerVolume")
+hl.unbind("XF86AudioMute")
+hl.unbind("XF86AudioMicMute")
+hl.unbind("XF86MonBrightnessUp")
+hl.unbind("XF86MonBrightnessDown")
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(local_bin .. "/opro-exec osd-volume up"), { locked = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(local_bin .. "/opro-exec osd-volume down"), { locked = true })
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd(local_bin .. "/opro-exec osd-volume mute"), { locked = true })
+hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd(local_bin .. "/opro-exec osd-volume mic-mute"), { locked = true })
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(local_bin .. "/opro-exec osd-brightness up"), { locked = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(local_bin .. "/opro-exec osd-brightness down"), { locked = true })
 hl.bind("CTRL + SHIFT + ESCAPE", hl.dsp.exec_cmd(opro_app("opro-monitor")))
 
 -- Generated theme accent colors, effects, and night light overrides

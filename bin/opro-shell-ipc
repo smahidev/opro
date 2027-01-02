@@ -43,10 +43,18 @@ run_ipc() {
   fi
 
   local shell_dir="${OPRO_SHELL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/opro/shell}"
-  if [[ "$QUIET" == true ]]; then
-    "$qs_bin" -p "$shell_dir" ipc call "$@" >/dev/null 2>&1 || true
+  local -a ipc_cmd=("$qs_bin" -p "$shell_dir")
+  if [[ $# -gt 2 ]]; then
+    # Quickshell 0.3.2 rejects positional arguments with `ipc call`; `msg`
+    # still forwards them and is required for payload-bearing Opro actions.
+    ipc_cmd+=(msg)
   else
-    exec "$qs_bin" -p "$shell_dir" ipc call "$@"
+    ipc_cmd+=(ipc call)
+  fi
+  if [[ "$QUIET" == true ]]; then
+    "${ipc_cmd[@]}" "$@" >/dev/null 2>&1 || true
+  else
+    exec "${ipc_cmd[@]}" "$@"
   fi
 }
 

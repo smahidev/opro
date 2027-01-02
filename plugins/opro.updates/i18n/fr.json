@@ -13,6 +13,14 @@
   "up.updateSystemAll": "Mettre à jour système & Opro",
   "up.starting": "Démarrage de la mise à jour…",
   "up.updatingPct": "Mise à jour %1%",
+  "up.authPrompt": "Saisissez votre mot de passe administrateur pour continuer.",
+  "up.authRetry": "Mot de passe incorrect. Réessayez.",
+  "up.submit": "Continuer",
+  "up.cancel": "Annuler",
+  "up.complete": "Mises à jour terminées.",
+  "up.failed": "Échec de la mise à jour. Consultez la sortie puis réessayez.",
+  "up.cancelled": "Mise à jour annulée.",
+  "up.rebootRequired": "Mises à jour terminées. Redémarrez l’ordinateur pour les appliquer.",
   "up.oproTitle": "Suite Opro",
   "up.systemTitle": "Paquets système",
   "up.upToDate": "À jour",
@@ -26,6 +34,5 @@
   "up.srcSnap": "%1 Snap",
   "up.systemPending": "Mise à jour système prête",
   "up.openStore": "Ouvrir la boutique",
-  "up.launchedAll": "Mise à jour Opro ouverte",
   "up.footerHint": "Vérification toutes les 6h · Clic droit pour actualiser"
 }

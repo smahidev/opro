@@ -12,6 +12,14 @@
   "up.updateSystemAll": "Update System & Opro",
   "up.starting": "Starting update…",
   "up.updatingPct": "Updating %1%",
+  "up.authPrompt": "Enter your administrator password to continue.",
+  "up.authRetry": "That password was not accepted. Try again.",
+  "up.submit": "Continue",
+  "up.cancel": "Cancel",
+  "up.complete": "Updates completed.",
+  "up.failed": "Update failed. Check the update output and try again.",
+  "up.cancelled": "Update cancelled.",
+  "up.rebootRequired": "Updates completed. Restart your computer to finish applying them.",
   "up.oproTitle": "Opro Suite",
   "up.systemTitle": "System Packages",
   "up.upToDate": "Up to date",
@@ -25,6 +33,5 @@
   "up.srcSnap": "%1 Snap",
   "up.systemPending": "System update ready",
   "up.openStore": "Open Store",
-  "up.launchedAll": "Opened Opro Updater",
   "up.footerHint": "Checks every 6h · Right-click bar icon to refresh"
 }

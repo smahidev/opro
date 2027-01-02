@@ -61,6 +61,7 @@ Item {
   property bool traySectionPopoutOpen: false
 
   property var activePopout: null
+  property var popoutKeyboardOwner: null
   property var clickTargets: []
   property var popoutCard: null
   property var widgetRegistryInstances: []
@@ -108,7 +109,13 @@ Item {
   }
 
   function releasePopout(owner) {
+    if (popoutKeyboardOwner === owner) popoutKeyboardOwner = null
     if (activePopout === owner) activePopout = null
+  }
+
+  function setPopoutKeyboard(owner, active) {
+    if (active) popoutKeyboardOwner = owner
+    else if (popoutKeyboardOwner === owner) popoutKeyboardOwner = null
   }
 
   function notePopoutCard(card) {
@@ -411,7 +418,7 @@ Item {
 
       WlrLayershell.namespace: "opro-bar"
       WlrLayershell.layer: WlrLayer.Top
-      WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+      WlrLayershell.keyboardFocus: root.popoutKeyboardOwner ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
       Item {
         id: barFrame

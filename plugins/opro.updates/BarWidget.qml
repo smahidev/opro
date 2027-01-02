@@ -14,7 +14,12 @@ BarWidget {
   property bool loading: false
   property string previewJson: ""
   property string actionNotice: ""
+  property string updateOutput: ""
+  property string authError: ""
   property real lastRefreshMs: 0
+  property bool authPrompt: false
+  property bool shellRestartNeeded: false
+  property bool rebootRequired: false
   property var updateData: Model.parsePayload("")
   property var progressData: Model.parseProgressPayload("")
   readonly property bool isUpdating: Boolean(progressData && progressData.running)
@@ -48,6 +53,7 @@ BarWidget {
   }
 
   function close() {
+    if (authPrompt) return
     popupOpen = false
   }
 
@@ -66,28 +72,139 @@ BarWidget {
     checkProc.running = true
   }
 
-  function runUpdateAction(flag, noticeText) {
+  function runUpdateAction(flag) {
     if (flag !== "--run-all") return
-    if (noticeText) {
-      root.actionNotice = noticeText
-      noticeTimer.restart()
-    }
+    if (updateProc.running) return
+    root.authPrompt = false
+    root.authError = ""
+    authInput.text = ""
+    root.shellRestartNeeded = false
+    root.rebootRequired = false
+    root.actionNotice = ""
+    root.updateOutput = ""
     root.progressData = Model.parseProgressPayload({
       running: true,
       phase: "prepare",
       percent: 6,
       label: strings.t("up.starting")
     })
-    progressTimer.restart()
-    var cmd = "BIN=\"\"; for c in " + Util.shellQuote(root.helperBin) + " /usr/bin/opro-updates; do [ -x \"$c\" ] && BIN=\"$c\" && break; done; "
-      + "[ -z \"$BIN\" ] && command -v opro-updates >/dev/null 2>&1 && BIN=\"$(command -v opro-updates)\"; "
-      + "[ -n \"$BIN\" ] && exec \"$BIN\" --run-all"
-    if (root.bar && typeof root.bar.run === "function") {
-      root.bar.run(cmd)
+    root.popupOpen = true
+    updateProc.running = true
+  }
+
+  function handleUpdateOutput(rawLine) {
+    var line = String(rawLine || "").trim()
+    if (line.indexOf("@@OPRO_PROGRESS ") === 0) {
+      var progress = line.match(/^@@OPRO_PROGRESS\s+(\d{1,3})\s+(\S+)\s+(.+)$/)
+      if (progress) {
+        root.progressData = Model.parseProgressPayload({
+          running: true,
+          percent: Number(progress[1]),
+          phase: progress[2],
+          label: progress[3]
+        })
+      }
+    } else if (line === "@@OPRO_AUTH_PROMPT Administrator password required") {
+      root.authPrompt = true
+      root.authError = ""
+      root.popupOpen = true
+      Qt.callLater(function() { authInput.forceActiveFocus() })
+    } else if (line.indexOf("@@OPRO_AUTH_RETRY ") === 0) {
+      root.authPrompt = true
+      root.authError = strings.t("up.authRetry")
+      root.popupOpen = true
+      Qt.callLater(function() { authInput.forceActiveFocus() })
+    } else if (line === "@@OPRO_SHELL_RESTART_NEEDED") {
+      root.shellRestartNeeded = true
+    } else if (line === "@@OPRO_REBOOT_REQUIRED") {
+      root.rebootRequired = true
+    } else if (line.length > 0) {
+      var lines = root.updateOutput.length > 0 ? root.updateOutput.split("\n") : []
+      lines.push(line.slice(0, 160))
+      while (lines.length > 3) lines.shift()
+      root.updateOutput = lines.join("\n")
     }
   }
 
+  function submitUpdatePassword() {
+    if (!authPrompt || !updateProc.running) return
+    var password = authInput.text
+    authInput.text = ""
+    root.authPrompt = false
+    root.authError = ""
+    updateProc.write(password + "\n")
+  }
+
+  function cancelUpdateAuthentication() {
+    if (!authPrompt || !updateProc.running) return
+    authInput.text = ""
+    root.authPrompt = false
+    updateProc.write("@@OPRO_AUTH_CANCEL\n")
+  }
+
+  function finishUpdate(exitCode) {
+    root.authPrompt = false
+    authInput.text = ""
+    if (exitCode === 126) {
+      root.progressData = Model.parseProgressPayload({
+        running: false,
+        phase: "error",
+        percent: 100,
+        label: strings.t("up.cancelled"),
+        exitCode: exitCode
+      })
+      root.actionNotice = strings.t("up.cancelled")
+    } else if (exitCode === 0) {
+      root.progressData = Model.parseProgressPayload({
+        running: false,
+        phase: "done",
+        percent: 100,
+        label: strings.t("up.complete"),
+        exitCode: 0
+      })
+      root.actionNotice = root.rebootRequired ? strings.t("up.rebootRequired") : strings.t("up.complete")
+      if (root.shellRestartNeeded) restartShellProc.running = true
+    } else {
+      root.progressData = Model.parseProgressPayload({
+        running: false,
+        phase: "error",
+        percent: 100,
+        label: strings.t("up.failed"),
+        exitCode: exitCode,
+        error: strings.t("up.failed")
+      })
+      root.actionNotice = strings.t("up.failed") + (root.updateOutput.length > 0 ? "\n" + root.updateOutput : "")
+    }
+    noticeTimer.restart()
+    root.refreshUpdates(true)
+  }
+
+  Process {
+    id: updateProc
+    command: [
+      "bash", "-c",
+      "BIN=\"\"; for c in " + Util.shellQuote(root.helperBin) + " /usr/bin/opro-updates; do [ -x \"$c\" ] && BIN=\"$c\" && break; done; "
+      + "[ -z \"$BIN\" ] && command -v opro-updates >/dev/null 2>&1 && BIN=\"$(command -v opro-updates)\"; "
+      + "[ -n \"$BIN\" ] && exec \"$BIN\" --run-all --gui-stream"
+    ]
+    stdinEnabled: true
+    stdout: SplitParser {
+      onRead: function(data) { root.handleUpdateOutput(data) }
+    }
+    onExited: function(exitCode) { root.finishUpdate(exitCode) }
+  }
+
+  Process {
+    id: restartShellProc
+    command: [
+      "bash", "-c",
+      "BIN=\"\"; for c in " + Util.shellQuote(root.homeDir + "/.local/bin/opro-shell") + " /usr/bin/opro-shell; do [ -x \"$c\" ] && BIN=\"$c\" && break; done; "
+      + "[ -n \"$BIN\" ] && exec \"$BIN\" restart"
+    ]
+  }
+
   function openStoreUpdates() {
+    if (root.isUpdating || root.authPrompt) return
     var storeLocal = root.homeDir ? (root.homeDir + "/.local/bin/opro-store") : "opro-store"
     var cmd = "BIN=\"\"; for c in " + Util.shellQuote(storeLocal) + " /usr/bin/opro-store; do [ -x \"$c\" ] && BIN=\"$c\" && break; done; "
       + "[ -z \"$BIN\" ] && command -v opro-store >/dev/null 2>&1 && BIN=\"$(command -v opro-store)\"; "
@@ -314,6 +431,7 @@ BarWidget {
         if (mouse.button === Qt.RightButton) {
           root.refreshUpdates(true)
         } else {
+          if (root.authPrompt) return
           root.popupOpen = !root.popupOpen
         }
       }
@@ -387,6 +505,7 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
+    wantsKeyboard: root.authPrompt
     contentWidth: popup.fittedContentWidth(Style.space(380))
     contentHeight: popup.fittedContentHeight(contentCol.implicitHeight)
     onContentHeightChanged: if (open && anchor && typeof anchor.updateAnchor === "function") Qt.callLater(function() { if (open && anchor) anchor.updateAnchor() })
@@ -546,12 +665,12 @@ BarWidget {
 
             ActionBtn {
               id: updateAllBtn
-              visible: !root.isUpdating
+              visible: !root.isUpdating && !root.authPrompt
               anchors.verticalCenter: parent.verticalCenter
               primary: true
               glyph: "\u{F06B0}"
               labelText: root.mergedUpdateLabel
-              onClicked: root.runUpdateAction("--run-all", strings.t("up.launchedAll"))
+              onClicked: root.runUpdateAction("--run-all")
             }
           }
 
@@ -572,6 +691,91 @@ BarWidget {
             }
           }
         }
+      }
+
+      Rectangle {
+        visible: root.authPrompt
+        width: parent.width
+        implicitHeight: authCol.implicitHeight + Style.space(18)
+        height: implicitHeight
+        radius: Style.space(9)
+        color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.10)
+        border.width: 1
+        border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.34)
+
+        Column {
+          id: authCol
+          anchors.left: parent.left
+          anchors.right: parent.right
+          anchors.top: parent.top
+          anchors.margins: Style.space(9)
+          spacing: Style.space(6)
+
+          Text {
+            width: parent.width
+            textFormat: Text.PlainText
+            text: root.authError.length > 0 ? root.authError : strings.t("up.authPrompt")
+            color: root.authError.length > 0 ? root.warnColor : Commons.Color.popups.text
+            font.family: Style.font.family
+            font.pixelSize: root.fontCaption
+            wrapMode: Text.WordWrap
+          }
+
+          Rectangle {
+            width: parent.width
+            height: Style.space(34)
+            radius: Style.space(6)
+            color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08)
+            border.width: 1
+            border.color: authInput.activeFocus ? Commons.Color.accent : Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.16)
+
+            TextInput {
+              id: authInput
+              anchors.fill: parent
+              anchors.leftMargin: Style.space(9)
+              anchors.rightMargin: Style.space(9)
+              verticalAlignment: TextInput.AlignVCenter
+              echoMode: TextInput.Password
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: root.fontBodySmall
+              clip: true
+              selectByMouse: false
+              activeFocusOnTab: true
+              Keys.onReturnPressed: root.submitUpdatePassword()
+            }
+          }
+
+          Row {
+            spacing: Style.space(6)
+
+            ActionBtn {
+              btnHeight: Style.space(24)
+              primary: true
+              labelText: strings.t("up.submit")
+              onClicked: root.submitUpdatePassword()
+            }
+
+            ActionBtn {
+              btnHeight: Style.space(24)
+              labelText: strings.t("up.cancel")
+              onClicked: root.cancelUpdateAuthentication()
+            }
+          }
+        }
+      }
+
+      Text {
+        visible: root.isUpdating && root.updateOutput.length > 0
+        width: parent.width
+        textFormat: Text.PlainText
+        text: root.updateOutput
+        color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.62)
+        font.family: Style.font.family
+        font.pixelSize: root.fontMicro
+        maximumLineCount: 3
+        wrapMode: Text.Wrap
+        elide: Text.ElideRight
       }
 
       // Opro Suite Card

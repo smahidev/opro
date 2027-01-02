@@ -16,6 +16,14 @@
   "up.updateSystemAll": "تحديث النظام وOpro",
   "up.starting": "جارٍ بدء التحديث…",
   "up.updatingPct": "جارٍ التحديث %1%",
+  "up.authPrompt": "أدخل كلمة مرور المسؤول للمتابعة.",
+  "up.authRetry": "كلمة المرور غير صحيحة. حاول مرة أخرى.",
+  "up.submit": "متابعة",
+  "up.cancel": "إلغاء",
+  "up.complete": "اكتملت التحديثات.",
+  "up.failed": "فشل التحديث. راجع المخرجات ثم حاول مرة أخرى.",
+  "up.cancelled": "تم إلغاء التحديث.",
+  "up.rebootRequired": "اكتملت التحديثات. أعد تشغيل الكمبيوتر لتطبيقها.",
   "up.oproTitle": "حزمة Opro",
   "up.systemTitle": "حزم النظام",
   "up.upToDate": "محدّث",
@@ -29,6 +37,5 @@
   "up.srcSnap": "%1 Snap",
   "up.systemPending": "تحديث النظام جاهز للتثبيت",
   "up.openStore": "فتح المتجر",
-  "up.launchedAll": "تم فتح محدّث Opro",
   "up.footerHint": "يتحقق كل 6 ساعات · انقر بالزر الأيمن للتحديث"
 }

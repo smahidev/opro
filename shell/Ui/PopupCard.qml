@@ -18,6 +18,7 @@ PopupWindow {
   property bool open: false
   property bool centerOnBar: false
   property string triggerMode: "click"
+  property bool wantsKeyboard: false
 
   readonly property var coordinatorKey: owner || root
   readonly property var anchorWindow: anchorItem ? anchorItem.QsWindow.window : null
@@ -72,6 +73,21 @@ PopupWindow {
     if (!bar) return
     if (open) bar.requestPopout(coordinatorKey)
     else if (bar.activePopout === coordinatorKey) bar.releasePopout(coordinatorKey)
+    if (typeof bar.setPopoutKeyboard === "function") {
+      bar.setPopoutKeyboard(coordinatorKey, open && wantsKeyboard)
+    }
+  }
+
+  onWantsKeyboardChanged: {
+    if (bar && typeof bar.setPopoutKeyboard === "function") {
+      bar.setPopoutKeyboard(coordinatorKey, open && wantsKeyboard)
+    }
+  }
+
+  Component.onDestruction: {
+    if (bar && typeof bar.setPopoutKeyboard === "function") {
+      bar.setPopoutKeyboard(coordinatorKey, false)
+    }
   }
 
   HyprlandFocusGrab {

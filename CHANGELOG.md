@@ -2,6 +2,15 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [Unreleased]
+
+### Changed
+- **Bar updater workflow:** Run system and Opro updates directly from the Updates widget, with inline progress and administrator authentication, instead of opening the updater window.
+
+### Fixed
+- **Volume and brightness OSD:** Route argument-bearing shell IPC calls through Quickshell's compatible command path, render progress values alongside their labels, and configure the media keys in every preset.
+- **Omarchy GUI updates:** Allow the updater's non-interactive Arch transaction through Omarchy's pacman guard and answer repeated PTY authentication prompts without hanging.
+
 ## [2.4.1] - 2027-01-02
 
 ### Fixed
