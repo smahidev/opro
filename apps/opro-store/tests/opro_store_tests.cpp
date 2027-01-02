@@ -1426,8 +1426,12 @@ private slots:
         QCOMPARE(rpmInst[1].toMap().value("name").toString(), QString("firefox"));
         QCOMPARE(rpmInst[1].toMap().value("size").toString(), QString("250.0 MiB"));
 
-        // DNF repoquery (preserves pipes inside summary, deduplicates)
+        // DNF repoquery (skips dnf5 progress lines with pipes, preserves pipes inside summary, deduplicates)
         const QVariantList rq = StoreBackend::parseDnfRepoquery(
+            "Updating and loading repositories:\n"
+            " Fedora 45 - x86_64 - Updates           100% |  18.0 KiB/s |  45.5 KiB |  00m03s\n"
+            " Copr repo for hyprland owned by sdegle 100% |   1.0 KiB/s |   1.5 KiB |  00m02s\n"
+            "Repositories loaded.\n"
             "grep|3.11-1.fc41|fedora|Print lines matching foo|bar pattern\n"
             "grep|3.10-1.fc41|fedora|Duplicate older entry\n");
         QCOMPARE(rq.size(), 1);

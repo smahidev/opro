@@ -311,6 +311,16 @@ cmd_doctor() {
     warn "opro-files not built (run install.sh without --no-build)"
   fi
 
+  local sys_ver_file="${OPRO_SYSTEM_VERSION_FILE:-/usr/share/opro/VERSION}"
+  if [[ -f "$sys_ver_file" && -f "$LOCAL_SHARE/VERSION" ]]; then
+    local sys_v loc_v
+    sys_v="$(tr -d '[:space:]' < "$sys_ver_file" 2>/dev/null || true)"
+    loc_v="$(tr -d '[:space:]' < "$LOCAL_SHARE/VERSION" 2>/dev/null || true)"
+    if [[ -n "$sys_v" && -n "$loc_v" && "$sys_v" != "$loc_v" ]]; then
+      warn "system package version ($sys_v) differs from user install ($loc_v); upgrade opro-apps or run 'opro update --from-release'"
+    fi
+  fi
+
   if [[ "${OPRO_ACTIVE_MODE:-standalone}" == "apps-only" ]]; then
     info "apps-only mode: skipping shell.json and plugin validation"
     echo "Summary: $ok passed, $warn_count warnings, $fail failed, $repair_needed needs repair"

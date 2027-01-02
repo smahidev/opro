@@ -215,7 +215,7 @@ pkg_installed() {
 
 run_source_install_for_package() {
   local log="$1"
-  home_env "$H_PKG" bash "$REPO_DIR/install.sh" --yes > "$log" 2>&1
+  home_env "$H_PKG" env OPRO_USE_SYSTEM_APPS=1 bash "$REPO_DIR/install.sh" --yes > "$log" 2>&1
   local app
   for app in \
     opro-settings opro-store opro-devices opro-monitor opro-backup \

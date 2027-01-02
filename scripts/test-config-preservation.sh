@@ -280,4 +280,58 @@ assert_true 'grep -qF "timeout = 900" "$XDG_CONFIG_HOME/hypr/hypridle.conf"' "in
 assert_true 'grep -qF "hl.dsp.dpms({ action = \"off\" })" "$XDG_CONFIG_HOME/hypr/hypridle.conf" && grep -qF "hl.dsp.dpms({ action = \"on\" })" "$XDG_CONFIG_HOME/hypr/hypridle.conf"' "install.sh migrates legacy DPMS commands in-place"
 assert_true 'grep -qF "font-size = 13" "$XDG_CONFIG_HOME/ghostty/config"' "install.sh preserves custom ghostty font-size"
 
+# 8. Standalone MIME defaults replace terminal inode/directory & fill unset HTTP/HTTPS, preserving real file managers
+MOCK_MIME_BIN="$TMP_HOME/mock-mime-bin"
+MOCK_APPS="$XDG_DATA_HOME/applications"
+MOCK_SYS_APPS="$TMP_HOME/sys-apps"
+MIME_LOG="$TMP_HOME/mime-log.txt"
+mkdir -p "$MOCK_MIME_BIN" "$MOCK_APPS" "$MOCK_SYS_APPS"
+touch "$MOCK_APPS/opro-files.desktop" "$MOCK_SYS_APPS/firefox.desktop"
+cat > "$MOCK_MIME_BIN/xdg-mime" <<'MOCK_MIME'
+#!/usr/bin/env bash
+if [[ "${1:-}" == "query" && "${2:-}" == "default" ]]; then
+  case "${3:-}" in
+    inode/directory) printf '%s\n' "${MOCK_INODE_HANDLER:-}" ;;
+    x-scheme-handler/http|x-scheme-handler/https) printf '%s\n' "${MOCK_HTTP_HANDLER:-}" ;;
+  esac
+  exit 0
+fi
+if [[ "${1:-}" == "default" ]]; then
+  printf '%s=%s\n' "$3" "$2" >> "$MIME_LOG"
+  exit 0
+fi
+exit 0
+MOCK_MIME
+chmod +x "$MOCK_MIME_BIN/xdg-mime"
+
+: > "$MIME_LOG"
+MIME_LOG="$MIME_LOG" MOCK_INODE_HANDLER="kitty-open.desktop" MOCK_HTTP_HANDLER="" \
+  OPRO_SYS_APPS_DIR="$MOCK_SYS_APPS" PATH="$MOCK_MIME_BIN:$PATH" \
+  bash "$ROOT_DIR/install.sh" --no-build --yes >/dev/null
+assert_true 'grep -qxF "inode/directory=opro-files.desktop" "$MIME_LOG"' "install.sh replaces kitty-open.desktop with opro-files.desktop"
+assert_true 'grep -qxF "x-scheme-handler/http=firefox.desktop" "$MIME_LOG"' "install.sh sets unset http handler to firefox.desktop"
+assert_true 'grep -qxF "x-scheme-handler/https=firefox.desktop" "$MIME_LOG"' "install.sh sets unset https handler to firefox.desktop"
+
+: > "$MIME_LOG"
+MIME_LOG="$MIME_LOG" MOCK_INODE_HANDLER="nautilus.desktop" MOCK_HTTP_HANDLER="chromium.desktop" \
+  OPRO_SYS_APPS_DIR="$MOCK_SYS_APPS" PATH="$MOCK_MIME_BIN:$PATH" \
+  bash "$ROOT_DIR/install.sh" --no-build --yes >/dev/null
+assert_eq "0" "$(wc -l < "$MIME_LOG" | tr -d '[:space:]')" "install.sh preserves existing nautilus.desktop and chromium.desktop MIME defaults"
+
+# 9. Stale /usr/share/opro/VERSION blocks silent reuse of mismatched /usr/bin/opro-* binaries
+MOCK_SYS_BIN="$TMP_HOME/mock-sys-bin"
+NO_BUILD_BIN="$TMP_HOME/no-build-bin"
+mkdir -p "$MOCK_SYS_BIN" "$NO_BUILD_BIN"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$MOCK_SYS_BIN/opro-settings"
+chmod +x "$MOCK_SYS_BIN/opro-settings"
+printf '0.0.1\n' > "$TMP_HOME/stale-sys-version"
+for tool in bash sh env cp mv rm mkdir cat grep awk sed tr head tail find chmod chown install ln mktemp mkfifo dirname basename realpath jq python3 date wc sort touch; do
+  if p="$(command -v "$tool" 2>/dev/null)"; then
+    ln -sf "$p" "$NO_BUILD_BIN/$tool"
+  fi
+done
+STALE_OUT="$(OPRO_SYS_BIN_DIR="$MOCK_SYS_BIN" OPRO_SYSTEM_VERSION_FILE="$TMP_HOME/stale-sys-version" PATH="$NO_BUILD_BIN" bash "$ROOT_DIR/install.sh" --yes 2>&1)"
+! grep -qF "Using preinstalled $MOCK_SYS_BIN/opro-settings" <<<"$STALE_OUT" || { echo "FAIL: install.sh reused stale /usr/bin/opro-settings" >&2; exit 1; }
+grep -qF "does not match v" <<<"$STALE_OUT" || { echo "FAIL: install.sh did not warn about stale system binary: $STALE_OUT" >&2; exit 1; }
+
 echo "PASS: all Opro config preservation, theme helper, auto-theme, nightlight & install checks passed."

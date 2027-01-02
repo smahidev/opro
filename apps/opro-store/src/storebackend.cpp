@@ -887,7 +887,7 @@ QVariantList StoreBackend::parseDnfRepoquery(const QString &output) {
         if (p1 <= 0 || p2 < 0 || p3 < 0)
             continue;
         const QString name = rawLine.left(p1).trimmed();
-        if (name.isEmpty() || seen.contains(name))
+        if (!isValidPackageName(name) || seen.contains(name))
             continue;
         seen.insert(name);
         const QString evr = cleanRpmValue(rawLine.mid(p1 + 1, p2 - p1 - 1));
@@ -2110,7 +2110,7 @@ void StoreBackend::ensureCatalogLoaded(const QString &source) {
         QStringList args;
         if (m_offlineMode)
             args << QStringLiteral("-C");
-        args << QStringLiteral("repoquery") << QStringLiteral("--available") << QStringLiteral("--latest-limit=1")
+        args << QStringLiteral("repoquery") << QStringLiteral("-q") << QStringLiteral("--available") << QStringLiteral("--latest-limit=1")
              << QStringLiteral("--qf") << QStringLiteral("%{name}|%{evr}|%{reponame}|%{summary}\n");
         m_deps.runAsync(m_dnfBin, args, [this, token](const CommandResult &res) {
             if (token != m_catalogToken)
@@ -2610,7 +2610,7 @@ void StoreBackend::refreshInstalled() {
                                                         : QVariantList());
                         });
         if (!m_archAvailable && nativeSource() == QLatin1String("dnf")) {
-            m_deps.runAsync(m_dnfBin, {"repoquery", "--unneeded", "--qf", "%{name}\n"},
+            m_deps.runAsync(m_dnfBin, {"repoquery", "-q", "--unneeded", "--qf", "%{name}\n"},
                             [this, token](const CommandResult &res) {
                                 if (token != m_installedToken)
                                     return;
@@ -2618,7 +2618,7 @@ void StoreBackend::refreshInstalled() {
                                 if (res.exitCode == 0) {
                                     for (const QString &line : res.stdoutText.split('\n', Qt::SkipEmptyParts)) {
                                         const QString pkg = line.trimmed();
-                                        if (!pkg.isEmpty() && !orphans.contains(pkg))
+                                        if (isValidPackageName(pkg) && !orphans.contains(pkg))
                                             orphans.append(pkg);
                                     }
                                 }

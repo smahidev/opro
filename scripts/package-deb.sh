@@ -52,7 +52,7 @@ Section: utils
 Priority: optional
 Architecture: ${DEB_ARCH}
 Maintainer: Opro Contributors <dev.smahi@gmail.com>
-Depends: libqt6core6t64 | libqt6core6, libqt6gui6t64 | libqt6gui6, libqt6dbus6t64 | libqt6dbus6, libqt6network6t64 | libqt6network6, libqt6qml6, libqt6quick6, libqt6quickcontrols2-6, libqt6svg6, qt6-wayland, qt6-image-formats-plugins, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, jq, python3, curl
+Depends: libqt6core6t64 | libqt6core6, libqt6gui6t64 | libqt6gui6, libqt6dbus6t64 | libqt6dbus6, libqt6network6t64 | libqt6network6, libqt6qml6, libqt6quick6, libqt6quickcontrols2-6, libqt6svg6, qt6-wayland, qt6-image-formats-plugins, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, jq, python3, curl, pkexec | policykit-1
 Homepage: https://github.com/smahidev/opro
 Description: Opro frosted-glass Qt 6 desktop utility suite and themes
  Includes Opro Settings, Store, Devices, Monitor, Backup, Network, Disks,

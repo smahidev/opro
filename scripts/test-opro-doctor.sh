@@ -135,6 +135,7 @@ run_doctor() {
     OPRO_SYSTEMD_RUN_DIR="$SYSTEMD_RUN" \
     OPRO_DESKTOP_DIRS="$DESKTOP_DIR" \
     OPRO_GREETD_CONF="$TMP/no-greetd.toml" \
+    OPRO_SYSTEM_VERSION_FILE="${OPRO_SYSTEM_VERSION_FILE:-$TMP/no-sys-version}" \
     bash "$FAKE_HOME/.local/bin/opro" doctor
 }
 
@@ -213,5 +214,13 @@ cp "$TMP/shell.json.bak" "$FAKE_HOME/.config/opro/shell.json"
 OUT_APPS="$(run_doctor "$MOCK_BIN" "$POLKIT_DIR/hyprpolkitagent" "apps-only")"
 ! grep -q '^--- Desktop integration ---$' <<<"$OUT_APPS" || fail "apps-only mode should skip Desktop integration section"
 grep -qE '^Summary: [0-9]+ passed, [0-9]+ warnings, 0 failed, 0 needs repair$' <<<"$OUT_APPS" || fail "unexpected apps-only summary:\n$OUT_APPS"
+
+echo "[5/5] Stale system package version emits WARN without failing..."
+mkdir -p "$FAKE_HOME/.local/share/opro"
+printf '2.4.5\n' > "$FAKE_HOME/.local/share/opro/VERSION"
+printf '2.3.5\n' > "$TMP/sys-version"
+OUT_STALE="$(OPRO_SYSTEM_VERSION_FILE="$TMP/sys-version" run_doctor "$MOCK_BIN" "$POLKIT_DIR/hyprpolkitagent")"
+grep -q '\[WARN\] system package version (2\.3\.5) differs from user install (2\.4\.5)' <<<"$OUT_STALE" || fail "missing stale system version WARN:\n$OUT_STALE"
+grep -qE '^Summary: [0-9]+ passed, [0-9]+ warnings, 0 failed, 0 needs repair$' <<<"$OUT_STALE" || fail "stale version WARN should not fail doctor:\n$OUT_STALE"
 
 echo "PASS: opro doctor desktop integration audit checks passed."

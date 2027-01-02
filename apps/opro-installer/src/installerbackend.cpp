@@ -261,14 +261,15 @@ QStringList InstallerBackend::requiredPackagesFor(const QString &distroId, const
             QStringLiteral("qml6-module-qtqml-workerscript"), QStringLiteral("fonts-dejavu-core"),
             QStringLiteral("jq"), QStringLiteral("python3"),
             QStringLiteral("cmake"), QStringLiteral("ninja-build"),
-            QStringLiteral("g++")
+            QStringLiteral("g++"), QStringLiteral("pkexec")
         };
         if (mode == QLatin1String("standalone")) {
             pkgs << QStringLiteral("software-properties-common") << QStringLiteral("ca-certificates")
                  << QStringLiteral("gnupg") << QStringLiteral("curl")
                  << QStringLiteral("hyprland") << QStringLiteral("quickshell")
                  << QStringLiteral("swaybg") << QStringLiteral("foot")
-                 << QStringLiteral("nautilus") << QStringLiteral("brightnessctl")
+                 << QStringLiteral("nautilus") << QStringLiteral("network-manager")
+                 << QStringLiteral("xdg-utils") << QStringLiteral("brightnessctl")
                  << QStringLiteral("wireplumber") << QStringLiteral("pipewire")
                  << QStringLiteral("pipewire-pulse") << QStringLiteral("playerctl")
                  << QStringLiteral("upower") << QStringLiteral("xdg-desktop-portal-hyprland")

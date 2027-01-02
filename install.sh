@@ -179,6 +179,52 @@ install_system_wayland_session() {
   rm -f "$tmp_entry"
 }
 
+system_opro_matches_repo() {
+  [[ "${OPRO_USE_SYSTEM_APPS:-0}" == "1" ]] && return 0
+  local repo_ver_file="$REPO_DIR/VERSION"
+  local sys_ver_file="${OPRO_SYSTEM_VERSION_FILE:-/usr/share/opro/VERSION}"
+  [[ -f "$repo_ver_file" && -f "$sys_ver_file" ]] || return 1
+  local repo_ver sys_ver
+  repo_ver="$(tr -d '[:space:]' < "$repo_ver_file" 2>/dev/null || true)"
+  sys_ver="$(tr -d '[:space:]' < "$sys_ver_file" 2>/dev/null || true)"
+  [[ -n "$repo_ver" && -n "$sys_ver" && "$sys_ver" == "$repo_ver" ]]
+}
+
+configure_default_mimes() {
+  [[ "$INSTALL_MODE" == "standalone" ]] || return 0
+  [[ "${OPRO_SKIP_MIME_DEFAULTS:-0}" != "1" ]] || return 0
+  command -v xdg-mime >/dev/null 2>&1 || return 0
+  local user_apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+  local sys_apps="${OPRO_SYS_APPS_DIR:-/usr/share/applications}"
+  _desktop_exists() {
+    [[ -f "$user_apps/$1" || -f "$sys_apps/$1" ]]
+  }
+  if _desktop_exists "opro-files.desktop"; then
+    local cur_dir
+    cur_dir="$(xdg-mime query default inode/directory 2>/dev/null | head -n1 | tr -d '\r' || true)"
+    case "$cur_dir" in
+      ""|kitty-open.desktop|kitty.desktop|foot.desktop|org.codeberg.dnkl.foot.desktop|ghostty.desktop|com.mitchellh.ghostty.desktop|alacritty.desktop)
+        xdg-mime default opro-files.desktop inode/directory >/dev/null 2>&1 || true
+        ;;
+    esac
+  fi
+  local browser_desktop="" cand scheme cur_handler
+  for cand in firefox.desktop firefox_firefox.desktop chromium.desktop chromium-browser.desktop google-chrome.desktop brave-browser.desktop librewolf.desktop zen.desktop org.gnome.Epiphany.desktop; do
+    if _desktop_exists "$cand"; then
+      browser_desktop="$cand"
+      break
+    fi
+  done
+  if [[ -n "$browser_desktop" ]]; then
+    for scheme in x-scheme-handler/http x-scheme-handler/https; do
+      cur_handler="$(xdg-mime query default "$scheme" 2>/dev/null | head -n1 | tr -d '\r' || true)"
+      if [[ -z "$cur_handler" ]]; then
+        xdg-mime default "$browser_desktop" "$scheme" >/dev/null 2>&1 || true
+      fi
+    done
+  fi
+}
+
 install_apps() {
   local base_pct="${1:-68}" span_pct="${2:-20}"
   local -a apps=()
@@ -211,19 +257,25 @@ install_apps() {
     done
     return 0
   fi
-  local app_dir
+  local app_dir sys_bin="${OPRO_SYS_BIN_DIR:-/usr/bin}" repo_ver=""
+  [[ -f "$REPO_DIR/VERSION" ]] && repo_ver="$(tr -d '[:space:]' < "$REPO_DIR/VERSION" 2>/dev/null || true)"
   for app_dir in "${apps[@]}"; do
     idx=$((idx + 1))
     pct=$(( base_pct + (idx * span_pct) / total ))
-    if [[ "${OPRO_FORCE_BUILD:-0}" != "1" && -x "/usr/bin/$app_dir" ]]; then
+    if [[ "${OPRO_FORCE_BUILD:-0}" != "1" && -x "$sys_bin/$app_dir" ]] && system_opro_matches_repo; then
       opro_emit_progress "$pct" "apps" "Using preinstalled $app_dir ($idx/$total)..."
-      printf '  %s✓ Using preinstalled /usr/bin/%s (%s/%s)%s\n' "$C_DIM" "$app_dir" "$idx" "$total" "$C_RESET"
+      printf '  %s✓ Using preinstalled %s/%s (%s/%s)%s\n' "$C_DIM" "$sys_bin" "$app_dir" "$idx" "$total" "$C_RESET"
       continue
     fi
     if [[ -d "$REPO_DIR/apps/$app_dir" ]]; then
-      opro_emit_progress "$pct" "apps" "Building $app_dir ($idx/$total)..."
-      printf '  %s→ Building %s (%s/%s)...%s\n' "$C_DIM" "$app_dir" "$idx" "$total" "$C_RESET"
-      (cd "$REPO_DIR/apps/$app_dir" && ./bin/build && cmake --install build --prefix "$HOME/.local")
+      if command -v cmake >/dev/null 2>&1 \
+        && (command -v g++ >/dev/null 2>&1 || command -v c++ >/dev/null 2>&1 || command -v clang++ >/dev/null 2>&1); then
+        opro_emit_progress "$pct" "apps" "Building $app_dir ($idx/$total)..."
+        printf '  %s→ Building %s (%s/%s)...%s\n' "$C_DIM" "$app_dir" "$idx" "$total" "$C_RESET"
+        (cd "$REPO_DIR/apps/$app_dir" && ./bin/build && cmake --install build --prefix "$HOME/.local")
+      elif [[ -x "$sys_bin/$app_dir" ]]; then
+        echo "Note: $sys_bin/$app_dir does not match v${repo_ver:-unknown} and build tools are unavailable; upgrade the opro-apps package to update it."
+      fi
     fi
   done
 }
@@ -756,7 +808,7 @@ install_probe_helper() {
       return 0
     fi
   fi
-  if [[ "${OPRO_FORCE_BUILD:-0}" != "1" && -x /usr/bin/opro-probe ]]; then
+  if [[ "${OPRO_FORCE_BUILD:-0}" != "1" && -x "${OPRO_SYS_BIN_DIR:-/usr/bin}/opro-probe" ]] && system_opro_matches_repo; then
     return 0
   fi
   if [[ "$BUILD_APP" != true ]]; then
@@ -1293,6 +1345,7 @@ if [[ "$BUILD_APP" == true ]]; then
 else
   opro_step 5 6 "apps" "Skipping standalone app builds (--no-build)."
 fi
+configure_default_mimes
 
 if [[ -n "${OPRO_LANGUAGE:-}" ]]; then
   case "${OPRO_LANGUAGE,,}" in

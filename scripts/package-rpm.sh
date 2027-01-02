@@ -53,7 +53,7 @@ Summary:        Opro frosted-glass Qt 6 desktop utility suite and themes
 License:        MIT
 URL:            https://github.com/smahidev/opro
 BuildArch:      ${RPM_ARCH}
-Requires:       libQt6Core.so.6()(64bit), libQt6Gui.so.6()(64bit), libQt6Qml.so.6()(64bit), libQt6Quick.so.6()(64bit), libQt6Svg.so.6()(64bit), jq, python3, curl
+Requires:       libQt6Core.so.6()(64bit), libQt6Gui.so.6()(64bit), libQt6Qml.so.6()(64bit), libQt6Quick.so.6()(64bit), libQt6Svg.so.6()(64bit), jq, python3, curl, polkit
 
 %description
 Includes Opro Settings, Store, Devices, Monitor, Backup, Network, Disks,
