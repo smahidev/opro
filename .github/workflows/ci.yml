@@ -14,7 +14,7 @@ jobs:
 
       - name: Check shell script syntax
         run: |
-          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc bin/opro-greeter bin/opro-session bin/opro-plymouth greeter/launch-greeter greeter/session plugins/opro.clipboard/*.sh plugins/opro.lock/poster.sh scripts/package-release.sh scripts/package-binaries.sh scripts/package-deb.sh scripts/package-rpm.sh scripts/get-opro.sh scripts/test-distros-docker.sh scripts/test-distro-artifacts.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh scripts/test-arch-standalone.sh scripts/test-opro-shell-ipc.sh scripts/test-opro-update.sh apps/*/bin/build apps/*/bin/test packaging/PKGBUILD packaging/opro-bin/PKGBUILD packaging/opro-git/PKGBUILD
+          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc bin/opro-greeter bin/opro-session bin/opro-plymouth greeter/launch-greeter greeter/session plugins/opro.clipboard/*.sh plugins/opro.lock/poster.sh scripts/package-release.sh scripts/package-binaries.sh scripts/package-deb.sh scripts/package-rpm.sh scripts/get-opro.sh scripts/test-distros-docker.sh scripts/test-distro-artifacts.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh scripts/test-arch-standalone.sh scripts/test-opro-shell-ipc.sh scripts/test-opro-update.sh scripts/test-opro-doctor.sh apps/*/bin/build apps/*/bin/test packaging/PKGBUILD packaging/opro-bin/PKGBUILD packaging/opro-git/PKGBUILD
           python3 -m py_compile bin/opro-theme-helper bin/opro-input-method bin/opro-ai-quota bin/opro-updates plugins/opro.image-picker/scan-themes.py plugins/opro.image-picker/list-images.py greeter/greetd-login
           for f in bin/*; do if [ -f "$f" ]; then test -x "$f" || exit 1; fi; done
 
@@ -876,6 +876,7 @@ jobs:
           bash scripts/test-arch-standalone.sh
           bash scripts/test-opro-shell-ipc.sh
           bash scripts/test-opro-update.sh
+          bash scripts/test-opro-doctor.sh
 
       - name: Verify release tarball packaging
         run: |
