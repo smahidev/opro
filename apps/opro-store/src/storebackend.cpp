@@ -687,6 +687,44 @@ QVariantMap StoreBackend::parsePacmanInfo(const QString &output, const QString &
     return info;
 }
 
+bool StoreBackend::isAptMetadataStale(const QString &listsDir, const QString &stampPath,
+                                      qint64 nowEpochSecs, qint64 maxAgeSecs) {
+    if (listsDir.isEmpty())
+        return true;
+    const QDir dir(listsDir);
+    if (!dir.exists())
+        return true;
+    const QFileInfoList entries = dir.entryInfoList(QDir::Files | QDir::NoDotAndDotDot);
+    qint64 newestEpoch = 0;
+    bool foundListFile = false;
+    for (const QFileInfo &fi : entries) {
+        if (fi.fileName() == QLatin1String("lock"))
+            continue;
+        foundListFile = true;
+        const qint64 mtime = fi.lastModified().toSecsSinceEpoch();
+        if (mtime > newestEpoch)
+            newestEpoch = mtime;
+    }
+    if (!foundListFile)
+        return true;
+    if (!stampPath.isEmpty()) {
+        const QFileInfo stampFi(stampPath);
+        if (stampFi.exists() && stampFi.isFile()) {
+            const qint64 stampEpoch = stampFi.lastModified().toSecsSinceEpoch();
+            if (stampEpoch > newestEpoch)
+                newestEpoch = stampEpoch;
+        }
+    }
+    if (newestEpoch <= 0)
+        return true;
+    return (nowEpochSecs - newestEpoch) > maxAgeSecs;
+}
+
+bool StoreBackend::aptMetadataStale() const {
+    const qint64 now = m_deps.nowEpochSecs ? m_deps.nowEpochSecs() : QDateTime::currentSecsSinceEpoch();
+    return isAptMetadataStale(m_deps.aptListsDir, m_deps.aptUpdateStampPath, now, m_deps.aptMetadataMaxAgeSecs);
+}
+
 QVariantList StoreBackend::parseAptSearch(const QString &output) {
     QVariantList results;
     QString clean = output;
@@ -964,21 +1002,21 @@ QVariantList StoreBackend::parseDnfUpdates(const QString &output) {
     static const QRegularExpression updRe(QStringLiteral("^([A-Za-z0-9._+:~-]+)\\s+([A-Za-z0-9._+:~-]+)\\s+(\\S+)$"));
     for (const QString &rawLine : clean.split('\n', Qt::SkipEmptyParts)) {
         const QString line = rawLine.trimmed();
-        if (line.startsWith(QLatin1String("Obsoleting Packages"))
+        if (line.startsWith(QLatin1String("obsoleting packages"), Qt::CaseInsensitive)
             || line.startsWith(QLatin1String("Security:"))) {
             break;
         }
         if (line.isEmpty()
             || line.startsWith(QLatin1String("Last metadata"))
-            || line.startsWith(QLatin1String("Updating and loading"))
-            || line.startsWith(QLatin1String("Repositories loaded"))) {
+            || line.startsWith(QLatin1String("Updating "))
+            || line.startsWith(QLatin1String("Repositories "))) {
             continue;
         }
         const QRegularExpressionMatch m = updRe.match(line);
         if (!m.hasMatch())
             continue;
         const QString name = stripRpmArch(m.captured(1));
-        if (name.isEmpty() || seen.contains(name))
+        if (!isValidPackageName(name) || seen.contains(name))
             continue;
         seen.insert(name);
         QVariantMap u;
@@ -1011,7 +1049,7 @@ QVariantMap StoreBackend::parseDnfInfo(const QString &output, const QString &sou
                 break;
             sawName = true;
         }
-        if (sawName || (!rawLine.startsWith(QLatin1String("Installed ")) && !rawLine.startsWith(QLatin1String("Available "))))
+        if (sawName)
             stanzaLines.append(rawLine);
     }
     const QVariantMap fields = parseColonFieldBlock(stanzaLines.join('\n'));
@@ -1102,7 +1140,7 @@ QVariantList StoreBackend::parseZypperSearch(const QString &output) {
             name = parts.at(1);
             summary = parts.at(2);
         }
-        if (name.isEmpty() || name == QLatin1String("Name") || seen.contains(name))
+        if (!isValidPackageName(name) || name == QLatin1String("Name") || seen.contains(name))
             continue;
         seen.insert(name);
         QVariantMap item;
@@ -1134,7 +1172,7 @@ QVariantList StoreBackend::parseZypperUpdates(const QString &output) {
         if (parts.size() < 5 || parts.at(0) != QLatin1String("v"))
             continue;
         const QString name = parts.at(2);
-        if (name.isEmpty() || name == QLatin1String("Name") || seen.contains(name))
+        if (!isValidPackageName(name) || name == QLatin1String("Name") || seen.contains(name))
             continue;
         seen.insert(name);
         QVariantMap u;
@@ -1167,7 +1205,12 @@ QVariantMap StoreBackend::parseZypperInfo(const QString &output, bool installed)
                 break;
             sawName = true;
         }
-        if (sawName || (!rawLine.startsWith(QLatin1String("Information for ")) && !rawLine.startsWith(QLatin1String("---"))))
+        if (sawName
+            || (!rawLine.startsWith(QLatin1String("Information for "))
+                && !rawLine.startsWith(QLatin1String("---"))
+                && !rawLine.startsWith(QLatin1String("Loading "))
+                && !rawLine.startsWith(QLatin1String("Reading "))
+                && !rawLine.startsWith(QLatin1String("Warning:"))))
             stanzaLines.append(rawLine);
     }
     const QVariantMap fields = parseColonFieldBlock(stanzaLines.join('\n'));
@@ -1215,7 +1258,7 @@ QStringList StoreBackend::parseZypperOrphans(const QString &output) {
         if (parts.size() < 3 || !parts.at(0).startsWith('i'))
             continue;
         const QString name = parts.at(2);
-        if (name.isEmpty() || name == QLatin1String("Name") || seen.contains(name))
+        if (!isValidPackageName(name) || name == QLatin1String("Name") || seen.contains(name))
             continue;
         seen.insert(name);
         orphans.append(name);
@@ -2133,7 +2176,7 @@ void StoreBackend::ensureCatalogLoaded(const QString &source) {
                                 return;
                             m_zypperCatalogLoading = false;
                             m_zypperCatalogLoaded = true;
-                            if (res.exitCode == 0)
+                            if (res.exitCode == 0 || res.exitCode == 106)
                                 m_zypperCatalog = sortNativeCatalog(parseZypperSearch(res.stdoutText));
                             rebuildCatalogView();
                         });
@@ -2610,7 +2653,12 @@ void StoreBackend::refreshInstalled() {
                                                         : QVariantList());
                         });
         if (!m_archAvailable && nativeSource() == QLatin1String("dnf")) {
-            m_deps.runAsync(m_dnfBin, {"repoquery", "-q", "--unneeded", "--qf", "%{name}\n"},
+            QStringList args;
+            if (m_offlineMode)
+                args << QStringLiteral("-C");
+            args << QStringLiteral("repoquery") << QStringLiteral("-q") << QStringLiteral("--unneeded")
+                 << QStringLiteral("--qf") << QStringLiteral("%{name}\n");
+            m_deps.runAsync(m_dnfBin, args,
                             [this, token](const CommandResult &res) {
                                 if (token != m_installedToken)
                                     return;
@@ -2640,7 +2688,9 @@ void StoreBackend::refreshInstalled() {
                             [this, token](const CommandResult &res) {
                                 if (token != m_installedToken)
                                     return;
-                                m_orphanPackages = res.exitCode == 0 ? parseZypperOrphans(res.stdoutText) : QStringList();
+                                m_orphanPackages = (res.exitCode == 0 || res.exitCode == 106)
+                                                       ? parseZypperOrphans(res.stdoutText)
+                                                       : QStringList();
                                 emit installedChanged();
                             });
         }
@@ -2787,7 +2837,9 @@ void StoreBackend::checkUpdates() {
     if (m_zypperAvailable) {
         m_deps.runAsync(m_zypperBin, {"--non-interactive", "--no-refresh", "list-updates"},
                         [finishOne](const CommandResult &res) {
-                            finishOne(res.exitCode == 0 ? parseZypperUpdates(res.stdoutText) : QVariantList());
+                            finishOne((res.exitCode == 0 || res.exitCode == 106)
+                                          ? parseZypperUpdates(res.stdoutText)
+                                          : QVariantList());
                         });
     }
 
@@ -2955,7 +3007,9 @@ void StoreBackend::search(const QString &query, const QString &sourceFilter) {
     if (wantZypper) {
         m_deps.runAsync(m_zypperBin, {"--non-interactive", "--no-refresh", "search", "-t", "package", "--", clean},
                         [finishOne](const CommandResult &res) {
-                            finishOne(res.exitCode == 0 ? parseZypperSearch(res.stdoutText) : QVariantList());
+                            finishOne((res.exitCode == 0 || res.exitCode == 106)
+                                          ? parseZypperSearch(res.stdoutText)
+                                          : QVariantList());
                         });
     }
 
@@ -3077,8 +3131,9 @@ void StoreBackend::loadPackageDetails(const QVariantMap &pkgMap) {
         } else {
             m_deps.runAsync(m_zypperBin, {"--non-interactive", "--no-refresh", "info", "--", name},
                             [mergeDetails](const CommandResult &res) {
-                                mergeDetails(res.exitCode == 0 ? parseZypperInfo(res.stdoutText, false)
-                                                               : QVariantMap());
+                                mergeDetails((res.exitCode == 0 || res.exitCode == 106)
+                                                 ? parseZypperInfo(res.stdoutText, false)
+                                                 : QVariantMap());
                             });
         }
         return;
@@ -3258,9 +3313,17 @@ void StoreBackend::installPackage(const QString &source, const QString &name) {
             setStatus("error", "backendMissing", "apt/pkexec");
             return;
         }
-        steps.append({m_pkexecBin,
-                      {"env", "DEBIAN_FRONTEND=noninteractive", m_aptGetBin, "install", "-y", "--", name},
-                      "Opro Store: Install " + name});
+        if (aptMetadataStale()) {
+            steps.append({m_pkexecBin,
+                          {"/bin/sh", "-c",
+                           "DEBIAN_FRONTEND=noninteractive \"$1\" update && DEBIAN_FRONTEND=noninteractive \"$1\" install -y -- \"$2\"",
+                           "_", m_aptGetBin, name},
+                          "Opro Store: Install " + name});
+        } else {
+            steps.append({m_pkexecBin,
+                          {"env", "DEBIAN_FRONTEND=noninteractive", m_aptGetBin, "install", "-y", "--", name},
+                          "Opro Store: Install " + name});
+        }
     } else if (source == "dnf") {
         if (!m_dnfAvailable || m_pkexecBin.isEmpty()) {
             setStatus("error", "backendMissing", "dnf/pkexec");
@@ -3406,9 +3469,17 @@ void StoreBackend::updatePackage(const QString &source, const QString &name) {
             setStatus("error", "backendMissing", "apt/pkexec");
             return;
         }
-        steps.append({m_pkexecBin,
-                      {"env", "DEBIAN_FRONTEND=noninteractive", m_aptGetBin, "install", "--only-upgrade", "-y", "--", name},
-                      "Opro Store: Update " + name});
+        if (aptMetadataStale()) {
+            steps.append({m_pkexecBin,
+                          {"/bin/sh", "-c",
+                           "DEBIAN_FRONTEND=noninteractive \"$1\" update && DEBIAN_FRONTEND=noninteractive \"$1\" install --only-upgrade -y -- \"$2\"",
+                           "_", m_aptGetBin, name},
+                          "Opro Store: Update " + name});
+        } else {
+            steps.append({m_pkexecBin,
+                          {"env", "DEBIAN_FRONTEND=noninteractive", m_aptGetBin, "install", "--only-upgrade", "-y", "--", name},
+                          "Opro Store: Update " + name});
+        }
     } else if (source == "dnf") {
         if (!m_dnfAvailable || m_pkexecBin.isEmpty()) {
             setStatus("error", "backendMissing", "dnf/pkexec");
@@ -3528,8 +3599,14 @@ void StoreBackend::enableFlatpak() {
             script = "DEBIAN_FRONTEND=noninteractive apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y flatpak && "
                      "flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo";
         } else if (m_dnfAvailable) {
-            script = "dnf install -y flatpak && flatpak remote-add --if-not-exists flathub "
-                     "https://dl.flathub.org/repo/flathub.flatpakrepo";
+            steps.append({m_pkexecBin,
+                          {"/bin/sh", "-c",
+                           "\"$1\" install -y flatpak && flatpak remote-add --if-not-exists flathub "
+                           "https://dl.flathub.org/repo/flathub.flatpakrepo",
+                           "_", m_dnfBin},
+                          "Opro Store: Enable Flatpak & Flathub"});
+            startStepQueue("enableFlatpak", "Flatpak", steps, "enableFlatpakOk", {});
+            return;
         } else if (m_zypperAvailable) {
             script = "zypper --non-interactive install flatpak && flatpak remote-add --if-not-exists flathub "
                      "https://dl.flathub.org/repo/flathub.flatpakrepo";
@@ -3584,8 +3661,9 @@ void StoreBackend::enableSnap() {
                           "Opro Store: Install & enable Snap (snapd)"});
         } else if (m_dnfAvailable) {
             steps.append({m_pkexecBin,
-                          {"sh", "-c",
-                           "dnf install -y snapd && systemctl enable --now snapd.socket && ln -sfn /var/lib/snapd/snap /snap"},
+                          {"/bin/sh", "-c",
+                           "\"$1\" install -y snapd && systemctl enable --now snapd.socket && ln -sfn /var/lib/snapd/snap /snap",
+                           "_", m_dnfBin},
                           "Opro Store: Install & enable Snap (snapd)"});
         } else {
             setStatus("error", "backendMissing", "snapd");

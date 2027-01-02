@@ -102,6 +102,10 @@ public:
         std::function<void(const QString &, std::function<void(const HttpResponse &)>)> httpGet;
         std::function<void(const QStringList &, const QString &)> notifyPolkit;
         QString stateDir;
+        QString aptListsDir = QStringLiteral("/var/lib/apt/lists");
+        QString aptUpdateStampPath = QStringLiteral("/var/lib/apt/periodic/update-success-stamp");
+        qint64 aptMetadataMaxAgeSecs = 6 * 3600;
+        std::function<qint64()> nowEpochSecs;
         bool autoLoadOnStart = true;
         bool probeSourcesOnStart = true;
         bool keepAliveDuringOps = true;
@@ -182,6 +186,8 @@ public:
 
     // Pure helpers (unit-tested).
     static bool isValidPackageName(const QString &name);
+    static bool isAptMetadataStale(const QString &listsDir, const QString &stampPath,
+                                   qint64 nowEpochSecs, qint64 maxAgeSecs = 6 * 3600);
     static QVariantList parsePacmanSearch(const QString &output);
     static QVariantList parsePacmanInstalled(const QString &qiOutput, const QSet<QString> &foreignSet);
     static QVariantList parsePacmanUpdates(const QString &output, const QString &source);
@@ -364,6 +370,7 @@ private:
     bool m_dnfCatalogLoading = false;
     bool m_zypperCatalogLoaded = false;
     bool m_zypperCatalogLoading = false;
+    bool aptMetadataStale() const;
     bool m_miseCatalogLoaded = false;
     bool m_miseCatalogLoading = false;
     bool m_flatpakCatalogLoaded = false;

@@ -1,3 +1,5 @@
+#include <QAccessible>
+#include <QAccessibleInterface>
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
@@ -640,6 +642,12 @@ private slots:
         QCOMPARE(searchField->property("text").toString(), QString("r3q"));
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!searchField->property("activeFocus").toBool());
+        auto *nav0 = findItem(window->contentItem(), "nav_0");
+        QVERIFY(nav0);
+        if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(nav0))
+            QVERIFY(!iface->text(QAccessible::Name).isEmpty());
+        if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(searchField))
+            QVERIFY(!iface->text(QAccessible::Name).isEmpty());
 
         // Open an AUR package detail dialog and inspect its PKGBUILD.
         backend.loadPackageDetails({{"source", "aur"}, {"name", "visual-studio-code-bin"}, {"packageBase", "visual-studio-code-bin"}, {"title", "VS Code"}});
@@ -1455,19 +1463,24 @@ private slots:
         QCOMPARE(dnfSr[1].toMap().value("name").toString(), QString("firefox"));
         QCOMPARE(dnfSr[2].toMap().value("name").toString(), QString("neovim"));
 
-        // DNF check-update (stops at Obsoleting Packages, preserves python3.12)
+        // DNF check-update (stops at Obsoleting Packages/packages, skips repo noise, preserves python3.12)
         const QVariantList dnfUpd = StoreBackend::parseDnfUpdates(
+            "Updating repositories...\n"
+            "Repositories loaded.\n"
             "python3.12.x86_64  3.12.8-1.fc41  updates\n"
             "curl.x86_64        8.9.1-2.fc41   updates\n"
-            "Obsoleting Packages\n"
+            "bad;pkg.x86_64     1.0-1.fc41     updates\n"
+            "Obsoleting packages\n"
             "legacy.x86_64      1.0-1.fc41     updates\n");
         QCOMPARE(dnfUpd.size(), 2);
         QCOMPARE(dnfUpd[0].toMap().value("name").toString(), QString("python3.12"));
         QCOMPARE(dnfUpd[0].toMap().value("version").toString(), QString("3.12.8-1.fc41"));
         QCOMPARE(dnfUpd[1].toMap().value("name").toString(), QString("curl"));
 
-        // DNF5 info (continuation lines prefixed with ": ", stops at second Name)
+        // DNF5 info (ignores leading repo-loading lines, handles ": " continuations, stops at second Name)
         const QVariantMap dnfInfo = StoreBackend::parseDnfInfo(
+            "Updating and loading repositories:\n"
+            "Vendor: Ignored Header\n"
             "Installed packages\n"
             "Name            : bash\n"
             "Version         : 5.2.32\n"
@@ -1489,6 +1502,7 @@ private slots:
         QCOMPARE(dnfInfo.value("size").toString(), QString("8.0 MiB"));
         QCOMPARE(dnfInfo.value("url").toString(), QString());
         QVERIFY(dnfInfo.value("summary").toString().contains("compatible with sh."));
+        QCOMPARE(dnfInfo.value("maintainer").toString(), QString("Fedora Project"));
 
         // Zypper search (4-col & 5-col repo layout)
         const QVariantList zypSr1 = StoreBackend::parseZypperSearch(
@@ -1496,6 +1510,7 @@ private slots:
             "S | Name           | Summary                      | Type\n"
             "--+----------------+------------------------------+--------\n"
             "i | MozillaFirefox | Mozilla Firefox Web Browser  | package\n"
+            "  | bad;pkg        | Invalid name                 | package\n"
             "  | neovim         | Vim-fork editor              | package\n");
         QCOMPARE(zypSr1.size(), 2);
         QCOMPARE(zypSr1[0].toMap().value("name").toString(), QString("MozillaFirefox"));
@@ -1521,7 +1536,7 @@ private slots:
         QCOMPARE(zypUpd[0].toMap().value("currentVersion").toString(), QString("133.0-1.1"));
         QCOMPARE(zypUpd[0].toMap().value("version").toString(), QString("134.0-1.1"));
 
-        // Zypper info
+        // Zypper info (ignores leading header lines, preserves Repository before Name)
         const QVariantMap zypInfo = StoreBackend::parseZypperInfo(
             "Information for package neovim:\n"
             "-------------------------------\n"
@@ -1538,7 +1553,24 @@ private slots:
         QCOMPARE(zypInfo.value("name").toString(), QString("neovim"));
         QCOMPARE(zypInfo.value("repo").toString(), QString("repo-oss"));
         QCOMPARE(zypInfo.value("url").toString(), QString("https://neovim.io"));
+        QCOMPARE(zypInfo.value("maintainer").toString(), QString("openSUSE"));
         QCOMPARE(zypInfo.value("installed").toBool(), true);
+
+        // APT metadata staleness helper
+        QTemporaryDir aptDir;
+        QVERIFY(aptDir.isValid());
+        const QString listsDir = aptDir.filePath("lists");
+        const QString stampPath = aptDir.filePath("update-success-stamp");
+        const qint64 nowEpoch = QDateTime::currentSecsSinceEpoch();
+        QVERIFY(StoreBackend::isAptMetadataStale(listsDir, stampPath, nowEpoch));
+        QVERIFY(QDir().mkpath(listsDir));
+        QVERIFY(writeFile(listsDir + "/lock", ""));
+        QVERIFY(writeFile(stampPath, ""));
+        // Empty lists dir (only lock) must stay stale even if stamp is fresh.
+        QVERIFY(StoreBackend::isAptMetadataStale(listsDir, stampPath, nowEpoch));
+        QVERIFY(writeFile(listsDir + "/deb.debian.org_Packages", "Package: bash\n"));
+        QVERIFY(!StoreBackend::isAptMetadataStale(listsDir, stampPath, nowEpoch));
+        QVERIFY(StoreBackend::isAptMetadataStale(listsDir, stampPath, nowEpoch + 7 * 3600));
 
         // Zypper orphans
         QCOMPARE(StoreBackend::parseZypperOrphans(
@@ -1593,6 +1625,13 @@ private slots:
             },
             &ops);
         deps.iconConfig.applicationDirs = {dir.path() + "/apps"};
+        const QString freshLists = dir.path() + "/apt-lists-fresh";
+        const QString emptyLists = dir.path() + "/apt-lists-empty";
+        QVERIFY(QDir().mkpath(freshLists));
+        QVERIFY(writeFile(freshLists + "/archive.ubuntu.com_Packages", "Package: neovim\n"));
+        deps.aptListsDir = freshLists;
+        deps.aptUpdateStampPath = dir.path() + "/missing-stamp";
+        deps.nowEpochSecs = [] { return QDateTime::currentSecsSinceEpoch(); };
 
         StoreBackend backend(deps);
         backend.refreshAll();
@@ -1640,16 +1679,45 @@ private slots:
         QCOMPARE(backend.selectedPackage().value("summary").toString(), QString("Fallback from dpkg-query"));
         QVERIFY(backend.canLaunchPackage("apt", "firefox"));
 
-        // Operations
+        // Operations with fresh metadata run apt-get directly.
         backend.installPackage("apt", "neovim");
         QCOMPARE(ops.last().program, QString("/mock/bin/pkexec"));
+        QCOMPARE(ops.last().args.at(0), QString("env"));
         QVERIFY(ops.last().args.contains("install") && ops.last().args.contains("neovim"));
 
         backend.removePackage("apt", "neovim");
         QVERIFY(ops.last().args.contains("remove") && ops.last().args.contains("neovim"));
 
         backend.updatePackage("apt", "firefox");
+        QCOMPARE(ops.last().args.at(0), QString("env"));
         QVERIFY(ops.last().args.contains("--only-upgrade") && ops.last().args.contains("firefox"));
+
+        // Stale/missing metadata triggers single-pkexec apt-get update && install.
+        auto staleDeps = deps;
+        staleDeps.aptListsDir = emptyLists;
+        QList<RecordedOp> staleOps;
+        staleDeps.runStreaming = [&staleOps](const QString &prog, const QStringList &args,
+                                             std::function<void(const QString &)> onLine,
+                                             std::function<void(int, const QString &)> onDone) {
+            staleOps.append({prog, args});
+            onLine("ok");
+            onDone(0, {});
+        };
+        StoreBackend staleBackend(staleDeps);
+        staleBackend.installPackage("apt", "neovim");
+        QCOMPARE(staleOps.size(), 1);
+        QCOMPARE(staleOps[0].program, QString("/mock/bin/pkexec"));
+        QCOMPARE(staleOps[0].args.at(0), QString("/bin/sh"));
+        QVERIFY(staleOps[0].args.at(2).contains("\"$1\" update &&") && staleOps[0].args.at(2).contains("\"$1\" install -y -- \"$2\""));
+        QCOMPARE(staleOps[0].args.at(4), QString("/mock/bin/apt-get"));
+        QCOMPARE(staleOps[0].args.at(5), QString("neovim"));
+
+        staleOps.clear();
+        staleBackend.updatePackage("apt", "firefox");
+        QCOMPARE(staleOps.size(), 1);
+        QCOMPARE(staleOps[0].args.at(0), QString("/bin/sh"));
+        QVERIFY(staleOps[0].args.at(2).contains("\"$1\" update &&") && staleOps[0].args.at(2).contains("--only-upgrade -y -- \"$2\""));
+        QCOMPARE(staleOps[0].args.at(5), QString("firefox"));
 
         ops.clear();
         backend.updateAll();
@@ -1715,9 +1783,10 @@ private slots:
 
     void dnfProviderWorkflow() {
         QList<RecordedOp> ops;
+        QStringList recordedDnfUnneededArgs;
         auto deps = makeStubDeps(
             {"dnf5", "rpm", "pkexec"},
-            [](const QString &prog, const QStringList &args) {
+            [&recordedDnfUnneededArgs](const QString &prog, const QStringList &args) {
                 StoreBackend::CommandResult r;
                 r.exitCode = 0;
                 if (prog.endsWith("/rpm") && args.contains("-qa")) {
@@ -1725,6 +1794,7 @@ private slots:
                 } else if (prog.endsWith("/rpm") && args.contains("-qi")) {
                     r.stdoutText = "Name : firefox\nVersion : 134.0\nRelease : 1.fc41\nSummary : Installed rpm info\n";
                 } else if (prog.endsWith("/dnf5") && args.contains("--unneeded")) {
+                    recordedDnfUnneededArgs = args;
                     r.stdoutText = "orphan-a\norphan-b\n";
                 } else if (prog.endsWith("/dnf5") && args.contains("repoquery")) {
                     r.stdoutText = "firefox|134.0-1.fc41|fedora|Web browser\nneovim|0.10.2-1.fc41|fedora|Editor\n";
@@ -1790,12 +1860,20 @@ private slots:
         ops.clear();
         backend.enableFlatpak();
         QCOMPARE(ops.size(), 1);
-        QVERIFY(ops[0].args.join(' ').contains("dnf install -y flatpak"));
+        QCOMPARE(ops[0].args.at(0), QString("/bin/sh"));
+        QVERIFY(ops[0].args.at(2).contains("\"$1\" install -y flatpak"));
+        QCOMPARE(ops[0].args.at(4), QString("/mock/bin/dnf5"));
 
         ops.clear();
         backend.enableSnap();
         QCOMPARE(ops.size(), 1);
-        QVERIFY(ops[0].args.join(' ').contains("dnf install -y snapd"));
+        QCOMPARE(ops[0].args.at(0), QString("/bin/sh"));
+        QVERIFY(ops[0].args.at(2).contains("\"$1\" install -y snapd"));
+        QCOMPARE(ops[0].args.at(4), QString("/mock/bin/dnf5"));
+
+        backend.setOfflineMode(true);
+        backend.refreshInstalled();
+        QVERIFY(recordedDnfUnneededArgs.contains(QString("-C")));
     }
 
     void zypperProviderWorkflow() {
@@ -1901,7 +1979,32 @@ private slots:
         QCOMPARE(ops.size(), 1);
         QCOMPARE(ops[0].args, (QStringList{"/mock/bin/zypper", "--non-interactive", "install", "mise"}));
 
-        // Reject invalid orphan package name in zypper cleanOrphans
+        // Zypper exit code 106 (ZYPPER_EXIT_INF_REPOS_SKIPPED) still parses read-only output.
+        auto deps106 = makeStubDeps(
+            {"zypper", "rpm", "pkexec"},
+            [](const QString &prog, const QStringList &args) {
+                StoreBackend::CommandResult r;
+                r.exitCode = prog.endsWith("/zypper") ? 106 : 0;
+                if (prog.endsWith("/zypper") && args.contains("search")) {
+                    r.stdoutText = "S | Name | Summary | Type\n--+------+---------+--------\n  | neovim | Editor | package\n";
+                } else if (prog.endsWith("/zypper") && args.contains("list-updates")) {
+                    r.stdoutText = "v | repo-oss | neovim | 0.9 | 0.10 | x86_64\n";
+                } else if (prog.endsWith("/zypper") && args.contains("--unneeded")) {
+                    r.stdoutText = "i | repo-oss | libold1 | 1.0 | x86_64\n";
+                }
+                return r;
+            },
+            [](const QString &) { return StoreBackend::HttpResponse{404, {}, {}}; },
+            &ops);
+        StoreBackend b106(deps106);
+        b106.refreshAll();
+        QCOMPARE(b106.updatesCount(), 1);
+        QCOMPARE(b106.orphanCount(), 1);
+        QVERIFY(!b106.catalogItems().isEmpty());
+        b106.search("neovim", "zypper");
+        QCOMPARE(b106.searchResults().size(), 1);
+
+        // Invalid orphan package name is filtered at parse time so cleanOrphans skips it.
         auto badDeps = makeStubDeps(
             {"zypper", "rpm", "pkexec"},
             [](const QString &prog, const QStringList &args) {
@@ -1916,9 +2019,10 @@ private slots:
         ops.clear();
         StoreBackend badBackend(badDeps);
         badBackend.refreshInstalled();
+        QCOMPARE(badBackend.orphanCount(), 0);
         badBackend.cleanOrphans();
         QCOMPARE(ops.size(), 0);
-        QCOMPARE(badBackend.statusCode(), QString("invalidPkg"));
+        QCOMPARE(badBackend.statusCode(), QString("noOrphans"));
     }
 };
 
