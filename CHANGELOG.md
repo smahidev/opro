@@ -2,7 +2,7 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
-## [Unreleased]
+## [2.4.2] - 2027-01-02
 
 ### Changed
 - **Bar updater workflow:** Run system and Opro updates directly from the Updates widget, with inline progress and administrator authentication, instead of opening the updater window.
