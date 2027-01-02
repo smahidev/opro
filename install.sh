@@ -133,6 +133,24 @@ atomic_install_bin() {
   mv -f "$tmp" "$dst"
 }
 
+atomic_sync_dir() {
+  local src="$1" dst="$2" parent base stage old
+  parent="$(dirname "$dst")"
+  base="$(basename "$dst")"
+  mkdir -p "$parent"
+  # Leading dot keeps shell/shell.qml's glob('opro.*') from scanning staging dirs.
+  stage="${parent}/.${base}.stage.$$"
+  old="${parent}/.${base}.old.$$"
+  rm -rf "$stage" "$old"
+  mkdir -p "$stage"
+  cp -a "$src/." "$stage/"
+  if [[ -e "$dst" ]]; then
+    mv "$dst" "$old"
+  fi
+  mv "$stage" "$dst"
+  rm -rf "$old"
+}
+
 render_wayland_session_entry() {
   local launcher="$1" out="$2" line
   while IFS= read -r line || [[ -n "$line" ]]; do
@@ -955,8 +973,7 @@ opro_step 3 6 "shell" "Installing shell plugins..."
 for plugin in "$REPO_DIR"/plugins/opro.*; do
   [[ -d "$plugin" ]] || continue
   target="$CONFIG_DIR/plugins/$(basename "$plugin")"
-  rm -rf "$target"
-  cp -r "$plugin" "$target"
+  atomic_sync_dir "$plugin" "$target"
 done
 
 opro_step 4 6 "shell" "Installing presets, branding, and CLI tools..."
@@ -964,9 +981,7 @@ rm -rf "$LOCAL_SHARE/presets"
 mkdir -p "$LOCAL_SHARE/presets" "$LOCAL_SHARE/branding"
 cp -r "$REPO_DIR/presets/." "$LOCAL_SHARE/presets/"
 if [[ "$INSTALL_MODE" == "standalone" && -d "$REPO_DIR/shell" ]]; then
-  rm -rf "$LOCAL_SHARE/shell"
-  mkdir -p "$LOCAL_SHARE/shell"
-  cp -r "$REPO_DIR/shell/." "$LOCAL_SHARE/shell/"
+  atomic_sync_dir "$REPO_DIR/shell" "$LOCAL_SHARE/shell"
   atomic_install_bin "$REPO_DIR/bin/opro-shell" "$LOCAL_BIN/opro-shell"
 fi
 if [[ "$INSTALL_MODE" == "standalone" && -d "$REPO_DIR/greeter" ]]; then
@@ -1410,7 +1425,9 @@ if [[ "${OPRO_NO_LIVE_SESSION:-0}" != "1" ]] && command -v hyprctl >/dev/null 2>
     fi
   fi
   if [[ "$INSTALL_MODE" == "standalone" ]]; then
-    "$LOCAL_BIN/opro-shell" restart >/dev/null 2>&1 || true
+    if [[ "${OPRO_DEFER_SHELL_RESTART:-0}" != "1" ]]; then
+      "$LOCAL_BIN/opro-shell" restart >/dev/null 2>&1 || true
+    fi
     "$LOCAL_BIN/opro-theme" apply-current >/dev/null 2>&1 || true
   fi
 fi

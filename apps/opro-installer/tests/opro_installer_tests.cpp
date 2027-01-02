@@ -421,6 +421,17 @@ void OproInstallerTests::windowLoadsAndNavigatesAllStepsWithoutWarnings() {
 void OproInstallerTests::systemUpdateParsesAuthAndRebootEvents() {
     InstallerBackend::Dependencies deps;
     deps.autoProbe = false;
+    deps.homeDir = QStringLiteral("/nonexistent-opro-test-home");
+    deps.findExecutable = [](const QString &name) {
+        return name == QLatin1String("opro-shell") ? QStringLiteral("/mock/opro-shell") : QString();
+    };
+    QString detachedProgram;
+    QStringList detachedArgs;
+    deps.startDetached = [&](const QString &prog, const QStringList &args) {
+        detachedProgram = prog;
+        detachedArgs = args;
+        return true;
+    };
     bool sawAuthPrompt = false;
     bool sawAuthRetry = false;
     deps.runStreaming = [&](const QString &, const QStringList &args,
@@ -432,6 +443,7 @@ void OproInstallerTests::systemUpdateParsesAuthAndRebootEvents() {
         onLine(QStringLiteral("@@OPRO_AUTH_RETRY Incorrect password. Please try again."));
         sawAuthRetry = true;
         onLine(QStringLiteral("@@OPRO_PROGRESS 45 system Downloading & upgrading packages..."));
+        onLine(QStringLiteral("@@OPRO_SHELL_RESTART_NEEDED"));
         onLine(QStringLiteral("@@OPRO_REBOOT_REQUIRED"));
         onDone(0);
     };
@@ -444,7 +456,10 @@ void OproInstallerTests::systemUpdateParsesAuthAndRebootEvents() {
     QVERIFY(backend.rebootRequired());
     QVERIFY(!backend.authPromptVisible());
     QVERIFY(!backend.liveLogText().contains(QStringLiteral("@@OPRO_AUTH_")));
+    QVERIFY(!backend.liveLogText().contains(QStringLiteral("@@OPRO_SHELL_RESTART_NEEDED")));
     QVERIFY(!backend.liveLogText().contains(QStringLiteral("@@OPRO_REBOOT_REQUIRED")));
+    QCOMPARE(detachedProgram, QStringLiteral("/mock/opro-shell"));
+    QCOMPARE(detachedArgs, (QStringList{QStringLiteral("restart"), QStringLiteral("--detached")}));
     QCOMPARE(backend.lastAction(), QStringLiteral("system-update"));
     QVERIFY(backend.operationSuccess());
     QCOMPARE(backend.step(), 3);

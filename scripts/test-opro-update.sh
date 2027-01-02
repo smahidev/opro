@@ -8,8 +8,17 @@ export OPRO_NO_LIVE_SESSION=1
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP="$(mktemp -d)"
 SERVER_PID=""
+TEST_SHELL_DIR="$TMP/shell-dir"
 cleanup() {
   [[ -n "$SERVER_PID" ]] && kill "$SERVER_PID" >/dev/null 2>&1 || true
+  if [[ -d "$TEST_SHELL_DIR" ]]; then
+    OPRO_SHELL_DIR="$TEST_SHELL_DIR" "$REPO_DIR/bin/opro-shell" stop >/dev/null 2>&1 || true
+  fi
+  if [[ -f "$TMP/shell-bin/state/pids" ]]; then
+    while IFS= read -r _p; do
+      [[ "$_p" =~ ^[0-9]+$ ]] && kill -9 "$_p" >/dev/null 2>&1 || true
+    done < "$TMP/shell-bin/state/pids"
+  fi
   rm -rf "$TMP"
 }
 trap cleanup EXIT
@@ -40,6 +49,9 @@ cp "$SRC_DIR/VERSION" "$SHARE/VERSION"
 cp "$SRC_DIR/bin/opro" "$BIN/opro"
 chmod +x "$BIN/opro"
 cp "$SRC_DIR/lib/opro-platform.sh" "$SHARE/lib/opro-platform.sh"
+if [[ "${OPRO_DEFER_SHELL_RESTART:-0}" != "1" && "${OPRO_NO_LIVE_SESSION:-0}" != "1" && -x "$BIN/opro-shell" ]]; then
+  "$BIN/opro-shell" restart >/dev/null 2>&1 || true
+fi
 echo "MOCK_INSTALL_ARGS=$*"
 INSTALL_EOF
 chmod +x "$TMP/pkg/opro-9.9.9/install.sh" "$TMP/pkg/opro-9.9.9/bin/opro"
@@ -102,7 +114,7 @@ export OPRO_DL_BASE="http://127.0.0.1:$PORT"
 export OPRO_REPO_SLUG="smahidev/opro"
 export OPRO_GREETD_CONF="$TMP/etc/greetd/config.toml"
 
-echo "[1/6] Checking update detection JSON (v2.1.3 -> v9.9.9)..."
+echo "[1/8] Checking update detection JSON (v2.1.3 -> v9.9.9)..."
 CHECK_OUT="$("$FAKE_HOME/.local/bin/opro" update --check --json)"
 python3 - "$CHECK_OUT" <<'PY'
 import json, sys
@@ -113,7 +125,7 @@ assert d["updateAvailable"] is True, d
 assert d["releaseNotes"], d
 PY
 
-echo "[2/6] Running in-place update from mock release server..."
+echo "[2/8] Running in-place update from mock release server..."
 UPD_OUT="$(OPRO_PROGRESS_EVENTS=1 "$FAKE_HOME/.local/bin/opro" update --from-release --no-build --yes)"
 grep -q "Opro updated cleanly to v9.9.9" <<<"$UPD_OUT"
 grep -q "@@OPRO_PROGRESS 100 refresh" <<<"$UPD_OUT"
@@ -121,7 +133,7 @@ grep -q "@@OPRO_PROGRESS 100 refresh" <<<"$UPD_OUT"
 [[ "$(tr -d '[:space:]' < "$FAKE_HOME/.config/opro/opro-preset")" == "macos" ]]
 [[ "$(tr -d '[:space:]' < "$FAKE_HOME/.local/state/opro/current/theme.name")" == "opro-aurora" ]]
 
-echo "[3/6] Confirming check now reports up to date..."
+echo "[3/8] Confirming check now reports up to date..."
 CHECK_AFTER="$("$FAKE_HOME/.local/bin/opro" update --check --json)"
 python3 - "$CHECK_AFTER" <<'PY'
 import json, sys
@@ -130,7 +142,7 @@ assert d["currentVersion"] == "9.9.9", d
 assert d["updateAvailable"] is False, d
 PY
 
-echo "[4/6] Confirming updates fail when configured root greeter files are stale..."
+echo "[4/8] Confirming updates fail when configured root greeter files are stale..."
 mkdir -p "$(dirname "$OPRO_GREETD_CONF")"
 printf '[default_session]\ncommand = "/usr/share/opro/greeter/launch-greeter"\n' > "$OPRO_GREETD_CONF"
 export OPRO_GREETER_DEST="$TMP/greeter"
@@ -145,7 +157,7 @@ grep -q "root-owned login screen files did not update" <<<"$VERIFY_OUT" || {
 }
 rm -f "$OPRO_GREETD_CONF"
 
-echo "[5/6] Confirming tampered SHA256SUMS is rejected..."
+echo "[5/8] Confirming tampered SHA256SUMS is rejected..."
 printf '0000000000000000000000000000000000000000000000000000000000000000  opro-9.9.9.tar.gz\n' > "$REL_ROOT/SHA256SUMS"
 set +e
 BAD_OUT="$("$FAKE_HOME/.local/bin/opro" update --from-release --force --no-build --yes 2>&1)"
@@ -154,7 +166,7 @@ set -e
 [[ $BAD_RC -ne 0 ]] || { echo "FAIL: tampered archive should fail!"; exit 1; }
 grep -qi "checksum" <<<"$BAD_OUT" || { echo "FAIL: missing checksum error: $BAD_OUT"; exit 1; }
 
-echo "[6/6] Testing opro-updates --gui-stream PTY password prompt & progress..."
+echo "[6/8] Testing opro-updates --gui-stream PTY password prompt & progress..."
 MOCK_BIN="$TMP/mock-bin"
 ARCH_OS="$TMP/arch-os-release"
 mkdir -p "$MOCK_BIN"
@@ -234,7 +246,7 @@ if grep -q "secret123" <<<"$GUARD_GUI_OUT"; then
   exit 1
 fi
 
-echo "[7/7] Confirming local-repo update handles pull.rebase=true with unstaged edits..."
+echo "[7/8] Confirming local-repo update handles pull.rebase=true with unstaged edits..."
 GIT_REMOTE="$TMP/origin.git"
 DIRTY_REPO="$TMP/dirty-repo"
 git init --bare "$GIT_REMOTE" >/dev/null
@@ -256,4 +268,131 @@ set -e
 [[ $REBASE_RC -eq 0 ]] || { echo "FAIL: pull.rebase=true with unstaged edit failed (rc=$REBASE_RC): $REBASE_OUT"; exit 1; }
 grep -q "notes.txt" <<<"$(git -C "$DIRTY_REPO" status -s)" || { echo "FAIL: local edit was lost during update"; exit 1; }
 
-echo "PASS: Opro self-updater checks, atomically swaps bin/opro, detects stale greeter files, verifies SHA-256, handles GUI PTY auth without leaking password, handles pull.rebase=true, and rejects tampered downloads."
+echo "[8/8] Testing detached shell restart, restart signals, and deferred single restart..."
+# 8a. Isolated opro-shell lifecycle with a mock qs that kills its child on SIGTERM.
+mkdir -p "$TMP/shell-bin/state" "$TEST_SHELL_DIR"
+: > "$TEST_SHELL_DIR/shell.qml"
+cat > "$TMP/shell-bin/qs" <<'MOCK_QS'
+#!/usr/bin/env bash
+state_dir="$(dirname "$0")/state"
+mkdir -p "$state_dir"
+echo "$$" >> "$state_dir/pids"
+ps -o sid= -p "$$" | tr -d '[:space:]' > "$state_dir/sid.$$"
+child_pid=""
+cleanup_qs() {
+  if [[ -n "$child_pid" ]]; then
+    kill -TERM "$child_pid" >/dev/null 2>&1 || true
+  fi
+  exit 0
+}
+trigger_restart() {
+  OPRO_NO_LIVE_SESSION=0 OPRO_SHELL_DIR="$OPRO_SHELL_DIR" PATH="$(dirname "$0"):$PATH" "$OPRO_SHELL_BIN" restart &
+  child_pid=$!
+}
+trap cleanup_qs TERM INT
+trap trigger_restart USR1
+while true; do
+  sleep 0.1
+done
+MOCK_QS
+chmod +x "$TMP/shell-bin/qs"
+
+wait_for_pids_count() {
+  local want="$1" _i
+  for _i in $(seq 1 60); do
+    local cnt=0
+    [[ -f "$TMP/shell-bin/state/pids" ]] && cnt="$(wc -l < "$TMP/shell-bin/state/pids" | tr -d '[:space:]')"
+    [[ "$cnt" -ge "$want" ]] && return 0
+    sleep 0.1
+  done
+  return 1
+}
+
+OPRO_NO_LIVE_SESSION=0 OPRO_SHELL_DIR="$TEST_SHELL_DIR" OPRO_SHELL_BIN="$REPO_DIR/bin/opro-shell" \
+  PATH="$TMP/shell-bin:$PATH" "$REPO_DIR/bin/opro-shell" start
+wait_for_pids_count 1 || { echo "FAIL: mock qs #1 did not start"; exit 1; }
+PID1="$(sed -n '1p' "$TMP/shell-bin/state/pids")"
+SID1="$(cat "$TMP/shell-bin/state/sid.${PID1}")"
+[[ "$SID1" == "$PID1" ]] || { echo "FAIL: mock qs #1 not session leader (pid=$PID1 sid=$SID1)"; exit 1; }
+
+# Simulate old BarWidget.qml invoking `opro-shell restart` directly as a child of qs.
+kill -USR1 "$PID1"
+wait_for_pids_count 2 || { echo "FAIL: auto-detached restart from inside qs did not launch mock qs #2"; exit 1; }
+PID2="$(sed -n '2p' "$TMP/shell-bin/state/pids")"
+SID2="$(cat "$TMP/shell-bin/state/sid.${PID2}")"
+[[ "$PID2" != "$PID1" ]] || { echo "FAIL: mock qs PID did not change"; exit 1; }
+[[ "$SID2" == "$PID2" ]] || { echo "FAIL: mock qs #2 not session leader (pid=$PID2 sid=$SID2)"; exit 1; }
+sleep 0.2
+! kill -0 "$PID1" >/dev/null 2>&1 || { echo "FAIL: mock qs #1 still alive after restart"; exit 1; }
+kill -0 "$PID2" >/dev/null 2>&1 || { echo "FAIL: mock qs #2 died after restart"; exit 1; }
+STATUS2="$(OPRO_SHELL_DIR="$TEST_SHELL_DIR" "$REPO_DIR/bin/opro-shell" status)"
+grep -q "^running " <<<"$STATUS2" || { echo "FAIL: expected running status, got: $STATUS2"; exit 1; }
+
+OPRO_NO_LIVE_SESSION=0 OPRO_SHELL_DIR="$TEST_SHELL_DIR" OPRO_SHELL_BIN="$REPO_DIR/bin/opro-shell" \
+  PATH="$TMP/shell-bin:$PATH" "$REPO_DIR/bin/opro-shell" restart --detached
+wait_for_pids_count 3 || { echo "FAIL: restart --detached did not launch mock qs #3"; exit 1; }
+PID3="$(sed -n '3p' "$TMP/shell-bin/state/pids")"
+SID3="$(cat "$TMP/shell-bin/state/sid.${PID3}")"
+[[ "$PID3" != "$PID2" && "$SID3" == "$PID3" ]] || { echo "FAIL: mock qs #3 invalid (pid=$PID3 sid=$SID3 prev=$PID2)"; exit 1; }
+sleep 0.2
+! kill -0 "$PID2" >/dev/null 2>&1 || { echo "FAIL: mock qs #2 still alive after --detached"; exit 1; }
+kill -0 "$PID3" >/dev/null 2>&1 || { echo "FAIL: mock qs #3 died after --detached"; exit 1; }
+
+OPRO_SHELL_DIR="$TEST_SHELL_DIR" "$REPO_DIR/bin/opro-shell" stop
+for _i in $(seq 1 30); do
+  kill -0 "$PID3" >/dev/null 2>&1 || break
+  sleep 0.1
+done
+! kill -0 "$PID3" >/dev/null 2>&1 || { echo "FAIL: mock qs #3 did not stop"; exit 1; }
+STATUS_STOP="$(OPRO_SHELL_DIR="$TEST_SHELL_DIR" "$REPO_DIR/bin/opro-shell" status)"
+grep -q "^stopped " <<<"$STATUS_STOP" || { echo "FAIL: expected stopped status, got: $STATUS_STOP"; exit 1; }
+
+# 8b. opro-updates emits @@OPRO_SHELL_RESTART_NEEDED for release and local-repo success only.
+MOCK_UP_HOME="$TMP/mock-up-home"
+mkdir -p "$MOCK_UP_HOME/.local/bin" "$MOCK_UP_HOME/.cache"
+run_mock_opro_update() {
+  local msg="$1"
+  cat > "$MOCK_UP_HOME/.local/bin/opro" <<MOCK_OPRO
+#!/usr/bin/env bash
+echo "$msg"
+MOCK_OPRO
+  chmod +x "$MOCK_UP_HOME/.local/bin/opro"
+  env HOME="$MOCK_UP_HOME" XDG_CACHE_HOME="$MOCK_UP_HOME/.cache" OPRO_OS_RELEASE="$ARCH_OS" \
+    python3 "$REPO_DIR/bin/opro-updates" --run-opro --gui-stream
+}
+UP_REL_OUT="$(run_mock_opro_update "Opro updated cleanly to v9.9.9 in 1s!")"
+grep -q "^@@OPRO_SHELL_RESTART_NEEDED$" <<<"$UP_REL_OUT" || { echo "FAIL: release output missing restart event: $UP_REL_OUT"; exit 1; }
+UP_LOCAL_OUT="$(run_mock_opro_update "Opro installed successfully in 2s!")"
+grep -q "^@@OPRO_SHELL_RESTART_NEEDED$" <<<"$UP_LOCAL_OUT" || { echo "FAIL: local output missing restart event: $UP_LOCAL_OUT"; exit 1; }
+UP_NOOP_OUT="$(run_mock_opro_update "Opro is already up to date (v9.9.9).")"
+if grep -q "^@@OPRO_SHELL_RESTART_NEEDED$" <<<"$UP_NOOP_OUT"; then
+  echo "FAIL: up-to-date output should not emit restart event: $UP_NOOP_OUT"
+  exit 1
+fi
+
+# 8c. bin/opro release update respects OPRO_DEFER_SHELL_RESTART and restarts only once otherwise.
+(cd "$REL_ROOT" && sha256sum opro-9.9.9.tar.gz > SHA256SUMS)
+printf 'standalone\n' > "$FAKE_HOME/.local/share/opro/mode"
+RESTART_LOG="$TMP/shell-restart.log"
+: > "$RESTART_LOG"
+cat > "$FAKE_HOME/.local/bin/opro-shell" <<MOCK_SHELL
+#!/usr/bin/env bash
+echo "\$*" >> "$RESTART_LOG"
+MOCK_SHELL
+chmod +x "$FAKE_HOME/.local/bin/opro-shell"
+env OPRO_DEFER_SHELL_RESTART=1 OPRO_NO_LIVE_SESSION=0 HYPRLAND_INSTANCE_SIGNATURE=test-sig \
+  "$FAKE_HOME/.local/bin/opro" update --from-release --force --no-build --yes >/dev/null
+[[ "$(wc -l < "$RESTART_LOG" | tr -d '[:space:]')" == "0" ]] || { echo "FAIL: deferred release update restarted shell: $(cat "$RESTART_LOG")"; exit 1; }
+env OPRO_DEFER_SHELL_RESTART=0 OPRO_NO_LIVE_SESSION=0 HYPRLAND_INSTANCE_SIGNATURE=test-sig \
+  "$FAKE_HOME/.local/bin/opro" update --from-release --force --no-build --yes >/dev/null
+[[ "$(wc -l < "$RESTART_LOG" | tr -d '[:space:]')" == "1" ]] || { echo "FAIL: expected exactly 1 shell restart, got: $(cat "$RESTART_LOG")"; exit 1; }
+[[ "$(cat "$RESTART_LOG")" == "restart" ]] || { echo "FAIL: unexpected restart args: $(cat "$RESTART_LOG")"; exit 1; }
+
+# 8d. Static guards for atomic sync, deferred restart, and detached BarWidget restart.
+grep -q 'OPRO_DEFER_SHELL_RESTART' "$REPO_DIR/install.sh" || { echo "FAIL: install.sh missing OPRO_DEFER_SHELL_RESTART guard"; exit 1; }
+grep -q 'atomic_sync_dir "$plugin" "$target"' "$REPO_DIR/install.sh" || { echo "FAIL: install.sh plugins not using atomic_sync_dir"; exit 1; }
+grep -q 'atomic_sync_dir "$REPO_DIR/shell" "$LOCAL_SHARE/shell"' "$REPO_DIR/install.sh" || { echo "FAIL: install.sh shell not using atomic_sync_dir"; exit 1; }
+grep -q 'setsid -f' "$REPO_DIR/plugins/opro.updates/BarWidget.qml" || { echo "FAIL: BarWidget.qml missing setsid detached restart"; exit 1; }
+grep -q -- '--detached' "$REPO_DIR/plugins/opro.updates/BarWidget.qml" || { echo "FAIL: BarWidget.qml missing --detached fallback"; exit 1; }
+
+echo "PASS: Opro self-updater checks, atomically swaps bin/opro, detects stale greeter files, verifies SHA-256, handles GUI PTY auth without leaking password, handles pull.rebase=true, tests detached shell restarts and deferred single restart, and rejects tampered downloads."

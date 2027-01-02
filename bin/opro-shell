@@ -4,6 +4,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SELF_BIN="${SCRIPT_DIR}/$(basename "${BASH_SOURCE[0]}")"
 OPRO_REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 LIB_PATH=""
 for cand in "${XDG_DATA_HOME:-$HOME/.local/share}/opro/lib/opro-platform.sh" "$OPRO_REPO_DIR/lib/opro-platform.sh" "/usr/share/opro/lib/opro-platform.sh"; do
@@ -27,6 +28,33 @@ find_qs() {
   fi
 }
 
+shell_pids() {
+  {
+    pgrep -f "qs -p ${SHELL_DIR}" 2>/dev/null || true
+    pgrep -f "quickshell.*${SHELL_DIR}" 2>/dev/null || true
+  } | awk -v self="$$" '$1 ~ /^[0-9]+$/ && $1 != self && !seen[$1]++ { print $1 }'
+}
+
+is_running() {
+  [[ -n "$(shell_pids)" ]]
+}
+
+is_descendant_of_shell() {
+  local pids cur depth=0
+  pids="$(shell_pids)"
+  [[ -n "$pids" ]] || return 1
+  cur="$$"
+  while [[ "$cur" =~ ^[0-9]+$ && "$cur" -gt 1 && "$depth" -lt 32 ]]; do
+    cur="$(ps -o ppid= -p "$cur" 2>/dev/null | tr -d '[:space:]' || true)"
+    [[ "$cur" =~ ^[0-9]+$ && "$cur" -gt 1 ]] || break
+    if printf '%s\n' "$pids" | grep -qx "$cur"; then
+      return 0
+    fi
+    depth=$((depth + 1))
+  done
+  return 1
+}
+
 cmd_start() {
   # Isolated test installs with a fake HOME must never launch a shell on the
   # real desktop session (which shares HYPRLAND_INSTANCE_SIGNATURE / WAYLAND_DISPLAY).
@@ -34,22 +62,29 @@ cmd_start() {
   local qs_bin
   qs_bin="$(find_qs)" || { echo "opro-shell: quickshell (qs) is not installed" >&2; exit 1; }
   [[ -f "$SHELL_DIR/shell.qml" ]] || { echo "opro-shell: shell.qml not found in $SHELL_DIR" >&2; exit 1; }
-  if pgrep -f "quickshell.*${SHELL_DIR}" >/dev/null 2>&1 || pgrep -f "qs -p ${SHELL_DIR}" >/dev/null 2>&1; then
+  if is_running; then
     echo "opro-shell: already running"
     return 0
   fi
   export OPRO_CONFIG_DIR OPRO_STATE_DIR OPRO_PLUGINS_DIR OPRO_ACTIVE_MODE
-  nohup "$qs_bin" -p "$SHELL_DIR" >/dev/null 2>&1 &
-  disown || true
+  if command -v setsid >/dev/null 2>&1; then
+    setsid -f "$qs_bin" -p "$SHELL_DIR" </dev/null >/dev/null 2>&1
+  else
+    nohup "$qs_bin" -p "$SHELL_DIR" </dev/null >/dev/null 2>&1 &
+    disown || true
+  fi
 }
 
 cmd_stop() {
-  pkill -f "qs -p ${SHELL_DIR}" >/dev/null 2>&1 || true
-  pkill -f "quickshell.*${SHELL_DIR}" >/dev/null 2>&1 || true
+  local pids
+  pids="$(shell_pids)"
+  [[ -n "$pids" ]] || return 0
+  # shellcheck disable=SC2086
+  kill $pids >/dev/null 2>&1 || true
 }
 
 cmd_status() {
-  if pgrep -f "qs -p ${SHELL_DIR}" >/dev/null 2>&1 || pgrep -f "quickshell.*${SHELL_DIR}" >/dev/null 2>&1; then
+  if is_running; then
     echo "running (standalone: $SHELL_DIR)"
   else
     echo "stopped (standalone: $SHELL_DIR)"
@@ -57,17 +92,32 @@ cmd_status() {
 }
 
 cmd_restart() {
+  if [[ "${1:-}" == "--detached" ]] || { [[ "${OPRO_SHELL_RESTART_DETACHED:-0}" != "1" ]] && is_descendant_of_shell; }; then
+    [[ "${OPRO_NO_LIVE_SESSION:-0}" != "1" ]] || return 0
+    if command -v setsid >/dev/null 2>&1; then
+      OPRO_SHELL_RESTART_DETACHED=1 setsid -f "$SELF_BIN" restart </dev/null >/dev/null 2>&1
+    else
+      OPRO_SHELL_RESTART_DETACHED=1 nohup "$SELF_BIN" restart </dev/null >/dev/null 2>&1 &
+      disown || true
+    fi
+    return 0
+  fi
+  if [[ "${OPRO_SHELL_RESTART_DETACHED:-0}" == "1" ]]; then
+    # Let the caller QProcess inside qs exit cleanly before qs receives SIGTERM.
+    sleep 0.2
+  fi
   cmd_stop
-  local i
+  local i pids
   for i in $(seq 1 30); do
-    if ! pgrep -f "qs -p ${SHELL_DIR}" >/dev/null 2>&1 && ! pgrep -f "quickshell.*${SHELL_DIR}" >/dev/null 2>&1; then
+    if ! is_running; then
       break
     fi
     sleep 0.1
   done
-  if pgrep -f "qs -p ${SHELL_DIR}" >/dev/null 2>&1 || pgrep -f "quickshell.*${SHELL_DIR}" >/dev/null 2>&1; then
-    pkill -9 -f "qs -p ${SHELL_DIR}" >/dev/null 2>&1 || true
-    pkill -9 -f "quickshell.*${SHELL_DIR}" >/dev/null 2>&1 || true
+  pids="$(shell_pids)"
+  if [[ -n "$pids" ]]; then
+    # shellcheck disable=SC2086
+    kill -9 $pids >/dev/null 2>&1 || true
     sleep 0.1
   fi
   cmd_start
@@ -76,8 +126,8 @@ cmd_restart() {
 case "${1:-start}" in
   start) cmd_start ;;
   stop) cmd_stop ;;
-  restart) cmd_restart ;;
+  restart) shift || true; cmd_restart "$@" ;;
   status) cmd_status ;;
-  -h|--help) echo "Usage: opro-shell [start|stop|restart|status]" ;;
+  -h|--help) echo "Usage: opro-shell [start|stop|restart [--detached]|status]" ;;
   *) echo "opro-shell: unknown command '$1'" >&2; exit 1 ;;
 esac

@@ -260,6 +260,7 @@ private:
     QString m_authPromptMessage;
     bool m_authPromptError = false;
     bool m_rebootRequired = false;
+    bool m_shellRestartNeeded = false;
 
     QString m_distroId = QStringLiteral("unknown");
     QString m_distroPretty = QStringLiteral("Linux");

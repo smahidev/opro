@@ -985,6 +985,7 @@ void InstallerBackend::startSystemUpdate() {
     m_authPromptVisible = false;
     m_authPromptError = false;
     m_rebootRequired = false;
+    m_shellRestartNeeded = false;
     m_lastAction = QStringLiteral("system-update");
     m_progress = 0.05;
     m_currentStepLabel = tr("Updating System & Opro…");
@@ -1019,6 +1020,21 @@ void InstallerBackend::startSystemUpdate() {
             m_currentStepLabel = tr("Update complete");
             m_currentSubstep.clear();
             setBanner(tr("System and Opro updated cleanly."), false);
+            if (m_shellRestartNeeded && m_deps.startDetached) {
+                const QString localShell = m_deps.homeDir + QStringLiteral("/.local/bin/opro-shell");
+                QString shellBin;
+                if (QFileInfo::exists(localShell)) {
+                    shellBin = localShell;
+                } else {
+                    const QString foundShell = m_deps.findExecutable(QStringLiteral("opro-shell"));
+                    if (!foundShell.isEmpty())
+                        shellBin = foundShell;
+                    else if (QFileInfo::exists(QStringLiteral("/usr/bin/opro-shell")))
+                        shellBin = QStringLiteral("/usr/bin/opro-shell");
+                }
+                if (!shellBin.isEmpty())
+                    m_deps.startDetached(shellBin, {QStringLiteral("restart"), QStringLiteral("--detached")});
+            }
             probeSystem();
             setStep(3);
         } else {
@@ -1477,6 +1493,10 @@ void InstallerBackend::appendLogLine(const QString &line) {
     if (clean == QLatin1String("@@OPRO_REBOOT_REQUIRED")) {
         m_rebootRequired = true;
         emit operationChanged();
+        return;
+    }
+    if (clean == QLatin1String("@@OPRO_SHELL_RESTART_NEEDED")) {
+        m_shellRestartNeeded = true;
         return;
     }
 

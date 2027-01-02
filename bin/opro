@@ -1369,7 +1369,7 @@ cmd_update() {
     rm -rf "$keep"
     mkdir -p "$(dirname "$keep")"
     cp -a "$bundle" "$keep"
-    OPRO_PROGRESS_EVENTS="${OPRO_PROGRESS_EVENTS:-0}" bash "$keep/usr/share/opro/install.sh" --prebuilt "$keep" "${install_args[@]}"
+    OPRO_PROGRESS_EVENTS="${OPRO_PROGRESS_EVENTS:-0}" OPRO_DEFER_SHELL_RESTART=1 bash "$keep/usr/share/opro/install.sh" --prebuilt "$keep" "${install_args[@]}"
   else
     tar -C "$work" -xzf "$work/$archive"
     local src="$work/opro-${lat_ver}"
@@ -1421,14 +1421,16 @@ cmd_update() {
         fi
       fi
     fi
-    OPRO_PROGRESS_EVENTS="${OPRO_PROGRESS_EVENTS:-0}" OPRO_FORCE_BUILD="$force_build_env" bash "$keep/src/install.sh" "${install_args[@]}"
+    OPRO_PROGRESS_EVENTS="${OPRO_PROGRESS_EVENTS:-0}" OPRO_DEFER_SHELL_RESTART=1 OPRO_FORCE_BUILD="$force_build_env" bash "$keep/src/install.sh" "${install_args[@]}"
   fi
 
   _opro_emit_progress 92 refresh "Refreshing Opro shell..."
   echo "[4/4] Refreshing Opro shell..."
-  if [[ "${OPRO_DEFER_SHELL_RESTART:-0}" != "1" ]] && [[ "$mode" == "standalone" ]] && command -v pgrep >/dev/null 2>&1 && (pgrep -f 'quickshell.*opro/shell' >/dev/null 2>&1 || pgrep -f 'qs -p .*opro/shell' >/dev/null 2>&1); then
-    if [[ -x "$LOCAL_BIN/opro-shell" ]]; then
-      "$LOCAL_BIN/opro-shell" restart >/dev/null 2>&1 || true
+  if [[ "${OPRO_DEFER_SHELL_RESTART:-0}" != "1" && "${OPRO_NO_LIVE_SESSION:-0}" != "1" && "$mode" == "standalone" ]]; then
+    if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] || { command -v pgrep >/dev/null 2>&1 && (pgrep -f 'quickshell.*opro/shell' >/dev/null 2>&1 || pgrep -f 'qs -p .*opro/shell' >/dev/null 2>&1); }; then
+      if [[ -x "$LOCAL_BIN/opro-shell" ]]; then
+        "$LOCAL_BIN/opro-shell" restart >/dev/null 2>&1 || true
+      fi
     fi
   fi
 

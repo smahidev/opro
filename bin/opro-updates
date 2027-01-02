@@ -1151,7 +1151,10 @@ def _run_gui_stream(target: str) -> int:
                 if pattern.search(cleaned):
                     update_state(pct, phase, lbl)
                     break
-        if not shell_restart_sent and "Opro updated cleanly to v" in cleaned:
+        if not shell_restart_sent and (
+            "Opro updated cleanly to v" in cleaned
+            or "Opro installed successfully in " in cleaned
+        ):
             shell_restart_sent = True
             _emit_gui_event("@@OPRO_SHELL_RESTART_NEEDED")
         if not reboot_sent and REBOOT_HINT_RE.search(cleaned):

@@ -163,7 +163,10 @@ BarWidget {
         exitCode: 0
       })
       root.actionNotice = root.rebootRequired ? strings.t("up.rebootRequired") : strings.t("up.complete")
-      if (root.shellRestartNeeded) restartShellProc.running = true
+      if (root.shellRestartNeeded) {
+        restartShellProc.running = true
+        return
+      }
     } else {
       root.progressData = Model.parseProgressPayload({
         running: false,
@@ -199,7 +202,9 @@ BarWidget {
     command: [
       "bash", "-c",
       "BIN=\"\"; for c in " + Util.shellQuote(root.homeDir + "/.local/bin/opro-shell") + " /usr/bin/opro-shell; do [ -x \"$c\" ] && BIN=\"$c\" && break; done; "
-      + "[ -n \"$BIN\" ] && exec \"$BIN\" restart"
+      + "[ -n \"$BIN\" ] || exit 0; "
+      + "if command -v setsid >/dev/null 2>&1; then setsid -f sh -c 'sleep 0.25; exec \"$1\" restart' _ \"$BIN\" </dev/null >/dev/null 2>&1; "
+      + "else nohup \"$BIN\" restart --detached </dev/null >/dev/null 2>&1 & fi"
     ]
   }
 
