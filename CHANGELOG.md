@@ -2,6 +2,14 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.4.6] - 2027-01-02
+
+### Fixed
+- **Debian/Ubuntu Polkit, NetworkManager & XDG deps (`lib/opro-platform.sh`, `opro-installer`, `package-deb.sh`, `package-rpm.sh`):** Include `pkexec` (`pkexec | policykit-1` in `.deb`, `polkit` in `.rpm`), `network-manager`, and `xdg-utils` so Ubuntu 24.04+ and Fedora/openSUSE installs can run elevated Opro Store/Network/Disks/Backup actions out of the box.
+- **Stale `/usr/bin/opro-*` upgrade guard (`install.sh`, `bin/opro`):** Only reuse preinstalled `/usr/bin/opro-*` binaries when `/usr/share/opro/VERSION` matches the installer version (or `OPRO_USE_SYSTEM_APPS=1` is explicitly set), rebuild/warn when mismatched, and report system-vs-user version skew in `opro doctor`.
+- **DNF5 `repoquery` catalog filtering (`apps/opro-store`):** Pass `-q` to `dnf repoquery` calls and validate package names in `parseDnfRepoquery()` and orphan parsing so `dnf5` repository-progress lines containing `|` pipes cannot pollute the software catalog.
+- **Standalone MIME defaults (`install.sh`):** Replace terminal `inode/directory` defaults (such as `kitty-open.desktop`) with `opro-files.desktop` while preserving real file managers, and populate unset `http`/`https` handlers when a browser `.desktop` is installed.
+
 ## [2.4.5] - 2027-01-02
 
 ### Fixed
