@@ -22,7 +22,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed base-devel cmake ninja qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-5compat jq python tar git
       - uses: actions/checkout@v7
-      - name: Build and package opro-bin
+      - name: Build and package opro-bin (x86_64)
         run: |
           DEFAULT_TAG="v$(tr -d '[:space:]' < VERSION)"
           TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || '' }}"
@@ -30,7 +30,28 @@ jobs:
           bash scripts/package-binaries.sh "$TAG_NAME" dist
       - uses: actions/upload-artifact@v7
         with:
-          name: opro-bin
+          name: opro-bin-x86_64
+          path: dist/opro-bin-*.tar.gz
+
+  build-binaries-arm64:
+    name: Build prebuilt arm64 bundle (Arch Linux / Qt 6)
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed base-devel cmake ninja qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-5compat jq python tar git
+      - uses: actions/checkout@v7
+      - name: Build and package opro-bin (arm64)
+        run: |
+          DEFAULT_TAG="v$(tr -d '[:space:]' < VERSION)"
+          TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || '' }}"
+          TAG_NAME="${TAG_NAME:-$DEFAULT_TAG}"
+          bash scripts/package-binaries.sh "$TAG_NAME" dist/arm64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: opro-bin-arm64
           path: dist/opro-bin-*.tar.gz
 
   build-deb:
@@ -42,7 +63,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build pkg-config qt6-base-dev qt6-declarative-dev qt6-svg-dev qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window libqt6svg6 dpkg-dev jq python3 curl
       - uses: actions/checkout@v7
-      - name: Build and package .deb
+      - name: Build and package .deb (x86_64)
         run: |
           DEFAULT_TAG="v$(tr -d '[:space:]' < VERSION)"
           TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || '' }}"
@@ -50,7 +71,7 @@ jobs:
           bash scripts/package-deb.sh "$TAG_NAME" dist
       - uses: actions/upload-artifact@v7
         with:
-          name: opro-deb
+          name: opro-deb-x86_64
           path: dist/opro-apps_*.deb
 
   build-rpm:
@@ -63,7 +84,7 @@ jobs:
         run: |
           dnf install -y gcc-c++ cmake ninja-build make rpm-build qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel jq python3 curl git tar
       - uses: actions/checkout@v7
-      - name: Build and package .rpm
+      - name: Build and package .rpm (x86_64)
         run: |
           DEFAULT_TAG="v$(tr -d '[:space:]' < VERSION)"
           TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || '' }}"
@@ -71,11 +92,11 @@ jobs:
           bash scripts/package-rpm.sh "$TAG_NAME" dist
       - uses: actions/upload-artifact@v7
         with:
-          name: opro-rpm
+          name: opro-rpm-x86_64
           path: dist/opro-apps-*.rpm
 
   build-and-publish:
-    needs: [build-binaries, build-deb, build-rpm]
+    needs: [build-binaries, build-deb, build-rpm, build-binaries-arm64]
     name: Build, Verify & Package Release
     runs-on: ubuntu-latest
     permissions:

@@ -1017,7 +1017,26 @@ jobs:
             expected_distro: opensuse
             mode: standalone
             install_mode: standalone
+          - label: Fedora aarch64
+            image: fedora:latest
+            bootstrap: dnf install -y git curl tar rpm-build
+            expected_distro: fedora
+            mode: standalone
+            install_mode: standalone
+          - label: Ubuntu 24.04 amd64
+            image: ubuntu:24.04
+            bootstrap: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates curl tar
+            expected_distro: debian
+            mode: standalone
+            install_mode: standalone
+          - label: Ubuntu 24.04 aarch64
+            image: ubuntu:24.04
+            bootstrap: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates curl tar
+            expected_distro: debian
+            mode: standalone
+            install_mode: standalone
     container:
+      image: ${{ matrix.image }}
       image: ${{ matrix.image }}
     steps:
       - name: Bootstrap git for checkout
