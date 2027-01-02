@@ -19,6 +19,9 @@ apps/opro-probe/build/
 apps/opro-probe/CMakeFiles/
 dist/
 
+# Generated knowledge graph
+graphify-out/
+
 # Backups and temporary files
 *.bak.*
 *.tmp
