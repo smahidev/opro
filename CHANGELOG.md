@@ -2,6 +2,18 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.5.0] - 2027-01-02
+
+### Added
+- **Keyboard & AT-SPI2 accessibility pass (`apps/common/qml/OproUi/`, 8 native apps, 4 core shell popups):** Added `Accessible.*` roles/names/states, focusable navigation tabs, 2px focus rings, and keyboard controls across shared `OproUi` components, `opro-store`, `opro-files`, `opro-network`, `opro-disks`, `opro-audio`, `opro-monitor`, `opro-devices`, `opro-backup`, `opro.launcher`, `opro.control-center`, `opro.lock`, and `opro.power`, backed by offscreen `QAccessible` assertions.
+- **Complete Danish (`da.json`) translation parity & CI gate (`apps/opro-settings/src/i18n/da.json`, `.github/workflows/ci.yml`):** Filled all 226 missing Danish keys in `opro-settings` (554/554, bringing all 10 native apps to 100% parity) and extended CI to enforce app and plugin i18n key/placeholder/plural parity.
+
+### Changed
+- **CI hygiene (`.github/workflows/ci.yml`, `.github/workflows/release.yml`):** Bumped `actions/checkout` (`@v7`), `actions/upload-artifact` (`@v7`), and `actions/download-artifact` (`@v8`) off Node 20 onto Node 24.
+
+### Fixed
+- **Opro Store non-Arch polish (`apps/opro-store`):** Automatically run `apt-get update` inside a single `pkexec` call before `apt-get install`/`--only-upgrade` when APT metadata is stale or missing; harden `dnf5` parsing (case-insensitive `Obsoleting packages` cutoff, repo-noise skipping, `parseDnfInfo` leading-line filtering, offline `-C` orphan queries, positional `m_dnfBin`) and `zypper` handling (package-name validation, exit code `106` resilience, `Repository` header preservation).
+
 ## [2.4.7] - 2027-01-02
 
 ### Fixed
