@@ -260,7 +260,7 @@ hl.bind("CTRL + SHIFT + ESCAPE", hl.dsp.exec_cmd(opro_app("opro-monitor")))
 
 -- Generated theme accent colors, effects, and night light overrides
 -- Load opro-qconsole before opro-effects so user effects overrides take precedence.
-for _, mod in ipairs({ "opro-colors", "opro-qconsole", "opro-effects", "opro-nightlight", "opro-gestures", "opro-workspace-layouts", "opro-no-gaps", "opro-square-aspect" }) do
+for _, mod in ipairs({ "opro-colors", "opro-qconsole", "opro-effects", "opro-monitors", "opro-nightlight", "opro-gestures", "opro-workspace-layouts", "opro-no-gaps", "opro-square-aspect" }) do
   package.loaded[mod] = nil
   pcall(require, mod)
 end

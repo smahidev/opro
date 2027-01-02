@@ -204,4 +204,80 @@ jq '.bar.position = "bottom"' "$SHELL_JSON" > "$SHELL_JSON.edit" && mv "$SHELL_J
 bash "$ROOT_DIR/install.sh" --no-build --yes >/dev/null
 assert_eq "bottom" "$(jq -r '.bar.position' "$SHELL_JSON")" "install.sh re-run preserves bar.position via --keep-layout"
 
+# 5. Monitor persistence across install.sh and opro-preset
+MOCK_HYPR_BIN="$TMP_HOME/mock-hypr-bin"
+mkdir -p "$MOCK_HYPR_BIN"
+cat > "$MOCK_HYPR_BIN/hyprctl" <<'MOCK_HYPR'
+#!/usr/bin/env bash
+if [[ "${1:-}" == "-j" && "${2:-}" == "monitors" && "${3:-}" == "all" ]]; then
+  cat <<'JSON'
+[{"name":"eDP-1","width":1920,"height":1080,"refreshRate":60.01,"x":0,"y":0,"scale":1.25,"transform":0}]
+JSON
+  exit 0
+fi
+if [[ "${1:-}" == "eval" ]]; then
+  exit 0
+fi
+exit 0
+MOCK_HYPR
+chmod +x "$MOCK_HYPR_BIN/hyprctl"
+
+OPRO_HYPR_DIR="$XDG_CONFIG_HOME/hypr" PATH="$MOCK_HYPR_BIN:$PATH" "$ROOT_DIR/bin/opro-exec" monitor scaling eDP-1 1.5 >/dev/null
+assert_eq "1.5" "$(jq -r '."eDP-1".scale' "$XDG_CONFIG_HOME/hypr/opro-monitors.json")" "opro-exec persists monitor scale to opro-monitors.json"
+assert_true 'grep -qF "output = \"eDP-1\"" "$XDG_CONFIG_HOME/hypr/opro-monitors.lua" && grep -qF "scale = 1.5" "$XDG_CONFIG_HOME/hypr/opro-monitors.lua"' "opro-exec writes eDP-1 scale 1.5 to opro-monitors.lua"
+if command -v luac >/dev/null 2>&1; then
+  luac -p "$XDG_CONFIG_HOME/hypr/opro-monitors.lua"
+fi
+assert_true 'grep -qF "monitor = eDP-1, 1920x1080@60.01, 0x0, 1.5" "$XDG_CONFIG_HOME/hypr/opro-monitors.conf"' "opro-exec writes eDP-1 scale 1.5 to opro-monitors.conf"
+
+OPRO_HYPR_DIR="$XDG_CONFIG_HOME/hypr" PATH="$MOCK_HYPR_BIN:$PATH" "$ROOT_DIR/bin/opro-exec" monitor internal eDP-1 off >/dev/null
+assert_eq "true" "$(jq -r '."eDP-1".disabled' "$XDG_CONFIG_HOME/hypr/opro-monitors.json")" "opro-exec persists internal off to opro-monitors.json"
+assert_true 'grep -qF "disabled = true" "$XDG_CONFIG_HOME/hypr/opro-monitors.lua" && grep -qF "monitor = eDP-1, disable" "$XDG_CONFIG_HOME/hypr/opro-monitors.conf"' "opro-exec writes disabled monitor rule"
+
+OPRO_HYPR_DIR="$XDG_CONFIG_HOME/hypr" PATH="$MOCK_HYPR_BIN:$PATH" "$ROOT_DIR/bin/opro-exec" monitor scaling eDP-1 1.5 >/dev/null
+bash "$ROOT_DIR/install.sh" --no-build --yes >/dev/null
+"$PRESET_CLI" apply macos --keep-layout >/dev/null
+assert_eq "1.5" "$(jq -r '."eDP-1".scale' "$XDG_CONFIG_HOME/hypr/opro-monitors.json")" "opro-monitors.json survives install.sh and preset apply"
+assert_true 'grep -qF "scale = 1.5" "$XDG_CONFIG_HOME/hypr/opro-monitors.lua" && grep -qF "monitor = eDP-1, 1920x1080@60.01, 0x0, 1.5" "$XDG_CONFIG_HOME/hypr/opro-monitors.conf"' "opro-monitors.lua and .conf survive install.sh and preset apply"
+for preset in hybrid macos windows; do
+  assert_true 'grep -qF "\"opro-monitors\"" "$ROOT_DIR/presets/$preset/hypr-standalone.lua"' "preset $preset Lua loads opro-monitors"
+  assert_true 'grep -qF "source = ~/.config/hypr/opro-monitors.conf" "$ROOT_DIR/presets/$preset/hypr-preset.conf"' "preset $preset Hyprlang sources opro-monitors.conf"
+done
+
+# 6. Active wallpaper preserved across opro-theme sync-current and install.sh
+printf 'opro-glass-dark\n' > "$XDG_STATE_HOME/opro/current/theme.name"
+OPRO_THEME_NO_APPLY=1 "$ROOT_DIR/bin/opro-theme" bg-set "$XDG_CONFIG_HOME/opro/themes/opro-glass-dark/backgrounds/user-wall.jpg" >/dev/null
+bash "$ROOT_DIR/install.sh" --no-build --yes >/dev/null
+assert_eq "$(realpath "$XDG_CONFIG_HOME/opro/themes/opro-glass-dark/backgrounds/user-wall.jpg")" "$(realpath "$XDG_STATE_HOME/opro/current/background")" "install.sh sync-current preserves active wallpaper"
+
+# 7. User edits in managed configs (hypridle.conf, ghostty/config) survive install.sh while legacy DPMS migrates
+cat > "$XDG_CONFIG_HOME/hypr/hypridle.conf" <<'IDLE'
+# Managed by Opro
+general {
+    lock_cmd = ~/.local/bin/opro-exec lock
+    before_sleep_cmd = ~/.local/bin/opro-exec lock
+    after_sleep_cmd = hyprctl dispatch dpms on
+}
+
+listener {
+    timeout = 900
+    on-timeout = ~/.local/bin/opro-exec lock
+}
+
+listener {
+    timeout = 930
+    on-timeout = hyprctl dispatch dpms off
+    on-resume = hyprctl dispatch dpms on
+}
+IDLE
+cat > "$XDG_CONFIG_HOME/ghostty/config" <<'GHOSTTY'
+# Managed by Opro
+config-file = ?"~/.local/state/opro/current/ghostty.conf"
+font-size = 13
+GHOSTTY
+bash "$ROOT_DIR/install.sh" --no-build --yes >/dev/null
+assert_true 'grep -qF "timeout = 900" "$XDG_CONFIG_HOME/hypr/hypridle.conf"' "install.sh preserves custom hypridle timeout"
+assert_true 'grep -qF "hl.dsp.dpms({ action = \"off\" })" "$XDG_CONFIG_HOME/hypr/hypridle.conf" && grep -qF "hl.dsp.dpms({ action = \"on\" })" "$XDG_CONFIG_HOME/hypr/hypridle.conf"' "install.sh migrates legacy DPMS commands in-place"
+assert_true 'grep -qF "font-size = 13" "$XDG_CONFIG_HOME/ghostty/config"' "install.sh preserves custom ghostty font-size"
+
 echo "PASS: all Opro config preservation, theme helper, auto-theme, nightlight & install checks passed."

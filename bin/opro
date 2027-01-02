@@ -1265,7 +1265,7 @@ cmd_update() {
     if [[ "$no_pull" != true ]]; then
       if git -C "$repo" rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
         echo "Pulling latest changes in $repo..."
-        git -C "$repo" pull --ff-only
+        git -C "$repo" pull --no-rebase --ff-only
       else
         echo "[INFO] Local repo has no git upstream; updating from local working tree ($repo)"
       fi

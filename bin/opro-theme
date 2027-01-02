@@ -146,10 +146,11 @@ cmd_current() {
 }
 
 cmd_set() {
-  local slug="" standalone=false
+  local slug="" standalone=false keep_bg=false
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --standalone) standalone=true; shift ;;
+      --keep-bg) keep_bg=true; shift ;;
       -*) echo "opro-theme: unknown option '$1'" >&2; exit 1 ;;
       *) slug="$1"; shift ;;
     esac
@@ -175,7 +176,7 @@ cmd_set() {
   if [[ -d "$tdir/backgrounds" ]]; then
     first_bg="$(find "$tdir/backgrounds" -maxdepth 1 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) | LC_ALL=C sort | head -n 1 || true)"
   fi
-  if [[ -n "$first_bg" ]]; then
+  if [[ -n "$first_bg" ]] && [[ "$keep_bg" != true || ! -f "$STATE_DIR/current/background" ]]; then
     local tmp_bg="$STATE_DIR/current/background.tmp.$$"
     ln -sfn "$first_bg" "$tmp_bg"
     mv -Tf "$tmp_bg" "$STATE_DIR/current/background"
@@ -323,7 +324,9 @@ ALAC
     pkill -USR2 -x ghostty >/dev/null 2>&1 || true
   fi
 
-  [[ -n "$first_bg" ]] && apply_wallpaper "$first_bg"
+  if [[ "$keep_bg" != true && -n "$first_bg" ]]; then
+    apply_wallpaper "$first_bg"
+  fi
   notify_theme_reload
   echo "Applied theme: $slug"
 }
@@ -377,7 +380,7 @@ cmd_sync_current() {
     cur="$(tr -d '[:space:]' < "$STATE_DIR/current/theme.name" 2>/dev/null || true)"
     [[ -n "$cur" ]] && slug="$cur"
   fi
-  OPRO_THEME_NO_APPLY=1 cmd_set "$slug" --standalone >/dev/null
+  OPRO_THEME_NO_APPLY=1 cmd_set "$slug" --standalone --keep-bg >/dev/null
 }
 
 SUB="${1:-current}"

@@ -96,7 +96,7 @@ rmdir "$OPRO_CONFIG_DIR/themes" "$OPRO_CONFIG_DIR/plugins" "$OPRO_CONFIG_DIR" "$
 rm -rf "$LOCAL_SHARE"
 
 # 5. Remove hypr overrides and guarded require/source lines from hyprland.lua / hyprland.conf.
-rm -f "$HYPR_DIR/opro.lua" "$HYPR_DIR/opro-colors.lua" "$HYPR_DIR/opro-effects.lua" "$HYPR_DIR/opro-effects.json" "$HYPR_DIR/opro-nightlight.lua" \
+rm -f "$HYPR_DIR/opro.lua" "$HYPR_DIR/opro-colors.lua" "$HYPR_DIR/opro-effects.lua" "$HYPR_DIR/opro-effects.json" "$HYPR_DIR/opro-monitors.lua" "$HYPR_DIR/opro-monitors.conf" "$HYPR_DIR/opro-monitors.json" "$HYPR_DIR/opro-nightlight.lua" \
       "$HYPR_DIR/opro.conf" "$HYPR_DIR/opro-colors.conf" "$HYPR_DIR/opro-effects.conf" "$HYPR_DIR/opro-workspace-layouts.lua" \
       "$HYPR_DIR/opro-monitor-workspaces.lua" "$HYPR_DIR/opro-qconsole.lua" "$HYPR_DIR/opro-no-gaps.lua" "$HYPR_DIR/opro-square-aspect.lua"
 if [[ -f "$HYPR_DIR/hyprland.lua" ]]; then

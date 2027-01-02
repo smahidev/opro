@@ -234,4 +234,26 @@ if grep -q "secret123" <<<"$GUARD_GUI_OUT"; then
   exit 1
 fi
 
-echo "PASS: Opro self-updater checks, atomically swaps bin/opro, detects stale greeter files, verifies SHA-256, handles GUI PTY auth without leaking password, and rejects tampered downloads."
+echo "[7/7] Confirming local-repo update handles pull.rebase=true with unstaged edits..."
+GIT_REMOTE="$TMP/origin.git"
+DIRTY_REPO="$TMP/dirty-repo"
+git init --bare "$GIT_REMOTE" >/dev/null
+git clone "$GIT_REMOTE" "$DIRTY_REPO" >/dev/null 2>&1
+git -C "$DIRTY_REPO" config user.email "test@example.com"
+git -C "$DIRTY_REPO" config user.name "Test User"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$DIRTY_REPO/install.sh"
+chmod +x "$DIRTY_REPO/install.sh"
+printf 'tracked\n' > "$DIRTY_REPO/notes.txt"
+git -C "$DIRTY_REPO" add install.sh notes.txt
+git -C "$DIRTY_REPO" commit -m "init" >/dev/null
+git -C "$DIRTY_REPO" push -u origin HEAD:master >/dev/null 2>&1
+git -C "$DIRTY_REPO" config pull.rebase true
+printf 'local edit\n' >> "$DIRTY_REPO/notes.txt"
+set +e
+REBASE_OUT="$(OPRO_GREETD_CONF="$TMP/no-greetd.toml" "$FAKE_HOME/.local/bin/opro" update --repo "$DIRTY_REPO" --no-build --yes 2>&1)"
+REBASE_RC=$?
+set -e
+[[ $REBASE_RC -eq 0 ]] || { echo "FAIL: pull.rebase=true with unstaged edit failed (rc=$REBASE_RC): $REBASE_OUT"; exit 1; }
+grep -q "notes.txt" <<<"$(git -C "$DIRTY_REPO" status -s)" || { echo "FAIL: local edit was lost during update"; exit 1; }
+
+echo "PASS: Opro self-updater checks, atomically swaps bin/opro, detects stale greeter files, verifies SHA-256, handles GUI PTY auth without leaking password, handles pull.rebase=true, and rejects tampered downloads."

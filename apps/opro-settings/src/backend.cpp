@@ -3105,7 +3105,7 @@ void Backend::exportProfile(const QString &destinationDir) {
     const QString fastfetchSrc = QFileInfo(m_paths.configDir).absolutePath() + QStringLiteral("/fastfetch/config.jsonc");
     if (QFileInfo::exists(fastfetchSrc))
         copyFileAtomic(fastfetchSrc, stageRoot + QStringLiteral("/config/fastfetch/config.jsonc"), &err);
-    for (const char *name : {"opro-effects.json", "opro-effects.lua", "opro-nightlight.lua", "hyprsunset.conf"}) {
+    for (const char *name : {"opro-effects.json", "opro-effects.lua", "opro-monitors.json", "opro-monitors.lua", "opro-monitors.conf", "opro-gestures.json", "opro-gestures.lua", "opro-nightlight.lua", "hyprsunset.conf"}) {
         const QString src = m_paths.hyprDir + "/" + QLatin1String(name);
         if (QFileInfo::exists(src))
             copyFileAtomic(src, stageRoot + "/hypr/" + QLatin1String(name), &err);
@@ -3227,7 +3227,7 @@ void Backend::importProfile(const QString &archivePath) {
                             const QString fastfetchDst = QFileInfo(m_paths.configDir).absolutePath() + QStringLiteral("/fastfetch/config.jsonc");
                             if (QFileInfo::exists(rootPath + QStringLiteral("/config/fastfetch/config.jsonc")))
                                 copyFileAtomic(rootPath + QStringLiteral("/config/fastfetch/config.jsonc"), fastfetchDst, &err);
-                            for (const char *name : {"opro-effects.json", "opro-effects.lua", "opro-nightlight.lua", "hyprsunset.conf"}) {
+                            for (const char *name : {"opro-effects.json", "opro-effects.lua", "opro-monitors.json", "opro-monitors.lua", "opro-monitors.conf", "opro-gestures.json", "opro-gestures.lua", "opro-nightlight.lua", "hyprsunset.conf"}) {
                                 const QString src = rootPath + "/hypr/" + QLatin1String(name);
                                 if (QFileInfo::exists(src))
                                     copyFileAtomic(src, m_paths.hyprDir + "/" + QLatin1String(name), &err);

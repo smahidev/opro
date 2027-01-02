@@ -1620,6 +1620,7 @@ private slots:
         QVERIFY(write(dir.path() + "/config/branding/about.txt", "OPRO_LOGO\n"));
         QVERIFY(write(dir.path() + "/config/branding/screensaver.txt", "OPRO_SAVER\n"));
         QVERIFY(write(dir.path() + "/fastfetch/config.jsonc", "{\"os\":\"Opro\"}\n"));
+        QVERIFY(write(dir.path() + "/hypr/opro-monitors.lua", "hl.monitor({ output = \"eDP-1\", mode = \"1920x1080@60\", position = \"0x0\", scale = 1.5, transform = 0 })\n"));
         QVERIFY(write(dir.path() + "/config/opro-display-profiles.json", "{\"Desk\":[]}\n"));
         QVERIFY(write(dir.path() + "/config/themes/opro-custom/colors.toml", "mode = \"dark\"\n"));
 
@@ -1669,10 +1670,14 @@ private slots:
         backend.setNightLightSchedule(false, 20, 8, 4200);
         QCOMPARE(backend.nightLightScheduled(), false);
         QVERIFY(write(dir.path() + "/config/branding/about.txt", "CHANGED\n"));
+        QFile::remove(dir.path() + "/hypr/opro-monitors.lua");
 
         backend.importProfile(exported);
         QTRY_COMPARE(backend.nightLightScheduled(), true);
         QCOMPARE(backend.nightLightStartHour(), 21);
+        QFile restoredMon(dir.path() + "/hypr/opro-monitors.lua");
+        QVERIFY(restoredMon.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(restoredMon.readAll()).contains(QStringLiteral("scale = 1.5")));
         QCOMPARE(backend.nightLightTemperature(), 3600);
         QFile restoredAbout(dir.path() + "/config/branding/about.txt");
         QVERIFY(restoredAbout.open(QIODevice::ReadOnly));
