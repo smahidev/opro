@@ -388,6 +388,16 @@ jobs:
             assert.strictEqual(WC.workspaceHasWindowAddress([{ address: "0xABCD" }], "abcd"), true);
             assert.strictEqual(WC.workspaceHasWindowAddress([{ address: "0xABCD" }], "0x1234"), false);
             assert.strictEqual(WC.workspaceHasWindowAddress([], "0xABCD"), false);
+            const wsActive = { address: "0x1111", lastIpcObject: { focusHistoryID: 0 } };
+            const wsOlder = { address: "0x2222", lastIpcObject: { focusHistoryID: 2 } };
+            const wsStale = { address: "0x3333", lastIpcObject: { focusHistoryID: 0 } };
+            assert.strictEqual(WC.pickWorkspaceToplevel(wsActive, [wsActive, wsOlder]), wsActive);
+            assert.strictEqual(WC.pickWorkspaceToplevel(wsStale, []), null);
+            assert.strictEqual(WC.pickWorkspaceToplevel(wsStale, [wsOlder, wsActive]), wsActive);
+            assert.strictEqual(WC.pickWorkspaceToplevel(null, []), null);
+            assert.deepStrictEqual(WC.parseActiveSpecial("activespecialv2", "special:scratchpad,special:scratchpad,eDP-1"), { name: "special:scratchpad", monitor: "eDP-1" });
+            assert.deepStrictEqual(WC.parseActiveSpecial("activespecialv2", ",,eDP-1"), { name: "", monitor: "eDP-1" });
+            assert.deepStrictEqual(WC.parseActiveSpecial("activespecial", "special:qconsole,eDP-1"), { name: "special:qconsole", monitor: "eDP-1" });
             assert.strictEqual(WC.formatAppName("com.mitchellh.ghostty", "~/Work"), "Ghostty");
             assert.strictEqual(WC.formatAppName("org.gnome.Nautilus", "Home"), "Nautilus");
             assert.strictEqual(WC.formatAppName("chrome-github.com__-Default", "Pull Requests — GitHub"), "GitHub");

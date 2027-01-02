@@ -24,6 +24,61 @@ function workspaceHasWindowAddress(windows, address) {
   return false
 }
 
+function toplevelFocusRank(toplevel) {
+  var maxRank = 9007199254740991
+  if (!toplevel) return maxRank
+  var ipc = toplevel.lastIpcObject
+  if (!ipc || typeof ipc.focusHistoryID !== "number") return maxRank
+  return ipc.focusHistoryID >= 0 ? ipc.focusHistoryID : maxRank
+}
+
+// Returns the toplevel that owns the active workspace on a bar's monitor.
+// Quickshell can leave Hyprland.activeToplevel pointing at the last focused
+// window after switching to an empty workspace, so the composed active
+// window is only trusted when it is actually in the workspace candidate list.
+function pickWorkspaceToplevel(activeToplevel, workspaceWindows) {
+  var list = workspaceWindows && typeof workspaceWindows.length === "number"
+    ? workspaceWindows
+    : []
+  if (activeToplevel && workspaceHasWindowAddress(list, activeToplevel.address)) return activeToplevel
+  var best = null
+  var bestRank = 9007199254740991
+  for (var i = 0; i < list.length; i++) {
+    var tl = list[i]
+    if (!tl) continue
+    var rank = toplevelFocusRank(tl)
+    if (best === null || rank < bestRank) {
+      best = tl
+      bestRank = rank
+    }
+  }
+  return best
+}
+
+function parseActiveSpecial(eventName, rawData) {
+  var data = String(rawData || "")
+  var parts = data.split(",")
+  if (String(eventName || "") === "activespecialv2") {
+    if (parts.length >= 3) {
+      var v2Monitor = parts[parts.length - 1]
+      var v2Name = parts.slice(1, parts.length - 1).join(",")
+      return {
+        name: v2Name.indexOf("special:") === 0 ? v2Name : "",
+        monitor: v2Monitor
+      }
+    }
+    return { name: "", monitor: parts.length >= 2 ? parts[parts.length - 1] : "" }
+  }
+  if (parts.length >= 2) {
+    var v1Name = parts[0]
+    return {
+      name: v1Name.indexOf("special:") === 0 ? v1Name : "",
+      monitor: parts[parts.length - 1]
+    }
+  }
+  return { name: "", monitor: "" }
+}
+
 function fallbackGlyphFor(appId, title) {
   var hay = (String(appId || "") + " " + String(title || "")).toLowerCase()
   if (/term|ghostty|kitty|alacritty|foot|wezterm|console/.test(hay)) return "\u{F018D}"
@@ -145,6 +200,9 @@ if (typeof module !== "undefined" && module.exports) {
     sanitizeAddress: sanitizeAddress,
     isWindowOnWorkspace: isWindowOnWorkspace,
     workspaceHasWindowAddress: workspaceHasWindowAddress,
+    toplevelFocusRank: toplevelFocusRank,
+    pickWorkspaceToplevel: pickWorkspaceToplevel,
+    parseActiveSpecial: parseActiveSpecial,
     fallbackGlyphFor: fallbackGlyphFor,
     formatAppName: formatAppName,
     tooltipSummary: tooltipSummary

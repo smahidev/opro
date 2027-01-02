@@ -41,9 +41,29 @@ BarWidget {
     }
     return Hyprland.focusedMonitor
   }
+  property string activeSpecialName: ""
+
   readonly property int activeWorkspaceId: monitor && monitor.activeWorkspace
     ? Number(monitor.activeWorkspace.id)
     : -1
+
+  function syncActiveSpecialName() {
+    var mon = root.monitor
+    var ipc = mon ? mon.lastIpcObject : null
+    var special = ipc && ipc.specialWorkspace ? ipc.specialWorkspace : null
+    var specialName = special && special.name ? String(special.name) : ""
+    root.activeSpecialName = specialName.indexOf("special:") === 0 ? specialName : ""
+  }
+
+  function workspaceByName(name) {
+    if (!name) return null
+    var list = Hyprland.workspaces && Hyprland.workspaces.values ? Hyprland.workspaces.values : []
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && String(list[i].name || "") === name) return list[i]
+    }
+    return null
+  }
+
   readonly property var activeWorkspaceWindows: {
     var result = []
     var seen = ({})
@@ -58,31 +78,56 @@ BarWidget {
         result.push(tl)
       }
     }
-    var workspace = monitor ? monitor.activeWorkspace : null
+    var workspace = root.monitor ? root.monitor.activeWorkspace : null
     if (workspace && workspace.toplevels && workspace.toplevels.values) {
       pushList(workspace.toplevels.values)
     }
-    var allTls = Hyprland.toplevels && Hyprland.toplevels.values ? Hyprland.toplevels.values : []
-    if (activeWorkspaceId >= 0) {
-      for (var j = 0; j < allTls.length; j++) {
-        var item = allTls[j]
-        if (item && item.workspace && Number(item.workspace.id) === activeWorkspaceId) {
-          var a = Model.sanitizeAddress(item.address)
-          if (a && seen[a]) continue
-          if (a) seen[a] = true
-          result.push(item)
-        }
+    if (root.activeSpecialName !== "") {
+      var specialWs = root.workspaceByName(root.activeSpecialName)
+      if (specialWs && specialWs.toplevels && specialWs.toplevels.values) {
+        pushList(specialWs.toplevels.values)
       }
+    }
+    var allTls = Hyprland.toplevels && Hyprland.toplevels.values ? Hyprland.toplevels.values : []
+    for (var j = 0; j < allTls.length; j++) {
+      var item = allTls[j]
+      if (!item || !item.workspace) continue
+      var wsId = Number(item.workspace.id)
+      var wsName = item.workspace.name ? String(item.workspace.name) : ""
+      var onActiveWorkspace = root.activeWorkspaceId >= 0 && wsId === root.activeWorkspaceId
+      var onActiveSpecial = root.activeSpecialName !== "" && wsName === root.activeSpecialName
+      if (!onActiveWorkspace && !onActiveSpecial) continue
+      var a = Model.sanitizeAddress(item.address)
+      if (a && seen[a]) continue
+      if (a) seen[a] = true
+      result.push(item)
     }
     return result
   }
+
   readonly property var hyprToplevel: {
     var active = Hyprland.activeToplevel
     if (active) {
-      if (Model.workspaceHasWindowAddress(activeWorkspaceWindows, active.address)) return active
-      if (root.monitor && active.monitor && active.monitor.name === root.monitor.name) return active
+      if (Model.workspaceHasWindowAddress(root.activeWorkspaceWindows, active.address)) return active
+      if (active.workspace) {
+        var wsId = Number(active.workspace.id)
+        var wsName = active.workspace.name ? String(active.workspace.name) : ""
+        if (Model.isWindowOnWorkspace(wsId, root.activeWorkspaceId)) return active
+        if (root.activeSpecialName !== "" && wsName === root.activeSpecialName) return active
+      }
     }
-    return activeWorkspaceWindows.length > 0 ? activeWorkspaceWindows[0] : null
+    // Never fall back to Hyprland.activeToplevel when it is not on the active
+    // workspace: Quickshell 0.3.2 ignores empty activewindowv2 events, leaving
+    // it pointing at the last window after switching to an empty workspace.
+    return Model.pickWorkspaceToplevel(null, root.activeWorkspaceWindows)
+  }
+
+  Component.onCompleted: root.syncActiveSpecialName()
+  onMonitorChanged: root.syncActiveSpecialName()
+
+  Connections {
+    target: root.monitor
+    function onLastIpcObjectChanged() { root.syncActiveSpecialName() }
   }
 
   readonly property string activeAppId: {
@@ -133,8 +178,16 @@ BarWidget {
     function onRawEvent(event) {
       if (!root.isPrimaryScreen || !event) return
       var name = String(event.name || "")
+      if (name === "activespecial" || name === "activespecialv2") {
+        var parsed = Model.parseActiveSpecial(name, event.data)
+        if (parsed.monitor && (!root.monitor || parsed.monitor === String(root.monitor.name))) {
+          root.activeSpecialName = parsed.name
+        }
+        if (typeof Hyprland.refreshMonitors === "function") Hyprland.refreshMonitors()
+      }
       if (name === "openwindow" || name === "closewindow" || name === "movewindowv2"
-        || name === "workspacev2" || name === "activespecial" || name === "activewindowv2") {
+        || name === "workspacev2" || name === "activespecial" || name === "activespecialv2"
+        || name === "activewindowv2") {
         toplevelRefreshTimer.restart()
       }
     }

@@ -2,6 +2,11 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.4.3] - 2027-01-02
+
+### Fixed
+- **Window controls on empty workspaces:** Only trust `Hyprland.activeToplevel` when it belongs to the active workspace (or an open special workspace), so Quickshell 0.3.2's stale active toplevel no longer keeps window controls visible after switching to an empty workspace; also track scratchpad/qconsole special workspaces correctly.
+
 ## [2.4.2] - 2027-01-02
 
 ### Changed
