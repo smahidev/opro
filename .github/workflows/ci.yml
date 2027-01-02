@@ -127,7 +127,7 @@ jobs:
 
       - name: Unit test BarModel, LauncherModel, SwitcherModel, OverviewModel, DrawerModel, ControlCenterModel, DockModel, SnapModel, LockModel, PowerModel, ClipboardModel & WindowControlsModel
         run: |
-          node -e '
+          node - <<'EOF'
             const assert = require("assert");
             const BM = require("./plugins/opro.bar/BarModel.js");
             assert.deepStrictEqual(BM.splitShortcutKeys("Super + Shift + S"), ["Super", "Shift", "S"]);
@@ -679,7 +679,7 @@ jobs:
             assert.strictEqual(DWMod.sanitizeNotePreview("a\n\nb\nc\nd\ne"), "a\nb\nc\nd");
 
             console.log("All plugin JS model tests passed.");
-          '
+          EOF
 
       - name: Verify VERSION parity, IPC syntax, Quickshell imports & install/uninstall round-trip
         run: |
