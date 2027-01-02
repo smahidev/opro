@@ -2,6 +2,13 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.4.1] - 2027-01-02
+
+### Fixed
+- **Opro Updater hanging on interactive package-manager prompts (`bin/opro-updates`):** Use non-interactive flags (`yay -Syu --noconfirm --answerdiff None --answerclean None --answeredit None --answerupgrade None`, `paru -Syu --noconfirm --skipreview`, `pacman --noconfirm`, `dnf -y`, `DEBIAN_FRONTEND=noninteractive apt-get upgrade -y`, `zypper --non-interactive`, `xbps-install -Suy`, `flatpak update -y --noninteractive`) inside `--gui-stream` while keeping interactive CLI/terminal runs unchanged.
+- **GUI updater PTY hygiene (`bin/opro-updates`):** Force `LC_ALL=C`, `LANG=C`, `PAGER=cat`, and `GIT_TERMINAL_PROMPT=0` in `--gui-stream` so localized prompts or pagers cannot stall auth detection, and clean up the child process group on cancel/exit.
+- **CI & updater regression tests (`.github/workflows/ci.yml`, `scripts/test-arch-standalone.sh`, `scripts/test-opro-update.sh`):** Use a quoted heredoc for plugin JS model tests, use the current OS user in the greeter test, and isolate `OPRO_UPDATES_PATH` with dedicated mock `pacman` and `yay` `--gui-stream` tests.
+
 ## [2.4.0] - 2027-01-02
 
 ### Added

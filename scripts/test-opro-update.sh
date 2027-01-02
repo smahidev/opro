@@ -159,6 +159,10 @@ MOCK_BIN="$TMP/mock-bin"
 ARCH_OS="$TMP/arch-os-release"
 mkdir -p "$MOCK_BIN"
 printf 'ID=arch\nPRETTY_NAME="Arch Linux Test"\n' > "$ARCH_OS"
+cat > "$MOCK_BIN/pacman" <<'MOCK_PACMAN'
+#!/bin/bash
+exit 0
+MOCK_PACMAN
 cat > "$MOCK_BIN/sudo" <<'MOCK_SUDO'
 #!/bin/bash
 printf '[sudo] password for test: '
@@ -167,14 +171,16 @@ if [[ "$pw" != "secret123" ]]; then
   echo "Sorry, try again."
   exit 1
 fi
+printf 'SUDO_ARGS:%s\n' "$*"
 echo "Creating system snapshot..."
 echo "Synchronizing package databases..."
 echo "Starting full system upgrade..."
 echo "Verifying boot image..."
 MOCK_SUDO
-chmod +x "$MOCK_BIN/sudo"
-GUI_OUT="$(printf 'secret123\n' | env OPRO_OS_RELEASE="$ARCH_OS" OPRO_UPDATES_PATH="$MOCK_BIN:/usr/bin" XDG_CACHE_HOME="$FAKE_HOME/.cache" \
+chmod +x "$MOCK_BIN/pacman" "$MOCK_BIN/sudo"
+GUI_OUT="$(printf 'secret123\n' | env OPRO_OS_RELEASE="$ARCH_OS" OPRO_UPDATES_PATH="$MOCK_BIN" XDG_CACHE_HOME="$FAKE_HOME/.cache" \
   python3 "$REPO_DIR/bin/opro-updates" --run-system --gui-stream)"
+grep -q "SUDO_ARGS:pacman -Syu --noconfirm" <<<"$GUI_OUT" || { echo "FAIL: missing SUDO_ARGS:pacman -Syu --noconfirm: $GUI_OUT"; exit 1; }
 grep -q "@@OPRO_AUTH_PROMPT" <<<"$GUI_OUT" || { echo "FAIL: missing @@OPRO_AUTH_PROMPT: $GUI_OUT"; exit 1; }
 grep -q "@@OPRO_PROGRESS 100 done" <<<"$GUI_OUT" || { echo "FAIL: missing @@OPRO_PROGRESS 100 done: $GUI_OUT"; exit 1; }
 if grep -q "secret123" <<<"$GUI_OUT"; then
@@ -186,5 +192,34 @@ import json, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
 assert d["running"] is False and d["phase"] == "done" and d["percent"] == 100, d
 PROG_EOF
+
+# Verify --gui-stream invokes yay non-interactively and still handles PTY sudo prompts without leaking passwords.
+MOCK_YAY_BIN="$TMP/mock-yay-bin"
+mkdir -p "$MOCK_YAY_BIN"
+cp "$MOCK_BIN/sudo" "$MOCK_YAY_BIN/sudo"
+cat > "$MOCK_YAY_BIN/yay" <<'MOCK_YAY'
+#!/bin/bash
+printf 'YAY_ARGS:%s\n' "$*"
+[[ " $* " == *" --noconfirm "* ]] || { echo "FAIL: missing --noconfirm"; exit 2; }
+[[ " $* " == *" --answerdiff None "* ]] || { echo "FAIL: missing --answerdiff None"; exit 2; }
+[[ " $* " == *" --answerclean None "* ]] || { echo "FAIL: missing --answerclean None"; exit 2; }
+[[ " $* " == *" --answeredit None "* ]] || { echo "FAIL: missing --answeredit None"; exit 2; }
+[[ " $* " == *" --answerupgrade None "* ]] || { echo "FAIL: missing --answerupgrade None"; exit 2; }
+exec sudo -v
+MOCK_YAY
+chmod +x "$MOCK_YAY_BIN/yay"
+YAY_GUI_OUT="$(printf 'secret123\n' | env OPRO_OS_RELEASE="$ARCH_OS" OPRO_UPDATES_PATH="$MOCK_YAY_BIN" XDG_CACHE_HOME="$FAKE_HOME/.cache" \
+  python3 "$REPO_DIR/bin/opro-updates" --run-system --gui-stream)"
+grep -q "YAY_ARGS:.*--noconfirm" <<<"$YAY_GUI_OUT" || { echo "FAIL: yay missing --noconfirm: $YAY_GUI_OUT"; exit 1; }
+grep -q "YAY_ARGS:.*--answerdiff None" <<<"$YAY_GUI_OUT" || { echo "FAIL: yay missing --answerdiff None: $YAY_GUI_OUT"; exit 1; }
+grep -q "YAY_ARGS:.*--answerclean None" <<<"$YAY_GUI_OUT" || { echo "FAIL: yay missing --answerclean None: $YAY_GUI_OUT"; exit 1; }
+grep -q "YAY_ARGS:.*--answeredit None" <<<"$YAY_GUI_OUT" || { echo "FAIL: yay missing --answeredit None: $YAY_GUI_OUT"; exit 1; }
+grep -q "YAY_ARGS:.*--answerupgrade None" <<<"$YAY_GUI_OUT" || { echo "FAIL: yay missing --answerupgrade None: $YAY_GUI_OUT"; exit 1; }
+grep -q "@@OPRO_AUTH_PROMPT" <<<"$YAY_GUI_OUT" || { echo "FAIL: yay missing @@OPRO_AUTH_PROMPT: $YAY_GUI_OUT"; exit 1; }
+grep -q "@@OPRO_PROGRESS 100 done" <<<"$YAY_GUI_OUT" || { echo "FAIL: yay missing @@OPRO_PROGRESS 100 done: $YAY_GUI_OUT"; exit 1; }
+if grep -q "secret123" <<<"$YAY_GUI_OUT"; then
+  echo "FAIL: password leaked into yay stdout!"
+  exit 1
+fi
 
 echo "PASS: Opro self-updater checks, atomically swaps bin/opro, detects stale greeter files, verifies SHA-256, handles GUI PTY auth without leaking password, and rejects tampered downloads."

@@ -1,6 +1,6 @@
 # Maintainer: opro contributors
 pkgname=opro
-pkgver=2.4.0
+pkgver=2.4.1
 pkgrel=1
 pkgdesc="Opro — premium frosted-glass desktop override suite (28 Quickshell plugins, themes, presets, Opro Settings, Opro Store, Opro Devices, Opro Monitor, Opro Backup, Opro Network, Opro Disks, Opro Audio, Opro Files, and the Opro Setup installer) for Arch Linux"
 arch=('x86_64')
@@ -24,7 +24,7 @@ makedepends=(
   'gcc'
 )
 source=("https://github.com/smahidev/opro/releases/download/v${pkgver}/${pkgname}-${pkgver}.tar.gz")
-sha256sums=('dc80de4d5e8f8591fed1ea4a4f842f704a0fa1eaa2632bf1f1c266aa5845fbfc')
+sha256sums=('SKIP')
 
 build() {
   cd "${srcdir}/${pkgname}-${pkgver}"

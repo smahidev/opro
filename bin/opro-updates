@@ -774,44 +774,57 @@ def _system_update_command(
     raw_id: str,
     include_flatpak: bool = True,
     include_snap: bool = True,
+    non_interactive: bool = False,
 ) -> str:
     cmds: list[str] = []
     if distro == "arch":
         if _which("paru"):
-            cmds.append("paru -Syu")
+            cmds.append("paru -Syu --noconfirm --skipreview" if non_interactive else "paru -Syu")
         elif _which("yay"):
-            cmds.append("yay -Syu")
+            cmds.append(
+                "yay -Syu --noconfirm --answerdiff None --answerclean None --answeredit None --answerupgrade None"
+                if non_interactive
+                else "yay -Syu"
+            )
         else:
-            cmds.append("sudo pacman -Syu")
+            cmds.append("sudo pacman -Syu --noconfirm" if non_interactive else "sudo pacman -Syu")
     elif distro == "fedora":
         if _is_ostree():
             cmds.append("rpm-ostree upgrade")
         elif _which("dnf5") and not _which("dnf"):
-            cmds.append("sudo dnf5 upgrade --refresh")
+            cmds.append("sudo dnf5 upgrade --refresh -y" if non_interactive else "sudo dnf5 upgrade --refresh")
         else:
-            cmds.append("sudo dnf upgrade --refresh")
+            cmds.append("sudo dnf upgrade --refresh -y" if non_interactive else "sudo dnf upgrade --refresh")
     elif distro == "debian":
-        cmds.append("sudo apt-get update && sudo apt-get upgrade")
+        cmds.append(
+            'sudo apt-get update && sudo env DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold"'
+            if non_interactive
+            else "sudo apt-get update && sudo apt-get upgrade"
+        )
     elif distro == "opensuse":
         if "tumbleweed" in raw_id or "tumbleweed" in _parse_os_release().get("PRETTY_NAME", "").lower():
-            cmds.append("sudo zypper dup")
+            cmds.append("sudo zypper --non-interactive dup" if non_interactive else "sudo zypper dup")
         else:
-            cmds.append("sudo zypper up")
+            cmds.append("sudo zypper --non-interactive up" if non_interactive else "sudo zypper up")
     elif _which("apk"):
         cmds.append("sudo apk upgrade")
     elif _which("xbps-install"):
-        cmds.append("sudo xbps-install -Su")
+        cmds.append("sudo xbps-install -Suy" if non_interactive else "sudo xbps-install -Su")
     elif _which("pacman"):
-        cmds.append("sudo pacman -Syu")
+        cmds.append("sudo pacman -Syu --noconfirm" if non_interactive else "sudo pacman -Syu")
     elif _which("dnf"):
-        cmds.append("sudo dnf upgrade --refresh")
+        cmds.append("sudo dnf upgrade --refresh -y" if non_interactive else "sudo dnf upgrade --refresh")
     elif _which("apt-get"):
-        cmds.append("sudo apt-get update && sudo apt-get upgrade")
+        cmds.append(
+            'sudo apt-get update && sudo env DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold"'
+            if non_interactive
+            else "sudo apt-get update && sudo apt-get upgrade"
+        )
     elif _which("zypper"):
-        cmds.append("sudo zypper up")
+        cmds.append("sudo zypper --non-interactive up" if non_interactive else "sudo zypper up")
 
     if include_flatpak and _which("flatpak"):
-        cmds.append("flatpak update -y")
+        cmds.append("flatpak update -y --noninteractive" if non_interactive else "flatpak update -y")
     if include_snap and _which("snap"):
         cmds.append("sudo snap refresh")
     return " && ".join(cmds) if cmds else "echo 'No supported system package manager detected.'"
@@ -851,7 +864,7 @@ def _command_for_target(target: str) -> str:
     return f"{sys_cmd} && {opro_cmd}"
 
 
-def _build_runner_script(target: str, pause_at_end: bool) -> str:
+def _build_runner_script(target: str, pause_at_end: bool, non_interactive: bool = False) -> str:
     distro, pretty, raw_id = _detect_distro()
     title_map = {
         "all": f"Updating {pretty} & Opro Suite",
@@ -871,6 +884,7 @@ def _build_runner_script(target: str, pause_at_end: bool) -> str:
         raw_id,
         include_flatpak=fp_pending,
         include_snap=sn_pending,
+        non_interactive=non_interactive,
     )
     total_steps = 4 if target == "all" else 3
     lines = [
@@ -1025,7 +1039,7 @@ def _run_gui_stream(target: str) -> int:
         )
         _emit_gui_event(f"@@OPRO_PROGRESS {current_pct} {current_phase} {current_label}")
 
-    script = _build_runner_script(target, pause_at_end=False)
+    script = _build_runner_script(target, pause_at_end=False, non_interactive=True)
     master_fd, slave_fd = pty.openpty()
     try:
         # Disable echo glitches and give a clean terminal size for child updaters
@@ -1038,7 +1052,10 @@ def _run_gui_stream(target: str) -> int:
     child_env["OPRO_PROGRESS_EVENTS"] = "1"
     child_env["NO_COLOR"] = "1"
     child_env["TERM"] = "xterm-256color"
-    child_env.setdefault("LC_ALL", "C")
+    child_env["LC_ALL"] = "C"
+    child_env["LANG"] = "C"
+    child_env["PAGER"] = "cat"
+    child_env["GIT_TERMINAL_PROMPT"] = "0"
     if "OPRO_UPDATES_PATH" in os.environ:
         child_env["PATH"] = os.environ["OPRO_UPDATES_PATH"]
 
@@ -1179,6 +1196,22 @@ def _run_gui_stream(target: str) -> int:
                 break
     finally:
         signal.signal(signal.SIGTERM, old_term)
+        if proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except OSError:
+                pass
+            try:
+                proc.wait(timeout=1.0)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except OSError:
+                    pass
+                try:
+                    proc.wait(timeout=1.0)
+                except subprocess.TimeoutExpired:
+                    pass
         try:
             os.close(master_fd)
         except OSError:
