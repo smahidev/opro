@@ -10,7 +10,7 @@ jobs:
     name: Validate scripts, JSON, manifests & launcher model
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check shell script syntax
         run: |
@@ -18,13 +18,13 @@ jobs:
           python3 -m py_compile bin/opro-theme-helper bin/opro-input-method bin/opro-ai-quota bin/opro-updates plugins/opro.image-picker/scan-themes.py plugins/opro.image-picker/list-images.py greeter/greetd-login
           for f in bin/*; do if [ -f "$f" ]; then test -x "$f" || exit 1; fi; done
 
-      - name: Validate JSON files & plugin i18n parity
+      - name: Validate JSON files & i18n parity
         run: |
           jq empty presets/*/shell.json plugins/*/manifest.json plugins/*/i18n/*.json apps/*/src/i18n/*.json
           python3 - <<'PY'
           import json, pathlib, re
           def ph(s):
-              return re.findall(r"%[0-9]+", str(s))
+              return re.findall(r"%[0-9]+|%Ln", str(s))
           plugins = sorted(pathlib.Path("plugins").glob("opro.*"))
           for p in plugins:
               en = json.loads((p / "i18n/en.json").read_text(encoding="utf-8"))
@@ -48,7 +48,32 @@ jobs:
                       else:
                           assert isinstance(cv, str) and cv
                           assert ph(cv) == ph(ev), f"Placeholder mismatch {cat_path}:{k}"
-          print(f"Verified i18n parity across {len(plugins)} plugins (fr, es, ar).")
+          apps = [p for p in sorted(pathlib.Path("apps").glob("opro-*")) if (p / "src/i18n/en.json").is_file()]
+          for a in apps:
+              en = json.loads((a / "src/i18n/en.json").read_text(encoding="utf-8"))
+              for code in ("da", "fr", "es", "ar"):
+                  cat_path = a / "src/i18n" / f"{code}.json"
+                  assert cat_path.is_file(), f"Missing {cat_path}"
+                  cat = json.loads(cat_path.read_text(encoding="utf-8"))
+                  assert set(cat.keys()) == set(en.keys()), f"Key mismatch in {cat_path}: missing={sorted(set(en)-set(cat))[:5]} extra={sorted(set(cat)-set(en))[:5]}"
+                  for k, ev in en.items():
+                      cv = cat[k]
+                      if isinstance(ev, dict):
+                          assert isinstance(cv, dict) and cv.get("other"), f"Plural missing other in {cat_path}:{k}"
+                          if code == "ar":
+                              for f in ("zero", "one", "two", "few", "many", "other"):
+                                  assert cv.get(f), f"Arabic plural {f} missing in {cat_path}:{k}"
+                          else:
+                              for f in ("one", "other"):
+                                  assert cv.get(f), f"Plural {f} missing in {cat_path}:{k}"
+                          for form, txt in cv.items():
+                              if form != "other" and not ph(txt) and ph(ev["other"]) == ["%Ln"]:
+                                  continue
+                              assert ph(txt) == ph(ev["other"]), f"Plural placeholder mismatch {cat_path}:{k}.{form}"
+                      else:
+                          assert isinstance(cv, str) and cv, f"Empty translation {cat_path}:{k}"
+                          assert ph(cv) == ph(ev), f"Placeholder mismatch {cat_path}:{k}: {ph(cv)} != {ph(ev)}"
+          print(f"Verified i18n parity across {len(plugins)} plugins (fr, es, ar) and {len(apps)} apps (da, fr, es, ar).")
           PY
 
       - name: Verify plugin manifests and entry points
@@ -893,7 +918,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed base-devel cmake qt6-base qt6-declarative qt6-svg qt6-imageformats tar git
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build and run Opro Settings QtTest suite
         run: |
@@ -998,7 +1023,7 @@ jobs:
       - name: Bootstrap git for checkout
         run: ${{ matrix.bootstrap }}
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Run real install.sh --install-deps
         shell: bash

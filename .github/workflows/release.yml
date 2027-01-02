@@ -21,14 +21,14 @@ jobs:
       - name: Install build dependencies
         run: |
           pacman -Syu --noconfirm --needed base-devel cmake ninja qt6-base qt6-declarative qt6-svg qt6-imageformats qt6-5compat jq python tar git
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and package opro-bin
         run: |
           DEFAULT_TAG="v$(tr -d '[:space:]' < VERSION)"
           TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || '' }}"
           TAG_NAME="${TAG_NAME:-$DEFAULT_TAG}"
           bash scripts/package-binaries.sh "$TAG_NAME" dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: opro-bin
           path: dist/opro-bin-*.tar.gz
@@ -41,14 +41,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build pkg-config qt6-base-dev qt6-declarative-dev qt6-svg-dev qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window libqt6svg6 dpkg-dev jq python3 curl
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and package .deb
         run: |
           DEFAULT_TAG="v$(tr -d '[:space:]' < VERSION)"
           TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || '' }}"
           TAG_NAME="${TAG_NAME:-$DEFAULT_TAG}"
           bash scripts/package-deb.sh "$TAG_NAME" dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: opro-deb
           path: dist/opro-apps_*.deb
@@ -62,14 +62,14 @@ jobs:
       - name: Install build dependencies
         run: |
           dnf install -y gcc-c++ cmake ninja-build make rpm-build qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel jq python3 curl git tar
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and package .rpm
         run: |
           DEFAULT_TAG="v$(tr -d '[:space:]' < VERSION)"
           TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || '' }}"
           TAG_NAME="${TAG_NAME:-$DEFAULT_TAG}"
           bash scripts/package-rpm.sh "$TAG_NAME" dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: opro-rpm
           path: dist/opro-apps-*.rpm
@@ -81,7 +81,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Validate scripts, JSON, manifests & i18n parity
         run: |
@@ -112,15 +112,15 @@ jobs:
           print("All release localization parity checks passed.")
           PY
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: opro-bin
           path: dist
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: opro-deb
           path: dist
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: opro-rpm
           path: dist
