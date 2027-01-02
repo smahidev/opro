@@ -630,7 +630,7 @@ _opro_doctor_desktop_integration() {
   if [[ -n "${OPRO_POLKIT_AGENT_PATHS+x}" ]]; then
     agent_paths="$OPRO_POLKIT_AGENT_PATHS"
   else
-    agent_paths="/usr/lib/hyprpolkitagent/hyprpolkitagent:/usr/libexec/hyprpolkitagent:/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1:/usr/libexec/polkit-gnome-authentication-agent-1:/usr/lib/x86_64-linux-gnu/polkit-mate/polkit-mate-authentication-agent-1:/usr/lib/polkit-kde-authentication-agent-1:/usr/libexec/kf6/polkit-kde-authentication-agent-1:/usr/libexec/polkit-kde-authentication-agent-1:/usr/lib/x86_64-linux-gnu/libexec/polkit-kde-authentication-agent-1"
+    agent_paths="/usr/lib/hyprpolkitagent/hyprpolkitagent:/usr/libexec/hyprpolkitagent:/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1:/usr/libexec/polkit-gnome-authentication-agent-1:/usr/lib/x86_64-linux-gnu/polkit-mate/polkit-mate-authentication-agent-1:/usr/lib/aarch64-linux-gnu/polkit-mate/polkit-mate-authentication-agent-1:/usr/lib/polkit-kde-authentication-agent-1:/usr/libexec/kf6/polkit-kde-authentication-agent-1:/usr/libexec/polkit-kde-authentication-agent-1:/usr/lib/x86_64-linux-gnu/libexec/polkit-kde-authentication-agent-1:/usr/lib/aarch64-linux-gnu/libexec/polkit-kde-authentication-agent-1"
   fi
   local -a agent_list=()
   IFS=: read -ra agent_list <<< "$agent_paths"
@@ -667,7 +667,7 @@ _opro_doctor_desktop_integration() {
   if [[ -n "${OPRO_PORTAL_LIBEXEC_DIRS+x}" ]]; then
     libexec_dirs="$OPRO_PORTAL_LIBEXEC_DIRS"
   else
-    libexec_dirs="/usr/lib:/usr/libexec:/usr/lib/x86_64-linux-gnu"
+    libexec_dirs="/usr/lib:/usr/libexec:/usr/lib/x86_64-linux-gnu:/usr/lib/aarch64-linux-gnu"
   fi
   local -a libexec_list=()
   IFS=: read -ra libexec_list <<< "$libexec_dirs"
