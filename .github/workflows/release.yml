@@ -85,7 +85,7 @@ jobs:
 
       - name: Validate scripts, JSON, manifests & i18n parity
         run: |
-          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc bin/opro-greeter bin/opro-plymouth greeter/launch-greeter greeter/session plugins/opro.clipboard/*.sh plugins/opro.lock/poster.sh scripts/package-release.sh scripts/package-binaries.sh scripts/package-deb.sh scripts/package-rpm.sh scripts/get-opro.sh packaging/PKGBUILD
+          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc bin/opro-greeter bin/opro-plymouth greeter/launch-greeter greeter/session plugins/opro.clipboard/*.sh plugins/opro.lock/poster.sh scripts/package-release.sh scripts/package-binaries.sh scripts/package-deb.sh scripts/package-rpm.sh scripts/get-opro.sh scripts/test-distro-artifacts.sh packaging/PKGBUILD
           python3 -m py_compile bin/opro-theme-helper bin/opro-input-method bin/opro-ai-quota bin/opro-updates plugins/opro.image-picker/scan-themes.py plugins/opro.image-picker/list-images.py greeter/greetd-login
           for f in bin/*; do if [ -f "$f" ]; then test -x "$f" || exit 1; fi; done
           jq empty presets/*/shell.json plugins/*/manifest.json plugins/*/i18n/*.json apps/*/src/i18n/*.json

@@ -14,7 +14,7 @@ jobs:
 
       - name: Check shell script syntax
         run: |
-          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc bin/opro-greeter bin/opro-session bin/opro-plymouth greeter/launch-greeter greeter/session plugins/opro.clipboard/*.sh plugins/opro.lock/poster.sh scripts/package-release.sh scripts/package-binaries.sh scripts/package-deb.sh scripts/package-rpm.sh scripts/get-opro.sh scripts/test-distros-docker.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh scripts/test-arch-standalone.sh scripts/test-opro-shell-ipc.sh scripts/test-opro-update.sh apps/*/bin/build apps/*/bin/test packaging/PKGBUILD packaging/opro-bin/PKGBUILD packaging/opro-git/PKGBUILD
+          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc bin/opro-greeter bin/opro-session bin/opro-plymouth greeter/launch-greeter greeter/session plugins/opro.clipboard/*.sh plugins/opro.lock/poster.sh scripts/package-release.sh scripts/package-binaries.sh scripts/package-deb.sh scripts/package-rpm.sh scripts/get-opro.sh scripts/test-distros-docker.sh scripts/test-distro-artifacts.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh scripts/test-arch-standalone.sh scripts/test-opro-shell-ipc.sh scripts/test-opro-update.sh apps/*/bin/build apps/*/bin/test packaging/PKGBUILD packaging/opro-bin/PKGBUILD packaging/opro-git/PKGBUILD
           python3 -m py_compile bin/opro-theme-helper bin/opro-input-method bin/opro-ai-quota bin/opro-updates plugins/opro.image-picker/scan-themes.py plugins/opro.image-picker/list-images.py greeter/greetd-login
           for f in bin/*; do if [ -f "$f" ]; then test -x "$f" || exit 1; fi; done
 
@@ -975,7 +975,7 @@ jobs:
             install_mode: auto
           - label: Fedora
             image: fedora:latest
-            bootstrap: dnf install -y git curl tar
+            bootstrap: dnf install -y git curl tar rpm-build
             expected_distro: fedora
             mode: standalone
             install_mode: standalone
@@ -987,7 +987,7 @@ jobs:
             install_mode: standalone
           - label: openSUSE Tumbleweed
             image: opensuse/tumbleweed:latest
-            bootstrap: zypper --non-interactive install git curl tar
+            bootstrap: zypper --non-interactive install git curl tar rpm-build
             expected_distro: opensuse
             mode: standalone
             install_mode: standalone
@@ -1004,6 +1004,7 @@ jobs:
         env:
           OPRO_PRESET_NO_RELOAD: "1"
           OPRO_THEME_NO_APPLY: "1"
+          OPRO_SKIP_SYSTEM_SESSION: "1"
         run: |
           bash install.sh --install-deps --no-build --yes
 
@@ -1055,3 +1056,8 @@ jobs:
         shell: bash
         run: |
           bash "$HOME/.local/share/opro/uninstall.sh" --yes
+
+      - name: Test native package/bundle install, upgrade, and uninstall
+        shell: bash
+        run: |
+          bash scripts/test-distro-artifacts.sh "${{ matrix.expected_distro }}"

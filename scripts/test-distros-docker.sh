@@ -54,11 +54,11 @@ run_distro() {
       cd /tmp/opro-src
       rm -rf apps/*/build
 
-      echo "[1/5] Running real install.sh --install-deps --no-build --yes..."
+      echo "[1/6] Running real install.sh --install-deps --no-build --yes..."
       export OPRO_PRESET_NO_RELOAD=1 OPRO_THEME_NO_APPLY=1 OPRO_SKIP_SYSTEM_SESSION=1
       bash install.sh --install-deps --no-build --yes
 
-      echo "[2/5] Checking opro platform, status, doctor, and opro-ai-quota..."
+      echo "[2/6] Checking opro platform, status, doctor, and opro-ai-quota..."
       PLAT_JSON="$("$HOME/.local/bin/opro" platform --json)"
       echo "$PLAT_JSON"
       GOT_DISTRO="$(printf "%s" "$PLAT_JSON" | jq -r ".distro")"
@@ -69,16 +69,24 @@ run_distro() {
       "$HOME/.local/bin/opro" doctor
       test "$("$HOME/.local/bin/opro-ai-quota" --json | jq -r ".providers | length")" -eq 8
 
-      echo "[3/5] Verifying get-opro.sh --dry-run..."
+      echo "[3/6] Verifying get-opro.sh --dry-run..."
       if command -v curl >/dev/null 2>&1; then
         bash scripts/get-opro.sh --version v2.1.0 --dry-run
       fi
 
-      echo "[4/5] Building and testing opro-installer (offscreen QtTest)..."
+      echo "[4/6] Building and testing opro-installer (offscreen QtTest)..."
       (cd apps/opro-installer && ./bin/build && QT_QPA_PLATFORM=offscreen ./bin/test -V)
 
-      echo "[5/5] Verifying clean uninstall..."
+      echo "[5/6] Verifying clean uninstall..."
       bash "$HOME/.local/share/opro/uninstall.sh" --yes
+
+      echo "[6/6] Testing native artifact install/upgrade/uninstall..."
+      if [[ "$EXPECTED_DISTRO" == "fedora" ]] && ! command -v rpmbuild >/dev/null 2>&1; then
+        dnf install -y rpm-build
+      elif [[ "$EXPECTED_DISTRO" == "opensuse" ]] && ! command -v rpmbuild >/dev/null 2>&1; then
+        zypper --non-interactive install rpm-build
+      fi
+      bash scripts/test-distro-artifacts.sh "$EXPECTED_DISTRO"
       echo "PASS: $EXPECTED_DISTRO ($TEST_MODE)"
     '
 }
