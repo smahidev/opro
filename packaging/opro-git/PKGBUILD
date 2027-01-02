@@ -31,13 +31,14 @@ package() {
   for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-files opro-installer opro-probe; do
     DESTDIR="${pkgdir}" cmake --install "apps/${app_dir}/build"
   done
-  for tool in opro opro-preset opro-theme opro-theme-helper opro-exec opro-input-method opro-shell opro-shell-ipc opro-ai-quota opro-updates opro-greeter opro-plymouth; do
+  for tool in opro opro-preset opro-theme opro-theme-helper opro-exec opro-input-method opro-shell opro-shell-ipc opro-ai-quota opro-updates opro-greeter opro-session opro-plymouth; do
     install -Dm755 "bin/${tool}" "${pkgdir}/usr/bin/${tool}"
   done
+  install -Dm644 wayland-sessions/opro.desktop "${pkgdir}/usr/share/wayland-sessions/opro.desktop"
   install -Dm755 install.sh "${pkgdir}/usr/share/opro/install.sh"
   install -Dm755 uninstall.sh "${pkgdir}/usr/share/opro/uninstall.sh"
   install -Dm644 VERSION "${pkgdir}/usr/share/opro/VERSION"
-  cp -a bin lib shell greeter plymouth presets themes themed plugins branding "${pkgdir}/usr/share/opro/"
+  cp -a bin lib shell greeter plymouth presets themes themed plugins branding wayland-sessions "${pkgdir}/usr/share/opro/"
   find "${pkgdir}/usr/share/opro/bin" -maxdepth 1 -type f -exec chmod 755 {} + 2>/dev/null || true
   install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 }

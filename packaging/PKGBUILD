@@ -61,15 +61,16 @@ package() {
   install -Dm755 bin/opro "${pkgdir}/usr/bin/opro"
   install -Dm755 bin/opro-preset "${pkgdir}/usr/bin/opro-preset"
   install -Dm755 bin/opro-theme-helper "${pkgdir}/usr/bin/opro-theme-helper"
-  for tool in opro-theme opro-exec opro-input-method opro-shell opro-shell-ipc opro-ai-quota opro-updates opro-greeter opro-plymouth; do
+  for tool in opro-theme opro-exec opro-input-method opro-shell opro-shell-ipc opro-ai-quota opro-updates opro-greeter opro-session opro-plymouth; do
     install -Dm755 "bin/${tool}" "${pkgdir}/usr/bin/${tool}"
   done
+  install -Dm644 wayland-sessions/opro.desktop "${pkgdir}/usr/share/wayland-sessions/opro.desktop"
   install -Dm755 install.sh "${pkgdir}/usr/share/opro/install.sh"
   install -Dm755 uninstall.sh "${pkgdir}/usr/share/opro/uninstall.sh"
   install -Dm644 VERSION "${pkgdir}/usr/share/opro/VERSION"
 
   install -dm755 "${pkgdir}/usr/share/opro"
-  cp -a bin lib shell greeter plymouth presets themes themed branding "${pkgdir}/usr/share/opro/"
+  cp -a bin lib shell greeter plymouth presets themes themed branding wayland-sessions "${pkgdir}/usr/share/opro/"
   find "${pkgdir}/usr/share/opro/bin" -maxdepth 1 -type f -exec chmod 755 {} + 2>/dev/null || true
   cp -a plugins "${pkgdir}/usr/share/opro/"
 

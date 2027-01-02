@@ -69,7 +69,7 @@
   "Layout": "التخطيط",
   "Layout & Theme": "التخطيط والسمة",
   "Light": "فاتح",
-  "Log out and choose Hyprland at your login screen, or run 'opro greeter enable --force' to switch to Opro's frosted login screen.": "سجّل الخروج واختر Hyprland من شاشة الدخول، أو نفّذ 'opro greeter enable --force' للتبديل إلى شاشة دخول Opro.",
+  "Log out and choose Opro at your login screen, or run 'opro greeter enable --force' to switch to Opro's frosted login screen.": "سجّل الخروج واختر Opro من شاشة الدخول، أو نفّذ 'opro greeter enable --force' للتبديل إلى شاشة دخول Opro.",
   "Manual": "يدوي",
   "Native apps": "التطبيقات الأصلية",
   "No Hyprland": "بدون Hyprland",

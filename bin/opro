@@ -112,7 +112,7 @@ Commands:
                                 Schedule automatic warm Night Light (--start, --end, --temp)
   update [--all|--system] [--check [--json]] [--version <tag>] [--force] [--from-release] [--no-build] [--no-pull] [--repo <dir>]
                                 Check for and install Opro (or System + Opro) updates while preserving custom tweaks
-  doctor                        Validate plugins, shell.json, binaries, and Hyprland config
+  doctor                        Validate binaries, Wayland session entry, plugins, shell.json, and Hyprland config
   repair [--greeter]            Repair the Opro greeter (when configured or with --greeter) and report manual fixes
   uninstall [--yes] [--restore-backup]
                                 Cleanly remove opro from anywhere
@@ -231,7 +231,7 @@ cmd_doctor() {
   case "${1:-}" in
     -h|--help)
       echo "Usage: opro doctor"
-      echo "Validate binaries, plugins, shell.json, Hyprland config, greeter/PAM (when configured), and themes."
+      echo "Validate binaries, Wayland session entry, plugins, shell.json, Hyprland config, greeter/PAM (when configured), and themes."
       return 0
       ;;
   esac
@@ -247,7 +247,7 @@ cmd_doctor() {
   echo "=== opro doctor ==="
 
   # ---- Binaries ---------------------------------------------------------
-  local -a req_bins=(opro opro-preset opro-theme-helper opro-theme opro-exec opro-input-method opro-shell opro-shell-ipc opro-greeter opro-updates opro-ai-quota opro-plymouth)
+  local -a req_bins=(opro opro-preset opro-theme-helper opro-theme opro-exec opro-input-method opro-shell opro-shell-ipc opro-greeter opro-session opro-updates opro-ai-quota opro-plymouth)
   if [[ "${OPRO_ACTIVE_MODE:-standalone}" == "apps-only" ]]; then
     req_bins=(opro opro-theme opro-theme-helper)
   fi
@@ -332,6 +332,41 @@ cmd_doctor() {
     fi
   fi
 
+  # ---- standard Wayland session entry -----------------------------------
+  echo ""
+  echo "--- Wayland session ---"
+  local session_launcher=""
+  if session_launcher="$(resolve_bin opro-session 2>/dev/null)"; then
+    if grep -qF 'XDG_SESSION_CLASS=user' "$session_launcher" 2>/dev/null; then
+      pass "opro-session sets XDG_SESSION_CLASS=user"
+    else
+      err "opro-session missing XDG_SESSION_CLASS=user ($session_launcher)"
+      fixit "reinstall Opro to refresh opro-session"
+    fi
+  fi
+  local user_session_entry="$(dirname "$LOCAL_SHARE")/wayland-sessions/opro.desktop"
+  local session_entry="" session_candidate
+  for session_candidate in "$user_session_entry" /usr/local/share/wayland-sessions/opro.desktop /usr/share/wayland-sessions/opro.desktop; do
+    if [[ -f "$session_candidate" ]]; then
+      session_entry="$session_candidate"
+      break
+    fi
+  done
+  if [[ -n "$session_entry" ]]; then
+    if grep -qF 'Name=Opro' "$session_entry" 2>/dev/null \
+      && grep -qF 'Type=Application' "$session_entry" 2>/dev/null \
+      && grep -qE '^DesktopNames=.*Hyprland' "$session_entry" 2>/dev/null \
+      && grep -qE '^Exec=.+' "$session_entry" 2>/dev/null; then
+      pass "Wayland session entry ($session_entry)"
+    else
+      err "incomplete Wayland session entry: $session_entry"
+      fixit "reinstall Opro to regenerate $user_session_entry"
+    fi
+  else
+    err "missing Opro Wayland session entry"
+    fixit "reinstall Opro to register Opro in GDM/SDDM/LightDM"
+  fi
+
   # ---- plugin manifests -------------------------------------------------
   for id in opro.bar opro.system-menu opro.window-controls opro.workspace-pills opro.control-center opro.ai-quota opro.updates opro.taskbar-apps opro.clock opro.osd opro.dock opro.lock opro.launcher opro.switcher opro.overview opro.drawer opro.snap opro.power opro.clipboard opro.image-picker opro.capture opro.desktop-menu opro.shortcuts opro.emojis opro.tray opro.notifications opro.polkit opro.desktop-widgets; do
     if [[ -d "$CONFIG_DIR/plugins/$id" ]]; then
@@ -408,8 +443,8 @@ cmd_doctor() {
 
     # Greeter assets: session script + session env file
     if [[ -f "$greeter_dest/session" ]]; then
-      if grep -qE 'XDG_SESSION_CLASS([[:space:]]+DEFAULT)?[[:space:]]*=?[[:space:]]*user' "$greeter_dest/session" 2>/dev/null; then
-        pass "$greeter_dest/session has XDG_SESSION_CLASS set to user"
+      if _opro_session_sets_user_class "$greeter_dest/session"; then
+        pass "$greeter_dest/session sets XDG_SESSION_CLASS=user (or delegates to opro-session)"
       else
         err "$greeter_dest/session missing XDG_SESSION_CLASS user"
         fixit "run 'opro repair --greeter' to reinstall $greeter_dest/session"
@@ -637,6 +672,16 @@ _opro_pam_has_systemd() {
   return 1
 }
 
+# A session script is valid if it sets the user session class itself or
+# delegates to the canonical opro-session launcher that does.
+_opro_session_sets_user_class() {
+  local file="$1" launcher
+  grep -qE 'XDG_SESSION_CLASS([[:space:]]+DEFAULT)?[[:space:]]*=?[[:space:]]*user' "$file" 2>/dev/null && return 0
+  grep -q 'opro-session' "$file" 2>/dev/null || return 1
+  launcher="$(resolve_bin opro-session 2>/dev/null)" || return 1
+  grep -qE 'XDG_SESSION_CLASS=user' "$launcher" 2>/dev/null
+}
+
 # Verify root-owned greeter assets after an update. If sudo/pkexec failed or
 # was skipped, ~/.local gets the new version while /etc and /usr stay stale,
 # silently breaking the next login. Fail loudly instead.
@@ -727,7 +772,7 @@ cmd_repair() {
           greeter_ok=false
         fi
         if [[ ! -f "$greeter_dest/session" ]] \
-          || ! grep -qE 'XDG_SESSION_CLASS([[:space:]]+DEFAULT)?[[:space:]]*=?[[:space:]]*user' "$greeter_dest/session" 2>/dev/null; then
+          || ! _opro_session_sets_user_class "$greeter_dest/session"; then
           err "$greeter_dest/session is missing or lacks XDG_SESSION_CLASS=user"
           greeter_ok=false
         fi

@@ -10,6 +10,7 @@ unset OPRO_CONFIG_DIR OPRO_STATE_DIR OPRO_HYPR_DIR OPRO_LOCAL_BIN OPRO_LOCAL_SHA
   OPRO_THEMES_DIR OPRO_PLUGINS_DIR OPRO_SHELL_DIR OPRO_ACTIVE_MODE
 export OPRO_SKIP_FONT_DOWNLOAD=1
 export OPRO_SKIP_QUICKSHELL_APPIMAGE=1
+export OPRO_SKIP_SYSTEM_SESSION=1
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP_ROOT="$(mktemp -d)"
@@ -53,6 +54,57 @@ assert_file "$H2/.local/share/opro/greeter/greeter.qml"
 assert_file "$H2/.local/share/opro/greeter/greeter.lua"
 assert_file "$H2/.local/share/opro/greeter/greeter.conf"
 assert_file "$H2/.local/bin/opro-greeter"
+assert_file "$H2/.local/bin/opro-session"
+[[ -x "$H2/.local/bin/opro-session" ]] || { echo "FAIL: opro-session is not executable" >&2; exit 1; }
+H2_SESSION_DESKTOP="$H2/.local/share/wayland-sessions/opro.desktop"
+assert_file "$H2_SESSION_DESKTOP"
+grep -qx 'Name=Opro' "$H2_SESSION_DESKTOP" || { echo "FAIL: wayland session entry missing Name=Opro" >&2; exit 1; }
+grep -qx 'Type=Application' "$H2_SESSION_DESKTOP" || { echo "FAIL: wayland session entry missing Type=Application" >&2; exit 1; }
+grep -qx 'DesktopNames=Hyprland' "$H2_SESSION_DESKTOP" || { echo "FAIL: wayland session entry missing DesktopNames=Hyprland" >&2; exit 1; }
+grep -qxF "Exec=$H2/.local/bin/opro-session" "$H2_SESSION_DESKTOP" || { echo "FAIL: wayland session entry missing absolute Exec" >&2; exit 1; }
+grep -qF 'render_wayland_session_entry /usr/local/bin/opro-session' "$REPO_DIR/install.sh" || { echo "FAIL: system session entry does not use absolute Exec" >&2; exit 1; }
+grep -q 'opro-session' "$REPO_DIR/greeter/session" || { echo "FAIL: greeter/session does not delegate to opro-session" >&2; exit 1; }
+grep -q 'XDG_SESSION_CLASS=user' "$REPO_DIR/bin/opro-session" || { echo "FAIL: opro-session missing XDG_SESSION_CLASS=user" >&2; exit 1; }
+grep -q 'XDG_RUNTIME_DIR' "$REPO_DIR/bin/opro-session" || { echo "FAIL: opro-session missing XDG_RUNTIME_DIR fallback" >&2; exit 1; }
+SESSION_TEST="$TMP_ROOT/session-test"
+mkdir -p "$SESSION_TEST/bin" "$SESSION_TEST/runtime"
+cat > "$SESSION_TEST/bin/systemd-cat" <<SH
+#!/usr/bin/env bash
+printf '%s\n' "\$*" > "$SESSION_TEST/args"
+printf 'class=%s\ntype=%s\ndesktop=%s\ncurrent=%s\npath=%s\nruntime=%s\n' \
+  "\${XDG_SESSION_CLASS:-}" "\${XDG_SESSION_TYPE:-}" "\${XDG_SESSION_DESKTOP:-}" \
+  "\${XDG_CURRENT_DESKTOP:-}" "\${PATH:-}" "\${XDG_RUNTIME_DIR:-}" > "$SESSION_TEST/env"
+exit 0
+SH
+cat > "$SESSION_TEST/bin/start-hyprland" <<'SH'
+#!/bin/sh
+exit 0
+SH
+cat > "$SESSION_TEST/bin/Hyprland" <<'SH'
+#!/bin/sh
+exit 0
+SH
+chmod 755 "$SESSION_TEST/bin/systemd-cat" "$SESSION_TEST/bin/start-hyprland" "$SESSION_TEST/bin/Hyprland"
+ln -sf "$(command -v bash)" "$SESSION_TEST/bin/bash"
+ln -sf "$(command -v dirname)" "$SESSION_TEST/bin/dirname"
+env -i HOME="$H2" PATH="$SESSION_TEST/bin:/usr/bin:/bin" XDG_RUNTIME_DIR="$SESSION_TEST/runtime" \
+  "$H2/.local/bin/opro-session"
+assert_eq "$(cat "$SESSION_TEST/args")" "--identifier=opro-session start-hyprland" "opro-session launches start-hyprland via systemd-cat"
+grep -qx 'class=user' "$SESSION_TEST/env" || { echo "FAIL: opro-session missing XDG_SESSION_CLASS=user" >&2; exit 1; }
+grep -qx 'type=wayland' "$SESSION_TEST/env" || { echo "FAIL: opro-session missing XDG_SESSION_TYPE=wayland" >&2; exit 1; }
+grep -qx 'desktop=Hyprland' "$SESSION_TEST/env" || { echo "FAIL: opro-session missing default XDG_SESSION_DESKTOP" >&2; exit 1; }
+grep -qx 'current=Hyprland' "$SESSION_TEST/env" || { echo "FAIL: opro-session missing XDG_CURRENT_DESKTOP" >&2; exit 1; }
+grep -qx "path=$H2/.local/bin:$SESSION_TEST/bin:/usr/bin:/bin" "$SESSION_TEST/env" || { echo "FAIL: opro-session did not prepend ~/.local/bin to PATH" >&2; exit 1; }
+grep -qx "runtime=$SESSION_TEST/runtime" "$SESSION_TEST/env" || { echo "FAIL: opro-session did not preserve XDG_RUNTIME_DIR" >&2; exit 1; }
+rm -f "$SESSION_TEST/bin/start-hyprland"
+env -i HOME="$H2" PATH="$SESSION_TEST/bin" XDG_RUNTIME_DIR="$SESSION_TEST/runtime" \
+  "$H2/.local/bin/opro-session"
+assert_eq "$(cat "$SESSION_TEST/args")" "--identifier=opro-session Hyprland" "opro-session falls back to Hyprland"
+rm -f "$SESSION_TEST/args" "$SESSION_TEST/env"
+env -i HOME="$H2" PATH="$SESSION_TEST/bin" XDG_RUNTIME_DIR="$SESSION_TEST/runtime" \
+  "$H2/.local/share/opro/greeter/session"
+assert_eq "$(cat "$SESSION_TEST/args")" "--identifier=opro-session Hyprland" "greeter/session delegates to opro-session"
+grep -qx 'class=user' "$SESSION_TEST/env" || { echo "FAIL: greeter/session delegation lost XDG_SESSION_CLASS=user" >&2; exit 1; }
 grep -q 'OPRO_GREETER_KB_LAYOUTS' "$H2/.local/share/opro/greeter/greeter.qml" || { echo "FAIL: greeter.qml missing OPRO_GREETER_KB_LAYOUTS switcher" >&2; exit 1; }
 grep -q 'kb_layout' "$H2/.config/hypr/hyprland.lua" || { echo "FAIL: fresh hyprland.lua missing kb_layout" >&2; exit 1; }
 grep -q 'grp:alt_shift_toggle' "$H2/.config/hypr/hyprland.lua" || { echo "FAIL: fresh hyprland.lua missing grp:alt_shift_toggle" >&2; exit 1; }
@@ -99,7 +151,7 @@ fi
 # Greeter PAM must provide pam_systemd (XDG_RUNTIME_DIR) and session fallback
 grep -q 'pam_systemd.so' "$REPO_DIR/bin/opro-greeter" || { echo "FAIL: opro-greeter missing pam_systemd handling" >&2; exit 1; }
 grep -q 'XDG_SESSION_CLASS DEFAULT=user' "$REPO_DIR/bin/opro-greeter" || { echo "FAIL: opro-greeter missing XDG_SESSION_CLASS" >&2; exit 1; }
-grep -q 'XDG_RUNTIME_DIR' "$REPO_DIR/greeter/session" || { echo "FAIL: greeter/session missing XDG_RUNTIME_DIR fallback" >&2; exit 1; }
+grep -q 'XDG_RUNTIME_DIR' "$REPO_DIR/bin/opro-session" || { echo "FAIL: opro-session missing XDG_RUNTIME_DIR fallback" >&2; exit 1; }
 env HOME=/root bash -c '
   source <(sed "/^case /,\$d" "$1")
   pam_systemd_module_exists || { echo "FAIL: pam_systemd.so not detected"; exit 1; }
@@ -554,6 +606,8 @@ rm -f "$LAYOUT_TMP/fcitx-on"
 # Uninstall and verify original hyprland.conf & hyprland.lua are restored cleanly
 env HOME="$H2" XDG_CONFIG_HOME="$H2/.config" XDG_DATA_HOME="$H2/.local/share" XDG_STATE_HOME="$H2/.local/state" \
   bash "$H2/.local/share/opro/uninstall.sh" --yes --restore-backup >/dev/null
+assert_not_exists "$H2/.local/bin/opro-session"
+assert_not_exists "$H2_SESSION_DESKTOP"
 assert_not_exists "$H2/.config/hypr/opro.lua"
 assert_not_exists "$H2/.config/hypr/opro-colors.lua"
 assert_not_exists "$H2/.config/hypr/opro-effects.lua"
@@ -589,6 +643,8 @@ env HOME="$H3" XDG_CONFIG_HOME="$H3/.config" XDG_DATA_HOME="$H3/.local/share" XD
 assert_eq "$(cat "$H3/.local/share/opro/mode")" "apps-only" "explicit apps-only mode persisted"
 assert_not_exists "$H3/.config/opro/shell.json"
 assert_not_exists "$H3/.config/opro/plugins"
+assert_not_exists "$H3/.local/bin/opro-session"
+assert_not_exists "$H3/.local/share/wayland-sessions/opro.desktop"
 assert_eq "$(cat "$H3/.local/state/opro/current/theme.name")" "opro-sunset" "apps-only sets opro-sunset theme"
 env HOME="$H3" XDG_CONFIG_HOME="$H3/.config" XDG_DATA_HOME="$H3/.local/share" XDG_STATE_HOME="$H3/.local/state" \
   "$H3/.local/bin/opro" doctor >/dev/null
@@ -611,10 +667,14 @@ env HOME="$H4" XDG_CONFIG_HOME="$H4/.config" XDG_DATA_HOME="$H4/.local/share" XD
 assert_eq "$("$H4/.local/bin/opro-settings")" "stub-opro-settings" "prebuilt installs opro-settings binary"
 assert_file "$H4/.local/bin/opro-installer"
 assert_file "$H4/.local/share/applications/opro-installer.desktop"
+assert_file "$H4/.local/bin/opro-session"
+assert_file "$H4/.local/share/wayland-sessions/opro.desktop"
 env HOME="$H4" XDG_CONFIG_HOME="$H4/.config" XDG_DATA_HOME="$H4/.local/share" XDG_STATE_HOME="$H4/.local/state" \
   bash "$H4/.local/share/opro/uninstall.sh" --yes >/dev/null
 assert_not_exists "$H4/.local/bin/opro-installer"
 assert_not_exists "$H4/.local/bin/opro-settings"
+assert_not_exists "$H4/.local/bin/opro-session"
+assert_not_exists "$H4/.local/share/wayland-sessions/opro.desktop"
 
 echo "=== [4/5] Testing universal standalone auto-detection (Arch, Fedora, Ubuntu, openSUSE) ==="
 FED_OS="$TMP_ROOT/fedora-os-release"
@@ -665,6 +725,8 @@ for pair in "fedora:$FED_OS" "ubuntu:$UBU_OS"; do
   assert_eq "$(cat "$DH/.local/share/opro/mode")" "standalone" "$dname auto-installs standalone mode"
   assert_eq "$(ls -1 "$DH/.config/opro/plugins" | wc -l)" "28" "$dname standalone installs 28 plugins"
   assert_file "$DH/.local/share/opro/shell/shell.qml"
+  assert_file "$DH/.local/share/wayland-sessions/opro.desktop"
+  assert_file "$DH/.local/bin/opro-session"
   assert_file "$DH/.config/hypr/hyprland.lua"
   dstatus="$(env HOME="$DH" XDG_CONFIG_HOME="$DH/.config" XDG_DATA_HOME="$DH/.local/share" XDG_STATE_HOME="$DH/.local/state" \
     OPRO_OS_RELEASE="$dos" "$DH/.local/bin/opro" status)"
@@ -693,6 +755,8 @@ for pair in "fedora:$FED_OS" "ubuntu:$UBU_OS"; do
     bash "$DH/.local/share/opro/uninstall.sh" --yes --restore-backup >/dev/null
   assert_not_exists "$DH/.config/opro/plugins"
   assert_not_exists "$DH/.local/bin/opro"
+  assert_not_exists "$DH/.local/bin/opro-session"
+  assert_not_exists "$DH/.local/share/wayland-sessions/opro.desktop"
 done
 
 echo "PASS: all Opro install modes (universal standalone across Arch/Fedora/Ubuntu/openSUSE, explicit apps-only, prebuilt) passed round-trip checks."

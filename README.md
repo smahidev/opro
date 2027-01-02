@@ -310,6 +310,12 @@ Opro automatically detects your distribution and configures the right setup with
 | `--welcome` | Launch the 4-step Opro Welcome Wizard right after installation | Off *(prompted interactively)* |
 | `--yes`, `-y` | Skip confirmation prompts | Off |
 
+### Start the Opro Desktop
+
+- **Display manager:** install the Opro package *(or run the source installer as root / with passwordless `sudo`)* so `/usr/share/wayland-sessions/opro.desktop` or `/usr/local/share/wayland-sessions/opro.desktop` is present, then log out and choose **Opro** at GDM, SDDM, or LightDM. Source installs also keep a user-local copy at `~/.local/share/wayland-sessions/opro.desktop`.
+- **TTY:** run `opro-session`. It sets the standard Wayland session environment and launches Hyprland with Opro's shell.
+- **Optional frosted greetd login screen:** `opro greeter enable --force`.
+
 ---
 
 ## Everyday CLI
@@ -318,6 +324,7 @@ Opro automatically detects your distribution and configures the right setup with
 # Status, Presets & Appearance
 opro status                                       # Active preset, theme, night light, effects & apps
 opro version                                      # Print installed Opro suite version
+opro-session                                      # Launch the Opro Wayland session (TTY / compositor)
 opro preset <hybrid|macos|windows>                # Switch preset (preserves pins, idle, clock 24h & plugins)
 opro-preset apply <preset> --keep-layout          # Update preset hooks while preserving bar & dock layout
 opro-preset apply <preset> --reset-pins           # Switch preset and restore default dock pins
@@ -345,7 +352,7 @@ opro capture | shortcuts | emojis | welcome
 # Maintenance
 opro updates [--json|--refresh|--print-command <target>] # Check unified System & Opro updates across distros
 opro update [--all|--system] [--no-build] [--no-pull] [--repo dir] # Update Opro (or System + Opro) while preserving custom tweaks
-opro doctor                                       # Check binaries, plugins, PAM/greeter, keybindings & all 32 themes
+opro doctor                                       # Check binaries, Wayland session entry, plugins, PAM/greeter, keybindings & all 32 themes
 opro repair                                       # Repair Opro greeter setup; report theme/keybinding issues safely
 opro uninstall [--yes] [--restore-backup]         # Cleanly remove opro from anywhere
 ```
@@ -439,8 +446,9 @@ opro/
 ├── apps/
 │   ├── common/            # Shared OproUi 1.0 components, Theme watcher, I18n & PortalFilePicker
 │   └── opro-*/            # 10 standalone Qt 6 / C++ desktop utilities + QtTest suites
-├── bin/                   # Unified `opro`, `opro-preset`, `opro-plymouth`, and helper CLI tools
+├── bin/                   # Unified `opro`, `opro-session`, `opro-preset`, `opro-plymouth`, and helper CLI tools
 ├── branding/              # Unified Opro About & Screensaver ASCII branding + `fastfetch.jsonc`
+├── wayland-sessions/      # Standard `opro.desktop` entry for GDM/SDDM/LightDM
 ├── docs/screenshots/      # Curated application screenshots
 ├── packaging/             # Arch Linux `PKGBUILD`
 ├── plugins/               # 28 validated Quickshell plugins (`opro.*`) with `en/fr/es/ar` i18n
@@ -457,7 +465,7 @@ opro/
 
 ```bash
 # Preset & config preservation checks
-bash -n install.sh uninstall.sh bin/opro bin/opro-preset scripts/package-release.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh
+bash -n install.sh uninstall.sh bin/opro bin/opro-session bin/opro-preset scripts/package-release.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh
 python3 -m py_compile bin/opro-theme-helper plugins/opro.image-picker/scan-themes.py
 bash scripts/test-preset-pins.sh
 bash scripts/test-config-preservation.sh

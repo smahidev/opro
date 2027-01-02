@@ -13,6 +13,7 @@ STATE_DIR="${XDG_ST}/opro"
 OPRO_STATE_DIR="$STATE_DIR"
 LOCAL_BIN="${HOME}/.local/bin"
 LOCAL_SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/opro"
+USER_WAYLAND_SESSIONS="${XDG_DATA_HOME:-$HOME/.local/share}/wayland-sessions"
 ASSUME_YES=false
 RESTORE_BACKUP=false
 
@@ -82,7 +83,10 @@ rm -rf "$STATE_DIR/monitors" "$STATE_DIR/workspace-layouts" "$STATE_DIR/toggles"
 rm -f "$LOCAL_BIN/opro-preset" "$LOCAL_BIN/opro" "$LOCAL_BIN/opro-theme-helper" \
       "$LOCAL_BIN/opro-theme" "$LOCAL_BIN/opro-exec" "$LOCAL_BIN/opro-input-method" \
       "$LOCAL_BIN/opro-shell" "$LOCAL_BIN/opro-shell-ipc" "$LOCAL_BIN/opro-ai-quota" \
-      "$LOCAL_BIN/opro-updates" "$LOCAL_BIN/opro-greeter" "$LOCAL_BIN/opro-plymouth" "$LOCAL_BIN/opro-probe"
+      "$LOCAL_BIN/opro-updates" "$LOCAL_BIN/opro-greeter" "$LOCAL_BIN/opro-plymouth" "$LOCAL_BIN/opro-probe" \
+      "$LOCAL_BIN/opro-session"
+rm -f "$USER_WAYLAND_SESSIONS/opro.desktop"
+rmdir "$USER_WAYLAND_SESSIONS" 2>/dev/null || true
 rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/opro/ai-quota.json" "${XDG_CACHE_HOME:-$HOME/.cache}/opro/updates.json" "${XDG_CACHE_HOME:-$HOME/.cache}/opro/update-progress.json"
 if [[ -f "$CONFIG_DIR/hooks/post-update.d/50-opro-update" ]] && grep -q "Managed by Opro" "$CONFIG_DIR/hooks/post-update.d/50-opro-update" 2>/dev/null; then
   rm -f "$CONFIG_DIR/hooks/post-update.d/50-opro-update"
@@ -210,6 +214,23 @@ fi
 if [[ -f /etc/greetd/config.toml ]] && grep -qF '/usr/share/opro/greeter/launch-greeter' /etc/greetd/config.toml 2>/dev/null; then
   echo "Note: /etc/greetd/config.toml still references the Opro login greeter."
   echo "      Run 'opro greeter disable' before removing system packages."
+fi
+
+# Remove source-installed /usr/local session files; package-owned /usr/share files
+# are left to the package manager.
+if [[ "${OPRO_SKIP_SYSTEM_SESSION:-0}" != "1" ]] \
+  && [[ -e /usr/local/share/wayland-sessions/opro.desktop || -e /usr/local/bin/opro-session ]]; then
+  if [[ $EUID -eq 0 ]]; then
+    rm -f /usr/local/bin/opro-session /usr/local/share/wayland-sessions/opro.desktop || true
+  elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+    sudo -n rm -f /usr/local/bin/opro-session /usr/local/share/wayland-sessions/opro.desktop || true
+  fi
+fi
+if [[ -e /usr/local/share/wayland-sessions/opro.desktop || -e /usr/local/bin/opro-session ]]; then
+  echo "Note: system-wide Opro session files remain in /usr/local; remove them with root privileges."
+fi
+if [[ -f /usr/share/wayland-sessions/opro.desktop || -x /usr/bin/opro-session ]]; then
+  echo "Note: system package files remain (/usr/share/wayland-sessions/opro.desktop, /usr/bin/opro-session); remove the Opro package with your package manager."
 fi
 
 echo "opro uninstalled cleanly."

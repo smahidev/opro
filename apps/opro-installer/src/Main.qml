@@ -1227,7 +1227,7 @@ ApplicationWindow {
                                     id: sessionTipText
                                     anchors.fill: parent
                                     anchors.margins: 12
-                                    text: qsTr("Log out and choose Hyprland at your login screen, or run 'opro greeter enable --force' to switch to Opro's frosted login screen.")
+                                    text: qsTr("Log out and choose Opro at your login screen, or run 'opro greeter enable --force' to switch to Opro's frosted login screen.")
                                     color: theme.foreground
                                     font.pixelSize: 12
                                     lineHeight: 1.35

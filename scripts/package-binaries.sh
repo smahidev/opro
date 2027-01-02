@@ -38,16 +38,17 @@ fi
 
 SHARE="$STAGE/usr/share/opro"
 mkdir -p "$SHARE" "$STAGE/usr/bin"
-for item in bin lib shell greeter plymouth presets themes themed plugins branding; do
+for item in bin lib shell greeter wayland-sessions plymouth presets themes themed plugins branding; do
   [[ -d "$ROOT_DIR/$item" ]] && cp -a "$ROOT_DIR/$item" "$SHARE/$item"
 done
 find "$SHARE/bin" -maxdepth 1 -type f -exec chmod 755 {} + 2>/dev/null || true
 find "$SHARE" -name '__pycache__' -prune -exec rm -rf {} + 2>/dev/null || true
 cp "$ROOT_DIR/VERSION" "$SHARE/VERSION"
 cp "$ROOT_DIR/install.sh" "$ROOT_DIR/uninstall.sh" "$SHARE/"
-for tool in opro opro-preset opro-theme opro-theme-helper opro-exec opro-input-method opro-shell opro-shell-ipc opro-ai-quota opro-updates opro-greeter opro-plymouth; do
+for tool in opro opro-preset opro-theme opro-theme-helper opro-exec opro-input-method opro-shell opro-shell-ipc opro-ai-quota opro-updates opro-greeter opro-session opro-plymouth; do
   [[ -f "$ROOT_DIR/bin/$tool" ]] && install -m755 "$ROOT_DIR/bin/$tool" "$STAGE/usr/bin/$tool"
 done
+[[ -f "$ROOT_DIR/wayland-sessions/opro.desktop" ]] && install -Dm644 "$ROOT_DIR/wayland-sessions/opro.desktop" "$STAGE/usr/share/wayland-sessions/opro.desktop"
 
 tar -C "$STAGE_PARENT" -czf "$OUT_DIR/$ARCHIVE" "opro-bin-${VER}"
 

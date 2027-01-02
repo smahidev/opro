@@ -133,6 +133,52 @@ atomic_install_bin() {
   mv -f "$tmp" "$dst"
 }
 
+render_wayland_session_entry() {
+  local launcher="$1" out="$2" line
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    if [[ "$line" == Exec=* ]]; then
+      printf 'Exec=%s\n' "$launcher"
+    else
+      printf '%s\n' "$line"
+    fi
+  done < "$REPO_DIR/wayland-sessions/opro.desktop" > "$out"
+}
+
+write_user_wayland_session() {
+  [[ -f "$REPO_DIR/wayland-sessions/opro.desktop" ]] || return 0
+  local sessions_dir tmp
+  sessions_dir="$(dirname "$LOCAL_SHARE")/wayland-sessions"
+  mkdir -p "$sessions_dir"
+  tmp="$(mktemp "$sessions_dir/.opro.desktop.XXXXXX")"
+  render_wayland_session_entry "$LOCAL_BIN/opro-session" "$tmp"
+  chmod 644 "$tmp"
+  mv -f "$tmp" "$sessions_dir/opro.desktop"
+}
+
+install_system_wayland_session() {
+  [[ "${OPRO_SKIP_SYSTEM_SESSION:-0}" != "1" ]] || return 0
+  [[ -f "$REPO_DIR/wayland-sessions/opro.desktop" && -f "$REPO_DIR/bin/opro-session" ]] || return 0
+  [[ -f /usr/share/wayland-sessions/opro.desktop ]] && return 0
+
+  local -a priv=()
+  if [[ $EUID -ne 0 ]]; then
+    command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null || return 0
+    priv=(sudo -n)
+  fi
+
+  local tmp_entry
+  tmp_entry="$(mktemp "${TMPDIR:-/tmp}/opro.desktop.XXXXXX")" || return 0
+  render_wayland_session_entry /usr/local/bin/opro-session "$tmp_entry"
+  if "${priv[@]}" install -d -m 755 /usr/local/bin /usr/local/share/wayland-sessions 2>/dev/null \
+    && "${priv[@]}" install -m 755 "$REPO_DIR/bin/opro-session" /usr/local/bin/opro-session 2>/dev/null \
+    && "${priv[@]}" install -m 644 "$tmp_entry" /usr/local/share/wayland-sessions/opro.desktop 2>/dev/null; then
+    echo "  Installed system Wayland session: /usr/local/share/wayland-sessions/opro.desktop"
+  else
+    echo "Note: could not install system-wide Opro session; user-local entry remains available."
+  fi
+  rm -f "$tmp_entry"
+}
+
 install_apps() {
   local base_pct="${1:-68}" span_pct="${2:-20}"
   local -a apps=()
@@ -878,6 +924,11 @@ if [[ "$INSTALL_MODE" == "standalone" && -d "$REPO_DIR/greeter" ]]; then
   chmod +x "$LOCAL_SHARE/greeter/launch-greeter" "$LOCAL_SHARE/greeter/session"
   [[ -f "$LOCAL_SHARE/greeter/greetd-login" ]] && chmod +x "$LOCAL_SHARE/greeter/greetd-login"
 fi
+if [[ "$INSTALL_MODE" == "standalone" && -f "$REPO_DIR/bin/opro-session" ]]; then
+  atomic_install_bin "$REPO_DIR/bin/opro-session" "$LOCAL_BIN/opro-session"
+  write_user_wayland_session
+  install_system_wayland_session
+fi
 if [[ -d "$REPO_DIR/branding" ]]; then
   cp -r "$REPO_DIR/branding/." "$LOCAL_SHARE/branding/"
   if [[ -f "$REPO_DIR/branding/fastfetch.jsonc" ]]; then
@@ -1315,8 +1366,14 @@ fi
 opro_emit_progress 100 "apply" "Opro installed in $(opro_elapsed_str)!"
 echo
 printf '%sOpro installed successfully in %s!%s\n' "$C_OK" "$(opro_elapsed_str)" "$C_RESET"
-if [[ "$INSTALL_MODE" == "standalone" && -z "${WAYLAND_DISPLAY:-}" && -z "${DISPLAY:-}" ]]; then
-  echo "  Minimal TTY detected: run 'start-hyprland' (or 'Hyprland') to launch your Opro desktop."
+if [[ "$INSTALL_MODE" == "standalone" ]]; then
+  if [[ -z "${WAYLAND_DISPLAY:-}" && -z "${DISPLAY:-}" ]]; then
+    echo "  Minimal TTY detected: run 'opro-session' to launch your Opro desktop."
+  fi
+  if [[ ! -f /usr/local/share/wayland-sessions/opro.desktop && ! -f /usr/share/wayland-sessions/opro.desktop ]]; then
+    echo "  Session entry:    $(dirname "$LOCAL_SHARE")/wayland-sessions/opro.desktop (user-local)"
+    echo "                    Install the Opro package or run with root access to add the GDM/SDDM/LightDM entry."
+  fi
 fi
 echo "  Manage anytime:   opro status | doctor | settings | store | devices | monitor | backup | network | disks | audio | files | welcome | update | preset <mode> | theme <slug>"
 echo "  Uninstall anytime: opro uninstall [--restore-backup]"

@@ -55,7 +55,7 @@ run_distro() {
       rm -rf apps/*/build
 
       echo "[1/5] Running real install.sh --install-deps --no-build --yes..."
-      export OPRO_PRESET_NO_RELOAD=1 OPRO_THEME_NO_APPLY=1
+      export OPRO_PRESET_NO_RELOAD=1 OPRO_THEME_NO_APPLY=1 OPRO_SKIP_SYSTEM_SESSION=1
       bash install.sh --install-deps --no-build --yes
 
       echo "[2/5] Checking opro platform, status, doctor, and opro-ai-quota..."

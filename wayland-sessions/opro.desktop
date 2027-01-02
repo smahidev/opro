@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Opro
+Comment=Opro frosted-glass desktop (Hyprland + Quickshell)
+Exec=opro-session
+Type=Application
+DesktopNames=Hyprland
+Keywords=opro;hyprland;wayland;desktop;
