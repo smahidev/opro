@@ -2,6 +2,14 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.4.5] - 2027-01-02
+
+### Fixed
+- **Monitor settings persistence (`bin/opro-exec`, `presets/`, `bin/opro-preset`, `install.sh`, `uninstall.sh`, `opro-settings`):** Persist display scale, resolution, rotation, layout, mirror, and internal-panel state to `~/.config/hypr/opro-monitors.{json,lua,conf}`, load them in all Lua and Hyprlang presets, and include `opro-monitors.*` and `opro-gestures.*` in profile export/import so display settings survive updates, preset switches, `hyprctl reload`, and reboots.
+- **Active wallpaper preservation (`bin/opro-theme`):** Add `--keep-bg` and use it in `opro-theme sync-current` so updates keep the user's current wallpaper instead of resetting to the theme's first background.
+- **Managed user config preservation (`install.sh`):** Stop overwriting existing `hypridle.conf`, `ghostty/config`, `foot/foot.ini`, `starship.toml`, and `fastfetch/config.jsonc` on updates while migrating legacy bare `dpms` commands in-place and skipping no-op `hyprland.{lua,conf}` rewrites.
+- **Local git-repo updates with `pull.rebase=true` (`bin/opro`):** Pass `--no-rebase` to `git pull --ff-only` so source-repo updates no longer exit `128` when global `pull.rebase=true` is enabled alongside unstaged changes.
+
 ## [2.4.4] - 2027-01-02
 
 ### Added
