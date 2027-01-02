@@ -83,6 +83,16 @@ assert_no_exists() {
   [[ ! -e "$1" ]] || fail "expected path to be absent: $1"
 }
 
+files_equal() {
+  local a="$1" b="$2" ha hb
+  [[ -f "$a" && -f "$b" ]] || return 1
+  ha="$(sha256sum "$a")" || return 1
+  hb="$(sha256sum "$b")" || return 1
+  ha="${ha%% *}"; ha="${ha#\\}"
+  hb="${hb%% *}"; hb="${hb#\\}"
+  [[ -n "$ha" && "$ha" == "$hb" ]]
+}
+
 home_env() {
   local home="$1"
   shift
@@ -346,7 +356,7 @@ test_prebuilt_bundle() {
   assert_exec "$H_BUNDLE/.local/bin/opro-settings"
   assert_exec "$H_BUNDLE/.local/bin/opro-session"
   assert_file "$H_BUNDLE/.local/share/applications/opro-settings.desktop"
-  cmp -s "$H_BUNDLE/.local/bin/opro-settings" "$bundle1/usr/bin/opro-settings" \
+  files_equal "$H_BUNDLE/.local/bin/opro-settings" "$bundle1/usr/bin/opro-settings" \
     || fail "prebuilt install did not copy bundle opro-settings binary"
   assert_eq "$(tr -d '[:space:]' < "$H_BUNDLE/.local/share/opro/VERSION")" "0.0.1" "prebuilt installed VERSION"
   assert_eq "$(home_env "$H_BUNDLE" "$H_BUNDLE/.local/bin/opro" version)" "0.0.1" "prebuilt opro version 0.0.1"
@@ -375,7 +385,7 @@ test_prebuilt_bundle() {
   assert_eq "$(cat "$sentinel")" "preserve-me" "bundle upgrade preserved custom user file"
   assert_eq "$(cat "$language")" "fr" "bundle upgrade preserved language setting"
   assert_eq "$(cat "$theme_name")" "opro-aurora" "bundle upgrade preserved active theme"
-  cmp -s "$H_BUNDLE/.local/bin/opro-settings" "$bundle2/usr/bin/opro-settings" \
+  files_equal "$H_BUNDLE/.local/bin/opro-settings" "$bundle2/usr/bin/opro-settings" \
     || fail "prebuilt upgrade did not refresh opro-settings binary"
   assert_session_entry "$H_BUNDLE/.local/share/wayland-sessions/opro.desktop" "$H_BUNDLE/.local/bin/opro-session"
   assert_session_entry /usr/local/share/wayland-sessions/opro.desktop /usr/local/bin/opro-session

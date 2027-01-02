@@ -682,6 +682,16 @@ _opro_session_sets_user_class() {
   grep -qE 'XDG_SESSION_CLASS=user' "$launcher" 2>/dev/null
 }
 
+_opro_files_equal() {
+  local a="$1" b="$2" ha hb
+  [[ -f "$a" && -f "$b" ]] || return 1
+  ha="$(sha256sum "$a" 2>/dev/null)" || return 1
+  hb="$(sha256sum "$b" 2>/dev/null)" || return 1
+  ha="${ha%% *}"; ha="${ha#\\}"
+  hb="${hb%% *}"; hb="${hb#\\}"
+  [[ -n "$ha" && "$ha" == "$hb" ]]
+}
+
 # Verify root-owned greeter assets after an update. If sudo/pkexec failed or
 # was skipped, ~/.local gets the new version while /etc and /usr stay stale,
 # silently breaking the next login. Fail loudly instead.
@@ -693,7 +703,7 @@ _opro_verify_root_greeter() {
   grep -qF "/usr/share/opro/greeter/launch-greeter" "$greetd_conf" 2>/dev/null || return 0
 
   local ok=true
-  if [[ ! -f "$greeter_dest/session" ]] || { [[ -f "$LOCAL_SHARE/greeter/session" ]] && ! cmp -s "$LOCAL_SHARE/greeter/session" "$greeter_dest/session"; }; then
+  if [[ ! -f "$greeter_dest/session" ]] || { [[ -f "$LOCAL_SHARE/greeter/session" ]] && ! _opro_files_equal "$LOCAL_SHARE/greeter/session" "$greeter_dest/session"; }; then
     echo "opro update: $greeter_dest/session is missing or outdated." >&2
     ok=false
   fi
