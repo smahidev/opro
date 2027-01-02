@@ -84,12 +84,35 @@ ApplicationWindow {
         onTriggered: win.copiedNotice = false
     }
 
+    readonly property bool canStepBack: !backend.busy && backend.step > 0 && backend.step < 3
+        && !(backend.step === 2 && (backend.isUpdateFlow || backend.aiInstallMode))
+    readonly property bool canStepForward: !backend.busy
+        && ((backend.step === 0 && !backend.installed) || backend.step === 1)
+
     Shortcut { sequence: "Ctrl+1"; enabled: !backend.busy; onActivated: backend.step = 0 }
     Shortcut { sequence: "Ctrl+2"; enabled: !backend.busy; onActivated: backend.step = 1 }
     Shortcut { sequence: "Ctrl+3"; enabled: !backend.busy; onActivated: backend.step = 2 }
     Shortcut { sequence: "Ctrl+4"; enabled: !backend.busy; onActivated: backend.step = 3 }
-    Shortcut { sequence: "Alt+Left"; enabled: !backend.busy && backend.step > 0; onActivated: backend.prevStep() }
-    Shortcut { sequence: "Alt+Right"; enabled: !backend.busy && backend.step < 2; onActivated: backend.nextStep() }
+    Shortcut {
+        sequence: "Alt+Left"
+        enabled: win.LayoutMirroring.enabled ? win.canStepForward : win.canStepBack
+        onActivated: {
+            if (win.LayoutMirroring.enabled)
+                backend.nextStep()
+            else
+                backend.prevStep()
+        }
+    }
+    Shortcut {
+        sequence: "Alt+Right"
+        enabled: win.LayoutMirroring.enabled ? win.canStepBack : win.canStepForward
+        onActivated: {
+            if (win.LayoutMirroring.enabled)
+                backend.prevStep()
+            else
+                backend.nextStep()
+        }
+    }
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
 
     RowLayout {
@@ -200,14 +223,34 @@ ApplicationWindow {
 
                             delegate: Rectangle {
                                 required property var modelData
+                                objectName: "installerStepItem_" + modelData.idx
                                 readonly property bool active: backend.step === modelData.idx
                                 readonly property bool done: backend.step > modelData.idx
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 42
                                 radius: 10
+                                activeFocusOnTab: !backend.busy
                                 color: active ? Qt.alpha(theme.accent, 0.16) : (stepMouse.containsMouse && !backend.busy ? Qt.alpha(theme.foreground, 0.05) : "transparent")
-                                border.width: active ? 1 : 0
-                                border.color: Qt.alpha(theme.accent, 0.42)
+                                border.width: (active || activeFocus) ? 1.5 : 0
+                                border.color: Qt.alpha(theme.accent, activeFocus ? 0.9 : 0.42)
+
+                                Accessible.role: Accessible.PageTab
+                                Accessible.name: modelData.title
+                                Accessible.selectable: true
+                                Accessible.selected: active
+                                Accessible.focusable: !backend.busy
+
+                                function activateStep() {
+                                    if (backend.busy)
+                                        return
+                                    if (modelData.idx < 2)
+                                        backend.maintenanceMode = false
+                                    backend.step = modelData.idx
+                                }
+
+                                Keys.onReturnPressed: function(event) { event.accepted = true; activateStep() }
+                                Keys.onEnterPressed: function(event) { event.accepted = true; activateStep() }
+                                Keys.onSpacePressed: function(event) { event.accepted = true; activateStep() }
 
                                 RowLayout {
                                     anchors.fill: parent
@@ -248,11 +291,7 @@ ApplicationWindow {
                                     hoverEnabled: true
                                     cursorShape: backend.busy ? Qt.ArrowCursor : Qt.PointingHandCursor
                                     enabled: !backend.busy
-                                    onClicked: {
-                                        if (modelData.idx < 2)
-                                            backend.maintenanceMode = false
-                                        backend.step = modelData.idx
-                                    }
+                                    onClicked: parent.activateStep()
                                 }
                             }
                         }
@@ -526,13 +565,25 @@ ApplicationWindow {
                                             model: backend.availableLanguages
                                             delegate: Rectangle {
                                                 required property var modelData
+                                                objectName: "installerLangChip_" + modelData.id
                                                 readonly property bool active: backend.selectedLanguage === modelData.id
                                                 height: 26
                                                 width: langLbl.implicitWidth + 18
                                                 radius: 13
+                                                activeFocusOnTab: true
                                                 color: active ? Qt.alpha(theme.accent, 0.22) : Qt.alpha(theme.foreground, 0.06)
-                                                border.width: 1
-                                                border.color: active ? theme.accent : win.borderColor
+                                                border.width: (active || activeFocus) ? 1.5 : 1
+                                                border.color: (active || activeFocus) ? theme.accent : win.borderColor
+
+                                                Accessible.role: Accessible.RadioButton
+                                                Accessible.name: modelData.label
+                                                Accessible.checkable: true
+                                                Accessible.checked: active
+                                                Accessible.focusable: true
+
+                                                Keys.onReturnPressed: function(event) { event.accepted = true; backend.setSelectedLanguage(modelData.id) }
+                                                Keys.onEnterPressed: function(event) { event.accepted = true; backend.setSelectedLanguage(modelData.id) }
+                                                Keys.onSpacePressed: function(event) { event.accepted = true; backend.setSelectedLanguage(modelData.id) }
 
                                                 Text {
                                                     id: langLbl
@@ -612,13 +663,26 @@ ApplicationWindow {
                                     model: backend.availablePresets
                                     delegate: Rectangle {
                                         required property var modelData
+                                        objectName: "installerPresetCard_" + modelData.id
                                         readonly property bool selected: backend.selectedPreset === modelData.id
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: 114
                                         radius: Math.min(10, theme.radius > 0 ? theme.radius : 10)
+                                        activeFocusOnTab: true
                                         color: selected ? Qt.alpha(theme.accent, 0.14) : win.cardColor
-                                        border.color: selected ? theme.accent : win.borderColor
-                                        border.width: selected ? 1.5 : 1
+                                        border.color: (selected || activeFocus) ? theme.accent : win.borderColor
+                                        border.width: (selected || activeFocus) ? 2 : 1
+
+                                        Accessible.role: Accessible.RadioButton
+                                        Accessible.name: modelData.title
+                                        Accessible.description: modelData.subtitle
+                                        Accessible.checkable: true
+                                        Accessible.checked: selected
+                                        Accessible.focusable: true
+
+                                        Keys.onReturnPressed: function(event) { event.accepted = true; backend.selectedPreset = modelData.id }
+                                        Keys.onEnterPressed: function(event) { event.accepted = true; backend.selectedPreset = modelData.id }
+                                        Keys.onSpacePressed: function(event) { event.accepted = true; backend.selectedPreset = modelData.id }
 
                                         ColumnLayout {
                                             anchors.fill: parent
@@ -693,13 +757,26 @@ ApplicationWindow {
                                     model: backend.availableThemes
                                     delegate: Rectangle {
                                         required property var modelData
+                                        objectName: "installerThemeCard_" + modelData.id
                                         readonly property bool selected: backend.selectedTheme === modelData.id
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: 48
                                         radius: Math.min(10, theme.radius > 0 ? theme.radius : 10)
+                                        activeFocusOnTab: true
                                         color: selected ? Qt.alpha(theme.accent, 0.14) : win.cardColor
-                                        border.color: selected ? theme.accent : win.borderColor
-                                        border.width: selected ? 1.5 : 1
+                                        border.color: (selected || activeFocus) ? theme.accent : win.borderColor
+                                        border.width: (selected || activeFocus) ? 2 : 1
+
+                                        Accessible.role: Accessible.RadioButton
+                                        Accessible.name: modelData.name
+                                        Accessible.description: modelData.mode === "light" ? qsTr("Light") : qsTr("Dark")
+                                        Accessible.checkable: true
+                                        Accessible.checked: selected
+                                        Accessible.focusable: true
+
+                                        Keys.onReturnPressed: function(event) { event.accepted = true; backend.selectedTheme = modelData.id }
+                                        Keys.onEnterPressed: function(event) { event.accepted = true; backend.selectedTheme = modelData.id }
+                                        Keys.onSpacePressed: function(event) { event.accepted = true; backend.selectedTheme = modelData.id }
 
                                         RowLayout {
                                             anchors.fill: parent

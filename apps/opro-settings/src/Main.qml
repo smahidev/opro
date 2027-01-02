@@ -55,6 +55,7 @@ ApplicationWindow {
         }
     }
     property int welcomeStep: 0
+    property bool welcomeComboFocused: false
     property var displayDraft: []
     property bool displayLayoutDirty: false
     property string draggedMonitor: ""
@@ -249,8 +250,30 @@ ApplicationWindow {
     Shortcut { sequence: "Down"; enabled: !win.typing; onActivated: win.currentSection = Math.min(7, win.currentSection + 1) }
     Shortcut { sequence: "R"; enabled: !win.typing; onActivated: backend.refresh() }
     Shortcut { sequence: "W"; enabled: !win.typing; onActivated: { win.welcomeStep = 0; welcomeDialog.open() } }
-    Shortcut { sequence: "Right"; context: Qt.ApplicationShortcut; enabled: welcomeDialog.opened; onActivated: if (win.welcomeStep < 3) win.welcomeStep++ }
-    Shortcut { sequence: "Left"; context: Qt.ApplicationShortcut; enabled: welcomeDialog.opened; onActivated: if (win.welcomeStep > 0) win.welcomeStep-- }
+    Shortcut {
+        sequence: "Right"
+        context: Qt.ApplicationShortcut
+        enabled: welcomeDialog.opened && !win.welcomeComboFocused
+        onActivated: {
+            if (win.rightToLeft) {
+                if (win.welcomeStep > 0) win.welcomeStep--
+            } else {
+                if (win.welcomeStep < 3) win.welcomeStep++
+            }
+        }
+    }
+    Shortcut {
+        sequence: "Left"
+        context: Qt.ApplicationShortcut
+        enabled: welcomeDialog.opened && !win.welcomeComboFocused
+        onActivated: {
+            if (win.rightToLeft) {
+                if (win.welcomeStep < 3) win.welcomeStep++
+            } else {
+                if (win.welcomeStep > 0) win.welcomeStep--
+            }
+        }
+    }
     Shortcut { sequence: "?"; enabled: !win.typing; onActivated: helpDialog.open() }
     Shortcut { sequence: "Q"; enabled: !win.typing; onActivated: Qt.quit() }
 
@@ -3746,7 +3769,11 @@ Loader {
             border.color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.7)
             radius: Math.max(12, win.cardRadius + 2)
         }
-        onOpened: win.welcomeStep = 0
+        onOpened: {
+            win.welcomeStep = 0
+            win.welcomeComboFocused = false
+        }
+        onClosed: win.welcomeComboFocused = false
 
         Item {
             implicitWidth: Math.min(720, win.width - 72)
@@ -3765,27 +3792,42 @@ Loader {
                     spacing: 8
 
                     Repeater {
-                        model: [
-                            { idx: 0, label: qsTr("1. Layout") },
-                            { idx: 1, label: qsTr("2. Look") },
-                            { idx: 2, label: qsTr("3. Safety & Suite") },
-                            { idx: 3, label: qsTr("4. Shortcuts") }
-                        ]
+                        model: {
+                            var _l = translator.language
+                            return [
+                                { idx: 0, label: qsTr("1. Layout") },
+                                { idx: 1, label: qsTr("2. Look") },
+                                { idx: 2, label: qsTr("3. Safety & Suite") },
+                                { idx: 3, label: qsTr("4. Shortcuts") }
+                            ]
+                        }
 
                         delegate: Rectangle {
                             required property var modelData
+                            objectName: "welcomeStepTab_" + modelData.idx
                             readonly property bool activeStep: win.welcomeStep === modelData.idx
                             readonly property bool doneStep: win.welcomeStep > modelData.idx
                             Layout.fillWidth: true
                             Layout.preferredHeight: 30
                             radius: 8
+                            activeFocusOnTab: true
                             color: activeStep
                                 ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.22)
                                 : (doneStep
                                     ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.10)
                                     : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.05))
-                            border.width: 1
-                            border.color: activeStep ? theme.accent : Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.35)
+                            border.width: (activeStep || activeFocus) ? 2 : 1
+                            border.color: (activeStep || activeFocus) ? theme.accent : Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.35)
+
+                            Accessible.role: Accessible.PageTab
+                            Accessible.name: modelData.label
+                            Accessible.selectable: true
+                            Accessible.selected: activeStep
+                            Accessible.focusable: true
+
+                            Keys.onReturnPressed: function(event) { event.accepted = true; win.welcomeStep = modelData.idx }
+                            Keys.onEnterPressed: function(event) { event.accepted = true; win.welcomeStep = modelData.idx }
+                            Keys.onSpacePressed: function(event) { event.accepted = true; win.welcomeStep = modelData.idx }
 
                             Label {
                                 anchors.centerIn: parent
@@ -3847,6 +3889,48 @@ Loader {
                                         font.pixelSize: 13
                                     }
 
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+
+                                        Label {
+                                            text: qsTr("Display Language")
+                                            color: win.mutedText
+                                            font.pixelSize: 12
+                                        }
+
+                                        ComboBox {
+                                            id: welcomeLanguageBox
+                                            objectName: "welcomeLanguageBox"
+                                            Layout.preferredWidth: Math.min(240, Math.max(160, win.width * 0.3))
+                                            Layout.preferredHeight: 32
+                                            model: backend.availableLanguages
+                                            textRole: "label"
+                                            currentIndex: win.languageIndexForCode(backend.activeLanguage)
+                                            Accessible.name: qsTr("Display Language")
+                                            function syncComboFocus() {
+                                                win.welcomeComboFocused = activeFocus || (popup && popup.visible)
+                                            }
+                                            onActiveFocusChanged: syncComboFocus()
+                                            onActivated: function(idx) {
+                                                if (idx >= 0 && idx < backend.availableLanguages.length)
+                                                    backend.setLanguage(backend.availableLanguages[idx].code)
+                                            }
+                                            Connections {
+                                                target: welcomeLanguageBox.popup
+                                                function onVisibleChanged() { welcomeLanguageBox.syncComboFocus() }
+                                            }
+                                            Connections {
+                                                target: backend
+                                                function onStateChanged() {
+                                                    welcomeLanguageBox.currentIndex = win.languageIndexForCode(backend.activeLanguage)
+                                                }
+                                            }
+                                        }
+
+                                        Item { Layout.fillWidth: true }
+                                    }
+
                                     GridLayout {
                                         Layout.fillWidth: true
                                         columns: win.compact ? 1 : 3
@@ -3854,25 +3938,41 @@ Loader {
                                         rowSpacing: 12
 
                                         Repeater {
-                                            model: [
-                                                { id: "hybrid", title: qsTr("Hybrid"), desc: qsTr("Floating top bar + auto-hide dock + best of both.") },
-                                                { id: "macos", title: qsTr("macOS"), desc: qsTr("Top menu bar, traffic-light controls, Spotlight & dock.") },
-                                                { id: "windows", title: qsTr("Windows 11"), desc: qsTr("Centered bottom taskbar, Start menu & 2-line clock.") }
-                                            ]
+                                            model: {
+                                                var _l = translator.language
+                                                return [
+                                                    { id: "hybrid", title: qsTr("Hybrid"), desc: qsTr("Floating top bar + auto-hide dock + best of both.") },
+                                                    { id: "macos", title: qsTr("macOS"), desc: qsTr("Top menu bar, traffic-light controls, Spotlight & dock.") },
+                                                    { id: "windows", title: qsTr("Windows 11"), desc: qsTr("Centered bottom taskbar, Start menu & 2-line clock.") }
+                                                ]
+                                            }
 
                                             delegate: Rectangle {
                                                 required property var modelData
+                                                objectName: "welcomePresetCard_" + modelData.id
                                                 readonly property bool selected: backend.activePreset === modelData.id
                                                 Layout.fillWidth: true
                                                 Layout.preferredHeight: 158
                                                 radius: win.cardRadius
+                                                activeFocusOnTab: true
                                                 color: selected
                                                     ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.14)
                                                     : win.surfaceColor
-                                                border.width: selected ? 2 : 1
-                                                border.color: selected
+                                                border.width: (selected || activeFocus) ? 2 : 1
+                                                border.color: (selected || activeFocus)
                                                     ? theme.accent
                                                     : Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.45)
+
+                                                Accessible.role: Accessible.RadioButton
+                                                Accessible.name: modelData.title
+                                                Accessible.description: modelData.desc
+                                                Accessible.checkable: true
+                                                Accessible.checked: selected
+                                                Accessible.focusable: true
+
+                                                Keys.onReturnPressed: function(event) { event.accepted = true; backend.applyPreset(modelData.id) }
+                                                Keys.onEnterPressed: function(event) { event.accepted = true; backend.applyPreset(modelData.id) }
+                                                Keys.onSpacePressed: function(event) { event.accepted = true; backend.applyPreset(modelData.id) }
 
                                                 ColumnLayout {
                                                     anchors.fill: parent
@@ -4031,18 +4131,33 @@ Loader {
                                                     Row {
                                                         spacing: 4
                                                         Repeater {
-                                                            model: [
-                                                                { key: "dark", label: qsTr("Dark"), active: welFamCard.selected && welFamCard.modelData.activeMode === "dark", acc: welFamCard.darkV.accent || "#5e9eff" },
-                                                                { key: "light", label: qsTr("Light"), active: welFamCard.selected && welFamCard.modelData.activeMode === "light", acc: welFamCard.lightV.accent || "#1d63eb" }
-                                                            ]
+                                                            model: {
+                                                                var _l = translator.language
+                                                                return [
+                                                                    { key: "dark", label: qsTr("Dark"), active: welFamCard.selected && welFamCard.modelData.activeMode === "dark", acc: welFamCard.darkV.accent || "#5e9eff" },
+                                                                    { key: "light", label: qsTr("Light"), active: welFamCard.selected && welFamCard.modelData.activeMode === "light", acc: welFamCard.lightV.accent || "#1d63eb" }
+                                                                ]
+                                                            }
                                                             delegate: Rectangle {
                                                                 required property var modelData
+                                                                objectName: "welcomeThemeChip_" + welFamCard.modelData.familyId + "_" + modelData.key
                                                                 implicitWidth: wChipLbl.implicitWidth + 12
                                                                 height: 24
                                                                 radius: 7
+                                                                activeFocusOnTab: true
                                                                 color: modelData.active ? modelData.acc : Qt.rgba(1, 1, 1, 0.10)
-                                                                border.width: 1
-                                                                border.color: modelData.active ? modelData.acc : Qt.rgba(1, 1, 1, 0.22)
+                                                                border.width: (modelData.active || activeFocus) ? 2 : 1
+                                                                border.color: (modelData.active || activeFocus) ? modelData.acc : Qt.rgba(1, 1, 1, 0.22)
+
+                                                                Accessible.role: Accessible.RadioButton
+                                                                Accessible.name: welFamCard.modelData.name + " " + modelData.label
+                                                                Accessible.checkable: true
+                                                                Accessible.checked: modelData.active
+                                                                Accessible.focusable: true
+
+                                                                Keys.onReturnPressed: function(event) { event.accepted = true; backend.setThemeVariant(welFamCard.modelData.familyId, modelData.key) }
+                                                                Keys.onEnterPressed: function(event) { event.accepted = true; backend.setThemeVariant(welFamCard.modelData.familyId, modelData.key) }
+                                                                Keys.onSpacePressed: function(event) { event.accepted = true; backend.setThemeVariant(welFamCard.modelData.familyId, modelData.key) }
                                                                 Label {
                                                                     id: wChipLbl
                                                                     anchors.centerIn: parent
@@ -4093,16 +4208,22 @@ Loader {
                                         rowSpacing: 8
 
                                         Repeater {
-                                            model: [
-                                                { id: "opro-settings", title: qsTr("Opro Settings"), desc: qsTr("Presets, themes, effects, dock & displays"), current: true },
-                                                { id: "opro-store", title: qsTr("Opro Store"), desc: qsTr("Arch, AUR, Flatpak & Snap software center"), current: false },
-                                                { id: "opro-devices", title: qsTr("Opro Devices"), desc: qsTr("Hardware inventory, USB, PCI & serial ports"), current: false },
-                                                { id: "opro-monitor", title: qsTr("Opro Monitor"), desc: qsTr("Tasks, CPU/GPU telemetry, services & ports"), current: false },
-                                                { id: "opro-backup", title: qsTr("Opro Backup"), desc: qsTr("Btrfs snapshots, config archives & rsync"), current: false },
-                                                { id: "opro-network", title: qsTr("Opro Network"), desc: qsTr("Wi-Fi, hotspot, DNS, VPN, Tailscale & UFW"), current: false },
-                                                { id: "opro-disks", title: qsTr("Opro Disks"), desc: qsTr("Partitions, LUKS, space analyzer & USB flasher"), current: false },
-                                                { id: "opro-audio", title: qsTr("Opro Audio"), desc: qsTr("PipeWire mixer, routing, mic meter & codecs"), current: false }
-                                            ]
+                                            objectName: "welcomeSuiteRepeater"
+                                            model: {
+                                                var _l = translator.language
+                                                return [
+                                                    { id: "opro-settings", title: qsTr("Opro Settings"), desc: qsTr("Presets, themes, effects, dock & displays"), current: true },
+                                                    { id: "opro-store", title: qsTr("Opro Store"), desc: qsTr("Native, AUR, Flatpak, Snap & Mise software center"), current: false },
+                                                    { id: "opro-devices", title: qsTr("Opro Devices"), desc: qsTr("Hardware inventory, USB, PCI & serial ports"), current: false },
+                                                    { id: "opro-monitor", title: qsTr("Opro Monitor"), desc: qsTr("Tasks, CPU/GPU telemetry, services & ports"), current: false },
+                                                    { id: "opro-backup", title: qsTr("Opro Backup"), desc: qsTr("Btrfs snapshots, config archives & rsync"), current: false },
+                                                    { id: "opro-network", title: qsTr("Opro Network"), desc: qsTr("Wi-Fi, hotspot, DNS, VPN, Tailscale & UFW"), current: false },
+                                                    { id: "opro-disks", title: qsTr("Opro Disks"), desc: qsTr("Partitions, LUKS, space analyzer & USB flasher"), current: false },
+                                                    { id: "opro-audio", title: qsTr("Opro Audio"), desc: qsTr("PipeWire mixer, routing, mic meter & codecs"), current: false },
+                                                    { id: "opro-files", title: qsTr("Opro Files"), desc: qsTr("Dual-pane file manager, Quick Look & archives"), current: false },
+                                                    { id: "opro-installer", title: qsTr("Opro Setup"), desc: qsTr("Guided install, updates, repair & rollback"), current: false }
+                                                ]
+                                            }
 
                                             delegate: Rectangle {
                                                 required property var modelData
@@ -4283,14 +4404,17 @@ Loader {
                                     }
 
                                     Repeater {
-                                        model: [
-                                            { keys: "Super + Space", action: qsTr("Open Opro Launcher (Apps, Windows, Commands, Math)") },
-                                            { keys: "Super + I / Super + ,", action: qsTr("Open Opro Settings") },
-                                            { keys: "Super + N", action: qsTr("Open Notification & Suite Status Drawer") },
-                                            { keys: "Super + E", action: qsTr("Open File Manager") },
-                                            { keys: "Super + Shift + S", action: qsTr("Open Capture & Record Studio") },
-                                            { keys: "Super + L", action: qsTr("Lock Screen") }
-                                        ]
+                                        model: {
+                                            var _l = translator.language
+                                            return [
+                                                { keys: "Super + Space", action: qsTr("Open Opro Launcher (Apps, Windows, Commands, Math)") },
+                                                { keys: "Super + I / Super + ,", action: qsTr("Open Opro Settings") },
+                                                { keys: "Super + N", action: qsTr("Open Notification & Suite Status Drawer") },
+                                                { keys: "Super + E", action: qsTr("Open File Manager") },
+                                                { keys: "Super + Shift + S", action: qsTr("Open Capture & Record Studio") },
+                                                { keys: "Super + L", action: qsTr("Lock Screen") }
+                                            ]
+                                        }
 
                                         delegate: Rectangle {
                                             required property var modelData
@@ -4329,6 +4453,7 @@ Loader {
 
                     ChoiceButton {
                         text: win.welcomeStep === 0 ? qsTr("Skip") : qsTr("Back")
+                        Accessible.name: text
                         onClicked: {
                             if (win.welcomeStep === 0) welcomeDialog.close()
                             else win.welcomeStep--
@@ -4340,6 +4465,7 @@ Loader {
                     PrimaryButton {
                         objectName: "welcomeNextBtn"
                         text: win.welcomeStep < 3 ? qsTr("Next") : qsTr("Finish Setup")
+                        Accessible.name: text
                         onClicked: {
                             if (win.welcomeStep < 3) win.welcomeStep++
                             else welcomeDialog.close()

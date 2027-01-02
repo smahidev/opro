@@ -1,3 +1,5 @@
+#include <QAccessible>
+#include <QAccessibleInterface>
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
@@ -1065,11 +1067,138 @@ private slots:
 
         backend.launchSuiteApp(QStringLiteral("opro-audio"), {QStringLiteral("--apps")});
         QVERIFY(calls.contains(QStringLiteral("opro-audio --apps")));
+        backend.launchSuiteApp(QStringLiteral("opro-files"), {});
+        QVERIFY(calls.contains(QStringLiteral("opro-files ")));
+        backend.launchSuiteApp(QStringLiteral("opro-installer"), {});
+        QVERIFY(calls.contains(QStringLiteral("opro-installer ")));
 
         const int beforeReject = calls.size();
         backend.launchSuiteApp(QStringLiteral("rm"), {QStringLiteral("--rf")});
         QCOMPARE(calls.size(), beforeReject);
         QVERIFY(!backend.errorMessage().isEmpty());
+    }
+
+    void welcomeWizardAccessibilityLocalizationAndRtlNavigation() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(QDir(dir.path()).mkpath("config/themes/opro-glass-dark"));
+        QVERIFY(write(dir.path() + "/config/themes/opro-glass-dark/colors.toml",
+                      "mode = \"dark\"\naccent = \"#5e9eff\"\nbackground = \"#11131a\"\nforeground = \"#eef2f9\"\n"));
+        QVERIFY(write(dir.path() + "/config/language", "en\n"));
+        QVERIFY(write(dir.path() + "/locales.json",
+                      "[{\"code\":\"en\",\"label\":\"English\"},{\"code\":\"ar\",\"label\":\"العربية\"}]"));
+
+        Translator translator(dir.path() + "/config/language");
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path() + "/config");
+        Backend::Paths paths{
+            dir.path() + "/config",
+            dir.path() + "/hypr",
+            dir.path() + "/state",
+            dir.path() + "/config/themes",
+            dir.path() + "/stock-themes",
+            "opro-preset",
+            {dir.path() + "/apps"},
+            dir.path() + "/locales.json",
+            dir.path() + "/exports",
+        };
+        QStringList calls;
+        Backend backend(paths, [&](const QString &prog, const QStringList &args, const QString &, std::function<void(bool, const QString &)> done) {
+            calls << prog + " " + args.join(' ');
+            done(true, {});
+        });
+
+        TestFilePicker filePicker;
+        QQmlApplicationEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+            for (const auto &error : errors)
+                warnings << error.toString();
+        });
+        connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("filePicker", &filePicker);
+        engine.rootContext()->setContextProperty("startInWelcome", true);
+        engine.rootContext()->setContextProperty("initialSection", QVariant(0));
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+
+        auto *welcomeDlg = window->findChild<QObject *>("welcomeDialog");
+        QVERIFY(welcomeDlg);
+        QTRY_VERIFY(welcomeDlg->property("opened").toBool());
+        QTRY_VERIFY(item(window->contentItem(), "welcomeLanguageBox") != nullptr);
+
+        // RTL arrow navigation: Arabic reverses Left/Right step direction.
+        backend.setLanguage(QStringLiteral("ar"));
+        QTRY_COMPARE(translator.language(), QStringLiteral("ar"));
+        QTRY_VERIFY(window->property("rightToLeft").toBool());
+        window->setProperty("welcomeStep", 0);
+        QTest::keyClick(window, Qt::Key_Left);
+        QTRY_COMPARE(window->property("welcomeStep").toInt(), 1);
+        QTest::keyClick(window, Qt::Key_Right);
+        QTRY_COMPARE(window->property("welcomeStep").toInt(), 0);
+
+        // Switch back to English and verify keyboard focus + Accessible.name/state on preset card & tab.
+        backend.setLanguage(QStringLiteral("en"));
+        QTRY_COMPARE(translator.language(), QStringLiteral("en"));
+        auto *stepTab0 = item(window->contentItem(), "welcomeStepTab_0");
+        QVERIFY(stepTab0);
+        QAccessibleInterface *tabIface = QAccessible::queryAccessibleInterface(stepTab0);
+        QVERIFY(tabIface != nullptr);
+        QVERIFY(tabIface->state().selectable);
+        auto *macosCard = item(window->contentItem(), "welcomePresetCard_macos");
+        QVERIFY(macosCard);
+        QVERIFY(macosCard->property("activeFocusOnTab").toBool());
+        QCOMPARE(macosCard->property("objectName").toString(), QStringLiteral("welcomePresetCard_macos"));
+        QAccessibleInterface *macosIface = QAccessible::queryAccessibleInterface(macosCard);
+        QVERIFY(macosIface != nullptr);
+        QCOMPARE(macosIface->text(QAccessible::Name), QStringLiteral("macOS"));
+        QVERIFY(macosIface->state().checkable);
+        macosCard->forceActiveFocus();
+        QTRY_VERIFY(macosCard->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_COMPARE(backend.activePreset(), QStringLiteral("macos"));
+
+        // Language ComboBox popup blocks Left/Right step shortcuts even when combo itself lacks activeFocus.
+        auto *langBox = item(window->contentItem(), "welcomeLanguageBox");
+        QVERIFY(langBox);
+        QObject *popup = langBox->property("popup").value<QObject *>();
+        QVERIFY(popup);
+        QVERIFY(!window->property("welcomeComboFocused").toBool());
+        QVERIFY(QMetaObject::invokeMethod(popup, "open"));
+        QTRY_VERIFY(window->property("welcomeComboFocused").toBool());
+        window->setProperty("welcomeStep", 0);
+        QTest::keyClick(window, Qt::Key_Right);
+        QTest::qWait(20);
+        QCOMPARE(window->property("welcomeStep").toInt(), 0);
+        QVERIFY(QMetaObject::invokeMethod(popup, "close"));
+        macosCard->forceActiveFocus();
+        QTRY_VERIFY(!window->property("welcomeComboFocused").toBool());
+
+        // currentIndex resyncs on backend stateChanged even after an imperative override.
+        langBox->setProperty("currentIndex", 1);
+        QCOMPARE(backend.activeLanguage(), QStringLiteral("en"));
+        backend.setLanguage(QStringLiteral("ar"));
+        QTRY_COMPARE(langBox->property("currentIndex").toInt(), 1);
+        backend.setLanguage(QStringLiteral("en"));
+        QTRY_COMPARE(langBox->property("currentIndex").toInt(), 0);
+
+        // Step 2 lists all 10 suite apps (including Opro Files and Opro Setup).
+        window->setProperty("welcomeStep", 2);
+        auto *suiteRep = window->findChild<QObject *>("welcomeSuiteRepeater");
+        QTRY_VERIFY(suiteRep != nullptr);
+        QTRY_COMPARE(suiteRep->property("count").toInt(), 10);
+
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QCoreApplication::removeTranslator(&translator);
     }
 
     void themeGalleryMetadataAndCustomWallpaperImportWork() {

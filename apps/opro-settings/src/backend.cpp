@@ -3931,7 +3931,9 @@ void Backend::launchSuiteApp(const QString &appName, const QStringList &args) {
         QStringLiteral("opro-backup"),
         QStringLiteral("opro-network"),
         QStringLiteral("opro-disks"),
-        QStringLiteral("opro-audio")
+        QStringLiteral("opro-audio"),
+        QStringLiteral("opro-files"),
+        QStringLiteral("opro-installer")
     };
     const QString cleanApp = appName.trimmed();
     if (!allowed.contains(cleanApp)) {

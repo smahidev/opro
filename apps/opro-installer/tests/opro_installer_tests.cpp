@@ -1,3 +1,5 @@
+#include <QAccessible>
+#include <QAccessibleInterface>
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
@@ -6,7 +8,9 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlError>
+#include <QQuickItem>
 #include <QQuickStyle>
+#include <QQuickWindow>
 #include <QRegularExpression>
 #include <QSet>
 #include <QTemporaryDir>
@@ -54,6 +58,18 @@ bool triggerShortcut(QObject *root, const QString &seqText) {
     }
     return false;
 }
+
+QQuickItem *findItem(QQuickItem *from, const QString &name) {
+    if (!from)
+        return nullptr;
+    if (from->objectName() == name)
+        return from;
+    for (QQuickItem *child : from->childItems()) {
+        if (QQuickItem *found = findItem(child, name))
+            return found;
+    }
+    return nullptr;
+}
 } // namespace
 
 class OproInstallerTests : public QObject {
@@ -70,6 +86,7 @@ private slots:
     void englishCatalogListsEveryString();
     void catalogsMatchTheEnglishOne();
     void windowLoadsAndNavigatesAllStepsWithoutWarnings();
+    void onboardingCardsSupportKeyboardAndAccessibility();
 };
 
 void OproInstallerTests::distroDetectionAndRecommendations() {
@@ -581,6 +598,106 @@ void OproInstallerTests::smartUpdateAndFreshVsInstalledFlows() {
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     QVERIFY(!engine.rootObjects().isEmpty());
     QTest::qWait(40);
+    QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QLatin1Char('\n'))));
+}
+
+void OproInstallerTests::onboardingCardsSupportKeyboardAndAccessibility() {
+    InstallerBackend::Dependencies deps;
+    deps.autoProbe = false;
+    InstallerBackend backend(deps, nullptr);
+    backend.loadDemoData();
+
+    QQuickStyle::setStyle(QStringLiteral("Material"));
+    Translator translator;
+    Theme theme;
+    QStringList warnings;
+    QQmlApplicationEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
+    connect(&engine, &QQmlEngine::warnings, &engine, [&](const QList<QQmlError> &errs) {
+        for (const QQmlError &e : errs)
+            warnings << e.toString();
+    });
+    engine.rootContext()->setContextProperty(QStringLiteral("translator"), &translator);
+    engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);
+    engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
+    engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
+    QVERIFY(!engine.rootObjects().isEmpty());
+
+    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+    QVERIFY(window);
+    QVERIFY(QTest::qWaitForWindowExposed(window));
+    window->requestActivate();
+    QVERIFY(QTest::qWaitForWindowActive(window));
+
+    // Step 0 language chip responds to keyboard Space and exposes an accessible name.
+    auto *langChip = findItem(window->contentItem(), QStringLiteral("installerLangChip_fr"));
+    QVERIFY(langChip);
+    QVERIFY(langChip->property("activeFocusOnTab").toBool());
+    if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(langChip)) {
+        QVERIFY(!iface->text(QAccessible::Name).isEmpty());
+        QVERIFY(iface->state().checkable);
+    }
+    langChip->forceActiveFocus();
+    QTRY_VERIFY(langChip->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE(backend.selectedLanguage(), QStringLiteral("fr"));
+
+    // Left rail step item responds to keyboard Return and exposes an accessible name.
+    auto *stepItem = findItem(window->contentItem(), QStringLiteral("installerStepItem_1"));
+    QVERIFY(stepItem);
+    QVERIFY(stepItem->property("activeFocusOnTab").toBool());
+    if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(stepItem)) {
+        QVERIFY(!iface->text(QAccessible::Name).isEmpty());
+        QVERIFY(iface->state().selectable);
+    }
+    stepItem->forceActiveFocus();
+    QTRY_VERIFY(stepItem->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(backend.step(), 1);
+
+    // Step 1 preset and theme cards respond to keyboard Space/Return.
+    auto *presetCard = findItem(window->contentItem(), QStringLiteral("installerPresetCard_macos"));
+    QVERIFY(presetCard);
+    QVERIFY(presetCard->property("activeFocusOnTab").toBool());
+    if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(presetCard)) {
+        QVERIFY(!iface->text(QAccessible::Name).isEmpty());
+        QVERIFY(iface->state().checkable);
+    }
+    presetCard->forceActiveFocus();
+    QTRY_VERIFY(presetCard->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Space);
+    QTRY_COMPARE(backend.selectedPreset(), QStringLiteral("macos"));
+
+    auto *themeCard = findItem(window->contentItem(), QStringLiteral("installerThemeCard_opro-aurora"));
+    QVERIFY(themeCard);
+    QVERIFY(themeCard->property("activeFocusOnTab").toBool());
+    if (QAccessibleInterface *iface = QAccessible::queryAccessibleInterface(themeCard)) {
+        QVERIFY(!iface->text(QAccessible::Name).isEmpty());
+        QVERIFY(iface->state().checkable);
+    }
+    themeCard->forceActiveFocus();
+    QTRY_VERIFY(themeCard->hasActiveFocus());
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_COMPARE(backend.selectedTheme(), QStringLiteral("opro-aurora"));
+
+    // Alt+Left / Alt+Right respect step and flow bounds (fresh LTR flow).
+    backend.setSelectedLanguage(QStringLiteral("en"));
+    backend.setStep(0);
+    QTRY_COMPARE(backend.step(), 0);
+    QVERIFY(!triggerShortcut(window, QStringLiteral("Alt+Left")));
+    QVERIFY(triggerShortcut(window, QStringLiteral("Alt+Right")));
+    QCOMPARE(backend.step(), 1);
+    QVERIFY(triggerShortcut(window, QStringLiteral("Alt+Right")));
+    QCOMPARE(backend.step(), 2);
+    QVERIFY(!triggerShortcut(window, QStringLiteral("Alt+Right")));
+    backend.setStep(3);
+    QVERIFY(!triggerShortcut(window, QStringLiteral("Alt+Left")));
+    QCOMPARE(backend.step(), 3);
+    backend.enterAiInstallFlow(QStringLiteral("codex"));
+    QCOMPARE(backend.step(), 2);
+    QVERIFY(!triggerShortcut(window, QStringLiteral("Alt+Left")));
+    QCOMPARE(backend.step(), 2);
+
     QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QLatin1Char('\n'))));
 }
 
