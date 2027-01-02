@@ -2,6 +2,20 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.4.4] - 2027-01-02
+
+### Added
+- **Wayland session launcher (`bin/opro-session`, `wayland-sessions/opro.desktop`):** Add a canonical `opro-session` launcher and standard Wayland session desktop entry, delegate `greeter/session` to it, and wire source/user/system install, uninstall, and Arch/deb/rpm packaging.
+- **Native Opro Store providers (`apps/opro-store`):** Add native `apt`, `dnf`, and `zypper` package search, installed listing, updates, details, install, remove, and update support alongside Arch/AUR, Flatpak, Snap, and Mise.
+- **Standalone desktop integration audit (`bin/opro`):** Add advisory checks in `opro doctor` for Polkit agents (with `x86_64-linux-gnu` and `aarch64-linux-gnu` lookup paths), XDG Desktop Portals, PipeWire/WirePlumber, NetworkManager, Bluetooth, default browser/file manager/terminal, and MIME associations.
+- **Cross-distro artifact CI (`scripts/test-distro-artifacts.sh`):** Verify native package/bundle install, upgrade, config preservation, and uninstall for Arch (`opro-bin`), Ubuntu (`.deb`), Fedora (`.rpm`), and openSUSE (`.rpm`).
+
+### Changed
+- **Onboarding polish (`opro-settings`, `opro-installer`):** Add a live Display Language selector on Welcome Step 0 (with synced `currentIndex` and popup-safe keyboard shortcuts), complete the 10-App Suite grid (adding Opro Files and Opro Setup), tighten RTL-aware keyboard step navigation bounds, and add AT-SPI2 accessibility metadata (`checkable`/`checked`, `selectable`/`selected`, names, and descriptions).
+
+### Fixed
+- **Minimal-container file comparisons (`bin/opro`, `scripts/test-distro-artifacts.sh`):** Replace `cmp -s` with `sha256sum` helpers so Arch and other minimal containers without `diffutils` pass verification.
+
 ## [2.4.3] - 2027-01-02
 
 ### Fixed
