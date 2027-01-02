@@ -1342,6 +1342,580 @@ private slots:
         QCOMPARE(backend.searchResults().first().toMap().value("source").toString(), QString("snap"));
         QCOMPARE(backend.searchResults().first().toMap().value("name").toString(), QString("vlc"));
     }
+
+    void parsesAptDnfAndZypperOutputs() {
+        // APT search
+        const QVariantList aptSr = StoreBackend::parseAptSearch(
+            "firefox - Safe and easy web browser from Mozilla\n"
+            "neovim - heavily refactored vim fork\n"
+            "not a package line\n");
+        QCOMPARE(aptSr.size(), 2);
+        QCOMPARE(aptSr[0].toMap().value("source").toString(), QString("apt"));
+        QCOMPARE(aptSr[0].toMap().value("name").toString(), QString("firefox"));
+        QCOMPARE(aptSr[1].toMap().value("summary").toString(), QString("heavily refactored vim fork"));
+
+        // dpkg-query installed (skips rc leftovers, formats KiB size)
+        const QVariantList dpkgInst = StoreBackend::parseDpkgInstalled(
+            "ii \tfirefox\t134.0-1\t204800\tweb\tMozilla web browser\n"
+            "rc \told-pkg\t1.0-1\t0\tutils\tRemoved config leftover\n"
+            "ii \tcurl\t8.5.0\t512\tweb\tCommand line transfer tool\n");
+        QCOMPARE(dpkgInst.size(), 2);
+        QCOMPARE(dpkgInst[0].toMap().value("name").toString(), QString("curl"));
+        QCOMPARE(dpkgInst[0].toMap().value("size").toString(), QString("512.0 KiB"));
+        QCOMPARE(dpkgInst[1].toMap().value("name").toString(), QString("firefox"));
+        QCOMPARE(dpkgInst[1].toMap().value("size").toString(), QString("200.0 MiB"));
+        QCOMPARE(dpkgInst[1].toMap().value("repo").toString(), QString("web"));
+
+        // APT updates: apt list --upgradable + apt-get -s upgrade fallback
+        const QVariantList aptUpd = StoreBackend::parseAptUpdates(
+            "Listing...\n"
+            "firefox/noble-updates 135.0-1 amd64 [upgradable from: 134.0-1]\n");
+        QCOMPARE(aptUpd.size(), 1);
+        QCOMPARE(aptUpd[0].toMap().value("source").toString(), QString("apt"));
+        QCOMPARE(aptUpd[0].toMap().value("repo").toString(), QString("noble-updates"));
+        QCOMPARE(aptUpd[0].toMap().value("currentVersion").toString(), QString("134.0-1"));
+        QCOMPARE(aptUpd[0].toMap().value("version").toString(), QString("135.0-1"));
+
+        const QVariantList aptSimUpd = StoreBackend::parseAptUpdates(
+            "Reading package lists...\n"
+            "Inst curl [8.5.0-1] (8.6.0-1 Ubuntu:24.04/noble-updates [amd64])\n");
+        QCOMPARE(aptSimUpd.size(), 1);
+        QCOMPARE(aptSimUpd[0].toMap().value("name").toString(), QString("curl"));
+        QCOMPARE(aptSimUpd[0].toMap().value("currentVersion").toString(), QString("8.5.0-1"));
+        QCOMPARE(aptSimUpd[0].toMap().value("version").toString(), QString("8.6.0-1"));
+
+        // APT info (stops at blank line before second stanza)
+        const QVariantMap aptInfo = StoreBackend::parseAptInfo(
+            "Package: firefox\n"
+            "Version: 134.0-1\n"
+            "Section: web\n"
+            "Installed-Size: 1024\n"
+            "Maintainer: Ubuntu Mozilla Team\n"
+            "Homepage: https://www.mozilla.org/firefox/\n"
+            "Depends: libc6, libgtk-3-0\n"
+            "Description: Safe and easy web browser\n"
+            " Extended second line description.\n"
+            "\n"
+            "Package: firefox\n"
+            "Version: 133.0-1\n",
+            true);
+        QCOMPARE(aptInfo.value("name").toString(), QString("firefox"));
+        QCOMPARE(aptInfo.value("version").toString(), QString("134.0-1"));
+        QCOMPARE(aptInfo.value("repo").toString(), QString("web"));
+        QCOMPARE(aptInfo.value("size").toString(), QString("1.0 MiB"));
+        QCOMPARE(aptInfo.value("summary").toString(), QString("Safe and easy web browser"));
+        QCOMPARE(aptInfo.value("installed").toBool(), true);
+
+        // APT orphans
+        QCOMPARE(StoreBackend::parseAptOrphans(
+                     "Reading package lists...\n"
+                     "Remv libunused1 [1.0-1]\n"
+                     "Remv old-helper [2.0-1]\n"),
+                 (QStringList{"libunused1", "old-helper"}));
+
+        // RPM installed (skips gpg-pubkey, clears (none), formats bytes)
+        const QVariantList rpmInst = StoreBackend::parseRpmInstalled(
+            "gpg-pubkey\tabc123\t0\t(none)\t(none)\t(none)\tPGP key\n"
+            "firefox\t134.0-1.fc41\t262144000\tMPL-2.0\thttps://mozilla.org\tFedora Project\tMozilla Firefox Web browser\n"
+            "bash\t5.2-1.fc41\t8388608\tGPL-3.0\t(none)\tFedora Project\tGNU shell\n",
+            QStringLiteral("dnf"));
+        QCOMPARE(rpmInst.size(), 2);
+        QCOMPARE(rpmInst[0].toMap().value("name").toString(), QString("bash"));
+        QCOMPARE(rpmInst[0].toMap().value("url").toString(), QString());
+        QCOMPARE(rpmInst[0].toMap().value("size").toString(), QString("8.0 MiB"));
+        QCOMPARE(rpmInst[1].toMap().value("name").toString(), QString("firefox"));
+        QCOMPARE(rpmInst[1].toMap().value("size").toString(), QString("250.0 MiB"));
+
+        // DNF repoquery (preserves pipes inside summary, deduplicates)
+        const QVariantList rq = StoreBackend::parseDnfRepoquery(
+            "grep|3.11-1.fc41|fedora|Print lines matching foo|bar pattern\n"
+            "grep|3.10-1.fc41|fedora|Duplicate older entry\n");
+        QCOMPARE(rq.size(), 1);
+        QCOMPARE(rq[0].toMap().value("name").toString(), QString("grep"));
+        QCOMPARE(rq[0].toMap().value("repo").toString(), QString("fedora"));
+        QCOMPARE(rq[0].toMap().value("summary").toString(), QString("Print lines matching foo|bar pattern"));
+
+        // DNF search (dnf4 + dnf5 tab + dnf5 spaces, preserves python3.12, strips .x86_64)
+        const QVariantList dnfSr = StoreBackend::parseDnfSearch(
+            "=== Name Matched: python ===\n"
+            "Matched fields: name\n"
+            "Last metadata expiration check: 0:12:00 ago.\n"
+            "Updating and loading repositories:\n"
+            "Repositories loaded.\n"
+            "python3.12.x86_64 : Version 3.12 of Python\n"
+            "firefox.x86_64\tMozilla Firefox Web browser\n"
+            "neovim.x86_64   Vim-fork focused on extensibility\n"
+            "firefox.i686\tDuplicate arch\n");
+        QCOMPARE(dnfSr.size(), 3);
+        QCOMPARE(dnfSr[0].toMap().value("name").toString(), QString("python3.12"));
+        QCOMPARE(dnfSr[1].toMap().value("name").toString(), QString("firefox"));
+        QCOMPARE(dnfSr[2].toMap().value("name").toString(), QString("neovim"));
+
+        // DNF check-update (stops at Obsoleting Packages, preserves python3.12)
+        const QVariantList dnfUpd = StoreBackend::parseDnfUpdates(
+            "python3.12.x86_64  3.12.8-1.fc41  updates\n"
+            "curl.x86_64        8.9.1-2.fc41   updates\n"
+            "Obsoleting Packages\n"
+            "legacy.x86_64      1.0-1.fc41     updates\n");
+        QCOMPARE(dnfUpd.size(), 2);
+        QCOMPARE(dnfUpd[0].toMap().value("name").toString(), QString("python3.12"));
+        QCOMPARE(dnfUpd[0].toMap().value("version").toString(), QString("3.12.8-1.fc41"));
+        QCOMPARE(dnfUpd[1].toMap().value("name").toString(), QString("curl"));
+
+        // DNF5 info (continuation lines prefixed with ": ", stops at second Name)
+        const QVariantMap dnfInfo = StoreBackend::parseDnfInfo(
+            "Installed packages\n"
+            "Name            : bash\n"
+            "Version         : 5.2.32\n"
+            "Release         : 1.fc41\n"
+            "Size            : 8388608\n"
+            "From repository : fedora\n"
+            "URL             : (none)\n"
+            "License         : GPL-3.0-or-later\n"
+            "Description     : The GNU Bourne Again shell\n"
+            "                : compatible with sh.\n"
+            "Vendor          : Fedora Project\n"
+            "\n"
+            "Name            : other\n"
+            "Version         : 1.0\n",
+            QStringLiteral("dnf"), true);
+        QCOMPARE(dnfInfo.value("name").toString(), QString("bash"));
+        QCOMPARE(dnfInfo.value("version").toString(), QString("5.2.32-1.fc41"));
+        QCOMPARE(dnfInfo.value("repo").toString(), QString("fedora"));
+        QCOMPARE(dnfInfo.value("size").toString(), QString("8.0 MiB"));
+        QCOMPARE(dnfInfo.value("url").toString(), QString());
+        QVERIFY(dnfInfo.value("summary").toString().contains("compatible with sh."));
+
+        // Zypper search (4-col & 5-col repo layout)
+        const QVariantList zypSr1 = StoreBackend::parseZypperSearch(
+            "Loading repository data...\n"
+            "S | Name           | Summary                      | Type\n"
+            "--+----------------+------------------------------+--------\n"
+            "i | MozillaFirefox | Mozilla Firefox Web Browser  | package\n"
+            "  | neovim         | Vim-fork editor              | package\n");
+        QCOMPARE(zypSr1.size(), 2);
+        QCOMPARE(zypSr1[0].toMap().value("name").toString(), QString("MozillaFirefox"));
+        QCOMPARE(zypSr1[0].toMap().value("installed").toBool(), true);
+        QCOMPARE(zypSr1[1].toMap().value("installed").toBool(), false);
+
+        const QVariantList zypSr2 = StoreBackend::parseZypperSearch(
+            "S | Repository | Name   | Version | Arch\n"
+            "--+------------+--------+---------+-------\n"
+            "i | repo-oss   | neovim | 0.10.2  | x86_64\n");
+        QCOMPARE(zypSr2.size(), 1);
+        QCOMPARE(zypSr2[0].toMap().value("repo").toString(), QString("repo-oss"));
+        QCOMPARE(zypSr2[0].toMap().value("name").toString(), QString("neovim"));
+        QCOMPARE(zypSr2[0].toMap().value("version").toString(), QString("0.10.2"));
+
+        // Zypper updates
+        const QVariantList zypUpd = StoreBackend::parseZypperUpdates(
+            "S | Repository | Name           | Current Version | Available Version | Arch\n"
+            "--+------------+----------------+-----------------+-------------------+-------\n"
+            "v | repo-oss   | MozillaFirefox | 133.0-1.1       | 134.0-1.1         | x86_64\n");
+        QCOMPARE(zypUpd.size(), 1);
+        QCOMPARE(zypUpd[0].toMap().value("source").toString(), QString("zypper"));
+        QCOMPARE(zypUpd[0].toMap().value("currentVersion").toString(), QString("133.0-1.1"));
+        QCOMPARE(zypUpd[0].toMap().value("version").toString(), QString("134.0-1.1"));
+
+        // Zypper info
+        const QVariantMap zypInfo = StoreBackend::parseZypperInfo(
+            "Information for package neovim:\n"
+            "-------------------------------\n"
+            "Repository     : repo-oss\n"
+            "Name           : neovim\n"
+            "Version        : 0.10.2-1.1\n"
+            "Vendor         : openSUSE\n"
+            "Installed Size : 32.5 MiB\n"
+            "Installed      : Yes\n"
+            "Summary        : Vim-fork focused on extensibility\n"
+            "Upstream URL   : https://neovim.io\n"
+            "\n"
+            "Name           : neovim-other\n");
+        QCOMPARE(zypInfo.value("name").toString(), QString("neovim"));
+        QCOMPARE(zypInfo.value("repo").toString(), QString("repo-oss"));
+        QCOMPARE(zypInfo.value("url").toString(), QString("https://neovim.io"));
+        QCOMPARE(zypInfo.value("installed").toBool(), true);
+
+        // Zypper orphans
+        QCOMPARE(StoreBackend::parseZypperOrphans(
+                     "S | Repository | Name       | Version | Arch\n"
+                     "--+------------+------------+---------+-------\n"
+                     "i | repo-oss   | libunused1 | 1.0-1.1 | x86_64\n"
+                     "i+| libkeep2   | libkeep2   | 2.0-1.1 | x86_64\n"),
+                 (QStringList{"libunused1", "libkeep2"}));
+    }
+
+    void aptProviderWorkflowAndCuratedProjection() {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("theme"));
+        QVERIFY(QDir(dir.path()).mkpath("apps"));
+        QVERIFY(writeFile(dir.path() + "/theme/colors.toml", "mode = \"dark\"\naccent = \"#e95420\"\nbackground = \"#11131a\"\nforeground = \"#eef2f9\"\n"));
+        QVERIFY(writeFile(dir.path() + "/language", "en\n"));
+        QVERIFY(writeFile(dir.path() + "/apps/firefox.desktop",
+                          "[Desktop Entry]\nType=Application\nName=Firefox\nExec=/usr/bin/firefox\nIcon=firefox\n"));
+
+        bool sawAurHttpInAll = false;
+        QList<RecordedOp> ops;
+        auto deps = makeStubDeps(
+            {"apt", "apt-get", "apt-cache", "dpkg-query", "pkexec"},
+            [](const QString &prog, const QStringList &args) {
+                StoreBackend::CommandResult r;
+                r.exitCode = 0;
+                if (prog.endsWith("/dpkg-query") && args.contains("-W")) {
+                    r.stdoutText =
+                        "ii \tfirefox\t134.0-1\t204800\tweb\tMozilla web browser\n"
+                        "rc \toldpkg\t1.0-1\t0\tutils\tRemoved leftover\n";
+                } else if (prog.endsWith("/dpkg-query") && args.contains("-s")) {
+                    r.stdoutText =
+                        "Package: firefox\n"
+                        "Version: 134.0-1\n"
+                        "Section: web\n"
+                        "Description: Fallback from dpkg-query\n";
+                } else if (prog.endsWith("/apt-cache") && args.contains("search")) {
+                    r.stdoutText = "firefox - Safe and easy web browser\nneovim - Vim fork\n";
+                } else if (prog.endsWith("/apt-cache") && args.contains("show")) {
+                    r.exitCode = 1; // Exercise dpkg-query -s fallback for installed package
+                } else if (prog.endsWith("/apt-get") && args.contains("autoremove")) {
+                    r.stdoutText = "Remv libold0 [1.0]\n";
+                } else if (prog.endsWith("/apt") && args.contains("list")) {
+                    r.stdoutText = "Listing...\nfirefox/noble-updates 135.0-1 amd64 [upgradable from: 134.0-1]\n";
+                }
+                return r;
+            },
+            [&sawAurHttpInAll](const QString &url) {
+                if (url.contains("aur.archlinux.org"))
+                    sawAurHttpInAll = true;
+                return StoreBackend::HttpResponse{200, "{\"hits\":[]}", {}};
+            },
+            &ops);
+        deps.iconConfig.applicationDirs = {dir.path() + "/apps"};
+
+        StoreBackend backend(deps);
+        backend.refreshAll();
+        QVERIFY(backend.aptAvailable());
+        QVERIFY(!backend.archAvailable());
+        QCOMPARE(backend.nativeSource(), QString("apt"));
+        QVERIFY(backend.nativeMaintenanceAvailable());
+        QCOMPARE(backend.enabledSourceCount(), 1);
+        QVERIFY(!sawAurHttpInAll);
+        QCOMPARE(backend.installedCount(), 1);
+        QCOMPARE(backend.orphanCount(), 1);
+        QCOMPARE(backend.updatesCount(), 1);
+        QVERIFY(!backend.catalogItems().isEmpty());
+
+        // Curated projection on APT host
+        QVariantMap firefoxApp, dockerApp, steamApp, braveApp;
+        for (const QVariant &v : backend.curatedApps()) {
+            const QVariantMap m = v.toMap();
+            const QString id = m.value("id").toString();
+            if (id == "firefox") firefoxApp = m;
+            else if (id == "docker") dockerApp = m;
+            else if (id == "steam") steamApp = m;
+            else if (id == "brave") braveApp = m;
+        }
+        QCOMPARE(firefoxApp.value("source").toString(), QString("apt"));
+        QCOMPARE(firefoxApp.value("name").toString(), QString("firefox"));
+        QVERIFY(firefoxApp.value("installed").toBool());
+        for (const QVariant &av : firefoxApp.value("alternatives").toList()) {
+            const QString s = av.toMap().value("source").toString();
+            QVERIFY(s != "arch" && s != "aur");
+        }
+        QCOMPARE(dockerApp.value("source").toString(), QString("apt"));
+        QCOMPARE(dockerApp.value("name").toString(), QString("docker.io"));
+        QCOMPARE(steamApp.value("source").toString(), QString("apt"));
+        QCOMPARE(steamApp.value("name").toString(), QString("steam-installer"));
+        QCOMPARE(braveApp.value("source").toString(), QString("flatpak"));
+        QCOMPARE(braveApp.value("name").toString(), QString("com.brave.Browser"));
+
+        backend.search("firefox", "apt");
+        QCOMPARE(backend.searchResults().size(), 2);
+        QCOMPARE(backend.searchResults()[0].toMap().value("source").toString(), QString("apt"));
+
+        // Details fall back to dpkg-query -s when apt-cache show fails for installed package
+        backend.loadPackageDetails({{"source", "apt"}, {"name", "firefox"}});
+        QCOMPARE(backend.selectedPackage().value("summary").toString(), QString("Fallback from dpkg-query"));
+        QVERIFY(backend.canLaunchPackage("apt", "firefox"));
+
+        // Operations
+        backend.installPackage("apt", "neovim");
+        QCOMPARE(ops.last().program, QString("/mock/bin/pkexec"));
+        QVERIFY(ops.last().args.contains("install") && ops.last().args.contains("neovim"));
+
+        backend.removePackage("apt", "neovim");
+        QVERIFY(ops.last().args.contains("remove") && ops.last().args.contains("neovim"));
+
+        backend.updatePackage("apt", "firefox");
+        QVERIFY(ops.last().args.contains("--only-upgrade") && ops.last().args.contains("firefox"));
+
+        ops.clear();
+        backend.updateAll();
+        QCOMPARE(ops.size(), 1);
+        QCOMPARE(ops[0].args.at(0), QString("sh"));
+        QVERIFY(ops[0].args.at(2).contains("apt-get update") && ops[0].args.at(2).contains("apt-get upgrade"));
+
+        ops.clear();
+        backend.cleanOrphans();
+        QCOMPARE(ops.size(), 1);
+        QVERIFY(ops[0].args.contains("autoremove"));
+
+        ops.clear();
+        backend.cleanCache();
+        QCOMPARE(ops.size(), 1);
+        QVERIFY(ops[0].args.contains("autoclean"));
+
+        ops.clear();
+        backend.enableFlatpak();
+        QCOMPARE(ops.size(), 1);
+        QVERIFY(ops[0].args.join(' ').contains("apt-get install -y flatpak"));
+
+        ops.clear();
+        backend.enableSnap();
+        QCOMPARE(ops.size(), 1);
+        QVERIFY(ops[0].args.join(' ').contains("apt-get install -y snapd"));
+
+        ops.clear();
+        backend.installPackage("apt", "bad;pkg");
+        QCOMPARE(ops.size(), 0);
+        QCOMPARE(backend.statusCode(), QString("invalidPkg"));
+
+        // QML chip visibility on APT host (zero warnings)
+        Translator translator(dir.path() + "/language");
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path());
+        TestFilePicker filePicker;
+        QQmlApplicationEngine engine;
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.addImageProvider(QStringLiteral("appicon"), new AppIconProvider(backend.iconResolver()));
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+            for (const auto &e : errors)
+                warnings << e.toString();
+        });
+        connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("filePicker", &filePicker);
+        engine.rootContext()->setContextProperty("initialSection", 0);
+        engine.rootContext()->setContextProperty("initialQuery", "");
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTRY_VERIFY(findItem(window->contentItem(), "sourceChip_apt") != nullptr);
+        QVERIFY(findItem(window->contentItem(), "sourceChip_arch") == nullptr);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QCoreApplication::removeTranslator(&translator);
+    }
+
+    void dnfProviderWorkflow() {
+        QList<RecordedOp> ops;
+        auto deps = makeStubDeps(
+            {"dnf5", "rpm", "pkexec"},
+            [](const QString &prog, const QStringList &args) {
+                StoreBackend::CommandResult r;
+                r.exitCode = 0;
+                if (prog.endsWith("/rpm") && args.contains("-qa")) {
+                    r.stdoutText = "firefox\t134.0-1.fc41\t209715200\tMPL-2.0\thttps://mozilla.org\tFedora\tWeb browser\n";
+                } else if (prog.endsWith("/rpm") && args.contains("-qi")) {
+                    r.stdoutText = "Name : firefox\nVersion : 134.0\nRelease : 1.fc41\nSummary : Installed rpm info\n";
+                } else if (prog.endsWith("/dnf5") && args.contains("--unneeded")) {
+                    r.stdoutText = "orphan-a\norphan-b\n";
+                } else if (prog.endsWith("/dnf5") && args.contains("repoquery")) {
+                    r.stdoutText = "firefox|134.0-1.fc41|fedora|Web browser\nneovim|0.10.2-1.fc41|fedora|Editor\n";
+                } else if (prog.endsWith("/dnf5") && args.contains("check-update")) {
+                    r.exitCode = 100;
+                    r.stdoutText = "firefox.x86_64  135.0-1.fc41  updates\n";
+                } else if (prog.endsWith("/dnf5") && args.contains("search")) {
+                    r.stdoutText = "firefox.x86_64\tMozilla Firefox\n";
+                } else if (prog.endsWith("/dnf5") && args.contains("info")) {
+                    r.stdoutText = "Name : neovim\nVersion : 0.10.2\nSummary : Remote dnf5 info\n";
+                }
+                return r;
+            },
+            [](const QString &) { return StoreBackend::HttpResponse{404, {}, {}}; },
+            &ops);
+
+        StoreBackend backend(deps);
+        backend.refreshAll();
+        QVERIFY(backend.dnfAvailable());
+        QCOMPARE(backend.nativeSource(), QString("dnf"));
+        QVERIFY(backend.nativeMaintenanceAvailable());
+        QCOMPARE(backend.enabledSourceCount(), 1);
+        QCOMPARE(backend.installedCount(), 1);
+        QCOMPARE(backend.orphanCount(), 2);
+        QCOMPARE(backend.updatesCount(), 1);
+        QCOMPARE(backend.updates().first().toMap().value("currentVersion").toString(), QString("134.0-1.fc41"));
+
+        backend.search("firefox", "dnf");
+        QCOMPARE(backend.searchResults().size(), 1);
+        QCOMPARE(backend.searchResults().first().toMap().value("source").toString(), QString("dnf"));
+
+        // Installed uses rpm -qi, uninstalled uses dnf5 info -q
+        backend.loadPackageDetails({{"source", "dnf"}, {"name", "firefox"}});
+        QCOMPARE(backend.selectedPackage().value("summary").toString(), QString("Installed rpm info"));
+        backend.loadPackageDetails({{"source", "dnf"}, {"name", "neovim"}});
+        QCOMPARE(backend.selectedPackage().value("summary").toString(), QString("Remote dnf5 info"));
+
+        backend.installPackage("dnf", "neovim");
+        QCOMPARE(ops.last().program, QString("/mock/bin/pkexec"));
+        QCOMPARE(ops.last().args, (QStringList{"/mock/bin/dnf5", "install", "-y", "--", "neovim"}));
+
+        backend.removePackage("dnf", "neovim");
+        QCOMPARE(ops.last().args, (QStringList{"/mock/bin/dnf5", "remove", "-y", "--", "neovim"}));
+
+        backend.updatePackage("dnf", "firefox");
+        QCOMPARE(ops.last().args, (QStringList{"/mock/bin/dnf5", "upgrade", "-y", "--", "firefox"}));
+
+        ops.clear();
+        backend.updateAll();
+        QCOMPARE(ops.size(), 1);
+        QCOMPARE(ops[0].args, (QStringList{"/mock/bin/dnf5", "upgrade", "--refresh", "-y"}));
+
+        ops.clear();
+        backend.cleanOrphans();
+        QCOMPARE(ops.size(), 1);
+        QCOMPARE(ops[0].args, (QStringList{"/mock/bin/dnf5", "autoremove", "-y"}));
+
+        ops.clear();
+        backend.cleanCache();
+        QCOMPARE(ops.size(), 1);
+        QCOMPARE(ops[0].args, (QStringList{"/mock/bin/dnf5", "clean", "packages"}));
+
+        ops.clear();
+        backend.enableFlatpak();
+        QCOMPARE(ops.size(), 1);
+        QVERIFY(ops[0].args.join(' ').contains("dnf install -y flatpak"));
+
+        ops.clear();
+        backend.enableSnap();
+        QCOMPARE(ops.size(), 1);
+        QVERIFY(ops[0].args.join(' ').contains("dnf install -y snapd"));
+    }
+
+    void zypperProviderWorkflow() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString osRelPath = dir.filePath("os-release");
+        const QByteArray oldOsRel = qgetenv("OPRO_OS_RELEASE");
+        const bool hadOsRel = qEnvironmentVariableIsSet("OPRO_OS_RELEASE");
+        auto restoreEnv = [&] {
+            if (hadOsRel)
+                qputenv("OPRO_OS_RELEASE", oldOsRel);
+            else
+                qunsetenv("OPRO_OS_RELEASE");
+        };
+        const auto envGuard = qScopeGuard(restoreEnv);
+
+        QVERIFY(writeFile(osRelPath, "ID=opensuse-tumbleweed\nPRETTY_NAME=\"openSUSE Tumbleweed\"\n"));
+        qputenv("OPRO_OS_RELEASE", osRelPath.toUtf8());
+
+        QList<RecordedOp> ops;
+        auto deps = makeStubDeps(
+            {"zypper", "rpm", "pkexec"},
+            [](const QString &prog, const QStringList &args) {
+                StoreBackend::CommandResult r;
+                r.exitCode = 0;
+                if (prog.endsWith("/rpm") && args.contains("-qa")) {
+                    r.stdoutText = "MozillaFirefox\t134.0-1.1\t209715200\tMPL-2.0\thttps://mozilla.org\topenSUSE\tWeb browser\n";
+                } else if (prog.endsWith("/rpm") && args.contains("-qi")) {
+                    r.stdoutText = "Name : MozillaFirefox\nVersion : 134.0-1.1\nSummary : Installed zypper rpm\n";
+                } else if (prog.endsWith("/zypper") && args.contains("search")) {
+                    r.stdoutText =
+                        "S | Name           | Summary         | Type\n"
+                        "--+----------------+-----------------+--------\n"
+                        "i | MozillaFirefox | Web browser     | package\n"
+                        "  | neovim         | Vim-fork editor | package\n";
+                } else if (prog.endsWith("/zypper") && args.contains("list-updates")) {
+                    r.stdoutText = "v | repo-oss | MozillaFirefox | 133.0-1.1 | 134.0-1.1 | x86_64\n";
+                } else if (prog.endsWith("/zypper") && args.contains("--unneeded")) {
+                    r.stdoutText = "i | repo-oss | libunused1 | 1.0-1.1 | x86_64\n";
+                } else if (prog.endsWith("/zypper") && args.contains("info")) {
+                    r.stdoutText = "Name : neovim\nVersion : 0.10.2-1.1\nSummary : Remote zypper info\n";
+                }
+                return r;
+            },
+            [](const QString &) { return StoreBackend::HttpResponse{404, {}, {}}; },
+            &ops);
+
+        StoreBackend backend(deps);
+        backend.refreshAll();
+        QVERIFY(backend.zypperAvailable());
+        QCOMPARE(backend.nativeSource(), QString("zypper"));
+        QVERIFY(backend.nativeMaintenanceAvailable());
+        QCOMPARE(backend.enabledSourceCount(), 1);
+        QCOMPARE(backend.installedCount(), 1);
+        QCOMPARE(backend.orphanCount(), 1);
+        QCOMPARE(backend.updatesCount(), 1);
+
+        backend.search("neovim", "zypper");
+        QCOMPARE(backend.searchResults().size(), 2);
+
+        backend.loadPackageDetails({{"source", "zypper"}, {"name", "MozillaFirefox"}});
+        QCOMPARE(backend.selectedPackage().value("summary").toString(), QString("Installed zypper rpm"));
+        backend.loadPackageDetails({{"source", "zypper"}, {"name", "neovim"}});
+        QCOMPARE(backend.selectedPackage().value("summary").toString(), QString("Remote zypper info"));
+
+        backend.installPackage("zypper", "neovim");
+        QCOMPARE(ops.last().args, (QStringList{"/mock/bin/zypper", "--non-interactive", "install", "--", "neovim"}));
+        backend.removePackage("zypper", "neovim");
+        QCOMPARE(ops.last().args, (QStringList{"/mock/bin/zypper", "--non-interactive", "remove", "--", "neovim"}));
+        backend.updatePackage("zypper", "MozillaFirefox");
+        QCOMPARE(ops.last().args, (QStringList{"/mock/bin/zypper", "--non-interactive", "update", "--", "MozillaFirefox"}));
+
+        // Tumbleweed uses dup
+        ops.clear();
+        backend.updateAll();
+        QCOMPARE(ops.size(), 1);
+        QCOMPARE(ops[0].args, (QStringList{"/mock/bin/zypper", "--non-interactive", "dup"}));
+
+        // Leap uses up
+        QVERIFY(writeFile(osRelPath, "ID=opensuse-leap\nPRETTY_NAME=\"openSUSE Leap 15.6\"\n"));
+        ops.clear();
+        backend.updateAll();
+        QCOMPARE(ops.size(), 1);
+        QCOMPARE(ops[0].args, (QStringList{"/mock/bin/zypper", "--non-interactive", "up"}));
+
+        ops.clear();
+        backend.cleanOrphans();
+        QCOMPARE(ops.size(), 1);
+        QCOMPARE(ops[0].args, (QStringList{"/mock/bin/zypper", "--non-interactive", "remove", "--clean-deps", "--", "libunused1"}));
+
+        ops.clear();
+        backend.cleanCache();
+        QCOMPARE(ops.size(), 1);
+        QCOMPARE(ops[0].args, (QStringList{"/mock/bin/zypper", "--non-interactive", "clean", "--packages"}));
+
+        ops.clear();
+        backend.enableFlatpak();
+        QCOMPARE(ops.size(), 1);
+        QVERIFY(ops[0].args.join(' ').contains("zypper --non-interactive install flatpak"));
+
+        ops.clear();
+        backend.enableMise();
+        QCOMPARE(ops.size(), 1);
+        QCOMPARE(ops[0].args, (QStringList{"/mock/bin/zypper", "--non-interactive", "install", "mise"}));
+
+        // Reject invalid orphan package name in zypper cleanOrphans
+        auto badDeps = makeStubDeps(
+            {"zypper", "rpm", "pkexec"},
+            [](const QString &prog, const QStringList &args) {
+                StoreBackend::CommandResult r;
+                r.exitCode = 0;
+                if (prog.endsWith("/zypper") && args.contains("--unneeded"))
+                    r.stdoutText = "i | repo-oss | bad;orphan | 1.0-1.1 | x86_64\n";
+                return r;
+            },
+            [](const QString &) { return StoreBackend::HttpResponse{404, {}, {}}; },
+            &ops);
+        ops.clear();
+        StoreBackend badBackend(badDeps);
+        badBackend.refreshInstalled();
+        badBackend.cleanOrphans();
+        QCOMPARE(ops.size(), 0);
+        QCOMPARE(badBackend.statusCode(), QString("invalidPkg"));
+    }
 };
 
 QTEST_MAIN(OproStoreTests)

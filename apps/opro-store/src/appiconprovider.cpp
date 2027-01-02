@@ -84,6 +84,12 @@ QStringList aliasesForKey(const QString &key) {
         {QStringLiteral("lmstudio"), {QStringLiteral("lm-studio")}},
         {QStringLiteral("google-chrome"), {QStringLiteral("com.google.chrome"), QStringLiteral("chrome")}},
         {QStringLiteral("chromium"), {QStringLiteral("chromium-browser"), QStringLiteral("org.chromium.chromium")}},
+        {QStringLiteral("chromium-browser"), {QStringLiteral("chromium"), QStringLiteral("org.chromium.chromium")}},
+        {QStringLiteral("mozillafirefox"), {QStringLiteral("firefox")}},
+        {QStringLiteral("docker.io"), {QStringLiteral("docker")}},
+        {QStringLiteral("moby-engine"), {QStringLiteral("docker")}},
+        {QStringLiteral("steam-installer"), {QStringLiteral("steam")}},
+        {QStringLiteral("libreoffice"), {QStringLiteral("libreoffice-startcenter"), QStringLiteral("libreoffice-writer")}},
         {QStringLiteral("org.mozilla.firefox"), {QStringLiteral("firefox")}},
         {QStringLiteral("org.blender.blender"), {QStringLiteral("blender")}},
         {QStringLiteral("org.gimp.gimp"), {QStringLiteral("gimp")}},
@@ -150,6 +156,12 @@ int scoreIconCandidate(const QString &filePath, const QString &suffixLower) {
 QColor sourceTintColor(const QString &source) {
     if (source == QLatin1String("arch"))
         return QColor(QStringLiteral("#5e9eff"));
+    if (source == QLatin1String("apt"))
+        return QColor(QStringLiteral("#e95420"));
+    if (source == QLatin1String("dnf"))
+        return QColor(QStringLiteral("#51a2da"));
+    if (source == QLatin1String("zypper"))
+        return QColor(QStringLiteral("#73ba25"));
     if (source == QLatin1String("aur"))
         return QColor(QStringLiteral("#bb9af7"));
     if (source == QLatin1String("flatpak"))

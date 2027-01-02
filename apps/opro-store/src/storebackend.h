@@ -21,6 +21,11 @@ class StoreBackend : public QObject {
     Q_PROPERTY(bool archAvailable READ archAvailable NOTIFY sourcesChanged)
     Q_PROPERTY(bool aurAvailable READ aurAvailable NOTIFY sourcesChanged)
     Q_PROPERTY(QString aurHelper READ aurHelper NOTIFY sourcesChanged)
+    Q_PROPERTY(bool aptAvailable READ aptAvailable NOTIFY sourcesChanged)
+    Q_PROPERTY(bool dnfAvailable READ dnfAvailable NOTIFY sourcesChanged)
+    Q_PROPERTY(bool zypperAvailable READ zypperAvailable NOTIFY sourcesChanged)
+    Q_PROPERTY(QString nativeSource READ nativeSource NOTIFY sourcesChanged)
+    Q_PROPERTY(bool nativeMaintenanceAvailable READ nativeMaintenanceAvailable NOTIFY sourcesChanged)
     Q_PROPERTY(bool flatpakAvailable READ flatpakAvailable NOTIFY sourcesChanged)
     Q_PROPERTY(bool flathubConfigured READ flathubConfigured NOTIFY sourcesChanged)
     Q_PROPERTY(bool snapAvailable READ snapAvailable NOTIFY sourcesChanged)
@@ -111,6 +116,11 @@ public:
     bool archAvailable() const { return m_archAvailable; }
     bool aurAvailable() const { return m_aurAvailable; }
     QString aurHelper() const { return m_aurHelper; }
+    bool aptAvailable() const { return m_aptAvailable; }
+    bool dnfAvailable() const { return m_dnfAvailable; }
+    bool zypperAvailable() const { return m_zypperAvailable; }
+    QString nativeSource() const;
+    bool nativeMaintenanceAvailable() const;
     bool flatpakAvailable() const { return m_flatpakAvailable; }
     bool flathubConfigured() const { return m_flathubConfigured; }
     bool snapAvailable() const { return m_snapAvailable; }
@@ -127,8 +137,8 @@ public:
     QVariantList catalogItems() const { return m_catalogItems; }
     int catalogTotalCount() const { return m_catalogTotalCount; }
     bool catalogLoading() const {
-        return m_archCatalogLoading || m_miseCatalogLoading || m_flatpakCatalogLoading
-            || m_aurCatalogLoading || m_snapCatalogLoading;
+        return m_archCatalogLoading || m_aptCatalogLoading || m_dnfCatalogLoading || m_zypperCatalogLoading
+            || m_miseCatalogLoading || m_flatpakCatalogLoading || m_aurCatalogLoading || m_snapCatalogLoading;
     }
     bool catalogHasMore() const { return m_catalogHasMore; }
     QString catalogFilter() const { return m_catalogFilter; }
@@ -176,6 +186,21 @@ public:
     static QVariantList parsePacmanInstalled(const QString &qiOutput, const QSet<QString> &foreignSet);
     static QVariantList parsePacmanUpdates(const QString &output, const QString &source);
     static QVariantMap parsePacmanInfo(const QString &output, const QString &source, bool installed = false);
+    static QVariantList parseAptSearch(const QString &output);
+    static QVariantList parseDpkgInstalled(const QString &output);
+    static QVariantList parseAptUpdates(const QString &output);
+    static QVariantMap parseAptInfo(const QString &output, bool installed = false);
+    static QStringList parseAptOrphans(const QString &output);
+    static QVariantList parseRpmInstalled(const QString &output, const QString &source);
+    static QVariantList parseDnfRepoquery(const QString &output);
+    static QVariantList parseDnfSearch(const QString &output);
+    static QVariantList parseDnfUpdates(const QString &output);
+    static QVariantMap parseDnfInfo(const QString &output, const QString &source = QStringLiteral("dnf"),
+                                    bool installed = false);
+    static QVariantList parseZypperSearch(const QString &output);
+    static QVariantList parseZypperUpdates(const QString &output);
+    static QVariantMap parseZypperInfo(const QString &output, bool installed = false);
+    static QStringList parseZypperOrphans(const QString &output);
     static QVariantList parseAurRpcSearch(const QByteArray &json, int maxResults = 500);
     static QVariantMap parseAurRpcInfo(const QByteArray &json);
     static QVariantList parseFlathubCollection(const QByteArray &json, bool *hasMoreOut = nullptr, int *totalOut = nullptr);
@@ -275,6 +300,13 @@ private:
     QString m_pacmanBin;
     QString m_checkupdatesBin;
     QString m_paccacheBin;
+    QString m_aptBin;
+    QString m_aptGetBin;
+    QString m_aptCacheBin;
+    QString m_dpkgQueryBin;
+    QString m_dnfBin;
+    QString m_zypperBin;
+    QString m_rpmBin;
     QString m_pkexecBin;
     QString m_shellIpcBin;
     QString m_flatpakBin;
@@ -285,6 +317,9 @@ private:
     bool m_archAvailable = false;
     bool m_aurAvailable = false;
     QString m_aurHelper;
+    bool m_aptAvailable = false;
+    bool m_dnfAvailable = false;
+    bool m_zypperAvailable = false;
     bool m_flatpakAvailable = false;
     bool m_flathubConfigured = false;
     bool m_snapAvailable = false;
@@ -304,8 +339,12 @@ private:
     QList<IconFetchJob> m_iconQueue;
     QTimer m_iconEmitDebounce;
 
+    QVariantList m_baseCuratedApps;
     QVariantList m_curatedApps;
     QVariantList m_archCatalog;
+    QVariantList m_aptCatalog;
+    QVariantList m_dnfCatalog;
+    QVariantList m_zypperCatalog;
     QVariantList m_aurCatalog;
     QVariantList m_flatpakCatalog;
     QVariantList m_snapCatalog;
@@ -319,6 +358,12 @@ private:
 
     bool m_archCatalogLoaded = false;
     bool m_archCatalogLoading = false;
+    bool m_aptCatalogLoaded = false;
+    bool m_aptCatalogLoading = false;
+    bool m_dnfCatalogLoaded = false;
+    bool m_dnfCatalogLoading = false;
+    bool m_zypperCatalogLoaded = false;
+    bool m_zypperCatalogLoading = false;
     bool m_miseCatalogLoaded = false;
     bool m_miseCatalogLoading = false;
     bool m_flatpakCatalogLoaded = false;

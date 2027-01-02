@@ -29,6 +29,8 @@ ApplicationWindow {
     color: theme.background
 
     readonly property bool compact: width < 820
+    readonly property bool showArchSources: backend.archAvailable || backend.aurAvailable
+        || (!backend.aptAvailable && !backend.dnfAvailable && !backend.zypperAvailable)
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -67,6 +69,9 @@ ApplicationWindow {
     function sourceLabel(src) {
         if (src === "arch") return "Arch"
         if (src === "aur") return "AUR"
+        if (src === "apt") return "APT"
+        if (src === "dnf") return "DNF"
+        if (src === "zypper") return "Zypper"
         if (src === "flatpak") return "Flatpak"
         if (src === "snap") return "Snap"
         if (src === "mise") return "Mise"
@@ -76,6 +81,9 @@ ApplicationWindow {
     function sourceColor(src) {
         if (src === "arch") return theme.colors.blue || theme.accent
         if (src === "aur") return theme.colors.magenta || theme.colors.yellow || theme.accent
+        if (src === "apt") return theme.colors.orange || "#e95420"
+        if (src === "dnf") return theme.colors.blue || "#51a2da"
+        if (src === "zypper") return theme.colors.green || "#73ba25"
         if (src === "flatpak") return theme.colors.cyan || theme.colors.blue || theme.accent
         if (src === "snap") return theme.colors.orange || theme.colors.green || theme.accent
         if (src === "mise") return theme.colors.green || "#2ee6a6"
@@ -85,6 +93,9 @@ ApplicationWindow {
     function isSourceReady(src) {
         if (src === "arch") return backend.archAvailable
         if (src === "aur") return backend.aurAvailable
+        if (src === "apt") return backend.aptAvailable
+        if (src === "dnf") return backend.dnfAvailable
+        if (src === "zypper") return backend.zypperAvailable
         if (src === "flatpak") return backend.flatpakAvailable && backend.flathubConfigured
         if (src === "snap") return backend.snapAvailable && backend.snapServiceActive
         if (src === "mise") return backend.miseAvailable
@@ -106,9 +117,12 @@ ApplicationWindow {
     }
 
     function canRunOneClickSetup(src) {
-        if (src === "flatpak") return backend.archAvailable
-        if (src === "snap") return backend.snapAvailable ? true : backend.aurAvailable
-        if (src === "mise") return backend.archAvailable
+        if (src === "flatpak")
+            return backend.flatpakAvailable || backend.archAvailable || backend.aptAvailable || backend.dnfAvailable || backend.zypperAvailable
+        if (src === "snap")
+            return backend.snapAvailable || backend.aurAvailable || backend.aptAvailable || backend.dnfAvailable
+        if (src === "mise")
+            return backend.archAvailable || backend.zypperAvailable
         return false
     }
 
@@ -472,13 +486,23 @@ ApplicationWindow {
                             spacing: 8
 
                             Repeater {
-                                model: [
-                                    { label: "Arch", on: backend.archAvailable },
-                                    { label: "AUR", on: backend.aurAvailable },
-                                    { label: "Flatpak", on: backend.flatpakAvailable && backend.flathubConfigured },
-                                    { label: "Snap", on: backend.snapAvailable && backend.snapServiceActive },
-                                    { label: "Mise", on: backend.miseAvailable }
-                                ]
+                                model: {
+                                    var items = []
+                                    if (win.showArchSources) {
+                                        items.push({ label: "Arch", on: backend.archAvailable })
+                                        items.push({ label: "AUR", on: backend.aurAvailable })
+                                    }
+                                    if (backend.aptAvailable)
+                                        items.push({ label: "APT", on: true })
+                                    if (backend.dnfAvailable)
+                                        items.push({ label: "DNF", on: true })
+                                    if (backend.zypperAvailable)
+                                        items.push({ label: "Zypper", on: true })
+                                    items.push({ label: "Flatpak", on: backend.flatpakAvailable && backend.flathubConfigured })
+                                    items.push({ label: "Snap", on: backend.snapAvailable && backend.snapServiceActive })
+                                    items.push({ label: "Mise", on: backend.miseAvailable })
+                                    return items
+                                }
                                 delegate: RowLayout {
                                     required property var modelData
                                     spacing: 4
@@ -687,7 +711,7 @@ ApplicationWindow {
                                 bottomPadding: 8
                                 leftPadding: 12
                                 rightPadding: 12
-                                placeholderText: qsTr("Search Arch, AUR, Flatpak, Snap, and Mise packages…")
+                                placeholderText: qsTr("Search system, Flatpak, Snap, and Mise packages…")
                                 horizontalAlignment: Text.AlignLeft
                                 background: Rectangle {
                                     radius: Math.max(6, theme.radius)
@@ -728,14 +752,21 @@ ApplicationWindow {
                             Repeater {
                                 model: {
                                     var _lang = translator.language
-                                    return [
-                                        { id: "all", label: qsTr("All") },
-                                        { id: "arch", label: "Arch" },
-                                        { id: "aur", label: "AUR" },
-                                        { id: "flatpak", label: "Flatpak" },
-                                        { id: "snap", label: "Snap" },
-                                        { id: "mise", label: "Mise" }
-                                    ]
+                                    var items = [{ id: "all", label: qsTr("All") }]
+                                    if (win.showArchSources) {
+                                        items.push({ id: "arch", label: "Arch" })
+                                        items.push({ id: "aur", label: "AUR" })
+                                    }
+                                    if (backend.aptAvailable)
+                                        items.push({ id: "apt", label: "APT" })
+                                    if (backend.dnfAvailable)
+                                        items.push({ id: "dnf", label: "DNF" })
+                                    if (backend.zypperAvailable)
+                                        items.push({ id: "zypper", label: "Zypper" })
+                                    items.push({ id: "flatpak", label: "Flatpak" })
+                                    items.push({ id: "snap", label: "Snap" })
+                                    items.push({ id: "mise", label: "Mise" })
+                                    return items
                                 }
                                 delegate: PillChip {
                                     required property var modelData
@@ -795,7 +826,7 @@ ApplicationWindow {
                                         if (backend.sourceFilter === "snap") {
                                             return backend.snapAvailable
                                                 ? qsTr("Snap is installed, but snapd.socket is currently inactive.")
-                                                : qsTr("Snap (snapd) is not installed yet. Install snapd in one click via AUR to browse Snapcraft.")
+                                                : qsTr("Snap (snapd) is not installed yet. Install snapd in one click to browse Snapcraft.")
                                         }
                                         if (backend.sourceFilter === "mise") {
                                             return qsTr("Mise runtime manager is not installed yet. Install Mise in one click to search and manage dev runtimes.")
@@ -916,7 +947,7 @@ Loader {
                                                     }
                                                     Label {
                                                         Layout.fillWidth: true
-                                                        text: qsTr("Curated apps plus full Arch, AUR, Flatpak, Snap, and Mise search")
+                                                        text: qsTr("Curated apps plus unified native, Flatpak, Snap, and Mise search")
                                                         color: win.mutedText
                                                         wrapMode: Text.Wrap
                                                         horizontalAlignment: Text.AlignLeft
@@ -977,7 +1008,7 @@ Loader {
                                                 }
                                                 OutlineButton {
                                                     visible: !win.isSourceReady("flatpak")
-                                                    enabled: backend.archAvailable && !backend.operationRunning
+                                                    enabled: win.canRunOneClickSetup("flatpak") && !backend.operationRunning
                                                     text: {
                                                         const _l = translator.language
                                                         return win.setupButtonText("flatpak")
@@ -986,7 +1017,7 @@ Loader {
                                                 }
                                                 OutlineButton {
                                                     visible: !win.isSourceReady("snap")
-                                                    enabled: (backend.snapAvailable || backend.aurAvailable) && !backend.operationRunning
+                                                    enabled: win.canRunOneClickSetup("snap") && !backend.operationRunning
                                                     text: {
                                                         const _l = translator.language
                                                         return win.setupButtonText("snap")
@@ -995,7 +1026,7 @@ Loader {
                                                 }
                                                 OutlineButton {
                                                     visible: !win.isSourceReady("mise")
-                                                    enabled: backend.archAvailable && !backend.operationRunning
+                                                    enabled: win.canRunOneClickSetup("mise") && !backend.operationRunning
                                                     text: qsTr("Install Mise")
                                                     onClicked: backend.enableMise()
                                                 }
@@ -2021,7 +2052,7 @@ Loader {
                                                     horizontalAlignment: Text.AlignLeft
                                                 }
                                                 Label {
-                                                    text: qsTr("Keep only the latest 2 cached versions to reclaim disk space")
+                                                    text: qsTr("Clean cached package archives to reclaim disk space")
                                                     font.pixelSize: 12
                                                     color: win.mutedText
                                                     wrapMode: Text.Wrap
@@ -2030,7 +2061,7 @@ Loader {
                                                 }
                                             }
                                             OutlineButton {
-                                                enabled: backend.archAvailable && !backend.operationRunning
+                                                enabled: backend.nativeMaintenanceAvailable && !backend.operationRunning
                                                 text: qsTr("Clean Cache")
                                                 onClicked: backend.cleanCache()
                                             }
@@ -2084,6 +2115,7 @@ Loader {
                                         }
 
                                         StoreCard {
+                                            visible: win.showArchSources
                                             RowLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 12
@@ -2116,6 +2148,7 @@ Loader {
                                         }
 
                                         StoreCard {
+                                            visible: win.showArchSources
                                             RowLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 12
@@ -2155,6 +2188,105 @@ Loader {
                                         }
 
                                         StoreCard {
+                                            visible: backend.aptAvailable
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 12
+                                                SourceBadge { src: "apt" }
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+                                                    Label {
+                                                        text: qsTr("Debian / Ubuntu Repositories (APT)")
+                                                        font.pixelSize: 15
+                                                        font.bold: true
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Official system and PPA packages managed with apt and dpkg.")
+                                                        font.pixelSize: 12
+                                                        color: win.mutedText
+                                                        wrapMode: Text.Wrap
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                                Label {
+                                                    text: qsTr("Active")
+                                                    font.pixelSize: 12
+                                                    font.bold: true
+                                                    color: theme.colors.green || theme.accent
+                                                }
+                                            }
+                                        }
+
+                                        StoreCard {
+                                            visible: backend.dnfAvailable
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 12
+                                                SourceBadge { src: "dnf" }
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+                                                    Label {
+                                                        text: qsTr("Fedora Repositories (DNF)")
+                                                        font.pixelSize: 15
+                                                        font.bold: true
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Official Fedora, RPM Fusion, and COPR packages managed with dnf.")
+                                                        font.pixelSize: 12
+                                                        color: win.mutedText
+                                                        wrapMode: Text.Wrap
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                                Label {
+                                                    text: qsTr("Active")
+                                                    font.pixelSize: 12
+                                                    font.bold: true
+                                                    color: theme.colors.green || theme.accent
+                                                }
+                                            }
+                                        }
+
+                                        StoreCard {
+                                            visible: backend.zypperAvailable
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 12
+                                                SourceBadge { src: "zypper" }
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+                                                    Label {
+                                                        text: qsTr("openSUSE Repositories (Zypper)")
+                                                        font.pixelSize: 15
+                                                        font.bold: true
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Official openSUSE and OBS packages managed with zypper.")
+                                                        font.pixelSize: 12
+                                                        color: win.mutedText
+                                                        wrapMode: Text.Wrap
+                                                        horizontalAlignment: Text.AlignLeft
+                                                    }
+                                                }
+                                                Label {
+                                                    text: qsTr("Active")
+                                                    font.pixelSize: 12
+                                                    font.bold: true
+                                                    color: theme.colors.green || theme.accent
+                                                }
+                                            }
+                                        }
+
+                                        StoreCard {
                                             ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 10
@@ -2189,7 +2321,7 @@ Loader {
                                                 }
                                                 AccentButton {
                                                     visible: !backend.flatpakAvailable || !backend.flathubConfigured
-                                                    enabled: backend.archAvailable && !backend.operationRunning
+                                                    enabled: win.canRunOneClickSetup("flatpak") && !backend.operationRunning
                                                     text: {
                                                         const _l = translator.language
                                                         return win.setupButtonText("flatpak")
@@ -2234,7 +2366,7 @@ Loader {
                                                 }
                                                 AccentButton {
                                                     visible: !backend.snapAvailable || !backend.snapServiceActive
-                                                    enabled: (backend.snapAvailable || backend.aurAvailable) && !backend.operationRunning
+                                                    enabled: win.canRunOneClickSetup("snap") && !backend.operationRunning
                                                     text: {
                                                         const _l = translator.language
                                                         return win.setupButtonText("snap")
@@ -2282,7 +2414,7 @@ Loader {
                                                 }
                                                 AccentButton {
                                                     visible: !backend.miseAvailable
-                                                    enabled: backend.archAvailable && !backend.operationRunning
+                                                    enabled: win.canRunOneClickSetup("mise") && !backend.operationRunning
                                                     text: qsTr("Install Mise")
                                                     onClicked: backend.enableMise()
                                                 }
@@ -2410,7 +2542,7 @@ Loader {
                 AppIcon {
                     iconSize: 48
                     visible: (detailContent.pkg.name || "").length > 0
-                    sourceName: detailContent.pkg.source || "arch"
+                    sourceName: detailContent.pkg.source || backend.nativeSource || "arch"
                     pkgName: detailContent.pkg.name || ""
                     iconHint: detailContent.pkg.iconName || ""
                     iconUrl: detailContent.pkg.iconUrl || ""
@@ -2426,7 +2558,7 @@ Loader {
                 }
                 SourceBadge {
                     visible: (detailContent.pkg.source || "").length > 0
-                    src: detailContent.pkg.source || "arch"
+                    src: detailContent.pkg.source || backend.nativeSource || "arch"
                 }
                 BusyIndicator {
                     running: backend.loadingDetails

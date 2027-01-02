@@ -271,7 +271,7 @@ curl -fsSL https://raw.githubusercontent.com/smahidev/opro/master/scripts/get-op
 | **Ubuntu / Debian / Pop!_OS / Mint** | Full Standalone Desktop *(Hyprland + `opro-shell` + 28 plugins + 10 apps)* | `apt` | Native `.deb` release asset; auto-enables Ubuntu PPAs for `quickshell` & `hyprland` |
 | **openSUSE** | Full Standalone Desktop *(Hyprland + `opro-shell` + 28 plugins + 10 apps)* | `zypper` | Native `.rpm` release asset; auto-adds OBS repo for `quickshell` |
 
-> **Opro Store Note:** Supports **Arch (`pacman`)**, **AUR**, **Flatpak/Flathub**, **Snap**, and **Mise** today; native `apt` and `dnf` store providers are planned for a follow-up release.
+> **Opro Store Note:** Supports **Arch (`pacman`)**, **AUR**, **Debian/Ubuntu (`apt`)**, **Fedora (`dnf`)**, **openSUSE (`zypper`)**, **Flatpak/Flathub**, **Snap**, and **Mise**.
 
 ### AUR (Arch Linux)
 

@@ -1,4 +1,4 @@
-// opro-store — native Software Center (Arch, AUR, Flatpak, Snap) for Opro.
+// opro-store — native Software Center (pacman, apt, dnf, zypper, AUR, Flatpak, Snap, Mise) for Opro.
 
 #include <QGuiApplication>
 #include <QIcon>
