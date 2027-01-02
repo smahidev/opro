@@ -4,7 +4,6 @@ import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "../opro.bar" as OproPopup
 
 BarWidget {
   id: root
@@ -425,7 +424,7 @@ BarWidget {
     }
   }
 
-  OproPopup.PopupCard {
+  PopupCard {
     id: popup
     anchorItem: root
     bar: root.bar
@@ -979,7 +978,7 @@ BarWidget {
             iconGlyph: "\u{F030C}"
             labelText: strings.t("menu.shortcuts")
             tipText: strings.t("menu.shortcutsTip")
-            shortcutHint: "Super + /"
+            shortcutHint: "Super + K"
             onTriggered: root.runAndClose("opro-shell-ipc shell toggle opro.shortcuts")
           }
         }

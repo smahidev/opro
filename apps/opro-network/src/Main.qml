@@ -27,11 +27,13 @@ ApplicationWindow {
     objectName: "mainWindow"
     width: 1180
     height: 760
-    minimumWidth: 940
-    minimumHeight: 620
+    minimumWidth: 640
+    minimumHeight: 420
     visible: true
     title: qsTr("Opro Network")
     color: theme.background
+
+    readonly property bool compact: width < 820
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -137,19 +139,22 @@ ApplicationWindow {
             // Left Sidebar
             Rectangle {
                 id: sidebar
-                Layout.preferredWidth: 256
+                Layout.preferredWidth: win.compact ? 54 : Math.min(244, Math.max(176, win.width * 0.24))
                 Layout.fillHeight: true
                 color: win.panelColor
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 14
+                    anchors.margins: win.compact ? 6 : 14
                     spacing: 10
 
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        columns: win.compact ? 1 : 3
+                        columnSpacing: 10
+                        rowSpacing: 6
                         Image {
+                            Layout.alignment: Qt.AlignHCenter
                             source: "qrc:/opro-network.svg"
                             sourceSize.width: 28
                             sourceSize.height: 28
@@ -157,6 +162,7 @@ ApplicationWindow {
                             Layout.preferredHeight: 28
                         }
                         ColumnLayout {
+                            visible: !win.compact
                             Layout.fillWidth: true
                             spacing: 1
                             Label {
@@ -182,13 +188,16 @@ ApplicationWindow {
                             }
                         }
                         OutlineButton {
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
                             text: "?"
-                            implicitWidth: 34
-                            implicitHeight: 34
                             leftPadding: 6
                             rightPadding: 6
                             topPadding: 4
                             bottomPadding: 4
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: qsTr("Keyboard Shortcuts")
                             onClicked: helpDialog.open()
                         }
                     }
@@ -199,20 +208,26 @@ ApplicationWindow {
                         color: win.borderColor
                     }
 
-                    Repeater {
+                    ListView {
+                        id: navList
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 4
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                         model: [
-                            { key: "overview", title: qsTr("Overview"), count: -1 },
-                            { key: "wifi", title: qsTr("Wi-Fi & Hotspot"), count: backend.totalWifiCount },
-                            { key: "ethernet", title: qsTr("Interfaces & DNS"), count: backend.interfaceCount },
-                            { key: "vpn", title: qsTr("VPN Center"), count: backend.vpnProfileCount },
-                            { key: "firewall", title: qsTr("Firewall"), count: backend.firewallLocked ? -1 : backend.totalFirewallRuleCount }
+                            { key: "overview", title: qsTr("Overview"), icon: "\u25eb", count: -1 },
+                            { key: "wifi", title: qsTr("Wi-Fi & Hotspot"), icon: "\u25c9", count: backend.totalWifiCount },
+                            { key: "ethernet", title: qsTr("Interfaces & DNS"), icon: "\u21cc", count: backend.interfaceCount },
+                            { key: "vpn", title: qsTr("VPN Center"), icon: "\u25c6", count: backend.vpnProfileCount },
+                            { key: "firewall", title: qsTr("Firewall"), icon: "\u25a3", count: backend.firewallLocked ? -1 : backend.totalFirewallRuleCount }
                         ]
                         delegate: Rectangle {
                             id: navItem
                             required property var modelData
                             readonly property bool selected: backend.activeTab === modelData.key
-                            Layout.fillWidth: true
-                            implicitHeight: 40
+                            width: ListView.view.width
+                            height: 40
                             radius: Math.min(8, theme.radius)
                             color: selected
                                 ? Qt.alpha(theme.accent, theme.light ? 0.16 : 0.20)
@@ -222,12 +237,24 @@ ApplicationWindow {
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 10
-                                spacing: 8
+                                anchors.leftMargin: win.compact ? 0 : 12
+                                anchors.rightMargin: win.compact ? 0 : 10
+                                spacing: win.compact ? 0 : 8
                                 Label {
+                                    Layout.preferredWidth: win.compact ? -1 : 18
+                                    Layout.fillWidth: win.compact
+                                    text: navItem.modelData.icon
+                                    textFormat: Text.PlainText
+                                    font.pixelSize: win.compact ? 17 : 14
+                                    color: navItem.selected ? theme.accent : win.mutedColor
+                                    horizontalAlignment: Text.AlignHCenter
+                                }
+                                Label {
+                                    visible: !win.compact
                                     Layout.fillWidth: true
                                     text: navItem.modelData.title
+                                    fontSizeMode: Text.HorizontalFit
+                                    minimumPixelSize: 9
                                     textFormat: Text.PlainText
                                     font.pixelSize: 13
                                     font.weight: navItem.selected ? Font.DemiBold : Font.Normal
@@ -236,11 +263,21 @@ ApplicationWindow {
                                     elide: Text.ElideRight
                                 }
                                 PillBadge {
-                                    visible: navItem.modelData.count >= 0
+                                    visible: navItem.modelData.count >= 0 && !win.compact
                                     labelText: win.fmtInt(Math.max(0, navItem.modelData.count), translator.language)
                                     badgeColor: navItem.selected ? theme.accent : Qt.alpha(theme.foreground, 0.10)
                                     textColor: navItem.selected ? theme.accentForeground : win.mutedColor
                                 }
+                            }
+                            Rectangle {
+                                visible: win.compact && navItem.modelData.count > 0
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.margins: 6
+                                width: 6
+                                height: 6
+                                radius: 3
+                                color: theme.accent
                             }
                             MouseArea {
                                 id: navMouse
@@ -249,13 +286,14 @@ ApplicationWindow {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: backend.activeTab = navItem.modelData.key
                             }
+                            ToolTip.visible: navMouse.containsMouse && win.compact
+                            ToolTip.text: navItem.modelData.title
                         }
                     }
 
-                    Item { Layout.fillHeight: true }
-
                     // Live Network Status Card
                     Rectangle {
+                        visible: !win.compact
                         Layout.fillWidth: true
                         implicitHeight: sideStatusCol.implicitHeight + 20
                         radius: Math.min(8, theme.radius)
@@ -313,17 +351,27 @@ ApplicationWindow {
                         }
                     }
 
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        columns: win.compact ? 1 : 2
+                        columnSpacing: 6
+                        rowSpacing: 6
                         OutlineButton {
                             Layout.fillWidth: true
-                            text: qsTr("Refresh")
+                            leftPadding: win.compact ? 4 : 12
+                            rightPadding: win.compact ? 4 : 12
+                            text: win.compact ? "\u21bb" : qsTr("Refresh")
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: qsTr("Refresh")
                             onClicked: backend.refreshAll()
                         }
                         OutlineButton {
                             Layout.fillWidth: true
-                            text: qsTr("Live Log")
+                            leftPadding: win.compact ? 4 : 12
+                            rightPadding: win.compact ? 4 : 12
+                            text: win.compact ? "\u2630" : qsTr("Live Log")
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: qsTr("Live Log")
                             activeChoice: backend.logDrawerOpen
                             onClicked: backend.logDrawerOpen = !backend.logDrawerOpen
                         }
@@ -380,13 +428,12 @@ Loader {
 
                                     ColumnLayout {
                                         width: parent.width
-                                        Layout.margins: 18
                                         spacing: 14
 
                                         OproSectionHeader {
-                                            Layout.leftMargin: 18
-                                            Layout.rightMargin: 18
-                                            Layout.topMargin: 18
+                                            Layout.leftMargin: win.compact ? 10 : 18
+                                            Layout.rightMargin: win.compact ? 10 : 18
+                                            Layout.topMargin: win.compact ? 10 : 18
                                             titleSize: 20
                                             titleText: qsTr("Network, VPN & Firewall Overview")
                                             subtitleText: qsTr("Manage Wi-Fi connections, hotspot, custom DNS, static IPv4, VPN tunnels, and UFW firewall rules")
@@ -398,9 +445,9 @@ Loader {
                                         // 4 KPI Cards
                                         GridLayout {
                                             Layout.fillWidth: true
-                                            Layout.leftMargin: 18
-                                            Layout.rightMargin: 18
-                                            columns: 4
+                                            Layout.leftMargin: win.compact ? 10 : 18
+                                            Layout.rightMargin: win.compact ? 10 : 18
+                                            columns: win.width < 1100 ? 2 : 4
                                             columnSpacing: 10
                                             rowSpacing: 10
 
@@ -586,8 +633,8 @@ Loader {
 
                                         // Quick Actions Card
                                         OproCard {
-                                            Layout.leftMargin: 18
-                                            Layout.rightMargin: 18
+                                            Layout.leftMargin: win.compact ? 10 : 18
+                                            Layout.rightMargin: win.compact ? 10 : 18
                                             surfaceColor: win.cardColor
                                             borderColor: win.borderColor
 
@@ -628,9 +675,9 @@ Loader {
 
                                         // Active Interfaces Summary
                                         OproCard {
-                                            Layout.leftMargin: 18
-                                            Layout.rightMargin: 18
-                                            Layout.bottomMargin: 18
+                                            Layout.leftMargin: win.compact ? 10 : 18
+                                            Layout.rightMargin: win.compact ? 10 : 18
+                                            Layout.bottomMargin: win.compact ? 10 : 18
                                             surfaceColor: win.cardColor
                                             borderColor: win.borderColor
 
@@ -728,10 +775,10 @@ Loader {
                             Item {
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     spacing: 12
 
-                                    RowLayout {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 10
                                         ColumnLayout {
@@ -756,49 +803,52 @@ Loader {
                                                 horizontalAlignment: Text.AlignLeft
                                             }
                                         }
-                                        OutlineButton {
-                                            text: backend.wifiEnabled ? qsTr("Disable Wi-Fi") : qsTr("Enable Wi-Fi")
-                                            activeChoice: !backend.wifiEnabled
-                                            enabled: !backend.busy && backend.nmcliAvailable
-                                            onClicked: backend.setWifiEnabled(!backend.wifiEnabled)
-                                        }
-                                        OutlineButton {
-                                            text: backend.hotspotActive ? qsTr("Stop Hotspot") : qsTr("Hotspot")
-                                            activeChoice: backend.hotspotActive
-                                            enabled: !backend.busy && backend.nmcliAvailable
-                                            onClicked: {
-                                                if (backend.hotspotActive)
-                                                    backend.stopHotspot()
-                                                else
-                                                    hotspotDialog.open()
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            OutlineButton {
+                                                text: backend.wifiEnabled ? qsTr("Disable Wi-Fi") : qsTr("Enable Wi-Fi")
+                                                activeChoice: !backend.wifiEnabled
+                                                enabled: !backend.busy && backend.nmcliAvailable
+                                                onClicked: backend.setWifiEnabled(!backend.wifiEnabled)
+                                            }
+                                            OutlineButton {
+                                                text: backend.hotspotActive ? qsTr("Stop Hotspot") : qsTr("Hotspot")
+                                                activeChoice: backend.hotspotActive
+                                                enabled: !backend.busy && backend.nmcliAvailable
+                                                onClicked: {
+                                                    if (backend.hotspotActive)
+                                                        backend.stopHotspot()
+                                                    else
+                                                        hotspotDialog.open()
+                                                }
+                                            }
+                                            AccentButton {
+                                                text: qsTr("Scan")
+                                                enabled: !backend.busy && backend.wifiEnabled && backend.nmcliAvailable
+                                                onClicked: backend.rescanWifi()
                                             }
                                         }
-                                        AccentButton {
-                                            text: qsTr("Scan")
-                                            enabled: !backend.busy && backend.wifiEnabled && backend.nmcliAvailable
-                                            onClicked: backend.rescanWifi()
-                                        }
-                                    }
-
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 8
-                                        TextField {
-                                            id: wifiSearchField
-                                            objectName: "wifiSearchField"
-                                            Component.onCompleted: oproControls.wifiSearchField = wifiSearchField
+                                        ColumnLayout {
                                             Layout.fillWidth: true
-                                            placeholderText: qsTr("Filter Wi-Fi SSID, band, or security…")
-                                            text: backend.wifiFilter
-                                            onTextEdited: backend.wifiFilter = text
-                                        }
-                                        OutlineButton {
-                                            text: qsTr("Hidden Network")
-                                            enabled: !backend.busy && backend.wifiEnabled && backend.nmcliAvailable
-                                            onClicked: {
-                                                wifiConnectDialog.targetSsid = ""
-                                                wifiConnectDialog.hiddenMode = true
-                                                wifiConnectDialog.open()
+                                            spacing: 8
+                                            TextField {
+                                                id: wifiSearchField
+                                                objectName: "wifiSearchField"
+                                                Component.onCompleted: oproControls.wifiSearchField = wifiSearchField
+                                                Layout.fillWidth: true
+                                                placeholderText: qsTr("Filter Wi-Fi SSID, band, or security…")
+                                                text: backend.wifiFilter
+                                                onTextEdited: backend.wifiFilter = text
+                                            }
+                                            OutlineButton {
+                                                text: qsTr("Hidden Network")
+                                                enabled: !backend.busy && backend.wifiEnabled && backend.nmcliAvailable
+                                                onClicked: {
+                                                    wifiConnectDialog.targetSsid = ""
+                                                    wifiConnectDialog.hiddenMode = true
+                                                    wifiConnectDialog.open()
+                                                }
                                             }
                                         }
                                     }
@@ -822,24 +872,26 @@ Loader {
                                                 required property var modelData
                                                 required property int index
                                                 width: ListView.view.width
-                                                height: 60
+                                                implicitHeight: wifiRowCol.implicitHeight + 16
                                                 color: index % 2 === 0 ? "transparent" : Qt.alpha(theme.foreground, 0.025)
 
-                                                RowLayout {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: 14
-                                                    anchors.rightMargin: 14
-                                                    spacing: 10
-                                                    PillBadge {
-                                                        labelText: win.fmtInt(wifiRow.modelData.signal, translator.language) + "%"
-                                                        badgeColor: wifiRow.modelData.inUse
-                                                            ? theme.accent
-                                                            : Qt.alpha(theme.foreground, 0.09)
-                                                        textColor: wifiRow.modelData.inUse ? theme.accentForeground : theme.foreground
-                                                    }
-                                                    ColumnLayout {
+                                                ColumnLayout {
+                                                    id: wifiRowCol
+                                                    anchors.left: parent.left
+                                                    anchors.right: parent.right
+                                                    anchors.top: parent.top
+                                                    anchors.margins: 8
+                                                    spacing: 6
+                                                    RowLayout {
                                                         Layout.fillWidth: true
-                                                        spacing: 2
+                                                        spacing: 8
+                                                        PillBadge {
+                                                            labelText: win.fmtInt(wifiRow.modelData.signal, translator.language) + "%"
+                                                            badgeColor: wifiRow.modelData.inUse
+                                                                ? theme.accent
+                                                                : Qt.alpha(theme.foreground, 0.09)
+                                                            textColor: wifiRow.modelData.inUse ? theme.accentForeground : theme.foreground
+                                                        }
                                                         Label {
                                                             Layout.fillWidth: true
                                                             text: wifiRow.modelData.ssid
@@ -849,39 +901,45 @@ Loader {
                                                             horizontalAlignment: Text.AlignLeft
                                                             elide: Text.ElideRight
                                                         }
-                                                        Label {
-                                                            Layout.fillWidth: true
-                                                            text: wifiRow.modelData.security
-                                                                  + (wifiRow.modelData.band ? (" · " + wifiRow.modelData.band) : "")
-                                                            textFormat: Text.PlainText
-                                                            font.pixelSize: 11
-                                                            color: win.mutedColor
-                                                            horizontalAlignment: Text.AlignLeft
+                                                        PillBadge {
+                                                            visible: wifiRow.modelData.inUse
+                                                            labelText: qsTr("Connected")
+                                                            badgeColor: Qt.alpha(win.okColor, 0.20)
+                                                            textColor: win.okColor
                                                         }
                                                     }
-                                                    PillBadge {
-                                                        visible: wifiRow.modelData.inUse
-                                                        labelText: qsTr("Connected")
-                                                        badgeColor: Qt.alpha(win.okColor, 0.20)
-                                                        textColor: win.okColor
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: wifiRow.modelData.security
+                                                              + (wifiRow.modelData.band ? (" · " + wifiRow.modelData.band) : "")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
                                                     }
-                                                    OutlineButton {
-                                                        visible: wifiRow.modelData.inUse && backend.wifiDevice.length > 0
-                                                        text: qsTr("Disconnect")
-                                                        enabled: !backend.busy
-                                                        onClicked: backend.disconnectDevice(backend.wifiDevice)
-                                                    }
-                                                    AccentButton {
-                                                        visible: !wifiRow.modelData.inUse
-                                                        text: qsTr("Connect")
-                                                        enabled: !backend.busy
-                                                        onClicked: {
-                                                            if (!wifiRow.modelData.secured) {
-                                                                backend.connectWifi(wifiRow.modelData.ssid, "", false)
-                                                            } else {
-                                                                wifiConnectDialog.targetSsid = wifiRow.modelData.ssid
-                                                                wifiConnectDialog.hiddenMode = false
-                                                                wifiConnectDialog.open()
+                                                    Flow {
+                                                        Layout.fillWidth: true
+                                                        spacing: 6
+                                                        OutlineButton {
+                                                            buttonHeight: 28
+                                                            visible: wifiRow.modelData.inUse && backend.wifiDevice.length > 0
+                                                            text: qsTr("Disconnect")
+                                                            enabled: !backend.busy
+                                                            onClicked: backend.disconnectDevice(backend.wifiDevice)
+                                                        }
+                                                        AccentButton {
+                                                            buttonHeight: 28
+                                                            visible: !wifiRow.modelData.inUse
+                                                            text: qsTr("Connect")
+                                                            enabled: !backend.busy
+                                                            onClicked: {
+                                                                if (!wifiRow.modelData.secured) {
+                                                                    backend.connectWifi(wifiRow.modelData.ssid, "", false)
+                                                                } else {
+                                                                    wifiConnectDialog.targetSsid = wifiRow.modelData.ssid
+                                                                    wifiConnectDialog.hiddenMode = false
+                                                                    wifiConnectDialog.open()
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -977,7 +1035,10 @@ Loader {
                     asynchronous: false
                     property bool oproLoaded: false
                     active: win.tabIndex === 2 || oproLoaded
-                    onLoaded: oproLoaded = true
+                    onLoaded: {
+                        oproLoaded = true
+                        Qt.callLater(win.syncSelectedIpFields)
+                    }
                     sourceComponent: Component {
                             Item {
                                 ScrollView {
@@ -991,9 +1052,9 @@ Loader {
 
                                         RowLayout {
                                             Layout.fillWidth: true
-                                            Layout.leftMargin: 18
-                                            Layout.rightMargin: 18
-                                            Layout.topMargin: 18
+                                            Layout.leftMargin: win.compact ? 10 : 18
+                                            Layout.rightMargin: win.compact ? 10 : 18
+                                            Layout.topMargin: win.compact ? 10 : 18
                                             spacing: 10
                                             ColumnLayout {
                                                 Layout.fillWidth: true
@@ -1022,8 +1083,8 @@ Loader {
                                         }
 
                                         OproCard {
-                                            Layout.leftMargin: 18
-                                            Layout.rightMargin: 18
+                                            Layout.leftMargin: win.compact ? 10 : 18
+                                            Layout.rightMargin: win.compact ? 10 : 18
                                             surfaceColor: win.cardColor
                                             borderColor: win.borderColor
 
@@ -1051,8 +1112,8 @@ Loader {
                                         }
 
                                         OproCard {
-                                            Layout.leftMargin: 18
-                                            Layout.rightMargin: 18
+                                            Layout.leftMargin: win.compact ? 10 : 18
+                                            Layout.rightMargin: win.compact ? 10 : 18
                                             surfaceColor: win.cardColor
                                             borderColor: win.borderColor
 
@@ -1120,9 +1181,9 @@ Loader {
                                         }
 
                                         OproCard {
-                                            Layout.leftMargin: 18
-                                            Layout.rightMargin: 18
-                                            Layout.bottomMargin: 18
+                                            Layout.leftMargin: win.compact ? 10 : 18
+                                            Layout.rightMargin: win.compact ? 10 : 18
+                                            Layout.bottomMargin: win.compact ? 10 : 18
                                             surfaceColor: win.cardColor
                                             borderColor: win.borderColor
 
@@ -1140,7 +1201,7 @@ Loader {
                                                 Component.onCompleted: oproControls.ipv4ManualChk = ipv4ManualChk
                                                 text: qsTr("Use Static IPv4 address (Manual)")
                                             }
-                                            RowLayout {
+                                            ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 8
                                                 TextField {
@@ -1208,12 +1269,12 @@ Loader {
                                         width: parent.width
                                         spacing: 14
 
-                                        RowLayout {
+                                        ColumnLayout {
                                             Layout.fillWidth: true
-                                            Layout.leftMargin: 18
-                                            Layout.rightMargin: 18
-                                            Layout.topMargin: 18
-                                            spacing: 10
+                                            Layout.leftMargin: win.compact ? 10 : 18
+                                            Layout.rightMargin: win.compact ? 10 : 18
+                                            Layout.topMargin: win.compact ? 10 : 18
+                                            spacing: 8
                                             ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 2
@@ -1234,21 +1295,25 @@ Loader {
                                                     horizontalAlignment: Text.AlignLeft
                                                 }
                                             }
-                                            OutlineButton {
-                                                text: qsTr("Import OpenVPN (.ovpn)")
-                                                enabled: !backend.busy && backend.nmcliAvailable
-                                                onClicked: filePicker.pickFile("importOpenvpn", qsTr("Choose OpenVPN Config (.ovpn)"), "")
-                                            }
-                                            AccentButton {
-                                                text: qsTr("Import WireGuard (.conf)")
-                                                enabled: !backend.busy && backend.nmcliAvailable
-                                                onClicked: filePicker.pickFile("importWireguard", qsTr("Choose WireGuard Config (.conf)"), "")
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                OutlineButton {
+                                                    text: qsTr("Import OpenVPN (.ovpn)")
+                                                    enabled: !backend.busy && backend.nmcliAvailable
+                                                    onClicked: filePicker.pickFile("importOpenvpn", qsTr("Choose OpenVPN Config (.ovpn)"), "")
+                                                }
+                                                AccentButton {
+                                                    text: qsTr("Import WireGuard (.conf)")
+                                                    enabled: !backend.busy && backend.nmcliAvailable
+                                                    onClicked: filePicker.pickFile("importWireguard", qsTr("Choose WireGuard Config (.conf)"), "")
+                                                }
                                             }
                                         }
 
                                         OproCard {
-                                            Layout.leftMargin: 18
-                                            Layout.rightMargin: 18
+                                            Layout.leftMargin: win.compact ? 10 : 18
+                                            Layout.rightMargin: win.compact ? 10 : 18
                                             surfaceColor: win.cardColor
                                             borderColor: win.borderColor
 
@@ -1272,22 +1337,24 @@ Loader {
                                                 delegate: Rectangle {
                                                     required property var modelData
                                                     Layout.fillWidth: true
-                                                    implicitHeight: 58
+                                                    implicitHeight: vpnRowCol.implicitHeight + 16
                                                     radius: Math.min(6, theme.radius)
                                                     color: Qt.alpha(theme.foreground, 0.04)
-                                                    RowLayout {
-                                                        anchors.fill: parent
-                                                        anchors.leftMargin: 12
-                                                        anchors.rightMargin: 12
-                                                        spacing: 10
-                                                        PillBadge {
-                                                            labelText: modelData.type
-                                                            badgeColor: Qt.alpha(win.accentAltColor, 0.18)
-                                                            textColor: win.accentAltColor
-                                                        }
-                                                        ColumnLayout {
+                                                    ColumnLayout {
+                                                        id: vpnRowCol
+                                                        anchors.left: parent.left
+                                                        anchors.right: parent.right
+                                                        anchors.top: parent.top
+                                                        anchors.margins: 8
+                                                        spacing: 6
+                                                        RowLayout {
                                                             Layout.fillWidth: true
-                                                            spacing: 1
+                                                            spacing: 8
+                                                            PillBadge {
+                                                                labelText: modelData.type
+                                                                badgeColor: Qt.alpha(win.accentAltColor, 0.18)
+                                                                textColor: win.accentAltColor
+                                                            }
                                                             Label {
                                                                 Layout.fillWidth: true
                                                                 text: modelData.name
@@ -1295,38 +1362,46 @@ Loader {
                                                                 font.pixelSize: 13
                                                                 font.weight: Font.DemiBold
                                                                 horizontalAlignment: Text.AlignLeft
-                                                            }
-                                                            Label {
-                                                                Layout.fillWidth: true
-                                                                text: modelData.active ? qsTr("Tunnel active") : qsTr("Disconnected")
-                                                                textFormat: Text.PlainText
-                                                                font.pixelSize: 11
-                                                                color: modelData.active ? win.okColor : win.mutedColor
-                                                                horizontalAlignment: Text.AlignLeft
+                                                                elide: Text.ElideRight
                                                             }
                                                         }
-                                                        OutlineButton {
-                                                            visible: !modelData.active
-                                                            text: qsTr("Connect")
-                                                            enabled: !backend.busy
-                                                            onClicked: backend.toggleVpn(modelData.uuid, true)
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: modelData.active ? qsTr("Tunnel active") : qsTr("Disconnected")
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 11
+                                                            color: modelData.active ? win.okColor : win.mutedColor
+                                                            horizontalAlignment: Text.AlignLeft
                                                         }
-                                                        OutlineButton {
-                                                            visible: modelData.active
-                                                            text: qsTr("Disconnect")
-                                                            activeChoice: true
-                                                            enabled: !backend.busy
-                                                            onClicked: backend.toggleVpn(modelData.uuid, false)
-                                                        }
-                                                        OutlineButton {
-                                                            text: qsTr("Delete")
-                                                            destructive: true
-                                                            enabled: !backend.busy
-                                                            onClicked: {
-                                                                confirmDeleteDialog.deleteKind = "vpn"
-                                                                confirmDeleteDialog.targetUuid = modelData.uuid
-                                                                confirmDeleteDialog.targetLabel = modelData.name
-                                                                confirmDeleteDialog.open()
+                                                        Flow {
+                                                            Layout.fillWidth: true
+                                                            spacing: 6
+                                                            OutlineButton {
+                                                                buttonHeight: 28
+                                                                visible: !modelData.active
+                                                                text: qsTr("Connect")
+                                                                enabled: !backend.busy
+                                                                onClicked: backend.toggleVpn(modelData.uuid, true)
+                                                            }
+                                                            OutlineButton {
+                                                                buttonHeight: 28
+                                                                visible: modelData.active
+                                                                text: qsTr("Disconnect")
+                                                                activeChoice: true
+                                                                enabled: !backend.busy
+                                                                onClicked: backend.toggleVpn(modelData.uuid, false)
+                                                            }
+                                                            OutlineButton {
+                                                                buttonHeight: 28
+                                                                text: qsTr("Delete")
+                                                                destructive: true
+                                                                enabled: !backend.busy
+                                                                onClicked: {
+                                                                    confirmDeleteDialog.deleteKind = "vpn"
+                                                                    confirmDeleteDialog.targetUuid = modelData.uuid
+                                                                    confirmDeleteDialog.targetLabel = modelData.name
+                                                                    confirmDeleteDialog.open()
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -1344,14 +1419,15 @@ Loader {
 
                                         // Tailscale Mesh Card
                                         OproCard {
-                                            Layout.leftMargin: 18
-                                            Layout.rightMargin: 18
-                                            Layout.bottomMargin: 18
+                                            Layout.leftMargin: win.compact ? 10 : 18
+                                            Layout.rightMargin: win.compact ? 10 : 18
+                                            Layout.bottomMargin: win.compact ? 10 : 18
                                             surfaceColor: win.cardColor
                                             borderColor: win.borderColor
 
-                                            RowLayout {
+                                            ColumnLayout {
                                                 Layout.fillWidth: true
+                                                spacing: 10
                                                 ColumnLayout {
                                                     Layout.fillWidth: true
                                                     spacing: 2
@@ -1377,16 +1453,20 @@ Loader {
                                                         horizontalAlignment: Text.AlignLeft
                                                     }
                                                 }
-                                                OutlineButton {
-                                                    visible: !backend.tailscaleAvailable
-                                                    text: qsTr("Get Tailscale")
-                                                    onClicked: backend.openOproStoreForTailscale()
-                                                }
-                                                AccentButton {
-                                                    visible: backend.tailscaleAvailable
-                                                    text: backend.tailscaleConnected ? qsTr("Disconnect") : qsTr("Connect")
-                                                    enabled: !backend.busy
-                                                    onClicked: backend.setTailscaleConnected(!backend.tailscaleConnected)
+                                                Flow {
+                                                    Layout.fillWidth: true
+                                                    spacing: 8
+                                                    OutlineButton {
+                                                        visible: !backend.tailscaleAvailable
+                                                        text: qsTr("Get Tailscale")
+                                                        onClicked: backend.openOproStoreForTailscale()
+                                                    }
+                                                    AccentButton {
+                                                        visible: backend.tailscaleAvailable
+                                                        text: backend.tailscaleConnected ? qsTr("Disconnect") : qsTr("Connect")
+                                                        enabled: !backend.busy
+                                                        onClicked: backend.setTailscaleConnected(!backend.tailscaleConnected)
+                                                    }
                                                 }
                                             }
 
@@ -1395,34 +1475,41 @@ Loader {
                                                 delegate: Rectangle {
                                                     required property var modelData
                                                     Layout.fillWidth: true
-                                                    implicitHeight: 42
+                                                    implicitHeight: tpCol.implicitHeight + 16
                                                     radius: Math.min(6, theme.radius)
                                                     color: Qt.alpha(theme.foreground, 0.04)
-                                                    RowLayout {
-                                                        anchors.fill: parent
-                                                        anchors.leftMargin: 12
-                                                        anchors.rightMargin: 12
-                                                        spacing: 8
+                                                    ColumnLayout {
+                                                        id: tpCol
+                                                        anchors.left: parent.left
+                                                        anchors.right: parent.right
+                                                        anchors.top: parent.top
+                                                        anchors.margins: 8
+                                                        spacing: 4
                                                         Label {
                                                             Layout.fillWidth: true
                                                             text: modelData.hostName + (modelData.os ? (" (" + modelData.os + ")") : "")
                                                             textFormat: Text.PlainText
                                                             font.pixelSize: 12
                                                             horizontalAlignment: Text.AlignLeft
+                                                            elide: Text.ElideRight
                                                         }
-                                                        PillBadge {
-                                                            visible: !!modelData.exitNode
-                                                            labelText: qsTr("Exit Node")
-                                                            badgeColor: Qt.alpha(theme.accent, 0.20)
-                                                            textColor: theme.accent
-                                                        }
-                                                        PillBadge {
-                                                            labelText: modelData.ip
-                                                        }
-                                                        PillBadge {
-                                                            labelText: modelData.online ? qsTr("Online") : qsTr("Offline")
-                                                            badgeColor: modelData.online ? Qt.alpha(win.okColor, 0.18) : Qt.alpha(theme.foreground, 0.08)
-                                                            textColor: modelData.online ? win.okColor : win.mutedColor
+                                                        Flow {
+                                                            Layout.fillWidth: true
+                                                            spacing: 6
+                                                            PillBadge {
+                                                                visible: !!modelData.exitNode
+                                                                labelText: qsTr("Exit Node")
+                                                                badgeColor: Qt.alpha(theme.accent, 0.20)
+                                                                textColor: theme.accent
+                                                            }
+                                                            PillBadge {
+                                                                labelText: modelData.ip
+                                                            }
+                                                            PillBadge {
+                                                                labelText: modelData.online ? qsTr("Online") : qsTr("Offline")
+                                                                badgeColor: modelData.online ? Qt.alpha(win.okColor, 0.18) : Qt.alpha(theme.foreground, 0.08)
+                                                                textColor: modelData.online ? win.okColor : win.mutedColor
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -1448,12 +1535,12 @@ Loader {
                             Item {
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     spacing: 12
 
-                                    RowLayout {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 10
+                                        spacing: 8
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: 2
@@ -1476,21 +1563,25 @@ Loader {
                                                 horizontalAlignment: Text.AlignLeft
                                             }
                                         }
-                                        PillBadge {
-                                            visible: !backend.firewallLocked
-                                            labelText: qsTr("%Ln rules", "", backend.totalFirewallRuleCount)
-                                        }
-                                        OutlineButton {
-                                            visible: backend.firewallLocked && backend.ufwAvailable
-                                            text: qsTr("Unlock Firewall")
-                                            enabled: !backend.busy
-                                            onClicked: backend.unlockFirewall()
-                                        }
-                                        AccentButton {
-                                            visible: !backend.firewallLocked && backend.ufwAvailable
-                                            text: backend.firewallActive ? qsTr("Disable Firewall") : qsTr("Enable Firewall")
-                                            enabled: !backend.busy
-                                            onClicked: backend.setFirewallEnabled(!backend.firewallActive)
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            PillBadge {
+                                                visible: !backend.firewallLocked
+                                                labelText: qsTr("%Ln rules", "", backend.totalFirewallRuleCount)
+                                            }
+                                            OutlineButton {
+                                                visible: backend.firewallLocked && backend.ufwAvailable
+                                                text: qsTr("Unlock Firewall")
+                                                enabled: !backend.busy
+                                                onClicked: backend.unlockFirewall()
+                                            }
+                                            AccentButton {
+                                                visible: !backend.firewallLocked && backend.ufwAvailable
+                                                text: backend.firewallActive ? qsTr("Disable Firewall") : qsTr("Enable Firewall")
+                                                enabled: !backend.busy
+                                                onClicked: backend.setFirewallEnabled(!backend.firewallActive)
+                                            }
                                         }
                                     }
 
@@ -1561,56 +1652,70 @@ Loader {
                                             }
                                         }
 
-                                        RowLayout {
+                                        ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: 8
-                                            OutlineButton {
-                                                text: qsTr("Allow")
-                                                activeChoice: win.newRuleAction === "allow"
-                                                onClicked: win.newRuleAction = "allow"
-                                            }
-                                            OutlineButton {
-                                                text: qsTr("Deny")
-                                                activeChoice: win.newRuleAction === "deny"
-                                                onClicked: win.newRuleAction = "deny"
-                                            }
-                                            OutlineButton {
-                                                text: qsTr("Limit")
-                                                activeChoice: win.newRuleAction === "limit"
-                                                onClicked: win.newRuleAction = "limit"
-                                            }
-                                            TextField {
-                                                id: fwPortField
-                                                Layout.preferredWidth: 140
-                                                placeholderText: qsTr("Port (e.g. 22 or 8000:8010)")
-                                            }
-                                            OutlineButton {
-                                                text: "tcp"
-                                                activeChoice: win.newRuleProto === "tcp"
-                                                onClicked: win.newRuleProto = "tcp"
-                                            }
-                                            OutlineButton {
-                                                text: "udp"
-                                                activeChoice: win.newRuleProto === "udp"
-                                                onClicked: win.newRuleProto = "udp"
-                                            }
-                                            OutlineButton {
-                                                text: qsTr("Any")
-                                                activeChoice: win.newRuleProto === "any"
-                                                onClicked: win.newRuleProto = "any"
-                                            }
-                                            TextField {
-                                                id: fwSourceField
+                                            Flow {
                                                 Layout.fillWidth: true
-                                                placeholderText: qsTr("From IP/CIDR (optional)…")
+                                                spacing: 8
+                                                OutlineButton {
+                                                    text: qsTr("Allow")
+                                                    activeChoice: win.newRuleAction === "allow"
+                                                    onClicked: win.newRuleAction = "allow"
+                                                }
+                                                OutlineButton {
+                                                    text: qsTr("Deny")
+                                                    activeChoice: win.newRuleAction === "deny"
+                                                    onClicked: win.newRuleAction = "deny"
+                                                }
+                                                OutlineButton {
+                                                    text: qsTr("Limit")
+                                                    activeChoice: win.newRuleAction === "limit"
+                                                    onClicked: win.newRuleAction = "limit"
+                                                }
+                                                OutlineButton {
+                                                    text: "tcp"
+                                                    activeChoice: win.newRuleProto === "tcp"
+                                                    onClicked: win.newRuleProto = "tcp"
+                                                }
+                                                OutlineButton {
+                                                    text: "udp"
+                                                    activeChoice: win.newRuleProto === "udp"
+                                                    onClicked: win.newRuleProto = "udp"
+                                                }
+                                                OutlineButton {
+                                                    text: qsTr("Any")
+                                                    activeChoice: win.newRuleProto === "any"
+                                                    onClicked: win.newRuleProto = "any"
+                                                }
                                             }
-                                            AccentButton {
-                                                text: qsTr("Add Rule")
-                                                enabled: !backend.busy && fwPortField.text.trim().length > 0
-                                                onClicked: {
-                                                    backend.addFirewallRule(win.newRuleAction, fwPortField.text, win.newRuleProto, fwSourceField.text)
-                                                    fwPortField.text = ""
-                                                    fwSourceField.text = ""
+                                            GridLayout {
+                                                Layout.fillWidth: true
+                                                columns: win.compact ? 1 : 2
+                                                columnSpacing: 8
+                                                rowSpacing: 8
+                                                TextField {
+                                                    id: fwPortField
+                                                    Layout.fillWidth: true
+                                                    placeholderText: qsTr("Port (e.g. 22 or 8000:8010)")
+                                                }
+                                                TextField {
+                                                    id: fwSourceField
+                                                    Layout.fillWidth: true
+                                                    placeholderText: qsTr("From IP/CIDR (optional)…")
+                                                }
+                                            }
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                AccentButton {
+                                                    text: qsTr("Add Rule")
+                                                    enabled: !backend.busy && fwPortField.text.trim().length > 0
+                                                    onClicked: {
+                                                        backend.addFirewallRule(win.newRuleAction, fwPortField.text, win.newRuleProto, fwSourceField.text)
+                                                        fwPortField.text = ""
+                                                        fwSourceField.text = ""
+                                                    }
                                                 }
                                             }
                                         }
@@ -1647,31 +1752,38 @@ Loader {
                                                 required property var modelData
                                                 required property int index
                                                 width: ListView.view.width
-                                                height: 54
+                                                implicitHeight: fwRowCol.implicitHeight + 16
                                                 color: index % 2 === 0 ? "transparent" : Qt.alpha(theme.foreground, 0.025)
 
-                                                RowLayout {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: 14
-                                                    anchors.rightMargin: 14
-                                                    spacing: 10
-                                                    PillBadge {
-                                                        labelText: "#" + win.fmtInt(fwRow.modelData.number, translator.language)
-                                                    }
-                                                    Label {
-                                                        Layout.preferredWidth: 160
-                                                        text: fwRow.modelData.to
-                                                        textFormat: Text.PlainText
-                                                        font.pixelSize: 13
-                                                        font.weight: Font.DemiBold
-                                                        horizontalAlignment: Text.AlignLeft
-                                                    }
-                                                    PillBadge {
-                                                        labelText: fwRow.modelData.action
-                                                        badgeColor: fwRow.modelData.action.indexOf("ALLOW") === 0
-                                                            ? Qt.alpha(win.okColor, 0.20)
-                                                            : Qt.alpha(win.dangerColor, 0.20)
-                                                        textColor: fwRow.modelData.action.indexOf("ALLOW") === 0 ? win.okColor : win.dangerColor
+                                                ColumnLayout {
+                                                    id: fwRowCol
+                                                    anchors.left: parent.left
+                                                    anchors.right: parent.right
+                                                    anchors.top: parent.top
+                                                    anchors.margins: 8
+                                                    spacing: 6
+                                                    RowLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 8
+                                                        PillBadge {
+                                                            labelText: "#" + win.fmtInt(fwRow.modelData.number, translator.language)
+                                                        }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: fwRow.modelData.to
+                                                            textFormat: Text.PlainText
+                                                            font.pixelSize: 13
+                                                            font.weight: Font.DemiBold
+                                                            horizontalAlignment: Text.AlignLeft
+                                                            elide: Text.ElideRight
+                                                        }
+                                                        PillBadge {
+                                                            labelText: fwRow.modelData.action
+                                                            badgeColor: fwRow.modelData.action.indexOf("ALLOW") === 0
+                                                                ? Qt.alpha(win.okColor, 0.20)
+                                                                : Qt.alpha(win.dangerColor, 0.20)
+                                                            textColor: fwRow.modelData.action.indexOf("ALLOW") === 0 ? win.okColor : win.dangerColor
+                                                        }
                                                     }
                                                     Label {
                                                         Layout.fillWidth: true
@@ -1682,15 +1794,20 @@ Loader {
                                                         horizontalAlignment: Text.AlignLeft
                                                         elide: Text.ElideRight
                                                     }
-                                                    OutlineButton {
-                                                        text: qsTr("Delete")
-                                                        destructive: true
-                                                        enabled: !backend.busy
-                                                        onClicked: {
-                                                            confirmDeleteDialog.deleteKind = "rule"
-                                                            confirmDeleteDialog.targetRuleNumber = fwRow.modelData.number
-                                                            confirmDeleteDialog.targetLabel = fwRow.modelData.to + " (" + fwRow.modelData.action + ")"
-                                                            confirmDeleteDialog.open()
+                                                    Flow {
+                                                        Layout.fillWidth: true
+                                                        spacing: 6
+                                                        OutlineButton {
+                                                            buttonHeight: 28
+                                                            text: qsTr("Delete")
+                                                            destructive: true
+                                                            enabled: !backend.busy
+                                                            onClicked: {
+                                                                confirmDeleteDialog.deleteKind = "rule"
+                                                                confirmDeleteDialog.targetRuleNumber = fwRow.modelData.number
+                                                                confirmDeleteDialog.targetLabel = fwRow.modelData.to + " (" + fwRow.modelData.action + ")"
+                                                                confirmDeleteDialog.open()
+                                                            }
                                                         }
                                                     }
                                                 }

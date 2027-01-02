@@ -2,11 +2,25 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
-## [Unreleased]
+## [2.4.0] - 2027-01-02
 
 ### Added
+- **Clean keyboard shortcuts guide:** Shows one primary shortcut per action and separates distinct actions (for example, forward/backward window switching); removes redundant Opro shortcut aliases across the presets and lists Capture Studio `4`–`7` modes clearly as in-Studio keys.
+- **AI Quota bar provider selection:** Choose one installed AI provider from the dropdown on the closed bar widget; its quota and logo appear on the bar, and the choice persists atomically across shell restarts and displays.
 - **System health diagnostics:** `opro doctor` checks binaries, plugin manifests, PAM/greetd setup, Omarchy keybinding remnants, and all 32 installed themes.
-- **Safer repair flow:** `opro repair` delegates greeter/PAM changes to the supported `opro-greeter` helper and leaves user keybindings and theme files untouched when manual repair is needed.
+- **Safer repair flow:** `opro repair [--greeter]` delegates greeter/PAM changes exclusively to `opro-greeter` and reports manual theme/keybinding issues safely without mutating user configs.
+- **Live `shell.toml` overrides & OSD helpers:** `shell/Commons/Color.qml` now parses `mode` and `[bar]` / `[menu]` / `[popups]` / `[tooltip]` overrides live from `shell.toml`, and `opro-exec` adds native `osd-volume`, `osd-brightness`, and `osd-media` helpers.
+
+### Changed
+- **Unified responsive 54px icon-rail suite UI:** Lowered minimum window sizes across all 10 desktop apps, unified a scrollable 54px compact icon-rail sidebar with BMP glyphs and tooltips across the 7 tabbed apps (`opro-audio`, `opro-backup`, `opro-devices`, `opro-disks`, `opro-monitor`, `opro-network`, `opro-store`), added RTL mirroring to `opro-files` and `opro-installer`, clamped modal dialogs to viewport bounds, and fixed layout-positioning and clipping bugs.
+- **Consolidated `PopupCard` & plugin hardening:** Consolidated duplicate `PopupCard.qml` into `shell/Ui/PopupCard.qml` with Escape handling across all bar widgets, gated background timers/IPC polling to the primary screen, switched `Util.qml` shells from `bash -lc` to `bash -c`, deferred heavy startup scans across `opro-monitor`, `opro-store`, `opro-installer`, and `opro-audio`, and restored asynchronous image decoding in `opro-files` and `opro-settings`.
+- **Theme palette & gallery cleanup:** Removed 24 Omarchy/Omakub-branded wallpapers and `retro-82`'s `5-zen-boat.webp`, brought all 32 `colors.toml` palettes up to complete key parity and WCAG contrast (`muted`/`dark_foreground` `>= 3.5:1`, `red` `>= 4.5:1`), corrected light/dark surface polarity and non-red urgent colors, protected all 32 bundled slugs from deletion in `scan-themes.py`, and included all installed theme wallpapers in the Wallpapers Gallery.
+
+### Fixed
+- **Window controls on empty workspaces:** Hide macOS traffic-light controls and disable window actions unless the active window belongs to the workspace shown on that bar's monitor, restoring Wayland app-ID/title fallbacks.
+- **CLI, installer, greeter & packaging hardening:** Fixed `opro-input-method` executable permissions and void D-Bus replies, `opro-exec` browser wrapper parsing / reminder subshell / window-capture rects / monitor & address validation, `opro-greeter` PAM `@include` and `/usr/lib/pam.d` lookup + temp cleanup, `install.sh` DNF5/openSUSE Leap detection / AppImage SHA-256 verification / `hypridle.conf` DPMS quoting / top-level `local` removal, `uninstall.sh` full cleanup (all 32 themes + `opro-input-method`/`opro-plymouth`/`opro-probe`), `get-opro.sh` strict checksum/semver validation, and updated packaging metadata and Qt dependencies.
+- **Hyprland Lua presets & standalone parity:** Removed dead `hypr-preset.lua` files, fixed `opro-qconsole.lua` animation rule (`slide top`) and `update_state` hook, hardened `opro-monitor-workspaces.lua` atomic state writes and clamped swipe gestures, restored `SUPER + SHIFT + ,` / `XF86PowerOff`, and aligned `.conf` preset bindings.
+- **Installer & Settings correctness:** Fixed `opro-installer` demo-mode probe and language write isolation, live preset retranslation on language switch, `opro-settings` stale `"Take Region Screenshot"` string, and `opro-store` `probeSourcesOnStart` constructor semantics.
 
 ## [2.3.10] - 2026-12-31
 
@@ -17,7 +31,7 @@ All notable changes to **opro** (formerly `omarchy-pro`) are documented in this 
 ## [2.3.9] - 2026-12-31
 
 ### Added
-- **Ported Omarchy themes:** 24 Omarchy themes (`catppuccin`, `catppuccin-latte`, `gruvbox`, `tokyo-night`, `nord`, `rose-pine`, `everforest`, `kanagawa`, `kanagawa`, `retro-82`, `matte-black`, `vantablack`, `white`, and more) with their palettes and wallpapers, alongside the 8 Opro flagship themes (32 themes / 27 families).
+- **Ported Omarchy themes:** 24 Omarchy themes (`catppuccin`, `catppuccin-latte`, `gruvbox`, `tokyo-night`, `nord`, `rose-pine`, `everforest`, `kanagawa`, `retro-82`, `matte-black`, `vantablack`, `white`, and more) with their palettes and wallpapers, alongside the 8 Opro flagship themes (32 themes / 27 families).
 - **Per-monitor workspace blocks:** Each monitor owns workspaces 1–10 (`11–20`, etc. for additional monitors), persisted by monitor identity and loaded at startup; workspace pills and `Super+1…0` follow the focused monitor.
 - **Scratchpad & Quake console:** `Super+S` toggles scratchpad, `Super+Alt+S` moves a window there; `Super+\`` toggles the drop-down Quake console (auto-seeds a terminal), `Super+Shift+\`` moves a window there.
 - **Window toggles:** `Super+Backspace` toggles active-window transparency, `Super+Shift+Backspace` toggles gaps/borders/rounding, `Super+Ctrl+Backspace` toggles single-window square aspect.
@@ -357,7 +371,7 @@ All notable changes to **opro** (formerly `omarchy-pro`) are documented in this 
 - **Frosted Desktop Context Menu (`plugins/opro.desktop-menu` `1.0.0`)**:
   - Added a compositor-aware `WlrLayer.Bottom` right-click desktop catcher paired with a clamped frosted-glass context menu (`Wallpapers`, `Next Wallpaper`, `Themes`, `Capture Studio`, `Terminal`, `Files`, `Display Settings`, `Opro Settings`, `Keyboard Shortcuts`, `Lock Screen`), keyboard navigation, and IPC control (`desktop-menu open|close|toggle`) while preserving left double-click wallpaper gallery switching.
 - **Interactive Keyboard Shortcuts Cheatsheet (`plugins/opro.shortcuts` `1.0.0`)**:
-  - Added a searchable, preset-aware (`hybrid` / `macos` / `windows`) frosted-glass cheatsheet (`Super + /` / `Super + K` / `opro shortcuts`) with category filter pills (`All`, `Essentials`, `Windows & Snap`, `Workspaces`, `Capture & Appearance`, `Opro Suite`), keycap badges, and direct `Enter`/click launch for runnable bindings.
+  - Added a searchable, preset-aware (`hybrid` / `macos` / `windows`) frosted-glass cheatsheet (`Super + K` / `opro shortcuts`) with category filter pills (`All`, `Essentials`, `Windows & Snap`, `Workspaces`, `Capture & Appearance`, `Opro Suite`), keycap badges, and direct `Enter`/click launch for runnable bindings.
 - **Frosted Emoji & Symbol Studio (`plugins/opro.emojis` `1.0.0`)**:
   - Replaced stock `omarchy.emojis` cleanly via `"clonedFrom": "omarchy.emojis"` (`Super + .`, `Super + Ctrl + E`, `opro emojis`) with Unicode category tabs (`Recent`, `All`, `Smileys`, `People`, `Nature`, `Objects`, `Symbols & Math`), curated technical/arrow/macOS/math/currency glyphs, persistent recents (`~/.local/state/omarchy/opro-emoji-recents.json`), `Enter` insert via `omarchy-menu-emoji-insert`, and `Ctrl+C` copy.
 - **Presets, Launcher, System Menu, CLI & CI Integration**:

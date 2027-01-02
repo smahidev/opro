@@ -114,8 +114,8 @@ Item {
 
   function switchWorkspace(wsId) {
     root.close()
-    var target = Math.max(1, Math.min(10, wsId || 1))
-    Hyprland.dispatch("o.workspaces.focus(" + target + ")")
+    var target = Math.max(1, Number(wsId) || 1)
+    Hyprland.dispatch("hl.dsp.focus({ workspace = \"" + target + "\" })")
   }
 
   function moveWindowByDelta(item, delta) {

@@ -79,7 +79,7 @@ function getMenuItems() {
       id: "shortcuts",
       icon: "\u{F030C}",
       labelKey: "dm.shortcuts",
-      shortcut: "Super+/",
+      shortcut: "Super + K",
       urgent: false,
       argv: ["opro-shell-ipc", "shell", "toggle", "opro.shortcuts"]
     },

@@ -1,7 +1,6 @@
 -- The Quake console: a dimmed overlay that drops down over whatever workspace
 -- you are on. It is its own special workspace, separate from the full-size
--- scratchpad on Super + S. Its bindings live in bindings/tiling.lua, and its
--- slide is animated below.
+-- scratchpad on Super + S. Bound to Super + ` in presets/*/hypr-standalone.lua.
 
 -- How much of the usable screen the console covers, measured from the top.
 local share = 0.5
@@ -19,9 +18,17 @@ local CONSOLE = "special:qconsole"
 -- moving a window onto it is not empty, and is left alone.
 local home = os.getenv("HOME") or ""
 local local_bin = home .. "/.local/bin"
+local function opro_exec_bin()
+  local f = io.open(local_bin .. "/opro-exec", "r")
+  if f then
+    f:close()
+    return local_bin .. "/opro-exec"
+  end
+  return "opro-exec"
+end
 hl.on("workspace.created", function(ws)
   if ws and ws.name == CONSOLE and ws.is_empty then
-    hl.exec_cmd(local_bin .. "/opro-exec terminal", { workspace = CONSOLE .. " silent" })
+    hl.exec_cmd(opro_exec_bin() .. " terminal", { workspace = CONSOLE .. " silent" })
   end
 end)
 
@@ -53,6 +60,7 @@ local function cover(side, bottom)
     workspace = CONSOLE,
     gaps_in = 0,
     gaps_out = { top = 0, right = side, bottom = bottom, left = side },
+    animation = "slide top",
 
     -- Nothing to highlight in a console that is only ever focused when it is
     -- open, and the active border reads as a stray frame around a panel that
@@ -69,8 +77,9 @@ end
 -- of the console is not laid out by them.
 local function alone()
   local tiled = 0
-  for _, window in ipairs(hl.get_workspace_windows(CONSOLE)) do
-    if not window.floating then
+  local windows = hl.get_workspace_windows(CONSOLE) or {}
+  for _, window in ipairs(windows) do
+    if window and not window.floating then
       tiled = tiled + 1
     end
   end
@@ -94,16 +103,16 @@ local function fit(monitor)
   -- Width and height are the panel's own pixels, so a monitor turned on its
   -- side still reports them the way the panel is built. The odd transforms are
   -- the quarter turns, and those are the ones that swap the work area.
-  local width, height = monitor.width, monitor.height
-  if monitor.transform % 2 == 1 then
+  local width, height = monitor.width or 0, monitor.height or 0
+  if (monitor.transform or 0) % 2 == 1 then
     width, height = height, width
   end
 
   -- Monitor dimensions are in physical pixels; gaps are logical, so the scale
   -- has to come out before the reserved area (already logical) comes off.
-  local reserved = monitor.reserved
-  height = height / monitor.scale - reserved.top - reserved.bottom
-  width = width / monitor.scale - reserved.left - reserved.right
+  local reserved = monitor.reserved or {}
+  height = math.max(0, height / monitor.scale - (reserved.top or 0) - (reserved.bottom or 0))
+  width = math.max(0, width / monitor.scale - (reserved.left or 0) - (reserved.right or 0))
 
   local tall = math.floor(height * share)
   local wide = width
@@ -111,7 +120,7 @@ local function fit(monitor)
     wide = math.min(width, tall * box)
   end
 
-  return cover(math.floor((width - wide) / 2), math.floor(height - tall))
+  return cover(math.max(0, math.floor((width - wide) / 2)), math.max(0, math.floor(height - tall)))
 end
 
 -- The console keeps the geometry of the output it is open on: a follow_mouse hop
@@ -168,12 +177,9 @@ end)
 
 -- The panel is only centered while the console holds one tiled window, so the
 -- count has to be rechecked as apps come and go: opened and closed, moved on or
--- off (Super+Shift+Grave, Super+Shift+1), and floated or tiled (Super+T, Super+O).
+-- off (Super+Shift+Grave, Super+Shift+1), and floated or tiled (Super+T).
 -- window.close is left out, since it still counts the window on its way out and
--- window.destroy follows it anyway. Measured on Hyprland 0.56.2, a move is
--- trailed by several window.update_rules, as is a float toggle, and the last of
--- those always reads the settled count; the earlier ones refit to what the rule
--- already is, which cover() skips.
+-- window.destroy follows it anyway.
 --
 -- Only while it is on screen, though. A hidden console is refitted on its way in
 -- by workspace.special_active, and every window opened anywhere on the desktop
@@ -181,17 +187,15 @@ end)
 local function recount()
   local ws = hl.get_workspace(CONSOLE)
   if ws and ws.visible then
-    refit()
+    refit(ws.monitor)
   end
 end
 
 hl.on("window.open", recount)
 hl.on("window.destroy", recount)
 hl.on("window.move_to_workspace", recount)
-hl.on("window.update_rules", recount)
-
--- The direction names the edge the offset is measured from, not where the
--- workspace goes: "slide top" drops it down into view, and "slide bottom"
--- retracts it back up the way a Quake console does.
-hl.animation({ leaf = "specialWorkspaceIn", enabled = true, speed = 3, bezier = "proSmooth", style = "slide top" })
-hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 2, bezier = "proSmooth", style = "slide bottom" })
+hl.on("window.update_state", function(_win, changes)
+  if changes and changes.float ~= nil then
+    recount()
+  end
+end)

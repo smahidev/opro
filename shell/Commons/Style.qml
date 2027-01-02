@@ -35,6 +35,7 @@ QtObject {
     watchChanges: true
     printErrors: false
     onLoaded: root.loadShellSettings(text())
+    onLoadFailed: root.fontBaseSize = 12
     onFileChanged: reload()
   }
 

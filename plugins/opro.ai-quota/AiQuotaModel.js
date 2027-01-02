@@ -184,45 +184,70 @@ function logoCandidatesFor(providerId, isLightSurface) {
   return ["assets/" + pid + ".svg"]
 }
 
-function buildBarSummary(payload, labels) {
+function buildBarSummary(payload, labels, providerId) {
   var data = (payload && payload.summary) ? payload : parsePayload(payload)
-  var sum = data.summary
   var l = labels || {}
   var emptyLbl = sanitizeText(l.barEmpty || "AI", 16)
   var countTmpl = String(l.barCount || "%1 AI")
-  var hasPct = (typeof sum.lowestRemainingPct === "number" && !isNaN(sum.lowestRemainingPct))
-  var label = emptyLbl
-  if (hasPct) {
-    label = sum.lowestRemainingPct + "%"
-  } else if (sum.installedCount > 0) {
-    label = sanitizeText(countTmpl.replace("%1", String(sum.installedCount)), 16)
+  var selected = (typeof providerId === "string" && providerId.trim().length > 0) ? providerId.trim() : null
+  var installed = []
+  if (selected !== null) {
+    for (var s = 0; s < data.providers.length; s++) {
+      var cand = data.providers[s]
+      if (cand.installed && cand.id === selected) {
+        installed.push(cand)
+        break
+      }
+    }
+  }
+  if (installed.length === 0) {
+    for (var p = 0; p < data.providers.length; p++) {
+      var provider = data.providers[p]
+      if (provider.installed) installed.push(provider)
+    }
   }
 
-  var tipLines = []
+  var lowestPct = null
+  var lowestId = ""
   var firstInstalledId = ""
-  for (var i = 0; i < data.providers.length; i++) {
-    var p = data.providers[i]
-    if (!p.installed) continue
-    if (!firstInstalledId) firstInstalledId = p.id
-    if (typeof p.remainingPct === "number") {
-      var line = p.shortName + " " + p.remainingPct + "%"
-      if (typeof p.secondaryMinPct === "number" && p.secondaryMinPct < p.remainingPct) {
-        line += " (3P " + p.secondaryMinPct + "%)"
+  var tipLines = []
+  for (var i = 0; i < installed.length; i++) {
+    var installedProvider = installed[i]
+    if (!firstInstalledId) firstInstalledId = installedProvider.id
+    if (typeof installedProvider.remainingPct === "number") {
+      if (lowestPct === null || installedProvider.remainingPct < lowestPct) {
+        lowestPct = installedProvider.remainingPct
+        lowestId = installedProvider.id
+      }
+      var line = installedProvider.shortName + " " + installedProvider.remainingPct + "%"
+      if (typeof installedProvider.secondaryMinPct === "number" && installedProvider.secondaryMinPct < installedProvider.remainingPct) {
+        line += " (3P " + installedProvider.secondaryMinPct + "%)"
       }
       tipLines.push(line)
     } else {
-      tipLines.push(p.shortName)
+      tipLines.push(installedProvider.shortName)
     }
+  }
+
+  var hasPct = (typeof lowestPct === "number" && !isNaN(lowestPct))
+  var label = emptyLbl
+  if (hasPct) {
+    label = lowestPct + "%"
+  } else if (installed.length === 1 && selected !== null) {
+    label = sanitizeText(installed[0].shortName || emptyLbl, 16)
+  } else if (installed.length > 0) {
+    label = sanitizeText(countTmpl.replace("%1", String(installed.length)), 16)
   }
 
   return {
     label: label,
-    severity: sum.severity,
-    installedCount: sum.installedCount,
-    totalCount: sum.totalCount,
+    severity: severityForPct(lowestPct),
+    installedCount: installed.length,
+    totalInstalledCount: data.summary.installedCount,
+    totalCount: data.summary.totalCount,
     hasPct: hasPct,
-    lowestPct: sum.lowestRemainingPct,
-    primaryProviderId: sum.lowestProviderId || firstInstalledId || "",
+    lowestPct: lowestPct,
+    primaryProviderId: lowestId || firstInstalledId || "",
     tooltipSummary: sanitizeText(tipLines.join(" · "), 160)
   }
 }

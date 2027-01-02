@@ -22,11 +22,13 @@ ApplicationWindow {
     id: win
     width: 1120
     height: 740
-    minimumWidth: 820
-    minimumHeight: 540
+    minimumWidth: 640
+    minimumHeight: 420
     visible: true
     title: qsTr("Opro Store")
     color: theme.background
+
+    readonly property bool compact: width < 820
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -404,22 +406,24 @@ ApplicationWindow {
 
             // Left Navigation Sidebar
             Rectangle {
-                Layout.preferredWidth: 236
+                Layout.preferredWidth: win.compact ? 54 : Math.min(244, Math.max(176, win.width * 0.24))
                 Layout.fillHeight: true
                 color: win.sidebarColor
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 14
+                    anchors.margins: win.compact ? 6 : 14
                     spacing: 8
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: win.compact ? 0 : 10
 
                         Rectangle {
-                            Layout.preferredWidth: 36
-                            Layout.preferredHeight: 36
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: win.compact ? 34 : 36
+                            Layout.preferredHeight: win.compact ? 34 : 36
+                            Layout.fillWidth: win.compact
                             radius: win.smallRadius
                             color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.18)
                             border.width: 1
@@ -434,6 +438,7 @@ ApplicationWindow {
                         }
 
                         ColumnLayout {
+                            visible: !win.compact
                             Layout.fillWidth: true
                             spacing: 1
                             Label {
@@ -454,6 +459,7 @@ ApplicationWindow {
 
                     // Active sources mini status bar
                     Rectangle {
+                        visible: !win.compact
                         Layout.fillWidth: true
                         implicitHeight: sourcesStatusFlow.implicitHeight + 12
                         radius: win.smallRadius
@@ -499,8 +505,13 @@ ApplicationWindow {
                         color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.35)
                     }
 
-                    Repeater {
-                        id: navRepeater
+                    ListView {
+                        id: navList
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 4
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                         model: {
                             var _lang = translator.language
                             return [
@@ -513,10 +524,11 @@ ApplicationWindow {
                         }
 
                         delegate: Rectangle {
+                            id: navItem
                             required property var modelData
                             readonly property bool active: win.section === modelData.idx
-                            Layout.fillWidth: true
-                            implicitHeight: 40
+                            width: ListView.view.width
+                            height: 40
                             radius: win.smallRadius
                             color: active
                                 ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, theme.light ? 0.16 : 0.22)
@@ -526,25 +538,31 @@ ApplicationWindow {
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                spacing: 8
+                                anchors.leftMargin: win.compact ? 0 : 10
+                                anchors.rightMargin: win.compact ? 0 : 10
+                                spacing: win.compact ? 0 : 8
 
                                 Label {
+                                    Layout.preferredWidth: win.compact ? -1 : 18
+                                    Layout.fillWidth: win.compact
                                     text: modelData.icon
-                                    font.pixelSize: 14
+                                    font.pixelSize: win.compact ? 17 : 14
                                     color: active ? theme.accent : win.mutedText
+                                    horizontalAlignment: Text.AlignHCenter
                                 }
                                 Label {
+                                    visible: !win.compact
                                     Layout.fillWidth: true
                                     text: modelData.title
                                     font.pixelSize: 13
                                     font.bold: active
+                                    fontSizeMode: Text.HorizontalFit
+                                    minimumPixelSize: 9
                                     elide: Text.ElideRight
                                     horizontalAlignment: Text.AlignLeft
                                 }
                                 Rectangle {
-                                    visible: modelData.count > 0
+                                    visible: modelData.count > 0 && !win.compact
                                     implicitWidth: Math.max(20, cntLbl.implicitWidth + 10)
                                     implicitHeight: 18
                                     radius: 9
@@ -561,11 +579,22 @@ ApplicationWindow {
                                     }
                                 }
                                 Label {
+                                    visible: !win.compact
                                     text: modelData.key
                                     font.pixelSize: 10
                                     color: win.mutedText
                                     opacity: 0.7
                                 }
+                            }
+                            Rectangle {
+                                visible: win.compact && navItem.modelData.count > 0
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.margins: 5
+                                width: 6
+                                height: 6
+                                radius: 3
+                                color: navItem.modelData.highlight ? theme.accent : win.mutedText
                             }
 
                             MouseArea {
@@ -575,22 +604,29 @@ ApplicationWindow {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: win.section = modelData.idx
                             }
+                            ToolTip.visible: navMouse.containsMouse && win.compact
+                            ToolTip.text: navItem.modelData.title
                         }
                     }
 
-                    Item { Layout.fillHeight: true }
-
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        columns: win.compact ? 1 : 2
+                        columnSpacing: 6
+                        rowSpacing: 6
 
                         OutlineButton {
                             Layout.fillWidth: true
-                            text: backend.operationRunning ? qsTr("Running...") : qsTr("Build Log")
+                            leftPadding: win.compact ? 4 : 12
+                            rightPadding: win.compact ? 4 : 12
+                            text: win.compact ? "\u2630" : (backend.operationRunning ? qsTr("Running...") : qsTr("Build Log"))
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: backend.operationRunning ? qsTr("Running...") : qsTr("Build Log")
                             onClicked: backend.logDrawerOpen = !backend.logDrawerOpen
                         }
                         OutlineButton {
-                            Layout.preferredWidth: 40
+                            Layout.fillWidth: win.compact
+                            Layout.preferredWidth: win.compact ? -1 : 40
                             leftPadding: 6
                             rightPadding: 6
                             text: "?"
@@ -602,7 +638,11 @@ ApplicationWindow {
 
                     OutlineButton {
                         Layout.fillWidth: true
-                        text: qsTr("Refresh") + " (R)"
+                        leftPadding: win.compact ? 4 : 12
+                        rightPadding: win.compact ? 4 : 12
+                        text: win.compact ? "\u21bb" : (qsTr("Refresh") + " (R)")
+                        ToolTip.visible: hovered && win.compact
+                        ToolTip.text: qsTr("Refresh") + " (R)"
                         onClicked: backend.refreshAll()
                     }
                 }
@@ -630,7 +670,7 @@ ApplicationWindow {
                     ColumnLayout {
                         id: topBarCol
                         anchors.fill: parent
-                        anchors.margins: 14
+                        anchors.margins: win.compact ? 10 : 14
                         spacing: 10
 
                         RowLayout {
@@ -734,11 +774,11 @@ ApplicationWindow {
                             border.width: 1
                             border.color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.36)
 
-                            RowLayout {
+                            ColumnLayout {
                                 id: setupCalloutRow
                                 anchors.fill: parent
                                 anchors.margins: 8
-                                spacing: 10
+                                spacing: 8
 
                                 Label {
                                     Layout.fillWidth: true
@@ -765,6 +805,7 @@ ApplicationWindow {
                                 }
 
                                 AccentButton {
+                                    Layout.fillWidth: win.compact
                                     enabled: win.canRunOneClickSetup(backend.sourceFilter) && !backend.operationRunning
                                     text: {
                                         const _l = translator.language
@@ -827,7 +868,7 @@ Loader {
                                 Flickable {
                                     id: discoverFlick
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     clip: true
                                     contentWidth: width
                                     contentHeight: discoverCol.implicitHeight + 16
@@ -859,9 +900,9 @@ Loader {
                                         }
 
                                         StoreCard {
-                                            RowLayout {
+                                            ColumnLayout {
                                                 Layout.fillWidth: true
-                                                spacing: 16
+                                                spacing: 10
 
                                                 ColumnLayout {
                                                     Layout.fillWidth: true
@@ -880,7 +921,8 @@ Loader {
                                                         wrapMode: Text.Wrap
                                                         horizontalAlignment: Text.AlignLeft
                                                     }
-                                                    RowLayout {
+                                                    Flow {
+                                                        Layout.fillWidth: true
                                                         spacing: 12
                                                         Label {
                                                             text: {
@@ -912,6 +954,7 @@ Loader {
                                                 }
 
                                                 AccentButton {
+                                                    Layout.fillWidth: win.compact
                                                     text: qsTr("Check Updates")
                                                     onClicked: {
                                                         win.section = 3
@@ -1180,51 +1223,53 @@ Loader {
                                             color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.28)
                                         }
 
-                                        RowLayout {
+                                        ColumnLayout {
                                             Layout.fillWidth: true
-                                            spacing: 10
+                                            spacing: 8
 
-                                            Label {
-                                                text: {
-                                                    var _l = translator.language
-                                                    return backend.sourceFilter === "all"
-                                                        ? qsTr("All Packages")
-                                                        : qsTr("%1 Packages").arg(win.sourceLabel(backend.sourceFilter))
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                spacing: 10
+                                                Label {
+                                                    text: {
+                                                        var _l = translator.language
+                                                        return backend.sourceFilter === "all"
+                                                            ? qsTr("All Packages")
+                                                            : qsTr("%1 Packages").arg(win.sourceLabel(backend.sourceFilter))
+                                                    }
+                                                    font.pixelSize: 16
+                                                    font.bold: true
+                                                    horizontalAlignment: Text.AlignLeft
                                                 }
-                                                font.pixelSize: 16
-                                                font.bold: true
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
 
-                                            Label {
-                                                text: {
-                                                    var _l = translator.language
-                                                    if (backend.catalogLoading && backend.catalogItems.length === 0)
-                                                        return qsTr("Loading catalog…")
-                                                    if (backend.catalogTotalCount > backend.catalogItems.length)
-                                                        return qsTr("Showing %1 of %2").arg(backend.catalogItems.length).arg(backend.catalogTotalCount)
-                                                    if (backend.catalogItems.length > 0)
-                                                        return qsTr("Showing %1").arg(backend.catalogItems.length)
-                                                    return ""
+                                                Label {
+                                                    text: {
+                                                        var _l = translator.language
+                                                        if (backend.catalogLoading && backend.catalogItems.length === 0)
+                                                            return qsTr("Loading catalog…")
+                                                        if (backend.catalogTotalCount > backend.catalogItems.length)
+                                                            return qsTr("Showing %1 of %2").arg(backend.catalogItems.length).arg(backend.catalogTotalCount)
+                                                        if (backend.catalogItems.length > 0)
+                                                            return qsTr("Showing %1").arg(backend.catalogItems.length)
+                                                        return ""
+                                                    }
+                                                    font.pixelSize: 12
+                                                    color: win.mutedText
                                                 }
-                                                font.pixelSize: 12
-                                                color: win.mutedText
-                                            }
 
-                                            BusyIndicator {
-                                                running: backend.catalogLoading
-                                                visible: running
-                                                Layout.preferredWidth: 18
-                                                Layout.preferredHeight: 18
+                                                BusyIndicator {
+                                                    running: backend.catalogLoading
+                                                    visible: running
+                                                    width: 18
+                                                    height: 18
+                                                }
                                             }
-
-                                            Item { Layout.fillWidth: true }
 
                                             TextField {
                                                 id: catalogFilterField
                                                 objectName: "catalogFilterField"
                                                 Component.onCompleted: oproControls.catalogFilterField = catalogFilterField
-                                                Layout.preferredWidth: 230
+                                                Layout.fillWidth: true
                                                 placeholderText: qsTr("Filter packages…")
                                                 horizontalAlignment: Text.AlignLeft
                                                 onTextChanged: backend.catalogFilter = text
@@ -1418,7 +1463,7 @@ Loader {
                             Item {
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     spacing: 12
 
                                     RowLayout {
@@ -1626,7 +1671,7 @@ Loader {
                                 ColumnLayout {
                                     id: installedCol
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     spacing: 12
 
                                     readonly property var activeInstalled: {
@@ -1677,7 +1722,7 @@ Loader {
                                             delegate: Rectangle {
                                                 required property var modelData
                                                 width: ListView.view.width
-                                                implicitHeight: iRow.implicitHeight + 18
+                                                implicitHeight: iRow.implicitHeight + 20
                                                 radius: win.cardRadius
                                                 color: win.surfaceColor
                                                 border.width: 1
@@ -1777,7 +1822,7 @@ Loader {
                                 ColumnLayout {
                                     id: updatesCol
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     spacing: 12
 
                                     readonly property var activeUpdates: {
@@ -1787,9 +1832,9 @@ Loader {
                                     }
 
                                     StoreCard {
-                                        RowLayout {
+                                        ColumnLayout {
                                             Layout.fillWidth: true
-                                            spacing: 12
+                                            spacing: 10
 
                                             ColumnLayout {
                                                 Layout.fillWidth: true
@@ -1818,15 +1863,19 @@ Loader {
                                                 }
                                             }
 
-                                            OutlineButton {
-                                                enabled: !backend.checkingUpdates && !backend.operationRunning
-                                                text: qsTr("Check Updates")
-                                                onClicked: backend.checkUpdates()
-                                            }
-                                            AccentButton {
-                                                enabled: !backend.operationRunning
-                                                text: qsTr("Update All")
-                                                onClicked: backend.updateAll()
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                OutlineButton {
+                                                    enabled: !backend.checkingUpdates && !backend.operationRunning
+                                                    text: qsTr("Check Updates")
+                                                    onClicked: backend.checkUpdates()
+                                                }
+                                                AccentButton {
+                                                    enabled: !backend.operationRunning
+                                                    text: qsTr("Update All")
+                                                    onClicked: backend.updateAll()
+                                                }
                                             }
                                         }
                                     }
@@ -1847,7 +1896,7 @@ Loader {
                                             delegate: Rectangle {
                                                 required property var modelData
                                                 width: ListView.view.width
-                                                implicitHeight: uRow.implicitHeight + 18
+                                                implicitHeight: uRow.implicitHeight + 20
                                                 radius: win.cardRadius
                                                 color: win.surfaceColor
                                                 border.width: 1
@@ -2005,7 +2054,7 @@ Loader {
                                 Flickable {
                                     id: sourcesFlick
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     clip: true
                                     contentWidth: width
                                     contentHeight: sourcesCol.implicitHeight + 16
@@ -2106,9 +2155,9 @@ Loader {
                                         }
 
                                         StoreCard {
-                                            RowLayout {
+                                            ColumnLayout {
                                                 Layout.fillWidth: true
-                                                spacing: 12
+                                                spacing: 10
                                                 SourceBadge { src: "flatpak" }
                                                 ColumnLayout {
                                                     Layout.fillWidth: true
@@ -2151,9 +2200,9 @@ Loader {
                                         }
 
                                         StoreCard {
-                                            RowLayout {
+                                            ColumnLayout {
                                                 Layout.fillWidth: true
-                                                spacing: 12
+                                                spacing: 10
                                                 SourceBadge { src: "snap" }
                                                 ColumnLayout {
                                                     Layout.fillWidth: true
@@ -2196,9 +2245,9 @@ Loader {
                                         }
 
                                         StoreCard {
-                                            RowLayout {
+                                            ColumnLayout {
                                                 Layout.fillWidth: true
-                                                spacing: 12
+                                                spacing: 10
                                                 SourceBadge { src: "mise" }
                                                 ColumnLayout {
                                                     Layout.fillWidth: true
@@ -2348,7 +2397,7 @@ Loader {
 
         contentItem: ColumnLayout {
             id: detailContent
-            implicitWidth: 560
+            implicitWidth: Math.min(560, win.width - 32)
             spacing: 12
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
@@ -2559,8 +2608,8 @@ Loader {
         }
 
         contentItem: ColumnLayout {
-            implicitWidth: 660
-            implicitHeight: 440
+            implicitWidth: Math.min(660, win.width - 32)
+            implicitHeight: Math.min(440, win.height - 32)
             spacing: 10
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true

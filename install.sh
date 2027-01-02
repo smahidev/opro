@@ -448,7 +448,13 @@ if [[ "$INSTALL_DEPS" == true ]]; then
             fi
           fi
           if (( ${#dnf_pkgs[@]} > 0 )); then
-            run_privileged dnf install -y --skip-unavailable "${dnf_pkgs[@]}"
+            dnf_skip_flag=()
+            if dnf --version 2>/dev/null | head -n1 | grep -qE 'dnf5|version 5'; then
+              dnf_skip_flag=(--skip-unavailable)
+            else
+              dnf_skip_flag=(--skip-broken)
+            fi
+            run_privileged dnf install -y "${dnf_skip_flag[@]}" "${dnf_pkgs[@]}"
           fi
           if [[ "$need_quickshell" == true ]]; then
             if run_privileged dnf install -y quickshell 2>/dev/null; then
@@ -501,7 +507,17 @@ if [[ "$INSTALL_DEPS" == true ]]; then
             if run_privileged zypper --non-interactive install --force-resolution quickshell 2>/dev/null; then
               :
             elif [[ "${OPRO_SKIP_EXTRA_REPOS:-0}" != "1" ]]; then
-              obs_repo="https://download.opensuse.org/repositories/home:/AvengeMedia:/danklinux/openSUSE_Tumbleweed/home:AvengeMedia:danklinux.repo"
+              suse_repo_target="openSUSE_Tumbleweed"
+              os_rel="${OPRO_OS_RELEASE:-/etc/os-release}"
+              if [[ -f "$os_rel" ]]; then
+                suse_id="$(awk -F= '/^ID=/{gsub(/"/,"",$2); print tolower($2); exit}' "$os_rel")"
+                suse_ver="$(awk -F= '/^VERSION_ID=/{gsub(/"/,"",$2); print $2; exit}' "$os_rel")"
+                case "$suse_id" in
+                  opensuse-leap) suse_repo_target="${suse_ver:-15.6}" ;;
+                  opensuse-slowroll) suse_repo_target="openSUSE_Slowroll" ;;
+                esac
+              fi
+              obs_repo="https://download.opensuse.org/repositories/home:/AvengeMedia:/danklinux/${suse_repo_target}/home:AvengeMedia:danklinux.repo"
               echo "Enabling openSUSE OBS repo for Quickshell (home:AvengeMedia:danklinux)..."
               run_privileged zypper --non-interactive --gpg-auto-import-keys addrepo --check --refresh "$obs_repo" >/dev/null 2>&1 || true
               run_privileged zypper --non-interactive --gpg-auto-import-keys refresh >/dev/null 2>&1 || true
@@ -540,18 +556,63 @@ ensure_quickshell_appimage() {
   esac
 
   echo "Quickshell not found in distro repos; installing extracted Quickshell AppImage (${qs_arch})..."
-  local qs_url qs_tmp
-  qs_url="$(curl -fsSL --retry 2 --connect-timeout 15 \
-    "https://api.github.com/repos/pkgforge-dev/Quickshell-AppImage/releases/latest" \
-    | grep -oE "https://[^\"]+anylinux-${qs_arch}\.AppImage" | head -n 1 || true)"
+  local qs_meta qs_url="" qs_sha="" qs_sha_url="" qs_tmp=""
+  qs_meta="$(curl -fsSL --retry 2 --connect-timeout 15 \
+    "https://api.github.com/repos/pkgforge-dev/Quickshell-AppImage/releases/latest" || true)"
+  if [[ -n "$qs_meta" ]] && command -v python3 >/dev/null 2>&1; then
+    IFS=$'\t' read -r qs_url qs_sha qs_sha_url < <(python3 - "$qs_arch" <<'PY' "$qs_meta"
+import json, re, sys
+arch = sys.argv[1]
+try:
+    data = json.loads(sys.argv[2])
+except Exception:
+    sys.exit(0)
+assets = data.get("assets") or []
+pat = re.compile(rf"anylinux-{re.escape(arch)}\.AppImage$")
+url = ""
+digest = ""
+sha_url = ""
+for a in assets:
+    name = str(a.get("name") or "")
+    if pat.search(name):
+        url = str(a.get("browser_download_url") or "")
+        d = str(a.get("digest") or "")
+        if d.startswith("sha256:"):
+            digest = d[7:].strip().lower()
+    elif name.endswith(f"anylinux-{arch}.AppImage.sha256") or name.endswith(f"anylinux-{arch}.AppImage.sha256sum"):
+        sha_url = str(a.get("browser_download_url") or "")
+print(f"{url}\t{digest}\t{sha_url}")
+PY
+    )
+  fi
   if [[ -z "$qs_url" ]]; then
     echo "Note: could not resolve Quickshell-AppImage release URL; install Quickshell manually."
     return 0
   fi
+  [[ -n "${OPRO_QUICKSHELL_APPIMAGE_SHA256:-}" ]] && qs_sha="$(printf '%s' "$OPRO_QUICKSHELL_APPIMAGE_SHA256" | tr '[:upper:]' '[:lower:]')"
 
   qs_tmp="$(mktemp -d)"
-  if curl -fL --retry 2 --connect-timeout 20 -o "$qs_tmp/quickshell.AppImage" "$qs_url" \
-    && chmod 755 "$qs_tmp/quickshell.AppImage" \
+  trap 'rm -rf -- "${qs_tmp:-}"' RETURN
+  if ! curl -fL --retry 2 --connect-timeout 20 -o "$qs_tmp/quickshell.AppImage" "$qs_url"; then
+    echo "Note: could not download Quickshell-AppImage; continuing without it."
+    return 0
+  fi
+
+  if [[ -z "$qs_sha" && -n "$qs_sha_url" ]]; then
+    qs_sha="$(curl -fsSL --retry 2 --connect-timeout 15 "$qs_sha_url" 2>/dev/null | awk '{print tolower($1); exit}' || true)"
+  fi
+
+  if [[ -n "$qs_sha" && "$qs_sha" =~ ^[0-9a-f]{64}$ ]]; then
+    if ! printf '%s  %s\n' "$qs_sha" "$qs_tmp/quickshell.AppImage" | sha256sum -c - >/dev/null 2>&1; then
+      echo "Security check failed: Quickshell-AppImage SHA-256 verification failed; refusing to install." >&2
+      return 1
+    fi
+  elif [[ "${OPRO_ALLOW_UNVERIFIED_APPIMAGE:-0}" != "1" ]]; then
+    echo "Security check failed: no SHA-256 checksum available for Quickshell-AppImage; install Quickshell from distro repos or set OPRO_QUICKSHELL_APPIMAGE_SHA256." >&2
+    return 0
+  fi
+
+  if chmod 755 "$qs_tmp/quickshell.AppImage" \
     && (cd "$qs_tmp" && ./quickshell.AppImage --appimage-extract >/dev/null) \
     && [[ -x "$qs_tmp/squashfs-root/AppRun" ]]; then
     run_privileged rm -rf /usr/local/lib/opro-quickshell
@@ -567,7 +628,6 @@ ensure_quickshell_appimage() {
   else
     echo "Note: could not extract/install Quickshell-AppImage; continuing without it."
   fi
-  rm -rf "$qs_tmp"
 }
 ensure_quickshell_appimage
 
@@ -907,16 +967,16 @@ hl.bind("SUPER + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
 hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { locked = true, repeating = true })
-hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true, repeating = true })
-hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"), { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"), { locked = true, repeating = true })
-hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
-hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("opro-exec osd-volume up"), { locked = true, repeating = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("opro-exec osd-volume down"), { locked = true, repeating = true })
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd("opro-exec osd-volume mute"), { locked = true, repeating = true })
+hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("opro-exec osd-volume mic-mute"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("opro-exec osd-brightness up"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("opro-exec osd-brightness down"), { locked = true, repeating = true })
+hl.bind("XF86AudioNext", hl.dsp.exec_cmd("opro-exec osd-media next"), { locked = true })
+hl.bind("XF86AudioPause", hl.dsp.exec_cmd("opro-exec osd-media play-pause"), { locked = true })
+hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("opro-exec osd-media play-pause"), { locked = true })
+hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("opro-exec osd-media prev"), { locked = true })
 
 -- opro overrides (managed by install.sh / uninstall.sh)
 package.loaded["opro"] = nil
@@ -1105,7 +1165,8 @@ style = \"italic cyan\"
 format = '[\$all_status](\$style)'
 style = \"cyan\""
 
-  install_managed_cfg "$HYPR_DIR/hypridle.conf" "Managed by Opro" "# Managed by Opro
+  hypridle_body="$(cat <<'EOF'
+# Managed by Opro
 general {
     lock_cmd = ~/.local/bin/opro-exec lock
     before_sleep_cmd = ~/.local/bin/opro-exec lock
@@ -1121,7 +1182,10 @@ listener {
     timeout = 330
     on-timeout = hyprctl dispatch 'hl.dsp.dpms({ action = "off" })'
     on-resume = hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'
-}"
+}
+EOF
+)"
+  install_managed_cfg "$HYPR_DIR/hypridle.conf" "Managed by Opro" "$hypridle_body"
 
   ensure_nerd_font
 
@@ -1202,16 +1266,30 @@ fi
 # Repair legacy nightlight Lua that called Omarchy's `o` helper without a guard;
 # standalone Hyprland has no global `o` and errors with "attempt to index a nil value".
 if [[ -f "$HYPR_DIR/opro-nightlight.lua" ]] \
-  && grep -q 'o\.launch_on_start' "$HYPR_DIR/opro-nightlight.lua" \
-  && ! grep -q 'if o and o\.launch_on_start' "$HYPR_DIR/opro-nightlight.lua"; then
+  && grep -q 'o\.launch_on_start' "$HYPR_DIR/opro-nightlight.lua"; then
   printf '%s\n' '-- Managed by Opro Night Light Schedule' \
-    'if o and o.launch_on_start then o.launch_on_start("hyprsunset") else hl.on("hyprland.start", function() hl.exec_cmd("hyprsunset") end) end' \
+    'hl.on("hyprland.start", function() hl.exec_cmd("hyprsunset") end)' \
     > "$HYPR_DIR/opro-nightlight.lua"
 fi
 if [[ "$INSTALL_MODE" == "standalone" && "${OPRO_SKIP_GREETER:-0}" != "1" && "${OPRO_PRESET_NO_RELOAD:-0}" != "1" && -x "$LOCAL_BIN/opro-greeter" ]] && command -v greetd >/dev/null 2>&1; then
-  # Refresh greeter assets and the generated PAM stack on every standalone
-  # install/update so an older opro-login stack never lingers after an upgrade.
-  "$LOCAL_BIN/opro-greeter" enable "${USER:-}" --force || echo "Note: enable Opro login screen later with: opro greeter enable --force"
+  # Refresh greeter assets and PAM stack when Opro greeter is already configured,
+  # explicitly requested via OPRO_FORCE_GREETER=1, or no competing DM is enabled.
+  _opro_greeter_args=("${USER:-}")
+  _opro_other_dm=false
+  if command -v systemctl >/dev/null 2>&1; then
+    for _dm in sddm gdm lightdm lxdm ly; do
+      if systemctl is-enabled "${_dm}.service" >/dev/null 2>&1; then
+        _opro_other_dm=true
+        break
+      fi
+    done
+  fi
+  if [[ "${OPRO_FORCE_GREETER:-0}" == "1" ]] \
+    || { [[ -f /etc/greetd/config.toml ]] && grep -qF '/usr/share/opro/greeter/launch-greeter' /etc/greetd/config.toml 2>/dev/null; } \
+    || [[ "$_opro_other_dm" != true ]]; then
+    _opro_greeter_args+=(--force)
+  fi
+  "$LOCAL_BIN/opro-greeter" enable "${_opro_greeter_args[@]}" || echo "Note: enable Opro login screen later with: opro greeter enable --force"
 fi
 if [[ "${OPRO_NO_LIVE_SESSION:-0}" != "1" ]] && command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
   if hyprctl reload >/dev/null 2>&1; then

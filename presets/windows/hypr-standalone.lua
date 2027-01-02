@@ -5,6 +5,20 @@ local home = os.getenv("HOME") or ""
 local local_bin = home .. "/.local/bin"
 local cur_path = os.getenv("PATH") or "/usr/local/bin:/usr/bin:/bin"
 
+local function opro_app(name, args)
+  local candidate = local_bin .. "/" .. name
+  local f = io.open(candidate, "r")
+  local bin = name
+  if f then
+    f:close()
+    bin = candidate
+  end
+  if args and args ~= "" then
+    return bin .. " " .. args
+  end
+  return bin
+end
+
 -- Per-monitor workspace blocks (workspace 1-10 on each monitor).
 package.loaded["opro-monitor-workspaces"] = nil
 pcall(require, "opro-monitor-workspaces")
@@ -103,13 +117,13 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("command -v hypridle >/dev/null 2>&1 && (pgrep -x hypridle >/dev/null || hypridle)")
 end)
 
--- Opro's standalone gesture map.
-hl.gesture({ fingers = 3, direction = "left", action = function() hl.dispatch(hl.dsp.focus({ workspace = "r-1" })) end })
-hl.gesture({ fingers = 3, direction = "right", action = function() hl.dispatch(hl.dsp.focus({ workspace = "r+1" })) end })
+-- Opro's standalone gesture map (clamped to the focused monitor's workspace block).
+hl.gesture({ fingers = 3, direction = "left", action = function() if opro_workspaces and opro_workspaces.step then opro_workspaces.step(-1)() else hl.dispatch(hl.dsp.focus({ workspace = "r-1" })) end end })
+hl.gesture({ fingers = 3, direction = "right", action = function() if opro_workspaces and opro_workspaces.step then opro_workspaces.step(1)() else hl.dispatch(hl.dsp.focus({ workspace = "r+1" })) end end })
 hl.gesture({ fingers = 3, direction = "up", action = function() hl.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.overview") end })
 hl.gesture({ fingers = 3, direction = "down", action = function() hl.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.launcher") end })
-hl.gesture({ fingers = 4, direction = "left", action = function() hl.dispatch(hl.dsp.window.move({ workspace = "r-1" })) end })
-hl.gesture({ fingers = 4, direction = "right", action = function() hl.dispatch(hl.dsp.window.move({ workspace = "r+1" })) end })
+hl.gesture({ fingers = 4, direction = "left", action = function() if opro_workspaces and opro_workspaces.move_window_step then opro_workspaces.move_window_step(-1)() else hl.dispatch(hl.dsp.window.move({ workspace = "r-1" })) end end })
+hl.gesture({ fingers = 4, direction = "right", action = function() if opro_workspaces and opro_workspaces.move_window_step then opro_workspaces.move_window_step(1)() else hl.dispatch(hl.dsp.window.move({ workspace = "r+1" })) end end })
 hl.gesture({ fingers = 4, direction = "up", action = function() hl.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.drawer") end })
 hl.gesture({ fingers = 4, direction = "down", action = "fullscreen" })
 
@@ -133,6 +147,7 @@ for i = 1, 10 do
   else
     hl.bind("SUPER + " .. code, hl.dsp.focus({ workspace = i }))
     hl.bind("SUPER + SHIFT + " .. code, hl.dsp.window.move({ workspace = i }))
+    hl.bind("SUPER + SHIFT + ALT + " .. code, hl.dsp.window.move({ workspace = i, follow = false }))
   end
 end
 
@@ -144,7 +159,12 @@ hl.bind("SUPER + M", hl.dsp.exec_cmd(local_bin .. "/opro-exec minimize"))
 -- Clear overlapping base binds first so each key runs only once.
 hl.unbind("SUPER + Return")
 hl.unbind("SUPER + Q")
+hl.unbind("SUPER + C")
 hl.unbind("SUPER + V")
+hl.unbind("SUPER + E")
+hl.unbind("SUPER + J")
+hl.unbind("SUPER + S")
+hl.unbind("SUPER + SHIFT + S")
 
 local opro_terminal_classes = {
   foot = true, footex = true, kitty = true, alacritty = true,
@@ -167,14 +187,10 @@ hl.bind("SUPER + C", opro_send_clipboard_shortcut("C"))
 hl.bind("SUPER + V", opro_send_clipboard_shortcut("V"))
 
 hl.bind("SUPER + Return", hl.dsp.exec_cmd(local_bin .. "/opro-exec terminal"))
-hl.bind("SUPER + W", hl.dsp.window.close())
 hl.bind("SUPER + Q", hl.dsp.window.close())
 hl.bind("SUPER + F", hl.dsp.window.fullscreen())
-hl.bind("SUPER + ALT + F", hl.dsp.window.fullscreen({ mode = "maximized" }))
 hl.bind("SUPER + T", hl.dsp.window.float({ action = "toggle" }))
 hl.bind("SUPER + J", hl.dsp.layout("togglesplit"))
-hl.bind("SUPER + SHIFT + F", hl.dsp.exec_cmd(local_bin .. "/opro-exec files"))
-hl.bind("SUPER + SHIFT + Return", hl.dsp.exec_cmd(local_bin .. "/opro-exec browser"))
 hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd(local_bin .. "/opro-exec browser"))
 hl.bind("SUPER + SHIFT + ALT + B", hl.dsp.exec_cmd(local_bin .. "/opro-exec browser --private"))
 hl.bind("SUPER + SHIFT + left", hl.dsp.window.swap({ direction = "l" }))
@@ -182,25 +198,19 @@ hl.bind("SUPER + SHIFT + right", hl.dsp.window.swap({ direction = "r" }))
 hl.bind("SUPER + SHIFT + up", hl.dsp.window.swap({ direction = "u" }))
 hl.bind("SUPER + SHIFT + down", hl.dsp.window.swap({ direction = "d" }))
 hl.bind("SUPER + SPACE", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.launcher"))
-hl.bind("SUPER + ALT + SPACE", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.launcher"))
 hl.bind("ALT + TAB", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc switcher next"))
 hl.bind("ALT + SHIFT + TAB", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc switcher prev"))
 hl.bind("SUPER + TAB", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.overview"))
 hl.bind("SUPER + N", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.drawer"))
 hl.bind("SUPER + Z", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.snap"))
 hl.bind("SUPER + ESCAPE", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.power"))
-hl.bind("XF86PowerOff", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.power"))
-hl.bind("SUPER + CTRL + P", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.power"))
-hl.bind("SUPER + CTRL + V", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.clipboard"))
 hl.bind("SUPER + SHIFT + V", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.clipboard"))
-hl.bind("SUPER + I", hl.dsp.exec_cmd(local_bin .. "/opro-settings"))
-hl.bind("SUPER + CTRL + O", hl.dsp.exec_cmd(local_bin .. "/opro-settings"))
-hl.bind("SUPER + CTRL + A", hl.dsp.exec_cmd(local_bin .. "/opro-audio"))
-hl.bind("SUPER + CTRL + B", hl.dsp.exec_cmd(local_bin .. "/opro-devices --bluetooth"))
-hl.bind("SUPER + CTRL + D", hl.dsp.exec_cmd(local_bin .. "/opro-settings --displays"))
-hl.bind("SUPER + CTRL + N", hl.dsp.exec_cmd(local_bin .. "/opro-network"))
-hl.bind("SUPER + CTRL + H", hl.dsp.exec_cmd(local_bin .. "/opro-devices"))
-hl.bind("SUPER + SHIFT + T", hl.dsp.exec_cmd(local_bin .. "/opro-monitor"))
+hl.bind("SUPER + I", hl.dsp.exec_cmd(opro_app("opro-settings")))
+hl.bind("SUPER + CTRL + A", hl.dsp.exec_cmd(opro_app("opro-audio")))
+hl.bind("SUPER + CTRL + B", hl.dsp.exec_cmd(opro_app("opro-devices", "--bluetooth")))
+hl.bind("SUPER + CTRL + D", hl.dsp.exec_cmd(opro_app("opro-settings", "--displays")))
+hl.bind("SUPER + CTRL + N", hl.dsp.exec_cmd(opro_app("opro-network")))
+hl.bind("SUPER + CTRL + H", hl.dsp.exec_cmd(opro_app("opro-devices")))
 hl.bind("SUPER + E", hl.dsp.exec_cmd(local_bin .. "/opro-exec files"))
 hl.bind("SUPER + L", hl.dsp.exec_cmd(local_bin .. "/opro-exec lock"))
 hl.bind("SUPER + BACKSPACE", hl.dsp.exec_cmd(local_bin .. "/opro-exec window-transparency"))
@@ -221,25 +231,24 @@ hl.bind("switch:off:cros_ec_buttons", hl.dsp.exec_cmd(local_bin .. "/opro-exec l
 hl.bind("switch:on:gpio-keys", hl.dsp.exec_cmd(local_bin .. "/opro-exec lid close"), { locked = true })
 hl.bind("switch:off:gpio-keys", hl.dsp.exec_cmd(local_bin .. "/opro-exec lid open"), { locked = true })
 hl.bind("SUPER + ALT + L", hl.dsp.exec_cmd(local_bin .. "/opro-exec layout-toggle"))
-hl.unbind("SUPER + up")
+hl.unbind("SUPER + UP")
 hl.bind("SUPER + UP", hl.dsp.window.fullscreen({ mode = "maximized" }))
 hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.capture"))
-hl.bind("SUPER + CTRL + C", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.capture"))
-hl.bind("PRINT", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.capture"))
-hl.bind("ALT + PRINT", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.capture"))
-hl.bind("SUPER + SLASH", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.shortcuts"))
+hl.bind("PRINT", hl.dsp.exec_cmd(local_bin .. "/opro-exec capture fullscreen"))
+hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd(local_bin .. "/opro-exec capture region"))
+hl.bind("CTRL + PRINT", hl.dsp.exec_cmd(local_bin .. "/opro-exec capture window"))
 hl.bind("SUPER + K", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.shortcuts"))
-hl.bind("SUPER + CTRL + E", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.emojis"))
 hl.bind("SUPER + PERIOD", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.emojis"))
 hl.bind("SUPER + CTRL + SPACE", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell summon opro.image-picker '{\"source\":\"backgrounds\"}'"))
-hl.bind("SUPER + CTRL + W", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell summon opro.image-picker '{\"source\":\"backgrounds\"}'"))
 hl.bind("SUPER + CTRL + T", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell summon opro.image-picker '{\"source\":\"themes\"}'"))
 hl.bind("SUPER + SHIFT + comma", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc notifications dismissAll"))
 hl.bind("SUPER + CTRL + ALT + comma", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc notifications toggleDnd"))
-hl.bind("CTRL + SHIFT + ESCAPE", hl.dsp.exec_cmd(local_bin .. "/opro-monitor"))
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd(local_bin .. "/opro-shell-ipc shell toggle opro.power"))
+hl.bind("CTRL + SHIFT + ESCAPE", hl.dsp.exec_cmd(opro_app("opro-monitor")))
 
 -- Generated theme accent colors, effects, and night light overrides
-for _, mod in ipairs({ "opro-colors", "opro-effects", "opro-nightlight", "opro-gestures", "opro-workspace-layouts", "opro-qconsole", "opro-no-gaps", "opro-square-aspect" }) do
+-- Load opro-qconsole before opro-effects so user effects overrides take precedence.
+for _, mod in ipairs({ "opro-colors", "opro-qconsole", "opro-effects", "opro-nightlight", "opro-gestures", "opro-workspace-layouts", "opro-no-gaps", "opro-square-aspect" }) do
   package.loaded[mod] = nil
   pcall(require, mod)
 end

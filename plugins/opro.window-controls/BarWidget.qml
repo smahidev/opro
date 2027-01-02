@@ -21,28 +21,124 @@ BarWidget {
   property string previewAppId: ""
   property string previewTitle: ""
 
-  readonly property var hyprToplevel: Hyprland.activeToplevel
-  readonly property var waylandToplevel: ToplevelManager.activeToplevel
+  readonly property bool isPrimaryScreen: {
+    var window = root.QsWindow ? root.QsWindow.window : null
+    var scr = window ? window.screen : null
+    var screens = Quickshell.screens || []
+    return !scr || screens.length === 0 || scr === screens[0]
+  }
+
+  readonly property var monitor: {
+    var _mons = Hyprland.monitors ? Hyprland.monitors.values : []
+    var window = root.QsWindow ? root.QsWindow.window : null
+    var screen = window ? window.screen : null
+    var found = screen ? Hyprland.monitorFor(screen) : null
+    if (found) return found
+    if (screen && _mons && _mons.length > 0) {
+      for (var i = 0; i < _mons.length; i++) {
+        if (_mons[i] && _mons[i].name === screen.name) return _mons[i]
+      }
+    }
+    return Hyprland.focusedMonitor
+  }
+  readonly property int activeWorkspaceId: monitor && monitor.activeWorkspace
+    ? Number(monitor.activeWorkspace.id)
+    : -1
+  readonly property var activeWorkspaceWindows: {
+    var result = []
+    var seen = ({})
+    function pushList(list) {
+      if (!list) return
+      for (var i = 0; i < list.length; i++) {
+        var tl = list[i]
+        if (!tl) continue
+        var addr = Model.sanitizeAddress(tl.address)
+        if (addr && seen[addr]) continue
+        if (addr) seen[addr] = true
+        result.push(tl)
+      }
+    }
+    var workspace = monitor ? monitor.activeWorkspace : null
+    if (workspace && workspace.toplevels && workspace.toplevels.values) {
+      pushList(workspace.toplevels.values)
+    }
+    var allTls = Hyprland.toplevels && Hyprland.toplevels.values ? Hyprland.toplevels.values : []
+    if (activeWorkspaceId >= 0) {
+      for (var j = 0; j < allTls.length; j++) {
+        var item = allTls[j]
+        if (item && item.workspace && Number(item.workspace.id) === activeWorkspaceId) {
+          var a = Model.sanitizeAddress(item.address)
+          if (a && seen[a]) continue
+          if (a) seen[a] = true
+          result.push(item)
+        }
+      }
+    }
+    return result
+  }
+  readonly property var hyprToplevel: {
+    var active = Hyprland.activeToplevel
+    if (active) {
+      if (Model.workspaceHasWindowAddress(activeWorkspaceWindows, active.address)) return active
+      if (root.monitor && active.monitor && active.monitor.name === root.monitor.name) return active
+    }
+    return activeWorkspaceWindows.length > 0 ? activeWorkspaceWindows[0] : null
+  }
 
   readonly property string activeAppId: {
     if (previewAppId !== "") return previewAppId
     if (hyprToplevel && hyprToplevel.wayland && hyprToplevel.wayland.appId) return String(hyprToplevel.wayland.appId)
-    if (hyprToplevel && hyprToplevel.appId) return String(hyprToplevel.appId)
-    if (waylandToplevel && waylandToplevel.appId) return String(waylandToplevel.appId)
+    if (hyprToplevel && hyprToplevel.lastIpcObject) {
+      var cls = hyprToplevel.lastIpcObject["class"] || hyprToplevel.lastIpcObject.initialClass
+      if (cls) return String(cls)
+    }
+    if (hyprToplevel && hyprToplevel === Hyprland.activeToplevel
+      && ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.appId) {
+      return String(ToplevelManager.activeToplevel.appId)
+    }
     return ""
   }
 
   readonly property string rawWindowTitle: {
     if (previewTitle !== "") return previewTitle
     if (hyprToplevel && hyprToplevel.title) return String(hyprToplevel.title)
-    if (waylandToplevel && waylandToplevel.title) return String(waylandToplevel.title)
+    if (hyprToplevel && hyprToplevel.wayland && hyprToplevel.wayland.title) return String(hyprToplevel.wayland.title)
+    if (hyprToplevel && hyprToplevel === Hyprland.activeToplevel
+      && ToplevelManager.activeToplevel && ToplevelManager.activeToplevel.title) {
+      return String(ToplevelManager.activeToplevel.title)
+    }
     return ""
   }
 
-  readonly property bool hasWindow: previewTitle !== ""
-    || previewAppId !== ""
-    || rawWindowTitle !== ""
-    || activeAppId !== ""
+  readonly property bool actionableWindow: previewTitle !== "" || previewAppId !== "" || hyprToplevel !== null
+  readonly property bool hasWindow: previewTitle !== "" || previewAppId !== "" || hyprToplevel !== null
+
+  onHasWindowChanged: {
+    if (!hasWindow && root.bar && typeof root.bar.hideTooltip === "function") {
+      root.bar.hideTooltip(null)
+    }
+  }
+
+  Timer {
+    id: toplevelRefreshTimer
+    interval: 60
+    repeat: false
+    onTriggered: {
+      if (typeof Hyprland.refreshToplevels === "function") Hyprland.refreshToplevels()
+    }
+  }
+
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (!root.isPrimaryScreen || !event) return
+      var name = String(event.name || "")
+      if (name === "openwindow" || name === "closewindow" || name === "movewindowv2"
+        || name === "workspacev2" || name === "activespecial" || name === "activewindowv2") {
+        toplevelRefreshTimer.restart()
+      }
+    }
+  }
 
   function resolveDesktopEntry(appId) {
     var rev = DesktopEntries.applications && DesktopEntries.applications.values
@@ -80,38 +176,29 @@ BarWidget {
   }
 
   function closeWindow() {
+    if (!root.actionableWindow) return
     var addr = activeAddress()
     if (addr) {
       Hyprland.dispatch("hl.dsp.window.close({ window = \"address:" + addr + "\" })")
-    } else if (waylandToplevel && typeof waylandToplevel.close === "function") {
-      waylandToplevel.close()
-    } else {
-      Hyprland.dispatch("hl.dsp.window.close()")
     }
   }
 
   function minimizeWindow() {
+    if (!root.actionableWindow) return
     var addr = activeAddress()
     if (addr) Util.execArgv(["opro-exec", "minimize", addr])
-    else Util.execArgv(["opro-exec", "minimize"])
   }
 
   function maximizeWindow() {
+    if (!root.actionableWindow) return
     var addr = activeAddress()
-    if (addr) {
-      Hyprland.dispatch("hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", window = \"address:" + addr + "\" })")
-    } else {
-      Hyprland.dispatch("hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\" })")
-    }
+    if (addr) Hyprland.dispatch("hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", window = \"address:" + addr + "\" })")
   }
 
   function toggleFloat() {
+    if (!root.actionableWindow) return
     var addr = activeAddress()
-    if (addr) {
-      Hyprland.dispatch("hl.dsp.window.float({ action = \"toggle\", window = \"address:" + addr + "\" })")
-    } else {
-      Hyprland.dispatch("hl.dsp.window.float({ action = \"toggle\" })")
-    }
+    if (addr) Hyprland.dispatch("hl.dsp.window.float({ action = \"toggle\", window = \"address:" + addr + "\" })")
   }
 
   TextMetrics {
@@ -123,13 +210,6 @@ BarWidget {
   }
 
   TextMetrics {
-    id: desktopMetrics
-    font.family: Style.font.family
-    font.pixelSize: Style.font.bodySmall
-    text: strings.t("win.desktop")
-  }
-
-  TextMetrics {
     id: macAppMetrics
     font.family: Style.font.family
     font.pixelSize: Style.font.body
@@ -137,32 +217,25 @@ BarWidget {
     text: root.appDisplayName
   }
 
-  readonly property real hybridChromeWithApp: Style.space(6) + Style.space(86) + Style.space(6) + 1 + Style.space(6) + Style.space(19) + Style.space(10)
-  readonly property real hybridBudgetLabelMax: root.maxSlotWidth > 0
+  readonly property real hybridChromeWithApp: Style.space(6) + Style.space(70) + Style.space(6) + 1 + Style.space(6) + Style.space(19) + Style.space(10)
+  readonly property real hybridBudgetLabelMax: root.maxSlotWidth >= 0
     ? Math.max(0, Math.floor(root.maxSlotWidth - hybridChromeWithApp))
     : 9999
   readonly property real hybridAppLabelW: root.hasWindow
     ? Math.max(0, Math.min(Math.ceil(hybridAppMetrics.advanceWidth) + 2, Style.space(150), hybridBudgetLabelMax))
     : 0
-  readonly property bool showHybridApp: root.hasWindow && hybridAppLabelW >= Style.space(22)
-
-  readonly property real desktopTextW: Math.max(
-    Style.space(24),
-    Math.min(
-      Math.ceil(desktopMetrics.advanceWidth) + 2,
-      root.maxSlotWidth > 0 ? Math.max(Style.space(24), Math.floor(root.maxSlotWidth - Style.space(18))) : Style.space(140)
-    )
-  )
+  readonly property bool showHybridApp: root.hasWindow && hybridAppLabelW >= Style.space(12)
 
   readonly property real macChrome: Style.space(50) + Style.space(10) + (root.hasWindow ? Style.space(19) : 0) + Style.space(6)
-  readonly property real macBudgetLabelMax: root.maxSlotWidth > 0
+  readonly property real macBudgetLabelMax: root.maxSlotWidth >= 0
     ? Math.max(0, Math.floor(root.maxSlotWidth - macChrome))
     : 9999
   readonly property real macAppLabelW: Math.max(0, Math.min(Math.ceil(macAppMetrics.advanceWidth) + 2, Style.space(170), macBudgetLabelMax))
-  readonly property bool showMacApp: macAppLabelW >= Style.space(22)
+  readonly property bool showMacApp: root.hasWindow && macAppLabelW >= Style.space(12)
 
-  implicitWidth: root.vertical ? root.barSize : (root.isMacos ? macRow.implicitWidth : hybridCapsule.implicitWidth)
-  implicitHeight: root.vertical ? Style.space(28) : root.barSize
+  visible: root.hasWindow && !root.vertical
+  implicitWidth: visible ? (root.isMacos ? macRow.implicitWidth : hybridCapsule.implicitWidth) : 0
+  implicitHeight: visible ? root.barSize : 0
 
   Translations {
     id: strings
@@ -222,8 +295,8 @@ BarWidget {
     property color hoverIconColor: root.bar ? root.bar.barForeground : Commons.Color.bar.text
     signal clicked()
 
-    width: Style.space(20)
-    height: Style.space(20)
+    width: Style.space(16)
+    height: Style.space(16)
     radius: height / 2
     color: btnMouse.containsMouse ? btn.hoverTint : "transparent"
 
@@ -266,6 +339,7 @@ BarWidget {
 
     Item {
       id: trafficWrap
+      visible: root.hasWindow
       anchors.verticalCenter: parent.verticalCenter
       width: Style.space(50)
       height: Style.space(16)
@@ -383,41 +457,15 @@ BarWidget {
     height: root.isWindows
       ? Style.space(32)
       : Math.max(Style.space(26), root.barSize - Style.space(8))
-    implicitWidth: root.hasWindow
-      ? (Style.space(6) + hybridContent.implicitWidth + (root.showHybridApp ? Style.space(10) : Style.space(6)))
-      : (root.desktopTextW + Style.space(18))
+    implicitWidth: Style.space(6) + hybridContent.implicitWidth + (root.showHybridApp ? Style.space(10) : Style.space(6))
     width: implicitWidth
     radius: root.isWindows ? Style.space(6) : height / 2
-    color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.hasWindow ? 0.08 : 0.05)
+    color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.08)
     border.width: 1
-    border.color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.hasWindow ? 0.13 : 0.09)
-
-    Text {
-      visible: !root.hasWindow
-      anchors.centerIn: parent
-      width: root.desktopTextW
-      horizontalAlignment: Text.AlignHCenter
-      textFormat: Text.PlainText
-      text: strings.t("win.desktop")
-      color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.56)
-      font.family: Style.font.family
-      font.pixelSize: Style.font.bodySmall
-      elide: Text.ElideRight
-    }
-
-    MouseArea {
-      id: desktopHoverMa
-      visible: !root.hasWindow
-      anchors.fill: parent
-      hoverEnabled: true
-      acceptedButtons: Qt.NoButton
-      onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(hybridCapsule, strings.t("win.desktopTip"), "")
-      onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(hybridCapsule)
-    }
+    border.color: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.13)
 
     Row {
       id: hybridContent
-      visible: root.hasWindow
       anchors.verticalCenter: parent.verticalCenter
       anchors.left: parent.left
       anchors.leftMargin: Style.space(6)
@@ -425,6 +473,7 @@ BarWidget {
 
       Row {
         id: controlsRow
+        visible: root.actionableWindow
         anchors.verticalCenter: parent.verticalCenter
         spacing: Style.space(2)
 

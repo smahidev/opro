@@ -37,6 +37,40 @@ FAMILY_ORDER = {
     "opro-minimal": 3,
     "opro-custom": 4,
 }
+BUNDLED_THEME_SLUGS: frozenset[str] = frozenset({
+    "anduril-bluechip",
+    "catppuccin",
+    "catppuccin-latte",
+    "ethereal",
+    "everforest",
+    "flexoki-light",
+    "gruvbox",
+    "hackerman",
+    "jade-horse",
+    "kanagawa",
+    "last-horizon",
+    "lumon",
+    "lupine",
+    "matte-black",
+    "miasma",
+    "nord",
+    "opro-aurora",
+    "opro-aurora-light",
+    "opro-glass-dark",
+    "opro-glass-light",
+    "opro-minimal-dark",
+    "opro-minimal-light",
+    "opro-sunset",
+    "opro-sunset-light",
+    "retro-82",
+    "ristretto",
+    "rose-pine",
+    "solitude",
+    "starship",
+    "tokyo-night",
+    "vantablack",
+    "white",
+})
 
 
 def family_id_for_slug(slug: str) -> str:
@@ -336,7 +370,7 @@ def scan_themes(
                     "isLight": is_light,
                     "modeLabel": "light" if is_light else "dark",
                     "isActive": slug == active_theme,
-                    "isDeletable": (slug in user_real_slugs) and (slug not in stock_slugs),
+                    "isDeletable": (slug in user_real_slugs) and (slug not in stock_slugs) and (slug not in BUNDLED_THEME_SLUGS),
                     "wallpaperPath": preview_path,
                     "thumbnailPath": thumb_path,
                     "wallpaperCount": len(bg_images),
@@ -486,10 +520,14 @@ def scan_wallpapers(
         for p in list_bg_images(user_bg_dir / active_theme):
             add_image(p, active_theme, True)
 
-    if user_dir.is_dir():
-        opro_dirs = [p for p in user_dir.iterdir() if p.is_dir() and p.name.startswith("opro-")]
-        opro_dirs.sort(key=lambda p: (HERO_ORDER.get(p.name, 99), p.name))
-        for tdir in opro_dirs:
+    seen_slugs: set[str] = set()
+    for base in (user_dir, stock_dir):
+        if not base.is_dir():
+            continue
+        theme_dirs = [p for p in base.iterdir() if p.is_dir() and p.name not in seen_slugs]
+        theme_dirs.sort(key=lambda p: (0 if p.name.startswith("opro-") else 1, HERO_ORDER.get(p.name, 99), p.name.lower()))
+        for tdir in theme_dirs:
+            seen_slugs.add(tdir.name)
             for p in list_bg_images(tdir / "backgrounds"):
                 add_image(p, tdir.name, tdir.name == active_theme)
 

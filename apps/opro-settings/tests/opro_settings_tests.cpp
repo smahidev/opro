@@ -1530,7 +1530,7 @@ private slots:
         QVERIFY(QFileInfo::exists(dir.path() + "/hypr/hyprsunset.conf.pre-opro"));
         QFile nlLua(dir.path() + "/hypr/opro-nightlight.lua");
         QVERIFY(nlLua.open(QIODevice::ReadOnly));
-        QVERIFY(QString::fromUtf8(nlLua.readAll()).contains(QStringLiteral("o.launch_on_start(\"hyprsunset\")")));
+        QVERIFY(QString::fromUtf8(nlLua.readAll()).contains(QStringLiteral("hl.exec_cmd(\"hyprsunset\")")));
 
         // Full profile export -> mutate -> import restores nightlight, branding, fastfetch & display profiles.
         backend.exportProfile(dir.path() + "/exports");
@@ -1560,9 +1560,13 @@ private slots:
         QVERIFY(QDir().mkpath(themeDir));
         QVERIFY(write(themeDir + "/colors.toml",
                       "mode = \"light\"\naccent = \"#0d9468\"\nbackground = \"#f4faf7\"\nforeground = \"#10201a\"\n"));
+        const QByteArray oldOproState = qgetenv("OPRO_STATE_DIR");
+        const QByteArray oldXdgState = qgetenv("XDG_STATE_HOME");
+        qunsetenv("OPRO_STATE_DIR");
         qputenv("XDG_STATE_HOME", dir.path().toUtf8());
         Theme standaloneTheme;
-        qunsetenv("XDG_STATE_HOME");
+        if (oldOproState.isEmpty()) qunsetenv("OPRO_STATE_DIR"); else qputenv("OPRO_STATE_DIR", oldOproState);
+        if (oldXdgState.isEmpty()) qunsetenv("XDG_STATE_HOME"); else qputenv("XDG_STATE_HOME", oldXdgState);
         QCOMPARE(standaloneTheme.accent(), QColor("#0d9468"));
         QCOMPARE(standaloneTheme.light(), true);
     }

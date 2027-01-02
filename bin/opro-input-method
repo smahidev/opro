@@ -74,6 +74,8 @@ def fcitx_call(method: str, *args: str) -> list[object] | None:
     )
     if not proc or proc.returncode != 0:
         return None
+    if not proc.stdout.strip():
+        return []
     try:
         data = json.loads(proc.stdout)
         return data.get("data", []) if isinstance(data, dict) else None

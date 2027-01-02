@@ -2,7 +2,7 @@ mode = "dark"
 
 accent = "#7daea3"
 selection = "#504945"
-muted = "#665c54"
+muted = "#9a8e84"
 
 background = "#282828"
 dark_background = "#1e1e1e"
@@ -10,7 +10,7 @@ darker_background = "#161616"
 lighter_background = "#3c3836"
 
 foreground = "#d4be98"
-dark_foreground = "#7c6f64"
+dark_foreground = "#897a6e"
 light_foreground = "#bdae93"
 bright_foreground = "#d4be98"
 
@@ -29,3 +29,4 @@ bright_green = "#a9b665"
 bright_cyan = "#89b482"
 bright_blue = "#7daea3"
 bright_magenta = "#d3869b"
+icon_mark = "#7daea3"

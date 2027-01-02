@@ -101,6 +101,9 @@ Commands:
                                 Launch Opro Disks (Partitions, LUKS, Analyzer, SMART & USB Flasher)
   audio [--apps|--devices|--profiles|--studio]
                                 Launch Opro Audio (PipeWire Mixer, App Routing, Mic Meter & Codecs)
+  files [path]                  Launch Opro Files (Native Qt 6 File Manager & Quick Look)
+  boot-splash <status|enable|disable>
+                                Manage the Opro Plymouth boot splash theme
   setup [--uninstall]           Open the Opro Setup GUI (install, update, repair, uninstall)
   welcome                       Launch the 4-step First-Run Welcome Wizard
   auto-theme <status|apply|enable|disable>
@@ -110,7 +113,7 @@ Commands:
   update [--all|--system] [--check [--json]] [--version <tag>] [--force] [--from-release] [--no-build] [--no-pull] [--repo <dir>]
                                 Check for and install Opro (or System + Opro) updates while preserving custom tweaks
   doctor                        Validate plugins, shell.json, binaries, and Hyprland config
-  repair                        Repair the Opro greeter and report manual fixes
+  repair [--greeter]            Repair the Opro greeter (when configured or with --greeter) and report manual fixes
   uninstall [--yes] [--restore-backup]
                                 Cleanly remove opro from anywhere
 USAGE
@@ -225,18 +228,26 @@ cmd_status() {
 }
 
 cmd_doctor() {
+  case "${1:-}" in
+    -h|--help)
+      echo "Usage: opro doctor"
+      echo "Validate binaries, plugins, shell.json, Hyprland config, greeter/PAM (when configured), and themes."
+      return 0
+      ;;
+  esac
+
   local ok=0
   local fail=0
   local repair_needed=0
 
   pass() { echo "[OK]   $*"; ok=$((ok + 1)); }
   err()  { echo "[FAIL] $*"; fail=$((fail + 1)); }
-  fixit() { echo "[FIX]  $*"; repair_needed=1; }
+  fixit() { echo "[FIX]  $*"; repair_needed=$((repair_needed + 1)); }
 
   echo "=== opro doctor ==="
 
   # ---- Binaries ---------------------------------------------------------
-  local -a req_bins=(opro opro-preset opro-theme-helper)
+  local -a req_bins=(opro opro-preset opro-theme-helper opro-theme opro-exec opro-input-method opro-shell opro-shell-ipc opro-greeter opro-updates opro-ai-quota opro-plymouth)
   if [[ "${OPRO_ACTIVE_MODE:-standalone}" == "apps-only" ]]; then
     req_bins=(opro opro-theme opro-theme-helper)
   fi
@@ -298,11 +309,6 @@ cmd_doctor() {
   fi
 
   if [[ "${OPRO_ACTIVE_MODE:-standalone}" == "apps-only" ]]; then
-    if [[ -x "$LOCAL_BIN/opro-theme" ]] || command -v opro-theme >/dev/null 2>&1; then
-      pass "binary opro-theme"
-    else
-      err "missing binary opro-theme"
-    fi
     echo "[INFO] apps-only mode: skipping shell.json and plugin validation"
     echo "Summary: $ok passed, $fail failed, $repair_needed needs repair"
     [[ $fail -eq 0 ]]
@@ -372,70 +378,62 @@ cmd_doctor() {
   local greeter_dest="${OPRO_GREETER_DEST:-/usr/share/opro/greeter}"
   local pam_dir="${OPRO_PAM_D:-/etc/pam.d}"
 
-  # 1. greetd config: must mention opro-login + launch-greeter path
-  if [[ -f "$greetd_conf" ]]; then
-    if grep -qF '/usr/share/opro/greeter/launch-greeter' "$greetd_conf" 2>/dev/null; then
-      pass "greetd config references /usr/share/opro/greeter/launch-greeter"
-    else
-      err "greetd config missing /usr/share/opro/greeter/launch-greeter reference"
-    fi
+  if [[ ! -f "$greetd_conf" ]] || ! grep -qF '/usr/share/opro/greeter/launch-greeter' "$greetd_conf" 2>/dev/null; then
+    echo "[INFO] Opro greeter not configured (skipped)"
+  else
+    pass "greetd config references /usr/share/opro/greeter/launch-greeter"
 
     if grep -qF 'service = "opro-login"' "$greetd_conf" 2>/dev/null; then
       pass "greetd config has service = opro-login"
     else
       err "greetd config missing service = opro-login"
     fi
-  else
-    err "/etc/greetd/config.toml not found"
-  fi
 
-  # 2. PAM: opro-login must include pam_systemd.so
-  if [[ -f "$pam_dir/opro-login" ]]; then
-    if grep -q 'pam_systemd.so' "$pam_dir/opro-login" 2>/dev/null; then
-      pass "/etc/pam.d/opro-login includes pam_systemd.so"
+    # PAM: opro-login must load pam_systemd.so (directly or via included stack)
+    if [[ -f "$pam_dir/opro-login" || -f "/usr/lib/pam.d/opro-login" ]]; then
+      if _opro_pam_has_systemd "opro-login" "$pam_dir" " "; then
+        pass "$pam_dir/opro-login loads pam_systemd.so"
+      else
+        err "$pam_dir/opro-login missing pam_systemd.so"
+        fixit "run 'opro repair --greeter' to refresh $pam_dir/opro-login"
+      fi
+
+      if [[ -f "$pam_dir/opro-login" ]] && grep -q 'include[[:space:]]\+system-auth' "$pam_dir/opro-login" 2>/dev/null; then
+        pass "$pam_dir/opro-login includes system-auth"
+      fi
     else
-      err "/etc/pam.d/opro-login missing pam_systemd.so"
-      fixit "add pam_systemd.so to /etc/pam.d/opro-login"
+      err "$pam_dir/opro-login not found"
+      fixit "run 'opro repair --greeter' to recreate $pam_dir/opro-login"
     fi
 
-    # Check that system-auth is included (Arch uses it, others may differ)
-    if grep -q 'include system-auth' "$pam_dir/opro-login" 2>/dev/null; then
-      pass "/etc/pam.d/opro-login includes system-auth"
+    # Greeter assets: session script + session env file
+    if [[ -f "$greeter_dest/session" ]]; then
+      if grep -qE 'XDG_SESSION_CLASS([[:space:]]+DEFAULT)?[[:space:]]*=?[[:space:]]*user' "$greeter_dest/session" 2>/dev/null; then
+        pass "$greeter_dest/session has XDG_SESSION_CLASS set to user"
+      else
+        err "$greeter_dest/session missing XDG_SESSION_CLASS user"
+        fixit "run 'opro repair --greeter' to reinstall $greeter_dest/session"
+      fi
     else
-      echo "[INFO] /etc/pam.d/opro-login does not include system-auth (may be fine on non-Arch)"
+      err "$greeter_dest/session not found"
+      fixit "run 'opro repair --greeter' to reinstall $greeter_dest/session"
     fi
-  else
-    err "/etc/pam.d/opro-login not found"
-    fixit "create /etc/pam.d/opro-login with pam_systemd.so"
-  fi
 
-  # 3. Greeter assets: session env + session file
-  if [[ -f "$greeter_dest/session" ]]; then
-    if grep -qE 'XDG_SESSION_CLASS([[:space:]]+DEFAULT)?[[:space:]]*=?[[:space:]]*user' "$greeter_dest/session" 2>/dev/null; then
-      pass "$greeter_dest/session has XDG_SESSION_CLASS set to user"
+    if [[ -f "$greeter_dest/login-session.env" ]]; then
+      if grep -qE 'XDG_SESSION_CLASS([[:space:]]+DEFAULT)?[[:space:]]*=?[[:space:]]*user' "$greeter_dest/login-session.env" 2>/dev/null; then
+        pass "$greeter_dest/login-session.env has XDG_SESSION_CLASS set to user"
+      else
+        err "$greeter_dest/login-session.env missing XDG_SESSION_CLASS user"
+        fixit "run 'opro repair --greeter' to reinstall $greeter_dest/login-session.env"
+      fi
     else
-      err "$greeter_dest/session missing XDG_SESSION_CLASS user"
-      fixit "fix $greeter_dest/session to include XDG_SESSION_CLASS user"
+      err "$greeter_dest/login-session.env not found"
+      fixit "run 'opro repair --greeter' to reinstall $greeter_dest/login-session.env"
     fi
-  else
-    err "$greeter_dest/session not found"
-    fixit "reinstall /usr/share/opro/greeter/session"
-  fi
 
-  if [[ -f "$greeter_dest/login-session.env" ]]; then
-    if grep -qE 'XDG_SESSION_CLASS([[:space:]]+DEFAULT)?[[:space:]]*=?[[:space:]]*user' "$greeter_dest/login-session.env" 2>/dev/null; then
-      pass "$greeter_dest/login-session.env has XDG_SESSION_CLASS set to user"
-    else
-      err "$greeter_dest/login-session.env missing XDG_SESSION_CLASS user"
-      fixit "fix $greeter_dest/login-session.env to include XDG_SESSION_CLASS user"
-    fi
-  else
-    err "$greeter_dest/login-session.env not found"
-    fixit "reinstall /usr/share/opro/greeter/login-session.env"
+    # Verify greeter files match local state (detect half-done updates)
+    _opro_verify_root_greeter 2>/dev/null || fixit "root-owned greeter files stale (run: opro greeter enable --force)"
   fi
-
-  # 4. Verify greeter files match local state (detect half-done updates)
-  _opro_verify_root_greeter 2>/dev/null || fixit "root-owned greeter files stale (run: sudo opro greeter enable --force)"
 
   # ---- Keybinding consistency (Omarchy→standalone) --------------------
   echo ""
@@ -479,18 +477,20 @@ cmd_doctor() {
       else
         err "theme $t missing colors.toml"
       fi
-      if [[ -f "$CONFIG_DIR/themes/$t/shell.toml.tpl" ]]; then
-        # quick template sanity check
-        if grep -q 'frosted' "$CONFIG_DIR/themes/$t/shell.toml.tpl" 2>/dev/null; then
-          pass "theme $t shell.toml.tpl has frosted glass template"
+      if [[ -f "$CONFIG_DIR/themes/$t/shell.toml" ]]; then
+        if [[ -s "$CONFIG_DIR/themes/$t/shell.toml" ]]; then
+          pass "theme $t has shell.toml"
         else
-          err "theme $t shell.toml.tpl missing frosted glass"
+          err "theme $t shell.toml is empty"
         fi
       fi
     else
       err "theme $t not found in $CONFIG_DIR/themes/"
     fi
   done
+  if [[ -f "$CONFIG_DIR/themed/shell.toml.tpl" ]]; then
+    pass "global themed/shell.toml.tpl present"
+  fi
 
   # Check Omarchy-port themes
   local omarchy_count=0
@@ -525,7 +525,7 @@ cmd_doctor() {
   # ---- Summary ----------------------------------------------------------
   echo ""
   echo "Summary: $ok passed, $fail failed, $repair_needed needs repair"
-  if [[ $repair_needed -eq 1 ]]; then
+  if [[ $repair_needed -gt 0 ]]; then
     echo "Run 'opro repair' for greeter/PAM issues; restore missing themes and review Hyprland bindings manually."
   fi
   [[ $fail -eq 0 ]]
@@ -611,19 +611,29 @@ print(json.dumps({
 PY
 }
 
-# Follow `session include`/`substack` chains to see whether a PAM stack loads
-# pam_systemd.so. Without it greetd's session has no XDG_RUNTIME_DIR and
-# start-hyprland exits immediately, looping back to the login screen.
+# Follow `session include`/`substack` and Debian `@include` chains across
+# /etc/pam.d and /usr/lib/pam.d to see whether a PAM stack loads pam_systemd.so.
+# Without it greetd's session has no XDG_RUNTIME_DIR and start-hyprland exits
+# immediately, looping back to the login screen.
 _opro_pam_has_systemd() {
-  local stack="$1" pam_dir="$2" seen="$3" line inc
+  local stack="$1" pam_dir="$2" seen="$3" line file=""
   [[ "$seen" == *" $stack "* ]] && return 1
-  [[ -f "$pam_dir/$stack" ]] || return 1
+  if [[ -f "$pam_dir/$stack" ]]; then
+    file="$pam_dir/$stack"
+  elif [[ -f "/usr/lib/pam.d/$stack" ]]; then
+    file="/usr/lib/pam.d/$stack"
+  else
+    return 1
+  fi
   seen+="$stack "
-  grep -qF 'pam_systemd.so' "$pam_dir/$stack" && return 0
+  grep -Eq '^[[:space:]]*-?session[[:space:]].*pam_systemd\.so' "$file" && return 0
   while IFS= read -r line; do
-    [[ "$line" =~ ^[[:space:]]*-?session[[:space:]]+(include|substack)[[:space:]]+([^[:space:]]+) ]] || continue
-    _opro_pam_has_systemd "${BASH_REMATCH[2]}" "$pam_dir" "$seen" && return 0
-  done < "$pam_dir/$stack"
+    if [[ "$line" =~ ^[[:space:]]*-?session[[:space:]]+(include|substack)[[:space:]]+([^[:space:]]+) ]]; then
+      _opro_pam_has_systemd "${BASH_REMATCH[2]}" "$pam_dir" "$seen" && return 0
+    elif [[ "$line" =~ ^[[:space:]]*@include[[:space:]]+([^[:space:]]+) ]]; then
+      _opro_pam_has_systemd "${BASH_REMATCH[1]}" "$pam_dir" "$seen" && return 0
+    fi
+  done < "$file"
   return 1
 }
 
@@ -638,7 +648,7 @@ _opro_verify_root_greeter() {
   grep -qF "/usr/share/opro/greeter/launch-greeter" "$greetd_conf" 2>/dev/null || return 0
 
   local ok=true
-  if [[ ! -f "$greeter_dest/session" ]] || ! cmp -s "$LOCAL_SHARE/greeter/session" "$greeter_dest/session"; then
+  if [[ ! -f "$greeter_dest/session" ]] || { [[ -f "$LOCAL_SHARE/greeter/session" ]] && ! cmp -s "$LOCAL_SHARE/greeter/session" "$greeter_dest/session"; }; then
     echo "opro update: $greeter_dest/session is missing or outdated." >&2
     ok=false
   fi
@@ -653,12 +663,25 @@ _opro_verify_root_greeter() {
   fi
   if [[ "$ok" != true ]]; then
     echo "opro update: root-owned login screen files did not update (privileged step failed)." >&2
-    echo "  Fix with: sudo -v && sudo opro greeter enable --force" >&2
+    echo "  Fix with: opro greeter enable --force" >&2
     return 1
   fi
 }
 
 cmd_repair() {
+  local force_greeter=false
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --greeter) force_greeter=true; shift ;;
+      -h|--help)
+        echo "Usage: opro repair [--greeter]"
+        echo "Refresh Opro greeter/PAM via opro-greeter (when configured or with --greeter) and verify themes & Hyprland config."
+        return 0
+        ;;
+      *) echo "opro repair: unknown option '$1'" >&2; return 1 ;;
+    esac
+  done
+
   local ok=0
   local failed=0
   local fixed=0
@@ -668,198 +691,85 @@ cmd_repair() {
   err()  { echo "[ERR]  $*"; failed=$((failed + 1)); }
 
   echo "=== opro repair ==="
-  echo "This command auto-repairs the most common opro issues found by 'opro doctor'."
+  echo "This command repairs the Opro greeter via opro-greeter and reports manual fixes."
   echo ""
 
-  # 1. Fix PAM stack: add pam_systemd.so to /etc/pam.d/opro-login if missing
   local pam_dir="${OPRO_PAM_D:-/etc/pam.d}"
-  local pam_file="$pam_dir/opro-login"
   local greetd_conf="${OPRO_GREETD_CONF:-/etc/greetd/config.toml}"
   local greeter_dest="${OPRO_GREETER_DEST:-/usr/share/opro/greeter}"
-  local local_greeter_dir="${OPRO_GREETER_SOURCE:-$LOCAL_SHARE/greeter}"
 
-  local greeter_bin
-  greeter_bin="$(resolve_bin opro-greeter)" || {
-    err "opro-greeter helper is missing"
-    return 1
-  }
-  if ! "$greeter_bin" enable; then
-    err "could not repair the Opro greeter through opro-greeter"
-    return 1
+  echo "--- 1. Greeter / PAM repair ---"
+  local greeter_configured=false
+  if [[ -f "$greetd_conf" ]] && grep -qF '/usr/share/opro/greeter/launch-greeter' "$greetd_conf" 2>/dev/null; then
+    greeter_configured=true
   fi
-  if [[ ! -f "$greetd_conf" ]] \
-    || ! grep -qF 'service = "opro-login"' "$greetd_conf" \
-    || ! grep -qF '/usr/share/opro/greeter/launch-greeter' "$greetd_conf" \
-    || [[ ! -f "$pam_file" ]] \
-    || ! grep -q 'pam_systemd.so' "$pam_file" \
-    || [[ ! -f "$greeter_dest/session" ]] \
-    || ! grep -qE 'XDG_SESSION_CLASS([[:space:]]+DEFAULT)?[[:space:]]*=?[[:space:]]*user' "$greeter_dest/session" \
-    || [[ ! -f "$greeter_dest/login-session.env" ]] \
-    || ! grep -qE 'XDG_SESSION_CLASS([[:space:]]+DEFAULT)?[[:space:]]*=?[[:space:]]*user' "$greeter_dest/login-session.env"; then
-    err "greeter setup is still incomplete (another display manager may be active)"
-    return 1
-  fi
-  pass "greeter setup is consistent after opro-greeter check"
 
-  echo "--- 1. PAM / greeter stack repair ---"
-
-  # Ensure /etc/pam.d/opro-login exists with proper content
-  if [[ ! -f "$pam_file" ]]; then
-    mkdir -p "$pam_dir"
-    cat > "$pam_file" <<'PAM'
-#%PAM-1.0
-auth       include   system-auth
-account    include   system-auth
-session    required  pam_env.so
-session    include   system-auth
--session   optional  pam_systemd.so
-PAM
-    fixit "created /etc/pam.d/opro-login with pam_systemd.so"
-    ok=$((ok + 1))
-  else
-    # Check if pam_systemd.so is present
-    if grep -q 'pam_systemd.so' "$pam_file" 2>/dev/null; then
-      pass "/etc/pam.d/opro-login already has pam_systemd.so"
-      ok=$((ok + 1))
+  if [[ "$greeter_configured" == true || "$force_greeter" == true ]]; then
+    if ! command -v greetd >/dev/null 2>&1; then
+      err "greetd is not installed; cannot repair Opro greeter"
     else
-      # Add pam_systemd.so before the session optional line or at the end
-      if sed -i '/^#%PAM-1.0/!{ /^session.*include.*system-auth/i\session    required    pam_env.so\nsession    optional  pam_systemd.so\n' "$pam_file" 2>/dev/null; then
-        pass "added pam_systemd.so to /etc/pam.d/opro-login"
-        ok=$((ok + 1))
+      local greeter_bin
+      if ! greeter_bin="$(resolve_bin opro-greeter)"; then
+        err "opro-greeter helper is missing"
+      elif ! "$greeter_bin" enable; then
+        err "could not repair the Opro greeter through opro-greeter"
       else
-        err "failed to modify /etc/pam.d/opro-login"
-        failed=$((failed + 1))
-      fi
-    fi
-  fi
-
-  # Ensure greetd config references opro-login
-  if [[ -f "$greetd_conf" ]]; then
-    if ! grep -qF 'service = "opro-login"' "$greetd_conf" 2>/dev/null; then
-      # Add [general] section if missing, or update existing
-      if grep -q '^\[' "$greetd_conf" 2>/dev/null; then
-        # Insert service line after the first [section]
-        sed -i '/^\['"'"'[^]]*'"'"'\]/!{ /^\[general\]/!s/^\["'"'"'[^]]*'"'"'\]/\[general\]/; t; s/\(\[general\]\).*/\1\nservice = "opro-login"/' "$greetd_conf" 2>/dev/null || true
-      else
-        # Add [general] section at the top
-        sed -i '1i\[general\]'"$"\nservice = "opro-login"'' "$greetd_conf" 2>/dev/null || true
-      fi
-      # Also ensure launch-greeter path is present
-      if ! grep -qF '/usr/share/opro/greeter/launch-greeter' "$greetd_conf" 2>/dev/null; then
-        # Add vt and text_mode lines if not present, then add launch-greeter
-        if ! grep -q '^\['"'"'[^]]*'"'"'\]' "$greetd_conf" 2>/dev/null | grep -q '\[terminal\]'; then
-          sed -i '1i[terminal]\nvt = 1\ntext_mode = false\n'"$greetd_conf" 2>/dev/null || true
+        fixit "refreshed Opro greeter via opro-greeter enable"
+        local greeter_ok=true
+        if [[ ! -f "$greetd_conf" ]] \
+          || ! grep -qF 'service = "opro-login"' "$greetd_conf" 2>/dev/null \
+          || ! grep -qF '/usr/share/opro/greeter/launch-greeter' "$greetd_conf" 2>/dev/null; then
+          err "greetd config is still incomplete after opro-greeter enable"
+          greeter_ok=false
         fi
-        # Append launch-greeter line
-        printf '\n[terminal]\nvt = 1\ntext_mode = false\n[general]\nservice = "opro-login"\n\n[default_session]\ncommand = "/usr/share/opro/greeter/launch-greeter sa"\nuser = "greeter"\n' >> "$greetd_conf" 2>/dev/null
+        if ! _opro_pam_has_systemd "opro-login" "$pam_dir" " "; then
+          err "$pam_dir/opro-login does not load pam_systemd.so"
+          greeter_ok=false
+        fi
+        if [[ ! -f "$greeter_dest/session" ]] \
+          || ! grep -qE 'XDG_SESSION_CLASS([[:space:]]+DEFAULT)?[[:space:]]*=?[[:space:]]*user' "$greeter_dest/session" 2>/dev/null; then
+          err "$greeter_dest/session is missing or lacks XDG_SESSION_CLASS=user"
+          greeter_ok=false
+        fi
+        if [[ ! -f "$greeter_dest/login-session.env" ]] \
+          || ! grep -qE 'XDG_SESSION_CLASS([[:space:]]+DEFAULT)?[[:space:]]*=?[[:space:]]*user' "$greeter_dest/login-session.env" 2>/dev/null; then
+          err "$greeter_dest/login-session.env is missing or lacks XDG_SESSION_CLASS=user"
+          greeter_ok=false
+        fi
+        [[ "$greeter_ok" == true ]] && pass "greeter setup and PAM stack are consistent"
       fi
-      fixit "updated /etc/greetd/config.toml with service = opro-login + launch-greeter path"
-      ok=$((ok + 1))
-    else
-      pass "/etc/greetd/config.toml already has service = opro-login"
-      ok=$((ok + 1))
     fi
   else
-    err "/etc/greetd/config.toml not found"
-    failed=$((failed + 1))
+    echo "[INFO] Opro greeter not configured (skipped; pass --greeter to enable)"
   fi
 
-  # 3. Fix greeter session env + session files
+  # 2. Check Hyprland config for leftover Omarchy o.* helpers (never mutate user files)
   echo ""
-  echo "--- 3. Greeter asset repair ---"
-
-  # Ensure /usr/share/opro/greeter/session exists with XDG_SESSION_CLASS
-  if [[ ! -f "$greeter_dest/session" ]]; then
-    mkdir -p "$greeter_dest"
-    printf 'XDG_SESSION_CLASS DEFAULT=user\nXDG_SESSION_TYPE DEFAULT=wayland\nXDG_SESSION_DESKTOP DEFAULT=Hyprland\n' > "$greeter_dest/session"
-    fixit "created $greeter_dest/session with XDG_SESSION_CLASS DEFAULT=user"
-    ok=$((ok + 1))
-  else
-    if grep -qE 'XDG_SESSION_CLASS([[:space:]]+DEFAULT)?[[:space:]]*=?[[:space:]]*user' "$greeter_dest/session" 2>/dev/null; then
-      pass "$greeter_dest/session already has XDG_SESSION_CLASS DEFAULT=user"
-      ok=$((ok + 1))
-    else
-      # Prepend the env vars
-      {
-        printf 'XDG_SESSION_CLASS DEFAULT=user\nXDG_SESSION_TYPE DEFAULT=wayland\nXDG_SESSION_DESKTOP DEFAULT=Hyprland\n'
-        cat "$greeter_dest/session"
-      } > "$greeter_dest/session.tmp" && mv "$greeter_dest/session.tmp" "$greeter_dest/session"
-      fixit "prepended XDG_SESSION_CLASS to $greeter_dest/session"
-      ok=$((ok + 1))
-    fi
-  fi
-
-  # Ensure /usr/share/opro/greeter/login-session.env exists
-  if [[ ! -f "$greeter_dest/login-session.env" ]]; then
-    mkdir -p "$greeter_dest"
-    printf 'XDG_SESSION_CLASS DEFAULT=user\nXDG_SESSION_TYPE DEFAULT=wayland\nXDG_SESSION_DESKTOP DEFAULT=Hyprland\n' > "$greeter_dest/login-session.env"
-    fixit "created $greeter_dest/login-session.env"
-    ok=$((ok + 1))
-  else
-    if grep -qE 'XDG_SESSION_CLASS([[:space:]]+DEFAULT)?[[:space:]]*=?[[:space:]]*user' "$greeter_dest/login-session.env" 2>/dev/null; then
-      pass "$greeter_dest/login-session.env already has XDG_SESSION_CLASS DEFAULT=user"
-      ok=$((ok + 1))
-    else
-      # Prepend the env vars
-      {
-        printf 'XDG_SESSION_CLASS DEFAULT=user\nXDG_SESSION_TYPE DEFAULT=wayland\nXDG_SESSION_DESKTOP DEFAULT=Hyprland\n'
-        cat "$greeter_dest/login-session.env"
-      } > "$greeter_dest/login-session.env.tmp" && mv "$greeter_dest/login-session.env.tmp" "$greeter_dest/login-session.env"
-      fixit "prepended XDG_SESSION_CLASS to $greeter_dest/login-session.env"
-      ok=$((ok + 1))
-    fi
-  fi
-
-  # 4. Copy greeter assets from local .local if they're newer/missing
-  if [[ -d "$local_greeter_dir" ]]; then
-    if [[ ! -f "$greeter_dest/session" ]] || ! cmp -s "$local_greeter_dir/session" "$greeter_dest/session"; then
-      cp "$local_greeter_dir/session" "$greeter_dest/session"
-      fixit "copied session from $local_greeter_dir to $greeter_dest"
-      ok=$((ok + 1))
-    else
-      pass "session already synced from local state"
-      ok=$((ok + 1))
-    fi
-    if [[ ! -f "$greeter_dest/login-session.env" ]] || ! cmp -s "$local_greeter_dir/login-session.env" "$greeter_dest/login-session.env"; then
-      cp "$local_greeter_dir/login-session.env" "$greeter_dest/login-session.env"
-      fixit "copied login-session.env from $local_greeter_dir to $greeter_dest"
-      ok=$((ok + 1))
-    else
-      pass "login-session.env already synced from local state"
-      ok=$((ok + 1))
-    fi
-  fi
-
-  # 5. Remove Omarchy o.* helpers from hyprland.lua if present
+  echo "--- 2. Hyprland config check ---"
   local hypr_lua="${HYPR_DIR:-$HOME/.config/hypr}/hyprland.lua"
   if [[ -f "$hypr_lua" ]]; then
     if grep -qE '^\s*o\.' "$hypr_lua" 2>/dev/null; then
       echo "[WARN] Omarchy o.* helpers remain in $hypr_lua; review them manually (left unchanged)."
     else
       pass "hyprland.lua has no Omarchy o.* helpers"
-      ok=$((ok + 1))
     fi
   else
-    echo "[INFO] no $hypr_lua (skipping Omarchy helper removal)"
+    echo "[INFO] no $hypr_lua (skipping Omarchy helper check)"
   fi
 
-  # 6. Validate and fix theme colors.toml files
+  # 3. Validate flagship theme colors.toml files (never overwrite user theme files)
   echo ""
-  echo "--- 6. Theme repair ---"
-
+  echo "--- 3. Theme validation ---"
   local theme_dir="$CONFIG_DIR/themes"
-  # Fix Opro flagship themes
   for t in opro-glass-dark opro-glass-light opro-aurora opro-aurora-light opro-sunset opro-sunset-light opro-minimal-dark opro-minimal-light; do
     local tc="$theme_dir/$t/colors.toml"
     if [[ -f "$tc" ]]; then
-      # Quick validation: check for essential keys
       local has_accent=0 has_bg=0 has_fg=0
       has_accent="$(grep -c 'accent' "$tc" 2>/dev/null || true)"
       has_bg="$(grep -c 'background' "$tc" 2>/dev/null || true)"
       has_fg="$(grep -c 'foreground' "$tc" 2>/dev/null || true)"
       if [[ "$has_accent" -ge 1 && "$has_bg" -ge 1 && "$has_fg" -ge 1 ]]; then
         pass "theme $t colors.toml has essential keys"
-        ok=$((ok + 1))
       else
         err "theme $t colors.toml missing essential keys (accent, background, foreground)"
         echo "[INFO] theme file left unchanged; restore it from an Opro installation source."
@@ -870,12 +780,11 @@ PAM
     fi
   done
 
-  # Summary
   echo ""
   echo "Repair complete: $fixed changes applied, $ok checks passed, $failed still failed"
   if [[ $failed -gt 0 ]]; then
     echo "Some issues could not be auto-repaired. Review the errors above and run:"
-    echo "  opro greeter enable               # for greeter/PAM issues"
+    echo "  opro greeter enable --force       # for greeter/PAM issues"
     echo "  install.sh --yes                  # to restore bundled theme assets"
   fi
   [[ $failed -eq 0 ]]
@@ -906,6 +815,10 @@ cmd_update() {
       --no-pull) no_pull=true; shift ;;
       --yes|-y) shift ;;
       --repo) repo_override="${2:?--repo needs a directory}"; shift 2 ;;
+      -h|--help)
+        echo "Usage: opro update [--all|--system] [--check [--json]] [--version <tag>] [--force] [--from-release] [--no-build] [--no-pull] [--repo <dir>]"
+        return 0
+        ;;
       *) echo "opro update: unknown option '$1'" >&2; exit 1 ;;
     esac
   done
@@ -983,7 +896,11 @@ cmd_update() {
     local args=(--preset "${cur_preset:-hybrid}" --yes)
     [[ "$no_build" == true ]] && args+=(--no-build)
     echo "Updating opro (preset=${cur_preset:-hybrid}, preserving custom effects and themes)..."
-    bash "$repo/install.sh" "${args[@]}"
+    if [[ "$no_build" != true ]]; then
+      OPRO_FORCE_BUILD=1 bash "$repo/install.sh" "${args[@]}"
+    else
+      bash "$repo/install.sh" "${args[@]}"
+    fi
     _opro_verify_root_greeter || return 1
     return 0
   fi
@@ -1044,7 +961,7 @@ cmd_update() {
 
   _opro_emit_progress 42 verify "Verifying SHA-256 checksum..."
   echo "[2/4] Verifying SHA-256 checksum..."
-  if ! (cd "$work" && grep " ${archive}\$" SHA256SUMS | sha256sum -c - >/dev/null 2>&1); then
+  if ! (cd "$work" && awk -v f="$archive" '$2 == f { found=1; print } END { exit !found }' SHA256SUMS | sha256sum -c - >/dev/null 2>&1); then
     echo "Security check failed: downloaded archive checksum did not match SHA256SUMS." >&2
     exit 1
   fi
@@ -1073,7 +990,51 @@ cmd_update() {
     rm -rf "$keep"
     mkdir -p "$keep"
     cp -a "$src" "$keep/src"
-    OPRO_PROGRESS_EVENTS="${OPRO_PROGRESS_EVENTS:-0}" bash "$keep/src/install.sh" "${install_args[@]}"
+    local force_build_env=0
+    local native_pkg_ok=false
+    if [[ "$no_build" != true && "$arch" == "x86_64" ]]; then
+      local pkg_file=""
+      if [[ "$distro" == "debian" ]]; then
+        pkg_file="opro-apps_${lat_ver}_amd64.deb"
+      elif [[ "$distro" == "fedora" || "$distro" == "opensuse" ]]; then
+        pkg_file="opro-apps-${lat_ver}-1.x86_64.rpm"
+      fi
+      if [[ -n "$pkg_file" ]] && awk -v f="$pkg_file" '$2 == f { found=1 } END { exit !found }' "$work/SHA256SUMS" 2>/dev/null; then
+        echo "  Downloading prebuilt native package ${pkg_file}..."
+        if curl -fL --connect-timeout 10 --max-time 300 -o "$work/$pkg_file" "$dl_base/$repo_slug/releases/download/$lat_tag/$pkg_file" \
+          && (cd "$work" && awk -v f="$pkg_file" '$2 == f { found=1; print } END { exit !found }' SHA256SUMS | sha256sum -c - >/dev/null 2>&1); then
+          if [[ "$distro" == "debian" ]]; then
+            chmod 755 "$work"
+            chmod 644 "$work/$pkg_file"
+            if [[ $EUID -eq 0 ]]; then
+              DEBIAN_FRONTEND=noninteractive apt-get install -y "$work/$pkg_file" && native_pkg_ok=true || true
+            elif command -v sudo >/dev/null 2>&1; then
+              sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y "$work/$pkg_file" && native_pkg_ok=true || true
+            fi
+          elif [[ "$distro" == "fedora" ]]; then
+            if [[ $EUID -eq 0 ]]; then
+              dnf install -y "$work/$pkg_file" && native_pkg_ok=true || true
+            elif command -v sudo >/dev/null 2>&1; then
+              sudo dnf install -y "$work/$pkg_file" && native_pkg_ok=true || true
+            fi
+          elif [[ "$distro" == "opensuse" ]]; then
+            if [[ $EUID -eq 0 ]]; then
+              zypper --non-interactive install --allow-unsigned-rpm "$work/$pkg_file" && native_pkg_ok=true || true
+            elif command -v sudo >/dev/null 2>&1; then
+              sudo zypper --non-interactive install --allow-unsigned-rpm "$work/$pkg_file" && native_pkg_ok=true || true
+            fi
+          fi
+        fi
+      fi
+      if [[ "$native_pkg_ok" != true && -x /usr/bin/opro-settings ]]; then
+        local sys_ver=""
+        [[ -f /usr/share/opro/VERSION ]] && sys_ver="$(tr -d '[:space:]' < /usr/share/opro/VERSION 2>/dev/null || true)"
+        if [[ "$sys_ver" != "$lat_ver" ]]; then
+          force_build_env=1
+        fi
+      fi
+    fi
+    OPRO_PROGRESS_EVENTS="${OPRO_PROGRESS_EVENTS:-0}" OPRO_FORCE_BUILD="$force_build_env" bash "$keep/src/install.sh" "${install_args[@]}"
   fi
 
   _opro_emit_progress 92 refresh "Refreshing Opro shell..."
@@ -1220,7 +1181,7 @@ Description=Opro adaptive day/night theme switcher
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/bin/opro auto-theme apply
+ExecStart=/bin/sh -c 'if [ -x "$HOME/.local/bin/opro" ]; then exec "$HOME/.local/bin/opro" auto-theme apply; else exec /usr/bin/opro auto-theme apply; fi'
 EOF
 
       cat > "$systemd_dir/opro-auto-theme.timer" <<'EOF'
@@ -1331,7 +1292,7 @@ cmd_nightlight() {
       mv "$tmp_conf" "$sunset_conf"
 
       tmp_lua="$(mktemp "${sunset_lua}.XXXXXX")"
-      printf '%s\n' '-- Managed by Opro Night Light Schedule' 'if o and o.launch_on_start then o.launch_on_start("hyprsunset") else hl.on("hyprland.start", function() hl.exec_cmd("hyprsunset") end) end' > "$tmp_lua"
+      printf '%s\n' '-- Managed by Opro Night Light Schedule' 'hl.on("hyprland.start", function() hl.exec_cmd("hyprsunset") end)' > "$tmp_lua"
       chmod 0644 "$tmp_lua"
       mv "$tmp_lua" "$sunset_lua"
 

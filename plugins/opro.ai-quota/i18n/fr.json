@@ -33,6 +33,8 @@
   "aq.allInstalled": "Tous les fournisseurs IA pris en charge sont installés.",
   "aq.barEmpty": "IA",
   "aq.barCount": "%1 IA",
+  "aq.providerPickerTitle": "Choisir le fournisseur affiché dans la barre",
+  "aq.selectionSaveFailed": "Impossible d’enregistrer la sélection du fournisseur IA.",
   "aq.win5h": "Fenêtre 5h",
   "aq.win7d": "Hebdo",
   "aq.winDaily": "Quotidien",

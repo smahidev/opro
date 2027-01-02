@@ -4,7 +4,6 @@ import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "../opro.bar" as OproPopup
 import "AiQuotaModel.js" as Model
 
 BarWidget {
@@ -12,12 +11,41 @@ BarWidget {
   moduleName: "opro.ai-quota"
 
   property bool popupOpen: false
+  property bool providerPickerOpen: false
   property bool loading: false
   property string filterTab: "installed"
   property string previewJson: ""
   property string actionNotice: ""
   property real lastRefreshMs: 0
   property var quotaData: Model.parsePayload("")
+  property string selectedProviderId: ""
+  property string pendingSelectionJson: ""
+  property string pickerErrorNotice: ""
+  property real lastPickerCloseMs: 0
+  property real lastPopupCloseMs: 0
+
+  readonly property bool isPrimaryScreen: {
+    var window = root.QsWindow ? root.QsWindow.window : null
+    var scr = window ? window.screen : null
+    var screens = Quickshell.screens || []
+    return !scr || screens.length === 0 || scr === screens[0]
+  }
+
+  QtObject {
+    id: pickerOwner
+    function close() {
+      if (root.providerPickerOpen) root.lastPickerCloseMs = Date.now()
+      root.providerPickerOpen = false
+    }
+  }
+
+  QtObject {
+    id: popupOwner
+    function close() {
+      if (root.popupOpen) root.lastPopupCloseMs = Date.now()
+      root.popupOpen = false
+    }
+  }
 
   readonly property string styleMode: root.bar && root.bar.presetStyle ? root.bar.presetStyle : "hybrid"
   readonly property bool isMacos: styleMode === "macos"
@@ -33,11 +61,20 @@ BarWidget {
   readonly property var summary: Model.buildBarSummary(quotaData, {
     barEmpty: strings.t("aq.barEmpty"),
     barCount: strings.t("aq.barCount")
-  })
+  }, effectiveProviderId)
   readonly property int installedCount: quotaData.summary ? quotaData.summary.installedCount : 0
   readonly property int totalCount: quotaData.summary ? quotaData.summary.totalCount : 0
   readonly property int availableCount: Math.max(0, totalCount - installedCount)
   readonly property var visibleProviders: Model.filterProviders(quotaData.providers || [], filterTab)
+  readonly property var installedProviders: Model.filterProviders(quotaData.providers || [], "installed")
+  readonly property string effectiveProviderId: {
+    for (var i = 0; i < installedProviders.length; i++) {
+      if (installedProviders[i].id === selectedProviderId) return selectedProviderId
+    }
+    return installedProviders.length > 0 ? installedProviders[0].id : ""
+  }
+  readonly property real selectorHitWidth: installedProviders.length > 1 && !root.vertical ? Style.space(22) : 0
+  readonly property real selectorHitHeight: installedProviders.length > 1 && root.vertical ? Style.space(14) : 0
 
   readonly property color okColor: "#2ee6a6"
   readonly property color warnColor: "#f59e0b"
@@ -112,15 +149,52 @@ BarWidget {
   }
 
   function buildTooltipText() {
-    if (summary.installedCount === 0) return Model.sanitizeText(strings.t("aq.tooltipIdle"), 140)
+    if (summary.installedCount === 0) {
+      return Model.sanitizeText(strings.t("aq.tooltipIdle"), 140)
+    }
     if (summary.tooltipSummary && summary.tooltipSummary.length > 0) {
       return Model.sanitizeText(strings.t("aq.tooltipQuota").arg(summary.tooltipSummary), 160)
     }
     return Model.sanitizeText(strings.t("aq.tooltipCount").arg(root.fmtInt(summary.installedCount)), 140)
   }
 
+  function loadProviderSelection(text) {
+    try {
+      var config = JSON.parse(String(text || "{}"))
+      var id = config && typeof config.provider === "string" ? config.provider : ""
+      if (!id && config && Array.isArray(config.providers) && config.providers.length > 0) id = String(config.providers[0] || "")
+      root.selectedProviderId = /^[a-z0-9_-]{1,32}$/.test(id) ? id : ""
+    } catch (e) {
+      root.selectedProviderId = ""
+    }
+  }
+
+  function reloadProviderSelection() {
+    if (!selectionWriteProc.running) providerSelectionFile.reload()
+  }
+
+  function chooseProviderForBar(providerId) {
+    if (root.previewJson && root.previewJson.length > 0) return
+    var id = String(providerId || "")
+    if (!/^[a-z0-9_-]{1,32}$/.test(id)) return
+    var installed = false
+    for (var i = 0; i < root.installedProviders.length; i++) {
+      if (root.installedProviders[i].id === id) installed = true
+    }
+    if (!installed) return
+    root.pickerErrorNotice = ""
+    root.selectedProviderId = id
+    root.pendingSelectionJson = JSON.stringify({ provider: id })
+    root.providerPickerOpen = false
+    if (!selectionWriteProc.running) {
+      selectionWriteProc.writePayload = root.pendingSelectionJson
+      selectionWriteProc.running = true
+    }
+  }
+
   function close() {
     popupOpen = false
+    providerPickerOpen = false
   }
 
   function applyRawPayload(rawText) {
@@ -183,7 +257,7 @@ BarWidget {
   Timer {
     id: pollTimer
     interval: 180000
-    running: !(root.previewJson && root.previewJson.length > 0)
+    running: root.isPrimaryScreen && !(root.previewJson && root.previewJson.length > 0)
     repeat: true
     onTriggered: root.refreshQuota(false)
   }
@@ -219,121 +293,284 @@ BarWidget {
     directory: Qt.resolvedUrl("i18n")
   }
 
+  FileView {
+    id: providerSelectionFile
+    path: (Quickshell.env("OPRO_CONFIG_DIR") || ((Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")) + "/opro")) + "/ai-quota-bar.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: if (!selectionWriteProc.running) reload()
+    onLoaded: if (!selectionWriteProc.running) root.loadProviderSelection(text())
+    onLoadFailed: if (!selectionWriteProc.running) root.selectedProviderId = ""
+  }
+
+  Process {
+    id: selectionWriteProc
+    property string writePayload: ""
+    command: [
+      "python3", "-c",
+      "import json,os,sys,tempfile; p=sys.argv[1]; d=os.path.dirname(p) or '.'; os.makedirs(d, exist_ok=True); fd,t=tempfile.mkstemp(dir=d, prefix='.ai-quota-', suffix='.tmp'); \ntry:\n with os.fdopen(fd,'w',encoding='utf-8') as f: json.dump(json.loads(sys.argv[2]),f,indent=2); f.write('\\n')\n os.replace(t,p)\nexcept Exception:\n os.unlink(t) if os.path.exists(t) else None; raise",
+      providerSelectionFile.path,
+      writePayload
+    ]
+    stderr: StdioCollector { id: selectionWriteErr }
+    onExited: function(exitCode) {
+      if (writePayload !== root.pendingSelectionJson) {
+        writePayload = root.pendingSelectionJson
+        running = true
+        return
+      }
+      if (exitCode !== 0) {
+        console.warn("AI quota provider selection could not be saved: " + String(selectionWriteErr.text || "").trim())
+        root.pickerErrorNotice = strings.t("aq.selectionSaveFailed")
+        root.actionNotice = strings.t("aq.selectionSaveFailed")
+        noticeTimer.restart()
+        Util.execArgv(["opro-exec", "notify", strings.t("aq.title"), strings.t("aq.selectionSaveFailed")])
+      } else {
+        root.pickerErrorNotice = ""
+        root.broadcast("reloadProviderSelection")
+      }
+    }
+  }
+
   implicitWidth: root.vertical ? (root.barSize || Style.space(32)) : triggerPill.implicitWidth
-  implicitHeight: root.vertical ? Style.space(38) : triggerPill.implicitHeight
+  implicitHeight: root.vertical ? (root.selectorHitHeight > 0 ? Style.space(48) : Style.space(38)) : triggerPill.implicitHeight
 
   Rectangle {
     id: triggerPill
     anchors.centerIn: parent
-    implicitWidth: root.vertical ? (root.barSize || Style.space(30)) : pillRow.implicitWidth + (root.isMacos ? Style.space(10) : Style.space(14))
-    implicitHeight: root.vertical ? Style.space(34) : (root.isWindows ? Style.space(34) : (root.isMacos ? Style.space(24) : Math.max(Style.space(26), (root.barSize || Style.space(34)) - Style.space(8))))
+    implicitWidth: root.vertical ? (root.barSize || Style.space(30)) : pillChromeRow.implicitWidth + (root.isMacos ? Style.space(10) : Style.space(12))
+    implicitHeight: root.vertical ? (root.selectorHitHeight > 0 ? Style.space(44) : Style.space(34)) : (root.isWindows ? Style.space(34) : (root.isMacos ? Style.space(24) : Math.max(Style.space(26), (root.barSize || Style.space(34)) - Style.space(8))))
     width: implicitWidth
     height: implicitHeight
     radius: root.isWindows ? Style.space(6) : height / 2
     color: {
-      if (root.popupOpen) return Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.24)
-      if (root.isMacos) return pillMouse.containsMouse ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.12) : "transparent"
-      if (root.isWindows) return pillMouse.containsMouse ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14) : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.06)
-      return pillMouse.containsMouse
+      if (root.popupOpen || root.providerPickerOpen) return Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.24)
+      if (root.isMacos) return pillMouse.containsMouse || selectorMouse.containsMouse ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.12) : "transparent"
+      if (root.isWindows) return pillMouse.containsMouse || selectorMouse.containsMouse ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14) : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.06)
+      return pillMouse.containsMouse || selectorMouse.containsMouse
         ? Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.14)
         : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.08)
     }
     border.width: root.isMacos ? 0 : 1
-    border.color: root.popupOpen
+    border.color: root.popupOpen || root.providerPickerOpen
       ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
       : Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, root.isWindows ? 0.10 : 0.13)
 
     Row {
-      id: pillRow
+      id: pillChromeRow
       anchors.centerIn: parent
-      spacing: Style.space(5)
+      spacing: Style.space(4)
       visible: !root.vertical
 
+      Item {
+        id: mainPillPart
+        width: pillRow.implicitWidth + Style.space(4)
+        height: triggerPill.height
+
+        Row {
+          id: pillRow
+          anchors.centerIn: parent
+          spacing: Style.space(5)
+
+          Rectangle {
+            visible: root.summary.installedCount > 0
+            width: Style.space(6)
+            height: Style.space(6)
+            radius: width / 2
+            anchors.verticalCenter: parent.verticalCenter
+            color: root.summary.hasPct ? root.colorForSeverity(root.summary.severity) : Commons.Color.accent
+          }
+
+          ProviderLogo {
+            visible: root.summary.primaryProviderId.length > 0
+            anchors.verticalCenter: parent.verticalCenter
+            providerId: root.summary.primaryProviderId
+            fallbackGlyph: "\u{F0674}"
+            fallbackColor: root.summary.hasPct && root.summary.severity === "critical"
+              ? root.critColor
+              : (root.summary.hasPct && root.summary.severity === "warn" ? root.warnColor : Commons.Color.accent)
+            lightSurface: root.lightBarSurface
+            size: Style.space(13)
+          }
+
+          Text {
+            visible: root.summary.primaryProviderId.length === 0
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: "\u{F0674}"
+            color: Commons.Color.accent
+            font.family: Style.font.family
+            font.pixelSize: root.fontBodySmall
+          }
+
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: root.summary.label
+            color: root.summary.hasPct && root.summary.severity === "critical"
+              ? root.critColor
+              : (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
+            font.family: Style.font.family
+            font.pixelSize: root.fontCaption
+            font.weight: Font.DemiBold
+          }
+        }
+
+        MouseArea {
+          id: pillMouse
+          anchors.fill: parent
+          acceptedButtons: Qt.LeftButton | Qt.RightButton
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onEntered: {
+            if (root.bar && typeof root.bar.showTooltip === "function") {
+              root.bar.showTooltip(triggerPill, root.buildTooltipText(), "")
+            }
+          }
+          onExited: {
+            if (root.bar && typeof root.bar.hideTooltip === "function") {
+              root.bar.hideTooltip(triggerPill)
+            }
+          }
+          onClicked: function(mouse) {
+            if (mouse.button === Qt.RightButton) {
+              root.refreshQuota(true)
+            } else {
+              root.providerPickerOpen = false
+              if (!root.popupOpen && (Date.now() - root.lastPopupCloseMs) < 180) return
+              root.popupOpen = !root.popupOpen
+            }
+          }
+        }
+      }
+
       Rectangle {
-        visible: root.summary.installedCount > 0
-        width: Style.space(6)
-        height: Style.space(6)
-        radius: width / 2
+        visible: root.selectorHitWidth > 0
+        width: 1
+        height: Style.space(12)
         anchors.verticalCenter: parent.verticalCenter
-        color: root.summary.hasPct ? root.colorForSeverity(root.summary.severity) : Commons.Color.accent
+        color: Qt.rgba((root.bar ? root.bar.barForeground : Commons.Color.bar.text).r, (root.bar ? root.bar.barForeground : Commons.Color.bar.text).g, (root.bar ? root.bar.barForeground : Commons.Color.bar.text).b, 0.22)
       }
 
-      ProviderLogo {
-        visible: root.summary.primaryProviderId.length > 0
+      Rectangle {
+        visible: root.selectorHitWidth > 0
+        width: Style.space(18)
+        height: Math.max(Style.space(18), triggerPill.height - Style.space(4))
         anchors.verticalCenter: parent.verticalCenter
-        providerId: root.summary.primaryProviderId
-        fallbackGlyph: "\u{F0674}"
-        fallbackColor: root.summary.hasPct && root.summary.severity === "critical"
-          ? root.critColor
-          : (root.summary.hasPct && root.summary.severity === "warn" ? root.warnColor : Commons.Color.accent)
-        lightSurface: root.lightBarSurface
-        size: Style.space(13)
-      }
+        radius: Math.min(height / 2, Style.space(6))
+        color: selectorMouse.containsMouse || root.providerPickerOpen
+          ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18)
+          : "transparent"
 
-      Text {
-        visible: root.summary.primaryProviderId.length === 0
-        anchors.verticalCenter: parent.verticalCenter
-        textFormat: Text.PlainText
-        text: "\u{F0674}"
-        color: Commons.Color.accent
-        font.family: Style.font.family
-        font.pixelSize: root.fontBodySmall
-      }
+        Text {
+          anchors.centerIn: parent
+          textFormat: Text.PlainText
+          text: "\u{F078}"
+          color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
+          font.family: Style.font.family
+          font.pixelSize: root.fontTiny
+        }
 
-      Text {
-        anchors.verticalCenter: parent.verticalCenter
-        textFormat: Text.PlainText
-        text: root.summary.label
-        color: root.summary.hasPct && root.summary.severity === "critical"
-          ? root.critColor
-          : (root.bar ? root.bar.barForeground : Commons.Color.bar.text)
-        font.family: Style.font.family
-        font.pixelSize: root.fontCaption
-        font.weight: Font.DemiBold
-      }
-    }
-
-    ProviderLogo {
-      anchors.centerIn: parent
-      visible: root.vertical && root.summary.primaryProviderId.length > 0
-      providerId: root.summary.primaryProviderId
-      fallbackGlyph: "\u{F0674}"
-      fallbackColor: root.summary.hasPct && root.summary.severity === "critical" ? root.critColor : Commons.Color.accent
-      lightSurface: root.lightBarSurface
-      size: Style.space(15)
-    }
-
-    Text {
-      anchors.centerIn: parent
-      visible: root.vertical && root.summary.primaryProviderId.length === 0
-      textFormat: Text.PlainText
-      text: "\u{F0674}"
-      color: Commons.Color.accent
-      font.family: Style.font.family
-      font.pixelSize: root.fontBody
-    }
-
-    MouseArea {
-      id: pillMouse
-      anchors.fill: parent
-      acceptedButtons: Qt.LeftButton | Qt.RightButton
-      hoverEnabled: true
-      cursorShape: Qt.PointingHandCursor
-      onEntered: {
-        if (root.bar && typeof root.bar.showTooltip === "function") {
-          root.bar.showTooltip(triggerPill, root.buildTooltipText(), "")
+        MouseArea {
+          id: selectorMouse
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onEntered: {
+            if (root.bar && typeof root.bar.showTooltip === "function") {
+              root.bar.showTooltip(triggerPill, strings.t("aq.providerPickerTitle"), "")
+            }
+          }
+          onExited: {
+            if (root.bar && typeof root.bar.hideTooltip === "function") {
+              root.bar.hideTooltip(triggerPill)
+            }
+          }
+          onClicked: {
+            root.popupOpen = false
+            if (!root.providerPickerOpen && (Date.now() - root.lastPickerCloseMs) < 180) return
+            root.providerPickerOpen = !root.providerPickerOpen
+            if (root.providerPickerOpen && typeof providerPicker.anchor.updateAnchor === "function") {
+              Qt.callLater(function() { if (root.providerPickerOpen) providerPicker.anchor.updateAnchor() })
+            }
+          }
         }
       }
-      onExited: {
-        if (root.bar && typeof root.bar.hideTooltip === "function") {
-          root.bar.hideTooltip(triggerPill)
+    }
+
+    Column {
+      id: verticalPillCol
+      anchors.centerIn: parent
+      spacing: Style.space(2)
+      visible: root.vertical
+
+      Item {
+        width: triggerPill.width
+        height: Style.space(26)
+
+        ProviderLogo {
+          anchors.centerIn: parent
+          visible: root.summary.primaryProviderId.length > 0
+          providerId: root.summary.primaryProviderId
+          fallbackGlyph: "\u{F0674}"
+          fallbackColor: root.summary.hasPct && root.summary.severity === "critical" ? root.critColor : Commons.Color.accent
+          lightSurface: root.lightBarSurface
+          size: Style.space(15)
+        }
+
+        Text {
+          anchors.centerIn: parent
+          visible: root.summary.primaryProviderId.length === 0
+          textFormat: Text.PlainText
+          text: "\u{F0674}"
+          color: Commons.Color.accent
+          font.family: Style.font.family
+          font.pixelSize: root.fontBody
+        }
+
+        MouseArea {
+          anchors.fill: parent
+          acceptedButtons: Qt.LeftButton | Qt.RightButton
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: function(mouse) {
+            if (mouse.button === Qt.RightButton) {
+              root.refreshQuota(true)
+            } else {
+              root.providerPickerOpen = false
+              if (!root.popupOpen && (Date.now() - root.lastPopupCloseMs) < 180) return
+              root.popupOpen = !root.popupOpen
+            }
+          }
         }
       }
-      onClicked: function(mouse) {
-        if (mouse.button === Qt.RightButton) {
-          root.refreshQuota(true)
-        } else {
-          root.popupOpen = !root.popupOpen
+
+      Item {
+        visible: root.selectorHitHeight > 0
+        width: triggerPill.width
+        height: root.selectorHitHeight
+
+        Text {
+          anchors.centerIn: parent
+          textFormat: Text.PlainText
+          text: "\u{F078}"
+          color: root.bar ? root.bar.barForeground : Commons.Color.bar.text
+          font.family: Style.font.family
+          font.pixelSize: root.fontTiny
+        }
+
+        MouseArea {
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: {
+            root.popupOpen = false
+            if (!root.providerPickerOpen && (Date.now() - root.lastPickerCloseMs) < 180) return
+            root.providerPickerOpen = !root.providerPickerOpen
+            if (root.providerPickerOpen && typeof providerPicker.anchor.updateAnchor === "function") {
+              Qt.callLater(function() { if (root.providerPickerOpen) providerPicker.anchor.updateAnchor() })
+            }
+          }
         }
       }
     }
@@ -446,11 +683,133 @@ BarWidget {
     }
   }
 
-  OproPopup.PopupCard {
+  PopupCard {
+    id: providerPicker
+    anchorItem: root
+    bar: root.bar
+    owner: pickerOwner
+    open: root.providerPickerOpen
+    contentWidth: providerPicker.fittedContentWidth(Style.space(224))
+    contentHeight: providerPicker.fittedContentHeight(providerPickerStage.implicitHeight)
+    onContentHeightChanged: if (open && anchor && typeof anchor.updateAnchor === "function") Qt.callLater(function() { if (open && anchor) anchor.updateAnchor() })
+    onOpenChanged: if (open && anchor && typeof anchor.updateAnchor === "function") Qt.callLater(function() { if (open && anchor) anchor.updateAnchor() })
+
+    Item {
+      id: providerPickerStage
+      readonly property real maxStageH: (providerPicker.availableCardHeight !== undefined && providerPicker.availableCardHeight > 0)
+        ? Math.max(Style.space(120), providerPicker.availableCardHeight - (providerPicker.verticalContentInset || 0))
+        : Style.space(320)
+      width: parent.width
+      implicitHeight: Math.min(providerPickerColumn.implicitHeight, maxStageH)
+      height: implicitHeight
+
+      Flickable {
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: providerPickerColumn.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+
+        Column {
+          id: providerPickerColumn
+          width: parent.width
+          spacing: Style.space(5)
+
+          Text {
+            width: parent.width
+            textFormat: Text.PlainText
+            text: strings.t("aq.providerPickerTitle")
+            color: Commons.Color.popups.text
+            font.family: Style.font.family
+            font.pixelSize: root.fontCaption
+            font.weight: Font.DemiBold
+          }
+
+          Text {
+            visible: root.pickerErrorNotice.length > 0
+            width: parent.width
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            text: root.pickerErrorNotice
+            color: root.critColor
+            font.family: Style.font.family
+            font.pixelSize: root.fontMicro
+          }
+
+          Repeater {
+            model: root.installedProviders
+
+            delegate: Rectangle {
+              required property var modelData
+              readonly property bool selected: modelData.id === root.effectiveProviderId
+              width: providerPickerColumn.width
+              height: Style.space(34)
+              radius: Style.space(6)
+              color: selected
+                ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18)
+                : (providerRowMouse.containsMouse
+                  ? Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.10)
+                  : "transparent")
+              border.width: selected ? 1 : 0
+              border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.42)
+
+              ProviderLogo {
+                anchors.left: parent.left
+                anchors.leftMargin: Style.space(7)
+                anchors.verticalCenter: parent.verticalCenter
+                providerId: modelData.id
+                fallbackGlyph: modelData.glyph || "\u{F0674}"
+                fallbackColor: modelData.accent || Commons.Color.accent
+                lightSurface: root.lightPopupSurface
+                size: Style.space(18)
+              }
+
+              Text {
+                anchors.left: parent.left
+                anchors.leftMargin: Style.space(32)
+                anchors.right: quotaLabel.left
+                anchors.rightMargin: Style.space(6)
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: modelData.shortName
+                color: parent.selected ? Commons.Color.accent : Commons.Color.popups.text
+                font.family: Style.font.family
+                font.pixelSize: root.fontBodySmall
+                font.weight: parent.selected ? Font.DemiBold : Font.Medium
+                elide: Text.ElideRight
+              }
+
+              Text {
+                id: quotaLabel
+                anchors.right: parent.right
+                anchors.rightMargin: Style.space(8)
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: typeof modelData.remainingPct === "number" ? modelData.remainingPct + "%" : ""
+                color: root.colorForPopupSeverity(Model.severityForPct(modelData.remainingPct))
+                font.family: Style.font.family
+                font.pixelSize: root.fontMicro
+              }
+
+              MouseArea {
+                id: providerRowMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.chooseProviderForBar(modelData.id)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  PopupCard {
     id: popup
     anchorItem: root
     bar: root.bar
-    owner: root
+    owner: popupOwner
     open: root.popupOpen
     contentWidth: popup.fittedContentWidth(Style.space(396))
     contentHeight: popup.fittedContentHeight(popupStage.implicitHeight)

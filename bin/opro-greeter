@@ -128,6 +128,9 @@ resolve_kb_layouts() {
     var="${var_arr[i]:-}"
     var="$(printf '%s' "$var" | tr -d '[:space:]')"
     parsed_vars+=("$var")
+    if [[ -n "$var" && ! "$var" =~ ^[a-zA-Z0-9_-]+$ ]]; then
+      parsed_vars[${#parsed_vars[@]}-1]=""
+    fi
   done
 
   if (( ${#parsed[@]} == 0 )); then
@@ -218,20 +221,32 @@ pam_systemd_module_exists() {
   return 1
 }
 
-# Checks whether a PAM stack (following include/substack chains) already loads
-# a module, so we don't register pam_systemd twice on Debian/Ubuntu/Fedora.
+# Checks whether a PAM stack (following session include/substack and Debian @include
+# chains across /etc/pam.d and /usr/lib/pam.d) already loads an uncommented module,
+# so we don't register pam_systemd twice on Debian/Ubuntu/Fedora/openSUSE.
 pam_stack_has_module() {
-  local stack="$1" needle="$2" pam_dir="${3:-${OPRO_PAM_D:-/etc/pam.d}}" line inc
+  local stack="$1" needle="$2" pam_dir="${3:-${OPRO_PAM_D:-/etc/pam.d}}" line inc file=""
   [[ -n "${PAM_STACK_SEEN:-}" ]] || PAM_STACK_SEEN=" "
   [[ "$PAM_STACK_SEEN" == *" $stack "* ]] && return 1
   PAM_STACK_SEEN+="$stack "
-  [[ -f "$pam_dir/$stack" ]] || return 1
-  grep -qF "$needle" "$pam_dir/$stack" && return 0
+  if [[ -f "$pam_dir/$stack" ]]; then
+    file="$pam_dir/$stack"
+  elif [[ -f "/usr/lib/pam.d/$stack" ]]; then
+    file="/usr/lib/pam.d/$stack"
+  else
+    return 1
+  fi
+  local mod_re="${needle//./\\.}"
+  grep -Eq "^[[:space:]]*-?session[[:space:]].*${mod_re}" "$file" && return 0
   while IFS= read -r line; do
-    [[ "$line" =~ ^[[:space:]]*-?session[[:space:]]+(include|substack)[[:space:]]+([^[:space:]]+) ]] || continue
-    inc="${BASH_REMATCH[2]}"
-    pam_stack_has_module "$inc" "$needle" "$pam_dir" && return 0
-  done < "$pam_dir/$stack"
+    if [[ "$line" =~ ^[[:space:]]*-?session[[:space:]]+(include|substack)[[:space:]]+([^[:space:]]+) ]]; then
+      inc="${BASH_REMATCH[2]}"
+      pam_stack_has_module "$inc" "$needle" "$pam_dir" && return 0
+    elif [[ "$line" =~ ^[[:space:]]*@include[[:space:]]+([^[:space:]]+) ]]; then
+      inc="${BASH_REMATCH[1]}"
+      pam_stack_has_module "$inc" "$needle" "$pam_dir" && return 0
+    fi
+  done < "$file"
   return 1
 }
 
@@ -409,7 +424,13 @@ cmd_enable() {
     install -m 644 "$bg_src" "$GREETER_DEST/background.jpg"
   fi
 
-  local tmp_kb tmp_env tmp_pam_login tmp_pam_lock tmp_conf
+  if [[ ! "$target_user" =~ ^[a-zA-Z0-9._-]+$ ]] || ! getent passwd "$target_user" >/dev/null 2>&1; then
+    echo "opro-greeter: invalid target user '$target_user'" >&2
+    exit 1
+  fi
+
+  local tmp_kb="" tmp_env="" tmp_pam_login="" tmp_pam_lock="" tmp_conf=""
+  trap 'rm -f -- "${tmp_kb:-}" "${tmp_env:-}" "${tmp_pam_login:-}" "${tmp_pam_lock:-}" "${tmp_conf:-}"' RETURN
   tmp_kb="$(mktemp)"
   cat > "$tmp_kb" <<KBEOF
 OPRO_GREETER_KB_LAYOUTS="${kb_layouts}"

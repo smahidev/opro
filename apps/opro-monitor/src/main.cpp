@@ -84,7 +84,9 @@ int main(int argc, char *argv[]) {
     app.installTranslator(&translator);
 
     Theme theme;
-    MonitorBackend backend;
+    MonitorBackend::Dependencies deps;
+    deps.sampleOnStart = false;
+    MonitorBackend backend(deps, nullptr);
     if (parser.isSet(optProcesses))
         backend.setActiveTab(QStringLiteral("processes"));
     else if (parser.isSet(optServices))
@@ -107,6 +109,7 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;
+    QTimer::singleShot(30, &backend, &MonitorBackend::refreshTelemetry);
 
     if (const QString shot = qEnvironmentVariable("OPRO_LOOK_SCREENSHOT"); !shot.isEmpty()) {
         const QStringList size = qEnvironmentVariable("OPRO_LOOK_SIZE").split('x');

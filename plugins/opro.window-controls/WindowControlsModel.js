@@ -7,6 +7,23 @@ function sanitizeAddress(addr) {
   return /^0x[0-9a-fA-F]+$/.test(clean) ? clean.toLowerCase() : ""
 }
 
+function isWindowOnWorkspace(windowWorkspaceId, activeWorkspaceId) {
+  return typeof windowWorkspaceId === "number"
+    && windowWorkspaceId > 0
+    && typeof activeWorkspaceId === "number"
+    && activeWorkspaceId > 0
+    && windowWorkspaceId === activeWorkspaceId
+}
+
+function workspaceHasWindowAddress(windows, address) {
+  var target = sanitizeAddress(address)
+  if (!target || !windows || typeof windows.length !== "number") return false
+  for (var i = 0; i < windows.length; i++) {
+    if (windows[i] && sanitizeAddress(windows[i].address) === target) return true
+  }
+  return false
+}
+
 function fallbackGlyphFor(appId, title) {
   var hay = (String(appId || "") + " " + String(title || "")).toLowerCase()
   if (/term|ghostty|kitty|alacritty|foot|wezterm|console/.test(hay)) return "\u{F018D}"
@@ -126,6 +143,8 @@ function tooltipSummary(appName, windowTitle) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     sanitizeAddress: sanitizeAddress,
+    isWindowOnWorkspace: isWindowOnWorkspace,
+    workspaceHasWindowAddress: workspaceHasWindowAddress,
     fallbackGlyphFor: fallbackGlyphFor,
     formatAppName: formatAppName,
     tooltipSummary: tooltipSummary

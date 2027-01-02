@@ -98,13 +98,13 @@ QtObject {
     }
     var cmd = String(command || "").trim()
     if (!cmd) return
-    Quickshell.execDetached(["env", "-u", "MALLOC_CONF", "bash", "-lc", _standaloneShim + cmd])
+    Quickshell.execDetached(["env", "-u", "MALLOC_CONF", "bash", "-c", _standaloneShim + cmd])
   }
 
   function execArgv(argv) {
     if (!Array.isArray(argv) || argv.length === 0) return
     var cmd = _translateArgv(argv)
-    Quickshell.execDetached(["env", "-u", "MALLOC_CONF", "bash", "-lc", _standaloneShim + 'exec "$@"', "bash"].concat(cmd))
+    Quickshell.execDetached(["env", "-u", "MALLOC_CONF", "bash", "-c", _standaloneShim + 'exec "$@"', "bash"].concat(cmd))
   }
 
   function isPlainObject(value) {

@@ -14,13 +14,31 @@ BarWidget {
   readonly property bool isMacos: styleMode === "macos"
   readonly property bool isWindows: styleMode === "windows"
 
-  readonly property int slots: 10
-  readonly property var monitor: {
+  readonly property bool isPrimaryScreen: {
     var win = root.QsWindow ? root.QsWindow.window : null
     var scr = win ? win.screen : null
-    return scr ? Hyprland.monitorFor(scr) : Hyprland.focusedMonitor
+    var screens = Quickshell.screens || []
+    return !scr || screens.length === 0 || scr === screens[0]
+  }
+  readonly property int slots: 10
+  readonly property var monitor: {
+    var _mons = Hyprland.monitors ? Hyprland.monitors.values : []
+    var win = root.QsWindow ? root.QsWindow.window : null
+    var scr = win ? win.screen : null
+    var found = scr ? Hyprland.monitorFor(scr) : null
+    if (found) return found
+    if (scr && _mons && _mons.length > 0) {
+      for (var i = 0; i < _mons.length; i++) {
+        if (_mons[i] && _mons[i].name === scr.name) return _mons[i]
+      }
+    }
+    return Hyprland.focusedMonitor
   }
   readonly property string monitorName: root.monitor ? root.monitor.name : ""
+
+  function luaEscape(value) {
+    return String(value || "").replace(/\\/g, "\\\\").replace(/"/g, "\\\"")
+  }
 
   // Per-monitor workspace block assignments.
   property var blocks: ({})
@@ -111,7 +129,7 @@ BarWidget {
 
   function focusWorkspace(id) {
     if (root.blockOf(id) === root.block && root.monitorName) {
-      Hyprland.dispatch("opro_workspaces.focus(" + root.slotOf(id) + ", \"" + root.monitorName + "\")")
+      Hyprland.dispatch("opro_workspaces.focus(" + root.slotOf(id) + ", \"" + root.luaEscape(root.monitorName) + "\")")
     } else {
       Hyprland.dispatch("hl.dsp.focus({ workspace = \"" + id + "\" })")
     }
@@ -196,7 +214,7 @@ BarWidget {
       ? "opro-exec layout-toggle back"
       : "opro-exec layout-toggle"
     if (root.monitor && !root.monitor.focused && root.monitorName !== "") {
-      command = "hyprctl dispatch " + Util.shellQuote("hl.dsp.focus({ monitor = \"" + root.monitorName + "\" })") + " >/dev/null && " + command
+      command = "hyprctl dispatch " + Util.shellQuote("hl.dsp.focus({ monitor = \"" + root.luaEscape(root.monitorName) + "\" })") + " >/dev/null && " + command
     }
     root.bar.run(command)
   }
@@ -223,10 +241,12 @@ BarWidget {
     function onRawEvent(event) {
       var name = event ? String(event.name) : ""
       if (name === "configreloaded") root.refresh()
-      var switched = name === "workspacev2" && root.monitor !== null && root.monitor.focused
+      if (!root.isPrimaryScreen) return
+      var switched = name === "workspacev2"
       if (switched || name === "moveworkspacev2" || name === "changeworkspaceid") {
         Hyprland.refreshMonitors()
         Hyprland.refreshWorkspaces()
+        if (typeof Hyprland.refreshToplevels === "function") Hyprland.refreshToplevels()
       }
     }
   }

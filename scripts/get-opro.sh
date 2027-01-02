@@ -8,14 +8,15 @@
 
 set -euo pipefail
 
-REPO="${OPRO_REPO_SLUG:-smahidev/opro}"
-API_BASE="${OPRO_API_BASE:-https://api.github.com}"
-DL_BASE="${OPRO_DL_BASE:-https://github.com}"
-TAG=""
-FORCE_CLI=false
-DRY_RUN=false
-INSTALL_DEPS=true
-NO_BUILD=false
+main() {
+local REPO="${OPRO_REPO_SLUG:-smahidev/opro}"
+local API_BASE="${OPRO_API_BASE:-https://api.github.com}"
+local DL_BASE="${OPRO_DL_BASE:-https://github.com}"
+local TAG=""
+local FORCE_CLI=false
+local DRY_RUN=false
+local INSTALL_DEPS=true
+local NO_BUILD=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -27,7 +28,14 @@ while [[ $# -gt 0 ]]; do
     --no-deps) INSTALL_DEPS=false; shift ;;
     --no-build) NO_BUILD=true; shift ;;
     -h|--help)
-      sed -n '2,7p' "$0" 2>/dev/null || true
+      cat <<'EOF'
+Opro web installer: auto-detects your Linux distro, downloads the right
+release artifact (prebuilt bundle on Arch x86_64, source tarball on
+other distros or architectures), verifies SHA-256, and opens Opro Setup or
+runs a headless install.
+  curl -fsSL https://raw.githubusercontent.com/smahidev/opro/master/scripts/get-opro.sh | bash
+Options: --version <tag>  --cli  --dry-run  --no-deps  --no-build
+EOF
       exit 0
       ;;
     *) echo "get-opro: unknown option '$1'" >&2; exit 1 ;;
@@ -125,6 +133,10 @@ if [[ -z "$TAG" ]]; then
   TAG="$(curl -fsSL "$API_BASE/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)"
   [[ -n "$TAG" ]] || { echo "get-opro: could not resolve the latest release" >&2; exit 1; }
 fi
+if [[ ! "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+  echo "get-opro: invalid version tag '$TAG'" >&2
+  exit 1
+fi
 VER="${TAG#v}"
 
 USE_PREBUILT=false
@@ -151,7 +163,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 curl -fL --progress-bar -o "$WORK/$ARCHIVE" "$URL"
 curl -fsSL -o "$WORK/SHA256SUMS" "$SUMS_URL"
-(cd "$WORK" && grep " ${ARCHIVE}\$" SHA256SUMS | sha256sum -c -) || { echo "get-opro: checksum verification FAILED" >&2; exit 1; }
+(cd "$WORK" && awk -v f="$ARCHIVE" '$2 == f { found=1; print } END { exit !found }' SHA256SUMS | sha256sum -c -) || { echo "get-opro: checksum verification FAILED" >&2; exit 1; }
 
 KEEP="${XDG_DATA_HOME:-$HOME/.local/share}/opro/bundle"
 rm -rf "$KEEP"
@@ -187,6 +199,8 @@ if [[ "$USE_PREBUILT" == true ]]; then
 
   if [[ "$FORCE_CLI" != true && "$LIBS_OK" == true && ( -n "${WAYLAND_DISPLAY:-}" || -n "${DISPLAY:-}" ) && -x "$KEEP/usr/bin/opro-installer" ]]; then
     step_msg 3 3 "Launching Opro Setup..."
+    rm -rf "$WORK"
+    trap - EXIT
     exec "$KEEP/usr/bin/opro-installer" --repo "$KEEP/usr/share/opro"
   fi
 
@@ -208,19 +222,19 @@ if [[ "$ARCH" == "x86_64" && "$NO_BUILD" != true ]]; then
   PKG_FILE=""
   if [[ "$DISTRO" == "fedora" || "$DISTRO" == "opensuse" ]]; then
     CAND_PKG="opro-apps-${VER}-1.x86_64.rpm"
-    if grep -q " ${CAND_PKG}\$" "$WORK/SHA256SUMS" 2>/dev/null; then
+    if awk -v f="$CAND_PKG" '$2 == f { found=1 } END { exit !found }' "$WORK/SHA256SUMS" 2>/dev/null; then
       PKG_FILE="$CAND_PKG"
     fi
   elif [[ "$DISTRO" == "debian" ]]; then
     CAND_PKG="opro-apps_${VER}_amd64.deb"
-    if grep -q " ${CAND_PKG}\$" "$WORK/SHA256SUMS" 2>/dev/null; then
+    if awk -v f="$CAND_PKG" '$2 == f { found=1 } END { exit !found }' "$WORK/SHA256SUMS" 2>/dev/null; then
       PKG_FILE="$CAND_PKG"
     fi
   fi
   if [[ -n "$PKG_FILE" ]]; then
     echo "  Downloading prebuilt native package ${PKG_FILE}..."
     if curl -fL --progress-bar -o "$WORK/$PKG_FILE" "$DL_BASE/$REPO/releases/download/$TAG/$PKG_FILE" \
-      && (cd "$WORK" && grep " ${PKG_FILE}\$" SHA256SUMS | sha256sum -c -); then
+      && (cd "$WORK" && awk -v f="$PKG_FILE" '$2 == f { found=1; print } END { exit !found }' SHA256SUMS | sha256sum -c -); then
       if [[ "$DISTRO" == "fedora" ]]; then
         run_privileged dnf install -y "$WORK/$PKG_FILE" || echo "Note: native RPM install failed; will fall back to building from source."
       elif [[ "$DISTRO" == "opensuse" ]]; then
@@ -243,6 +257,8 @@ fi
 if [[ "$FORCE_CLI" != true && "$NO_BUILD" != true && ( -n "${WAYLAND_DISPLAY:-}" || -n "${DISPLAY:-}" ) ]]; then
   if [[ -x /usr/bin/opro-installer ]]; then
     step_msg 3 3 "Launching Opro Setup..."
+    rm -rf "$WORK"
+    trap - EXIT
     exec /usr/bin/opro-installer --repo "$KEEP/src"
   fi
   step_msg 3 3 "Launching Opro Setup..."
@@ -250,9 +266,16 @@ if [[ "$FORCE_CLI" != true && "$NO_BUILD" != true && ( -n "${WAYLAND_DISPLAY:-}"
   [[ "$INSTALL_DEPS" == true ]] && prep_args+=(--install-deps)
   bash "$KEEP/src/install.sh" "${prep_args[@]}"
   if (cd "$KEEP/src/apps/opro-installer" && ./bin/build) && [[ -x "$KEEP/src/apps/opro-installer/build/opro-installer" ]]; then
+    rm -rf "$WORK"
+    trap - EXIT
     exec "$KEEP/src/apps/opro-installer/build/opro-installer" --repo "$KEEP/src"
   fi
   echo "Note: could not launch Opro Setup GUI; falling back to headless install."
 fi
 step_msg 3 3 "Installing Opro ($DISTRO_PRETTY)..."
+rm -rf "$WORK"
+trap - EXIT
 exec bash "$KEEP/src/install.sh" "${install_args[@]}"
+}
+
+main "$@"

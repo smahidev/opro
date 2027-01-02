@@ -725,18 +725,21 @@ void InstallerBackend::setSelectedLanguage(const QString &lang) {
         return;
     m_languageUserPicked = true;
     m_selectedLanguage = clean;
-    const QString cfgDir = configTargetPath();
-    QDir().mkpath(cfgDir);
-    const QString targetPath = cfgDir + QStringLiteral("/language");
-    const QString tmpPath = targetPath + QStringLiteral(".tmp");
-    QFile f(tmpPath);
-    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
-        f.write((clean + QLatin1Char('\n')).toUtf8());
-        f.close();
-        QFile::remove(targetPath);
-        QFile::rename(tmpPath, targetPath);
-        m_appliedLanguage = clean;
+    if (!m_demoMode) {
+        const QString cfgDir = configTargetPath();
+        QDir().mkpath(cfgDir);
+        const QString targetPath = cfgDir + QStringLiteral("/language");
+        const QString tmpPath = targetPath + QStringLiteral(".tmp");
+        QFile f(tmpPath);
+        if (f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+            f.write((clean + QLatin1Char('\n')).toUtf8());
+            f.close();
+            QFile::remove(targetPath);
+            QFile::rename(tmpPath, targetPath);
+            m_appliedLanguage = clean;
+        }
     }
+    initCatalogs();
     emit languageChanged();
     emit stateChanged();
 }
@@ -1720,6 +1723,7 @@ void InstallerBackend::clearLog() {
 }
 
 void InstallerBackend::loadDemoData() {
+    m_demoMode = true;
     m_distroId = QStringLiteral("arch");
     m_distroPretty = QStringLiteral("Arch Linux (CachyOS)");
     m_packageManager = QStringLiteral("pacman");
@@ -1745,6 +1749,7 @@ void InstallerBackend::loadDemoData() {
 }
 
 void InstallerBackend::loadDemoUpdateData() {
+    m_demoMode = true;
     m_distroId = QStringLiteral("arch");
     m_distroPretty = QStringLiteral("Arch Linux");
     m_packageManager = QStringLiteral("pacman");

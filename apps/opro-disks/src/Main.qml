@@ -23,11 +23,13 @@ ApplicationWindow {
     objectName: "mainWindow"
     width: 1180
     height: 760
-    minimumWidth: 940
-    minimumHeight: 620
+    minimumWidth: 640
+    minimumHeight: 420
     visible: true
     title: qsTr("Opro Disks")
     color: theme.background
+
+    readonly property bool compact: width < 820
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -145,19 +147,22 @@ ApplicationWindow {
             // Left Navigation Sidebar
             Rectangle {
                 id: sidebar
-                Layout.preferredWidth: 256
+                Layout.preferredWidth: win.compact ? 54 : Math.min(244, Math.max(176, win.width * 0.24))
                 Layout.fillHeight: true
                 color: win.panelColor
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 14
+                    anchors.margins: win.compact ? 6 : 14
                     spacing: 10
 
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        columns: win.compact ? 1 : 3
+                        columnSpacing: 10
+                        rowSpacing: 6
                         Image {
+                            Layout.alignment: Qt.AlignHCenter
                             source: "qrc:/opro-disks.svg"
                             sourceSize.width: 28
                             sourceSize.height: 28
@@ -165,6 +170,7 @@ ApplicationWindow {
                             Layout.preferredHeight: 28
                         }
                         ColumnLayout {
+                            visible: !win.compact
                             Layout.fillWidth: true
                             spacing: 1
                             Label {
@@ -191,13 +197,16 @@ ApplicationWindow {
                             }
                         }
                         OutlineButton {
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
                             text: "?"
-                            implicitWidth: 34
-                            implicitHeight: 34
                             leftPadding: 6
                             rightPadding: 6
                             topPadding: 4
                             bottomPadding: 4
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: qsTr("Keyboard Shortcuts")
                             onClicked: helpDialog.open()
                         }
                     }
@@ -208,20 +217,26 @@ ApplicationWindow {
                         color: win.borderColor
                     }
 
-                    Repeater {
+                    ListView {
+                        id: navList
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 4
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                         model: [
-                            { key: "overview", title: qsTr("Overview"), count: -1 },
-                            { key: "drives", title: qsTr("Drives & Partitions"), count: backend.driveCount },
-                            { key: "analyzer", title: qsTr("Storage Analyzer"), count: backend.analyzerAllCount },
-                            { key: "health", title: qsTr("Health & SMART"), count: backend.driveCount },
-                            { key: "flasher", title: qsTr("USB Flasher"), count: backend.removableCount }
+                            { key: "overview", title: qsTr("Overview"), icon: "\u25eb", count: -1 },
+                            { key: "drives", title: qsTr("Drives & Partitions"), icon: "\u25a3", count: backend.driveCount },
+                            { key: "analyzer", title: qsTr("Storage Analyzer"), icon: "\u25d4", count: backend.analyzerAllCount },
+                            { key: "health", title: qsTr("Health & SMART"), icon: "\u2665", count: backend.driveCount },
+                            { key: "flasher", title: qsTr("USB Flasher"), icon: "\u238b", count: backend.removableCount }
                         ]
                         delegate: Rectangle {
                             id: navItem
                             required property var modelData
                             readonly property bool selected: backend.activeTab === modelData.key
-                            Layout.fillWidth: true
-                            implicitHeight: 40
+                            width: ListView.view.width
+                            height: 40
                             radius: Math.min(8, theme.radius)
                             color: selected
                                 ? Qt.alpha(theme.accent, theme.light ? 0.16 : 0.20)
@@ -231,12 +246,24 @@ ApplicationWindow {
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 10
-                                spacing: 8
+                                anchors.leftMargin: win.compact ? 0 : 12
+                                anchors.rightMargin: win.compact ? 0 : 10
+                                spacing: win.compact ? 0 : 8
                                 Label {
+                                    Layout.preferredWidth: win.compact ? -1 : 18
+                                    Layout.fillWidth: win.compact
+                                    text: navItem.modelData.icon
+                                    textFormat: Text.PlainText
+                                    font.pixelSize: win.compact ? 17 : 14
+                                    color: navItem.selected ? theme.accent : win.mutedColor
+                                    horizontalAlignment: Text.AlignHCenter
+                                }
+                                Label {
+                                    visible: !win.compact
                                     Layout.fillWidth: true
                                     text: navItem.modelData.title
+                                    fontSizeMode: Text.HorizontalFit
+                                    minimumPixelSize: 9
                                     textFormat: Text.PlainText
                                     font.pixelSize: 13
                                     font.weight: navItem.selected ? Font.DemiBold : Font.Normal
@@ -245,11 +272,21 @@ ApplicationWindow {
                                     elide: Text.ElideRight
                                 }
                                 PillBadge {
-                                    visible: navItem.modelData.count >= 0
+                                    visible: navItem.modelData.count >= 0 && !win.compact
                                     labelText: win.fmtInt(Math.max(0, navItem.modelData.count), translator.language)
                                     badgeColor: navItem.selected ? theme.accent : Qt.alpha(theme.foreground, 0.10)
                                     textColor: navItem.selected ? theme.accentForeground : win.mutedColor
                                 }
+                            }
+                            Rectangle {
+                                visible: win.compact && navItem.modelData.count > 0
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.margins: 6
+                                width: 6
+                                height: 6
+                                radius: 3
+                                color: theme.accent
                             }
                             MouseArea {
                                 id: navMouse
@@ -258,13 +295,14 @@ ApplicationWindow {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: backend.activeTab = navItem.modelData.key
                             }
+                            ToolTip.visible: navMouse.containsMouse && win.compact
+                            ToolTip.text: navItem.modelData.title
                         }
                     }
 
-                    Item { Layout.fillHeight: true }
-
                     // Live Storage Summary Card
                     Rectangle {
+                        visible: !win.compact
                         Layout.fillWidth: true
                         implicitHeight: sideStatusCol.implicitHeight + 20
                         radius: Math.min(8, theme.radius)
@@ -318,17 +356,27 @@ ApplicationWindow {
                         }
                     }
 
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        columns: win.compact ? 1 : 2
+                        columnSpacing: 6
+                        rowSpacing: 6
                         OutlineButton {
                             Layout.fillWidth: true
-                            text: qsTr("Refresh")
+                            leftPadding: win.compact ? 4 : 12
+                            rightPadding: win.compact ? 4 : 12
+                            text: win.compact ? "\u21bb" : qsTr("Refresh")
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: qsTr("Refresh")
                             onClicked: backend.refreshAll()
                         }
                         OutlineButton {
                             Layout.fillWidth: true
-                            text: qsTr("Live Log")
+                            leftPadding: win.compact ? 4 : 12
+                            rightPadding: win.compact ? 4 : 12
+                            text: win.compact ? "\u2630" : qsTr("Live Log")
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: qsTr("Live Log")
                             activeChoice: backend.logDrawerOpen
                             onClicked: backend.logDrawerOpen = !backend.logDrawerOpen
                         }
@@ -383,7 +431,7 @@ Loader {
 
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        Layout.margins: 20
+                                        Layout.margins: win.compact ? 10 : 20
                                         Layout.bottomMargin: 24
                                         spacing: 16
 
@@ -396,9 +444,11 @@ Loader {
                                         }
 
                                         // 4 Metric Summary Cards
-                                        RowLayout {
+                                        GridLayout {
                                             Layout.fillWidth: true
-                                            spacing: 12
+                                            columns: win.width < 1100 ? 2 : 4
+                                            columnSpacing: 12
+                                            rowSpacing: 12
 
                                             OproCard {
                                                 Layout.fillHeight: true
@@ -552,7 +602,7 @@ Loader {
                                                 delegate: Rectangle {
                                                     required property var modelData
                                                     Layout.fillWidth: true
-                                                    implicitHeight: ovDrvRow.implicitHeight + 16
+                                                    implicitHeight: ovDrvRow.implicitHeight + 20
                                                     radius: Math.min(8, theme.radius)
                                                     color: win.cardColor
                                                     border.width: 1
@@ -649,12 +699,12 @@ Loader {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
-                                    Layout.margins: 20
+                                    Layout.margins: win.compact ? 10 : 20
                                     spacing: 12
 
-                                    RowLayout {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 10
+                                        spacing: 8
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: 2
@@ -680,7 +730,7 @@ Loader {
                                             id: driveSearchField
                                             objectName: "driveSearchField"
                                             Component.onCompleted: oproControls.driveSearchField = driveSearchField
-                                            Layout.preferredWidth: 230
+                                            Layout.fillWidth: true
                                             placeholderText: qsTr("Filter drives...")
                                             text: win.driveFilter
                                             onTextChanged: win.driveFilter = text
@@ -853,7 +903,7 @@ Loader {
                                             required property var modelData
                                             readonly property bool selectedPart: backend.selectedPartitionPath === modelData.path
                                             width: ListView.view.width
-                                            implicitHeight: partCol.implicitHeight + 20
+                                            implicitHeight: partCol.implicitHeight + 24
                                             radius: Math.min(8, theme.radius)
                                             color: selectedPart ? Qt.alpha(theme.accent, theme.light ? 0.08 : 0.12) : win.panelColor
                                             border.width: 1
@@ -865,14 +915,15 @@ Loader {
                                                 anchors.margins: 12
                                                 spacing: 8
 
-                                                RowLayout {
+                                                ColumnLayout {
                                                     Layout.fillWidth: true
-                                                    spacing: 10
+                                                    spacing: 8
                                                     ColumnLayout {
                                                         Layout.fillWidth: true
                                                         spacing: 2
-                                                        RowLayout {
-                                                            spacing: 8
+                                                        Flow {
+                                                            Layout.fillWidth: true
+                                                            spacing: 6
                                                             Label {
                                                                 text: (modelData.isCrypt ? "↳ " : "") + modelData.path
                                                                 textFormat: Text.PlainText
@@ -916,7 +967,8 @@ Loader {
                                                     }
 
                                                     // Partition Controls
-                                                    RowLayout {
+                                                    Flow {
+                                                        Layout.fillWidth: true
                                                         spacing: 6
                                                         OutlineButton {
                                                             visible: modelData.mounted && modelData.mountpoint !== "[SWAP]"
@@ -1005,12 +1057,12 @@ Loader {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
-                                    Layout.margins: 20
+                                    Layout.margins: win.compact ? 10 : 20
                                     spacing: 12
 
-                                    RowLayout {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 10
+                                        spacing: 8
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: 2
@@ -1032,30 +1084,34 @@ Loader {
                                                 horizontalAlignment: Text.AlignLeft
                                             }
                                         }
-                                        OutlineButton {
-                                            text: qsTr("Browse Folder...")
-                                            onClicked: filePicker.pickDirectory("pickAnalyzeDir", qsTr("Choose Folder to Analyze"), backend.analyzerPath)
-                                        }
-                                        OutlineButton {
-                                            text: qsTr("Up")
-                                            enabled: backend.analyzerPath !== "/"
-                                            onClicked: backend.navigateUp()
-                                        }
-                                        AccentButton {
-                                            visible: !backend.analyzerScanning
-                                            text: qsTr("Rescan")
-                                            onClicked: backend.scanDirectory(backend.analyzerPath)
-                                        }
-                                        OutlineButton {
-                                            visible: backend.analyzerScanning
-                                            destructive: true
-                                            text: qsTr("Cancel")
-                                            onClicked: backend.cancelScan()
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            OutlineButton {
+                                                text: qsTr("Browse Folder...")
+                                                onClicked: filePicker.pickDirectory("pickAnalyzeDir", qsTr("Choose Folder to Analyze"), backend.analyzerPath)
+                                            }
+                                            OutlineButton {
+                                                text: qsTr("Up")
+                                                enabled: backend.analyzerPath !== "/"
+                                                onClicked: backend.navigateUp()
+                                            }
+                                            AccentButton {
+                                                visible: !backend.analyzerScanning
+                                                text: qsTr("Rescan")
+                                                onClicked: backend.scanDirectory(backend.analyzerPath)
+                                            }
+                                            OutlineButton {
+                                                visible: backend.analyzerScanning
+                                                destructive: true
+                                                text: qsTr("Cancel")
+                                                onClicked: backend.cancelScan()
+                                            }
                                         }
                                     }
 
                                     // Breadcrumb + Filter Bar
-                                    RowLayout {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 8
                                         Flow {
@@ -1072,17 +1128,17 @@ Loader {
                                                     onClicked: backend.scanDirectory(modelData.path)
                                                 }
                                             }
-                                        }
-                                        PillBadge {
-                                            labelText: backend.analyzerTotalText.length > 0 ? backend.analyzerTotalText : "0 B"
-                                            badgeColor: Qt.alpha(theme.accent, 0.20)
-                                            textColor: theme.accent
+                                            PillBadge {
+                                                labelText: backend.analyzerTotalText.length > 0 ? backend.analyzerTotalText : "0 B"
+                                                badgeColor: Qt.alpha(theme.accent, 0.20)
+                                                textColor: theme.accent
+                                            }
                                         }
                                         TextField {
                                             id: analyzerFilterField
                                             objectName: "analyzerFilterField"
                                             Component.onCompleted: oproControls.analyzerFilterField = analyzerFilterField
-                                            Layout.preferredWidth: 220
+                                            Layout.fillWidth: true
                                             placeholderText: qsTr("Filter folders...")
                                             text: backend.analyzerFilter
                                             onTextChanged: backend.analyzerFilter = text
@@ -1108,9 +1164,11 @@ Loader {
                                                 color: win.mutedColor
                                             }
                                         }
-                                        RowLayout {
+                                        GridLayout {
                                             Layout.fillWidth: true
-                                            spacing: 8
+                                            columns: win.compact ? 2 : 3
+                                            columnSpacing: 8
+                                            rowSpacing: 8
                                             Repeater {
                                                 model: backend.cacheInsights
                                                 delegate: Rectangle {
@@ -1175,83 +1233,93 @@ Loader {
                                         delegate: Rectangle {
                                             required property var modelData
                                             width: ListView.view.width
-                                            implicitHeight: anRow.implicitHeight + 16
+                                            implicitHeight: anRow.implicitHeight + 20
                                             radius: Math.min(8, theme.radius)
                                             color: win.panelColor
                                             border.width: 1
                                             border.color: win.borderColor
 
-                                            RowLayout {
+                                            ColumnLayout {
                                                 id: anRow
                                                 anchors.fill: parent
                                                 anchors.margins: 10
-                                                spacing: 12
+                                                spacing: 8
 
-                                                PillBadge {
-                                                    Layout.preferredWidth: 54
-                                                    labelText: win.fmtInt(modelData.percent, translator.language) + "%"
-                                                    badgeColor: modelData.percent >= 35
-                                                        ? Qt.alpha(win.warnColor, 0.22)
-                                                        : Qt.alpha(theme.accent, 0.18)
-                                                    textColor: modelData.percent >= 35 ? win.warnColor : theme.accent
-                                                }
-
-                                                ColumnLayout {
+                                                RowLayout {
                                                     Layout.fillWidth: true
-                                                    spacing: 4
-                                                    RowLayout {
-                                                        Layout.fillWidth: true
-                                                        Label {
-                                                            Layout.fillWidth: true
-                                                            text: modelData.name
-                                                            textFormat: Text.PlainText
-                                                            font.pixelSize: 13
-                                                            font.weight: Font.DemiBold
-                                                            elide: Text.ElideRight
-                                                            horizontalAlignment: Text.AlignLeft
-                                                        }
-                                                        Label {
-                                                            text: modelData.sizeText
-                                                            textFormat: Text.PlainText
-                                                            font.pixelSize: 13
-                                                            font.weight: Font.Bold
-                                                            color: theme.foreground
-                                                        }
+                                                    spacing: 8
+                                                    PillBadge {
+                                                        Layout.preferredWidth: 54
+                                                        labelText: win.fmtInt(modelData.percent, translator.language) + "%"
+                                                        badgeColor: modelData.percent >= 35
+                                                            ? Qt.alpha(win.warnColor, 0.22)
+                                                            : Qt.alpha(theme.accent, 0.18)
+                                                        textColor: modelData.percent >= 35 ? win.warnColor : theme.accent
                                                     }
-                                                    Rectangle {
+                                                    ColumnLayout {
                                                         Layout.fillWidth: true
-                                                        Layout.preferredHeight: 5
-                                                        radius: 2
-                                                        color: Qt.alpha(theme.foreground, 0.10)
+                                                        spacing: 4
+                                                        RowLayout {
+                                                            Layout.fillWidth: true
+                                                            Label {
+                                                                Layout.fillWidth: true
+                                                                text: modelData.name
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 13
+                                                                font.weight: Font.DemiBold
+                                                                elide: Text.ElideRight
+                                                                horizontalAlignment: Text.AlignLeft
+                                                            }
+                                                            Label {
+                                                                text: modelData.sizeText
+                                                                textFormat: Text.PlainText
+                                                                font.pixelSize: 13
+                                                                font.weight: Font.Bold
+                                                                color: theme.foreground
+                                                            }
+                                                        }
                                                         Rectangle {
-                                                            width: Math.max(4, Math.round(parent.width * Math.min(100, modelData.percent) / 100.0))
-                                                            height: parent.height
+                                                            Layout.fillWidth: true
+                                                            Layout.preferredHeight: 5
                                                             radius: 2
-                                                            color: modelData.percent >= 35 ? win.warnColor : theme.accent
+                                                            color: Qt.alpha(theme.foreground, 0.10)
+                                                            Rectangle {
+                                                                width: Math.max(4, Math.round(parent.width * Math.min(100, modelData.percent) / 100.0))
+                                                                height: parent.height
+                                                                radius: 2
+                                                                color: modelData.percent >= 35 ? win.warnColor : theme.accent
+                                                            }
                                                         }
                                                     }
                                                 }
 
-                                                OutlineButton {
-                                                    visible: modelData.isDir
-                                                    text: qsTr("Explore")
-                                                    onClicked: backend.scanDirectory(modelData.path)
-                                                }
-                                                OutlineButton {
-                                                    text: qsTr("Open")
-                                                    onClicked: backend.openPath(modelData.path)
-                                                }
-                                                OutlineButton {
-                                                    readonly property var protectedDotdirs: [".config", ".local", ".ssh", ".gnupg", ".mozilla", ".gemini", ".pki", ".var"]
-                                                    readonly property bool isProtected: protectedDotdirs.indexOf(modelData.name) >= 0 && backend.analyzerPath.split("/").filter(Boolean).length <= 2
-                                                    visible: !isProtected
-                                                    destructive: true
-                                                    text: qsTr("Trash")
-                                                    onClicked: {
-                                                        trashDialog.targetPath = modelData.path
-                                                        trashDialog.targetName = modelData.name
-                                                        trashDialog.targetSizeText = modelData.sizeText
-                                                        trashDialog.open()
+                                                Flow {
+                                                    Layout.fillWidth: true
+                                                    spacing: 6
+                                                    OutlineButton {
+                                                        buttonHeight: 28
+                                                        visible: modelData.isDir
+                                                        text: qsTr("Explore")
+                                                        onClicked: backend.scanDirectory(modelData.path)
+                                                    }
+                                                    OutlineButton {
+                                                        buttonHeight: 28
+                                                        text: qsTr("Open")
+                                                        onClicked: backend.openPath(modelData.path)
+                                                    }
+                                                    OutlineButton {
+                                                        buttonHeight: 28
+                                                        readonly property var protectedDotdirs: [".config", ".local", ".ssh", ".gnupg", ".mozilla", ".gemini", ".pki", ".var"]
+                                                        readonly property bool isProtected: protectedDotdirs.indexOf(modelData.name) >= 0 && backend.analyzerPath.split("/").filter(Boolean).length <= 2
+                                                        visible: !isProtected
+                                                        destructive: true
+                                                        text: qsTr("Trash")
+                                                        onClicked: {
+                                                            trashDialog.targetPath = modelData.path
+                                                            trashDialog.targetName = modelData.name
+                                                            trashDialog.targetSizeText = modelData.sizeText
+                                                            trashDialog.open()
+                                                        }
                                                     }
                                                 }
                                             }
@@ -1281,13 +1349,13 @@ Loader {
 
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        Layout.margins: 20
+                                        Layout.margins: win.compact ? 10 : 20
                                         Layout.bottomMargin: 24
                                         spacing: 14
 
-                                        RowLayout {
+                                        ColumnLayout {
                                             Layout.fillWidth: true
-                                            spacing: 10
+                                            spacing: 8
                                             ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 2
@@ -1309,23 +1377,27 @@ Loader {
                                                     horizontalAlignment: Text.AlignLeft
                                                 }
                                             }
-                                            OutlineButton {
-                                                text: qsTr("Btrfs Usage")
-                                                visible: backend.btrfsAvailable
-                                                onClicked: backend.queryBtrfsUsage("/")
-                                            }
-                                            AccentButton {
-                                                text: qsTr("Run SSD TRIM")
-                                                onClicked: trimDialog.open()
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+                                                OutlineButton {
+                                                    text: qsTr("Btrfs Usage")
+                                                    visible: backend.btrfsAvailable
+                                                    onClicked: backend.queryBtrfsUsage("/")
+                                                }
+                                                AccentButton {
+                                                    text: qsTr("Run SSD TRIM")
+                                                    onClicked: trimDialog.open()
+                                                }
                                             }
                                         }
 
                                         OproCard {
                                             visible: !backend.smartctlAvailable
                                             borderColor: Qt.alpha(win.warnColor, 0.50)
-                                            RowLayout {
+                                            ColumnLayout {
                                                 Layout.fillWidth: true
-                                                spacing: 12
+                                                spacing: 10
                                                 Label {
                                                     Layout.fillWidth: true
                                                     text: qsTr("smartctl (smartmontools) is not installed. NVMe sysfs telemetry is still active; install smartmontools for full SMART wear reports.")
@@ -1346,14 +1418,15 @@ Loader {
                                             delegate: OproCard {
                                                 required property var modelData
                                                 readonly property var report: backend.smartReports[modelData.path] || ({})
-                                                RowLayout {
+                                                ColumnLayout {
                                                     Layout.fillWidth: true
                                                     spacing: 10
                                                     ColumnLayout {
                                                         Layout.fillWidth: true
                                                         spacing: 2
-                                                        RowLayout {
-                                                            spacing: 8
+                                                        Flow {
+                                                            Layout.fillWidth: true
+                                                            spacing: 6
                                                             Label {
                                                                 text: modelData.model + " (" + modelData.path + ")"
                                                                 textFormat: Text.PlainText
@@ -1388,32 +1461,36 @@ Loader {
                                                         }
                                                     }
 
-                                                    OutlineButton {
-                                                        visible: !backend.smartctlAvailable || Number(modelData.sizeBytes || 0) === 0
-                                                        enabled: false
-                                                        text: qsTr("Inspect SMART")
-                                                    }
-                                                    AccentButton {
-                                                        visible: backend.smartctlAvailable && Number(modelData.sizeBytes || 0) > 0
-                                                        text: qsTr("Inspect SMART")
-                                                        onClicked: backend.inspectSmart(modelData.path)
+                                                    Flow {
+                                                        Layout.fillWidth: true
+                                                        spacing: 8
+                                                        OutlineButton {
+                                                            visible: !backend.smartctlAvailable || Number(modelData.sizeBytes || 0) === 0
+                                                            enabled: false
+                                                            text: qsTr("Inspect SMART")
+                                                        }
+                                                        AccentButton {
+                                                            visible: backend.smartctlAvailable && Number(modelData.sizeBytes || 0) > 0
+                                                            text: qsTr("Inspect SMART")
+                                                            onClicked: backend.inspectSmart(modelData.path)
+                                                        }
                                                     }
                                                 }
 
                                                 Rectangle {
                                                     visible: !!report.valid
                                                     Layout.fillWidth: true
-                                                    implicitHeight: smRow.implicitHeight + 16
+                                                    implicitHeight: smRow.implicitHeight + 20
                                                     radius: Math.min(8, theme.radius)
                                                     color: win.cardColor
                                                     border.width: 1
                                                     border.color: report.passed ? Qt.alpha(win.okColor, 0.45) : Qt.alpha(win.dangerColor, 0.55)
 
-                                                    RowLayout {
+                                                    Flow {
                                                         id: smRow
                                                         anchors.fill: parent
                                                         anchors.margins: 10
-                                                        spacing: 16
+                                                        spacing: 12
                                                         PillBadge {
                                                             labelText: report.passed ? qsTr("SMART Passed") : qsTr("SMART Failed")
                                                             badgeColor: report.passed ? Qt.alpha(win.okColor, 0.22) : Qt.alpha(win.dangerColor, 0.22)
@@ -1443,7 +1520,6 @@ Loader {
                                                             textFormat: Text.PlainText
                                                             font.pixelSize: 12
                                                         }
-                                                        Item { Layout.fillWidth: true }
                                                     }
                                                 }
                                             }
@@ -1497,7 +1573,7 @@ Loader {
 
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        Layout.margins: 20
+                                        Layout.margins: win.compact ? 10 : 20
                                         Layout.bottomMargin: 24
                                         spacing: 14
 
@@ -1561,7 +1637,7 @@ Loader {
                                                     onClicked: filePicker.pickFile("pickIsoImage", qsTr("Choose Disk Image (.iso or .img)"), backend.analyzerPath)
                                                 }
                                             }
-                                            RowLayout {
+                                            Flow {
                                                 visible: backend.flashImageName.length > 0
                                                 Layout.fillWidth: true
                                                 spacing: 10
@@ -1574,7 +1650,7 @@ Loader {
                                                     labelText: backend.flashImageSizeText
                                                 }
                                                 Label {
-                                                    Layout.fillWidth: true
+                                                    width: Math.min(implicitWidth, parent.width)
                                                     text: backend.flashHashing
                                                         ? qsTr("Computing SHA-256 checksum...")
                                                         : (backend.flashImageSha256.length > 0 ? qsTr("SHA-256: %1").arg(backend.flashImageSha256) : "")
@@ -1608,7 +1684,7 @@ Loader {
                                                     required property var modelData
                                                     readonly property bool selectedUsb: backend.flashTargetDevice === modelData.path
                                                     Layout.fillWidth: true
-                                                    implicitHeight: usbRow.implicitHeight + 16
+                                                    implicitHeight: usbRow.implicitHeight + 20
                                                     radius: Math.min(8, theme.radius)
                                                     color: selectedUsb ? Qt.alpha(theme.accent, theme.light ? 0.14 : 0.18) : win.cardColor
                                                     border.width: 1
@@ -1662,21 +1738,24 @@ Loader {
 
                                         // Step 3: Flash Progress & Trigger
                                         OproCard {
-                                            RowLayout {
+                                            ColumnLayout {
                                                 Layout.fillWidth: true
-                                                spacing: 12
+                                                spacing: 10
                                                 ColumnLayout {
                                                     Layout.fillWidth: true
                                                     spacing: 4
                                                     Label {
+                                                        Layout.fillWidth: true
                                                         text: backend.flashInProgress
                                                             ? qsTr("Writing image... %1%").arg(win.fmtInt(backend.flashProgressPercent, translator.language))
                                                             : (backend.flashProgressPercent === 100 ? qsTr("Write complete") : qsTr("3. Review & Write Image"))
                                                         textFormat: Text.PlainText
                                                         font.pixelSize: 14
                                                         font.weight: Font.DemiBold
+                                                        wrapMode: Text.Wrap
                                                     }
                                                     Label {
+                                                        Layout.fillWidth: true
                                                         visible: backend.flashInProgress || backend.flashBytesWritten > 0
                                                         text: backend.flashSpeedText.length > 0
                                                             ? qsTr("Written %1 · Speed %2").arg(win.fmtBytes(backend.flashBytesWritten)).arg(backend.flashSpeedText)
@@ -1684,6 +1763,7 @@ Loader {
                                                         textFormat: Text.PlainText
                                                         font.pixelSize: 12
                                                         color: win.mutedColor
+                                                        wrapMode: Text.Wrap
                                                     }
                                                 }
                                                 AccentButton {

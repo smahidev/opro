@@ -175,7 +175,7 @@ assert_eq "18" "$(jq -r '.startHour' "$XDG_CONFIG_HOME/opro/opro-nightlight.json
 assert_eq "6" "$(jq -r '.endHour' "$XDG_CONFIG_HOME/opro/opro-nightlight.json")" "nightlight saves endHour=6"
 assert_eq "3800" "$(jq -r '.temperature' "$XDG_CONFIG_HOME/opro/opro-nightlight.json")" "nightlight saves temperature=3800"
 assert_true 'grep -q "temperature = 3800" "$XDG_CONFIG_HOME/hypr/hyprsunset.conf"' "nightlight writes hyprsunset.conf"
-assert_true 'grep -q "launch_on_start(\"hyprsunset\")" "$XDG_CONFIG_HOME/hypr/opro-nightlight.lua"' "nightlight writes opro-nightlight.lua"
+assert_true 'grep -q "hl.exec_cmd(\"hyprsunset\")" "$XDG_CONFIG_HOME/hypr/opro-nightlight.lua"' "nightlight writes opro-nightlight.lua"
 assert_true 'grep -q "temperature = 6500" "$XDG_CONFIG_HOME/hypr/hyprsunset.conf.pre-opro"' "nightlight saves hyprsunset.conf.pre-opro"
 "$OPRO_CLI" nightlight disable >/dev/null
 

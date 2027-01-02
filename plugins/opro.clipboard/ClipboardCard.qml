@@ -254,7 +254,7 @@ Item {
             id: shortcutTxt
             anchors.centerIn: parent
             textFormat: Text.PlainText
-            text: "Super + Ctrl + V"
+            text: "Super + Shift + V"
             color: Util.alpha(Commons.Color.popups.text, 0.85)
             font.family: Style.font.family
             font.pixelSize: Style.font.caption

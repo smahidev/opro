@@ -27,6 +27,7 @@ Item {
   property bool loginPamAvailable: false
   readonly property bool passwordPamConfigured: oproPamAvailable || loginPamAvailable
   property bool fingerprintConfigured: false
+  property string fingerprintPamConfig: ""
   property int fingerprintUnreachedStreak: 0
   property bool fingerprintAttemptReachedDevice: false
   property bool fingerprintAttemptFastError: false
@@ -130,15 +131,7 @@ Item {
   // another locker runs. Outputs are often still absent here, so ask until the
   // answer means something.
   function checkStrandedLock() {
-    if (strandedLockResolved || strandedLockCheckProc.running) return
-
-    // A lock this shell took is nobody's orphan.
-    if (currentlyLocked()) {
-      strandedLockResolved = true
-      return
-    }
-
-    strandedLockCheckProc.running = true
+    root.strandedLockResolved = true
   }
 
   function recoverStrandedLock() {
@@ -169,7 +162,23 @@ Item {
 
   // Only definitive enrollment results may disable authentication.
   function applyFingerprintProbe(text) {
-    var status = FingerprintModel.classifyProbe(text)
+    var raw = String(text || "")
+    var cfg = ""
+    var body = raw
+    if (raw.indexOf("OPRO_PAM_CFG=") === 0) {
+      var nl = raw.indexOf("\n")
+      if (nl >= 0) {
+        cfg = raw.slice("OPRO_PAM_CFG=".length, nl).trim()
+        body = raw.slice(nl + 1)
+      } else {
+        cfg = raw.slice("OPRO_PAM_CFG=".length).trim()
+        body = ""
+      }
+    }
+    if (cfg !== root.fingerprintPamConfig) {
+      root.fingerprintPamConfig = cfg
+    }
+    var status = cfg ? FingerprintModel.classifyProbe(body) : "no"
     if (status === "unknown") {
       if (fingerprintConfigured) return
       fingerprintProbeStreak += 1
@@ -629,7 +638,7 @@ Item {
 
   PamContext {
     id: fingerprintPam
-    config: root.oproPamAvailable ? "opro-lock-password" : "login"
+    config: root.fingerprintPamConfig
     user: root.userName
 
     onPamMessage: {
@@ -811,9 +820,17 @@ Item {
   }
 
   // Keep fprintd errors distinguishable from an explicit empty enrollment.
+  // Never run fingerprintPam against a password-only PAM stack.
   Process {
     id: fingerprintCheckProc
-    command: ["bash", "-c", "if [[ -f /etc/pam.d/login ]] && command -v fprintd-list >/dev/null 2>&1; then LC_ALL=C fprintd-list \"$USER\" 2>&1; else echo no; fi"]
+    command: ["bash", "-c",
+      "cfg=''; " +
+      "if [[ -f /etc/pam.d/opro-lock-fingerprint ]]; then cfg='opro-lock-fingerprint'; " +
+      "elif [[ -f /etc/pam.d/opro-lock-password ]] && grep -Eq '^[[:space:]]*-?auth[[:space:]].*pam_fprintd\\.so' /etc/pam.d/opro-lock-password; then cfg='opro-lock-password'; " +
+      "elif [[ -f /etc/pam.d/login ]] && grep -Eq '^[[:space:]]*-?auth[[:space:]].*pam_fprintd\\.so' /etc/pam.d/login; then cfg='login'; fi; " +
+      "printf 'OPRO_PAM_CFG=%s\\n' \"$cfg\"; " +
+      "if [[ -n \"$cfg\" ]] && command -v fprintd-list >/dev/null 2>&1; then LC_ALL=C fprintd-list \"$USER\" 2>&1; else echo no; fi"
+    ]
     stdout: StdioCollector { id: fingerprintCheckStdout; waitForEnd: true }
     onExited: root.applyFingerprintProbe(fingerprintCheckStdout.text)
   }
@@ -825,22 +842,6 @@ Item {
     interval: FingerprintModel.ERROR_RETRY_BASE_MS
     repeat: false
     onTriggered: root.refreshFingerprintStatus()
-  }
-
-  Process {
-    id: strandedLockCheckProc
-    // $PPID is this shell: a crash re-execs in place, so its pid is the one to skip.
-    command: ["bash", "-c", "exit 1"]
-    onExited: function(exitCode) {
-      // No output to read the lock off yet.
-      if (exitCode === 2) return
-
-      root.strandedLockResolved = true
-
-      // A lock taken while this was in flight is this shell's own.
-      root.strandedLock = exitCode === 0 && !root.currentlyLocked()
-      root.recoverStrandedLock()
-    }
   }
 
   Process {

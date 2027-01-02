@@ -123,8 +123,10 @@ int main(int argc, char *argv[]) {
                 initialSection = mapped;
         }
     }
-    if (args.contains(QStringLiteral("--demo-monitors")))
+    if (args.contains(QStringLiteral("--demo-monitors"))) {
+        backend.setDemoMonitors(true);
         backend.loadMonitorsFromJson(demoMonitorsJson());
+    }
 
     PortalFilePicker filePicker;
     QQmlApplicationEngine engine;

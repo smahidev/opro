@@ -284,7 +284,7 @@ ShellRoot {
     "opro.drawer", "opro.snap", "opro.power", "opro.clipboard",
     "opro.image-picker", "opro.capture", "opro.desktop-menu",
     "opro.shortcuts", "opro.emojis", "opro.osd", "opro.lock",
-    "opro.notifications", "opro.polkit"
+    "opro.notifications", "opro.polkit", "opro.desktop-widgets"
   ]
 
   Component.onCompleted: rescanPlugins()

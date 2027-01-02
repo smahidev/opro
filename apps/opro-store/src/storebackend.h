@@ -98,6 +98,7 @@ public:
         std::function<void(const QStringList &, const QString &)> notifyPolkit;
         QString stateDir;
         bool autoLoadOnStart = true;
+        bool probeSourcesOnStart = true;
         bool keepAliveDuringOps = true;
         AppIconResolver::Config iconConfig = {};
     };

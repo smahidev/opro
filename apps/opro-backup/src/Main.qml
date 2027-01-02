@@ -26,11 +26,13 @@ ApplicationWindow {
     objectName: "mainWindow"
     width: 1160
     height: 760
-    minimumWidth: 940
-    minimumHeight: 620
+    minimumWidth: 640
+    minimumHeight: 420
     visible: true
     title: qsTr("Opro Backup")
     color: theme.background
+
+    readonly property bool compact: width < 820
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -118,19 +120,22 @@ ApplicationWindow {
             // Left Sidebar
             Rectangle {
                 id: sidebar
-                Layout.preferredWidth: 256
+                Layout.preferredWidth: win.compact ? 54 : Math.min(244, Math.max(176, win.width * 0.24))
                 Layout.fillHeight: true
                 color: win.panelColor
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 14
+                    anchors.margins: win.compact ? 6 : 14
                     spacing: 10
 
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        columns: win.compact ? 1 : 3
+                        columnSpacing: 10
+                        rowSpacing: 6
                         Image {
+                            Layout.alignment: Qt.AlignHCenter
                             source: "qrc:/opro-backup.svg"
                             sourceSize.width: 28
                             sourceSize.height: 28
@@ -138,6 +143,7 @@ ApplicationWindow {
                             Layout.preferredHeight: 28
                         }
                         ColumnLayout {
+                            visible: !win.compact
                             Layout.fillWidth: true
                             spacing: 1
                             Label {
@@ -164,13 +170,16 @@ ApplicationWindow {
                             }
                         }
                         OutlineButton {
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
                             text: "?"
-                            implicitWidth: 34
-                            implicitHeight: 34
                             leftPadding: 6
                             rightPadding: 6
                             topPadding: 4
                             bottomPadding: 4
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: qsTr("Keyboard Shortcuts")
                             onClicked: helpDialog.open()
                         }
                     }
@@ -181,19 +190,25 @@ ApplicationWindow {
                         color: win.borderColor
                     }
 
-                    Repeater {
+                    ListView {
+                        id: navList
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 4
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                         model: [
-                            { key: "overview", title: qsTr("Overview"), count: -1 },
-                            { key: "snapshots", title: qsTr("System Snapshots"), count: backend.totalSnapshotCount },
-                            { key: "desktop", title: qsTr("Desktop Backups"), count: backend.totalBackupCount },
-                            { key: "sync", title: qsTr("Folder Sync"), count: backend.totalSyncJobCount }
+                            { key: "overview", title: qsTr("Overview"), icon: "\u25eb", count: -1 },
+                            { key: "snapshots", title: qsTr("System Snapshots"), icon: "\u25a3", count: backend.totalSnapshotCount },
+                            { key: "desktop", title: qsTr("Desktop Backups"), icon: "\u25a4", count: backend.totalBackupCount },
+                            { key: "sync", title: qsTr("Folder Sync"), icon: "\u21c4", count: backend.totalSyncJobCount }
                         ]
                         delegate: Rectangle {
                             id: navItem
                             required property var modelData
                             readonly property bool selected: backend.activeTab === modelData.key
-                            Layout.fillWidth: true
-                            implicitHeight: 40
+                            width: ListView.view.width
+                            height: 40
                             radius: Math.min(8, theme.radius)
                             color: selected
                                 ? Qt.alpha(theme.accent, theme.light ? 0.16 : 0.20)
@@ -203,12 +218,24 @@ ApplicationWindow {
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 10
-                                spacing: 8
+                                anchors.leftMargin: win.compact ? 0 : 12
+                                anchors.rightMargin: win.compact ? 0 : 10
+                                spacing: win.compact ? 0 : 8
                                 Label {
+                                    Layout.preferredWidth: win.compact ? -1 : 18
+                                    Layout.fillWidth: win.compact
+                                    text: navItem.modelData.icon
+                                    textFormat: Text.PlainText
+                                    font.pixelSize: win.compact ? 17 : 14
+                                    color: navItem.selected ? theme.accent : win.mutedColor
+                                    horizontalAlignment: Text.AlignHCenter
+                                }
+                                Label {
+                                    visible: !win.compact
                                     Layout.fillWidth: true
                                     text: navItem.modelData.title
+                                    fontSizeMode: Text.HorizontalFit
+                                    minimumPixelSize: 9
                                     textFormat: Text.PlainText
                                     font.pixelSize: 13
                                     font.weight: navItem.selected ? Font.DemiBold : Font.Normal
@@ -217,11 +244,21 @@ ApplicationWindow {
                                     elide: Text.ElideRight
                                 }
                                 PillBadge {
-                                    visible: navItem.modelData.count >= 0
+                                    visible: navItem.modelData.count >= 0 && !win.compact
                                     labelText: win.fmtInt(Math.max(0, navItem.modelData.count), translator.language)
                                     badgeColor: navItem.selected ? theme.accent : Qt.alpha(theme.foreground, 0.10)
                                     textColor: navItem.selected ? theme.accentForeground : win.mutedColor
                                 }
+                            }
+                            Rectangle {
+                                visible: win.compact && navItem.modelData.count > 0
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.margins: 6
+                                width: 6
+                                height: 6
+                                radius: 3
+                                color: theme.accent
                             }
                             MouseArea {
                                 id: navMouse
@@ -230,13 +267,14 @@ ApplicationWindow {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: backend.activeTab = navItem.modelData.key
                             }
+                            ToolTip.visible: navMouse.containsMouse && win.compact
+                            ToolTip.text: navItem.modelData.title
                         }
                     }
 
-                    Item { Layout.fillHeight: true }
-
                     // Protection Status Summary Card
                     Rectangle {
+                        visible: !win.compact
                         Layout.fillWidth: true
                         implicitHeight: statusCol.implicitHeight + 20
                         radius: Math.min(8, theme.radius)
@@ -287,18 +325,28 @@ ApplicationWindow {
                         }
                     }
 
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        columns: win.compact ? 1 : 2
+                        columnSpacing: 6
+                        rowSpacing: 6
                         OutlineButton {
                             Layout.fillWidth: true
-                            text: qsTr("Refresh")
+                            leftPadding: win.compact ? 4 : 12
+                            rightPadding: win.compact ? 4 : 12
+                            text: win.compact ? "\u21bb" : qsTr("Refresh")
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: qsTr("Refresh")
                             enabled: !backend.busy
                             onClicked: backend.refreshAll()
                         }
                         OutlineButton {
                             Layout.fillWidth: true
-                            text: backend.logDrawerOpen ? qsTr("Hide Log") : qsTr("Live Log")
+                            leftPadding: win.compact ? 4 : 12
+                            rightPadding: win.compact ? 4 : 12
+                            text: win.compact ? "\u2630" : (backend.logDrawerOpen ? qsTr("Hide Log") : qsTr("Live Log"))
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: backend.logDrawerOpen ? qsTr("Hide Log") : qsTr("Live Log")
                             onClicked: backend.logDrawerOpen = !backend.logDrawerOpen
                         }
                     }
@@ -354,9 +402,9 @@ Loader {
 
                                     ColumnLayout {
                                         id: ovCol
-                                        width: parent.width - 36
-                                        x: 18
-                                        y: 18
+                                        width: parent.width - (win.compact ? 20 : 36)
+                                        x: win.compact ? 10 : 18
+                                        y: win.compact ? 10 : 18
                                         spacing: 14
 
                                         RowLayout {
@@ -394,7 +442,7 @@ Loader {
                                         // 4 KPI Cards
                                         GridLayout {
                                             Layout.fillWidth: true
-                                            columns: 4
+                                            columns: win.width < 1100 ? 2 : 4
                                             columnSpacing: 10
                                             rowSpacing: 10
 
@@ -727,7 +775,7 @@ Loader {
                             Item {
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     spacing: 12
 
                                     RowLayout {
@@ -765,7 +813,7 @@ Loader {
                                         }
                                     }
 
-                                    RowLayout {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 8
                                         TextField {
@@ -777,37 +825,41 @@ Loader {
                                             text: backend.snapshotFilter
                                             onTextChanged: backend.snapshotFilter = text
                                         }
-                                        ComboBox {
-                                            id: snapConfigCombo
-                                            implicitWidth: 140
-                                            model: backend.snapperConfigs
-                                            textRole: "name"
-                                            contentItem: Label {
-                                                leftPadding: 10
-                                                rightPadding: 10
-                                                text: snapConfigCombo.displayText
-                                                textFormat: Text.PlainText
-                                                font: snapConfigCombo.font
-                                                color: theme.foreground
-                                                horizontalAlignment: Text.AlignLeft
-                                                verticalAlignment: Text.AlignVCenter
-                                                elide: Text.ElideRight
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            ComboBox {
+                                                id: snapConfigCombo
+                                                width: 140
+                                                model: backend.snapperConfigs
+                                                textRole: "name"
+                                                contentItem: Label {
+                                                    leftPadding: 10
+                                                    rightPadding: 10
+                                                    text: snapConfigCombo.displayText
+                                                    textFormat: Text.PlainText
+                                                    font: snapConfigCombo.font
+                                                    color: theme.foreground
+                                                    horizontalAlignment: Text.AlignLeft
+                                                    verticalAlignment: Text.AlignVCenter
+                                                    elide: Text.ElideRight
+                                                }
+                                                onActivated: function(idx) {
+                                                    if (model[idx] && model[idx].name)
+                                                        backend.activeSnapperConfig = model[idx].name
+                                                }
                                             }
-                                            onActivated: function(idx) {
-                                                if (model[idx] && model[idx].name)
-                                                    backend.activeSnapperConfig = model[idx].name
+                                            OutlineButton {
+                                                visible: backend.snapshotsLocked
+                                                text: qsTr("Unlock Snapshots")
+                                                enabled: !backend.busy
+                                                onClicked: backend.refreshSnapshots(true)
                                             }
-                                        }
-                                        OutlineButton {
-                                            visible: backend.snapshotsLocked
-                                            text: qsTr("Unlock Snapshots")
-                                            enabled: !backend.busy
-                                            onClicked: backend.refreshSnapshots(true)
-                                        }
-                                        AccentButton {
-                                            text: qsTr("New Snapshot")
-                                            enabled: !backend.busy && backend.snapperAvailable
-                                            onClicked: createSnapshotDialog.open()
+                                            AccentButton {
+                                                text: qsTr("New Snapshot")
+                                                enabled: !backend.busy && backend.snapperAvailable
+                                                onClicked: createSnapshotDialog.open()
+                                            }
                                         }
                                     }
 
@@ -851,7 +903,7 @@ Loader {
                                                 required property var modelData
                                                 required property int index
                                                 width: snapList.width
-                                                height: 58
+                                                height: snapRowCol.implicitHeight + 16
                                                 clip: true
 
                                                 Rectangle {
@@ -866,21 +918,23 @@ Loader {
                                                     hoverEnabled: true
                                                 }
 
-                                                RowLayout {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: 12
-                                                    anchors.rightMargin: 12
-                                                    spacing: 10
-                                                    PillBadge {
-                                                        labelText: "#" + win.fmtInt(snapRow.modelData.number, translator.language)
-                                                        badgeColor: snapRow.modelData.isBooted
-                                                            ? Qt.alpha(win.warnColor, 0.24)
-                                                            : Qt.alpha(theme.accent, 0.18)
-                                                        textColor: snapRow.modelData.isBooted ? win.warnColor : theme.accent
-                                                    }
-                                                    ColumnLayout {
+                                                ColumnLayout {
+                                                    id: snapRowCol
+                                                    anchors.left: parent.left
+                                                    anchors.right: parent.right
+                                                    anchors.top: parent.top
+                                                    anchors.margins: 8
+                                                    spacing: 6
+                                                    RowLayout {
                                                         Layout.fillWidth: true
-                                                        spacing: 2
+                                                        spacing: 8
+                                                        PillBadge {
+                                                            labelText: "#" + win.fmtInt(snapRow.modelData.number, translator.language)
+                                                            badgeColor: snapRow.modelData.isBooted
+                                                                ? Qt.alpha(win.warnColor, 0.24)
+                                                                : Qt.alpha(theme.accent, 0.18)
+                                                            textColor: snapRow.modelData.isBooted ? win.warnColor : theme.accent
+                                                        }
                                                         Label {
                                                             Layout.fillWidth: true
                                                             text: snapRow.modelData.description.length > 0
@@ -893,38 +947,45 @@ Loader {
                                                             horizontalAlignment: Text.AlignLeft
                                                             elide: Text.ElideRight
                                                         }
-                                                        Label {
-                                                            Layout.fillWidth: true
-                                                            text: snapRow.modelData.date + "  ·  " + snapRow.modelData.type + (snapRow.modelData.isBooted ? "  ·  " + qsTr("Currently Booted") : "")
-                                                            textFormat: Text.PlainText
-                                                            font.pixelSize: 11
-                                                            color: win.mutedColor
-                                                            maximumLineCount: 1
-                                                            horizontalAlignment: Text.AlignLeft
-                                                            elide: Text.ElideRight
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: snapRow.modelData.date + "  ·  " + snapRow.modelData.type + (snapRow.modelData.isBooted ? "  ·  " + qsTr("Currently Booted") : "")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedColor
+                                                        maximumLineCount: 1
+                                                        horizontalAlignment: Text.AlignLeft
+                                                        elide: Text.ElideRight
+                                                    }
+                                                    Flow {
+                                                        Layout.fillWidth: true
+                                                        spacing: 6
+                                                        OutlineButton {
+                                                            buttonHeight: 28
+                                                            text: qsTr("Diff")
+                                                            enabled: !backend.busy
+                                                            onClicked: {
+                                                                backend.inspectSnapshotDiff(snapRow.modelData.number)
+                                                                snapshotDiffDialog.open()
+                                                            }
                                                         }
-                                                    }
-                                                    OutlineButton {
-                                                        text: qsTr("Diff")
-                                                        enabled: !backend.busy
-                                                        onClicked: {
-                                                            backend.inspectSnapshotDiff(snapRow.modelData.number)
-                                                            snapshotDiffDialog.open()
+                                                        OutlineButton {
+                                                            buttonHeight: 28
+                                                            text: qsTr("Restore")
+                                                            enabled: !backend.busy
+                                                            onClicked: backend.stageSystemRestore(snapRow.modelData.number)
                                                         }
-                                                    }
-                                                    OutlineButton {
-                                                        text: qsTr("Restore")
-                                                        enabled: !backend.busy
-                                                        onClicked: backend.stageSystemRestore(snapRow.modelData.number)
-                                                    }
-                                                    OutlineButton {
-                                                        text: qsTr("Delete")
-                                                        enabled: !backend.busy && !snapRow.modelData.isBooted
-                                                        onClicked: {
-                                                            confirmDeleteDialog.isSnapshot = true
-                                                            confirmDeleteDialog.snapshotNum = snapRow.modelData.number
-                                                            confirmDeleteDialog.targetLabel = "#" + String(snapRow.modelData.number)
-                                                            confirmDeleteDialog.open()
+                                                        OutlineButton {
+                                                            buttonHeight: 28
+                                                            text: qsTr("Delete")
+                                                            enabled: !backend.busy && !snapRow.modelData.isBooted
+                                                            onClicked: {
+                                                                confirmDeleteDialog.isSnapshot = true
+                                                                confirmDeleteDialog.snapshotNum = snapRow.modelData.number
+                                                                confirmDeleteDialog.targetLabel = "#" + String(snapRow.modelData.number)
+                                                                confirmDeleteDialog.open()
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -960,7 +1021,7 @@ Loader {
                             Item {
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     spacing: 12
 
                                     RowLayout {
@@ -993,9 +1054,11 @@ Loader {
                                     }
 
                                     // New Backup + Auto Schedule Row
-                                    RowLayout {
+                                    GridLayout {
                                         Layout.fillWidth: true
-                                        spacing: 10
+                                        columns: win.compact ? 1 : 2
+                                        columnSpacing: 10
+                                        rowSpacing: 10
 
                                         Rectangle {
                                             Layout.fillWidth: true
@@ -1009,15 +1072,18 @@ Loader {
                                                 anchors.fill: parent
                                                 anchors.margins: 10
                                                 spacing: 8
-                                                RowLayout {
+                                                GridLayout {
                                                     Layout.fillWidth: true
-                                                    spacing: 8
+                                                    columns: win.compact ? 1 : 2
+                                                    columnSpacing: 8
+                                                    rowSpacing: 8
                                                     TextField {
                                                         id: backupLabelField
                                                         Layout.fillWidth: true
                                                         placeholderText: qsTr("Backup label (e.g. before-tweak)…")
                                                     }
                                                     AccentButton {
+                                                        Layout.fillWidth: win.compact
                                                         text: qsTr("Create Backup")
                                                         enabled: !backend.busy && (chkOpro.checked || chkHypr.checked || chkTerms.checked)
                                                         onClicked: {
@@ -1031,7 +1097,7 @@ Loader {
                                                         }
                                                     }
                                                 }
-                                                RowLayout {
+                                                Flow {
                                                     Layout.fillWidth: true
                                                     spacing: 12
                                                     CheckBox { id: chkOpro; checked: true; text: qsTr("Opro Desktop & Shell") }
@@ -1042,13 +1108,15 @@ Loader {
                                         }
 
                                         Rectangle {
-                                            Layout.preferredWidth: 330
-                                            implicitHeight: createCol.implicitHeight + 20
+                                            Layout.fillWidth: win.compact
+                                            Layout.preferredWidth: win.compact ? -1 : 330
+                                            implicitHeight: win.compact ? (timerCol.implicitHeight + 20) : Math.max(createCol.implicitHeight, timerCol.implicitHeight) + 20
                                             radius: Math.min(8, theme.radius)
                                             color: win.cardColor
                                             border.width: 1
                                             border.color: win.borderColor
                                             ColumnLayout {
+                                                id: timerCol
                                                 anchors.fill: parent
                                                 anchors.margins: 10
                                                 spacing: 8
@@ -1117,7 +1185,7 @@ Loader {
                                                 required property var modelData
                                                 required property int index
                                                 width: backupList.width
-                                                height: 58
+                                                height: bkRowCol.implicitHeight + 16
                                                 clip: true
 
                                                 Rectangle {
@@ -1132,14 +1200,16 @@ Loader {
                                                     hoverEnabled: true
                                                 }
 
-                                                RowLayout {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: 12
-                                                    anchors.rightMargin: 12
-                                                    spacing: 10
-                                                    ColumnLayout {
+                                                ColumnLayout {
+                                                    id: bkRowCol
+                                                    anchors.left: parent.left
+                                                    anchors.right: parent.right
+                                                    anchors.top: parent.top
+                                                    anchors.margins: 8
+                                                    spacing: 6
+                                                    RowLayout {
                                                         Layout.fillWidth: true
-                                                        spacing: 2
+                                                        spacing: 8
                                                         Label {
                                                             Layout.fillWidth: true
                                                             text: bkRow.modelData.label + "  (" + bkRow.modelData.fileName + ")"
@@ -1150,44 +1220,51 @@ Loader {
                                                             horizontalAlignment: Text.AlignLeft
                                                             elide: Text.ElideRight
                                                         }
-                                                        Label {
-                                                            Layout.fillWidth: true
-                                                            text: bkRow.modelData.createdAt + "  ·  " + qsTr("%Ln files", "", bkRow.modelData.fileCount)
-                                                            textFormat: Text.PlainText
-                                                            font.pixelSize: 11
-                                                            color: win.mutedColor
-                                                            maximumLineCount: 1
-                                                            horizontalAlignment: Text.AlignLeft
-                                                            elide: Text.ElideRight
+                                                        PillBadge {
+                                                            labelText: win.fmtBytes(bkRow.modelData.sizeBytes, translator.language)
                                                         }
                                                     }
-                                                    PillBadge {
-                                                        labelText: win.fmtBytes(bkRow.modelData.sizeBytes, translator.language)
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: bkRow.modelData.createdAt + "  ·  " + qsTr("%Ln files", "", bkRow.modelData.fileCount)
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedColor
+                                                        maximumLineCount: 1
+                                                        horizontalAlignment: Text.AlignLeft
+                                                        elide: Text.ElideRight
                                                     }
-                                                    OutlineButton {
-                                                        text: qsTr("Inspect")
-                                                        onClicked: {
-                                                            backend.inspectConfigBackup(bkRow.modelData.filePath)
-                                                            inspectBackupDialog.open()
+                                                    Flow {
+                                                        Layout.fillWidth: true
+                                                        spacing: 6
+                                                        OutlineButton {
+                                                            buttonHeight: 28
+                                                            text: qsTr("Inspect")
+                                                            onClicked: {
+                                                                backend.inspectConfigBackup(bkRow.modelData.filePath)
+                                                                inspectBackupDialog.open()
+                                                            }
                                                         }
-                                                    }
-                                                    OutlineButton {
-                                                        text: qsTr("Restore")
-                                                        enabled: !backend.busy
-                                                        onClicked: {
-                                                            confirmRestoreDialog.archivePath = bkRow.modelData.filePath
-                                                            confirmRestoreDialog.archiveName = bkRow.modelData.fileName
-                                                            confirmRestoreDialog.open()
+                                                        OutlineButton {
+                                                            buttonHeight: 28
+                                                            text: qsTr("Restore")
+                                                            enabled: !backend.busy
+                                                            onClicked: {
+                                                                confirmRestoreDialog.archivePath = bkRow.modelData.filePath
+                                                                confirmRestoreDialog.archiveName = bkRow.modelData.fileName
+                                                                confirmRestoreDialog.open()
+                                                            }
                                                         }
-                                                    }
-                                                    OutlineButton {
-                                                        text: qsTr("Delete")
-                                                        enabled: !backend.busy
-                                                        onClicked: {
-                                                            confirmDeleteDialog.isSnapshot = false
-                                                            confirmDeleteDialog.archivePath = bkRow.modelData.filePath
-                                                            confirmDeleteDialog.targetLabel = bkRow.modelData.fileName
-                                                            confirmDeleteDialog.open()
+                                                        OutlineButton {
+                                                            buttonHeight: 28
+                                                            text: qsTr("Delete")
+                                                            enabled: !backend.busy
+                                                            onClicked: {
+                                                                confirmDeleteDialog.isSnapshot = false
+                                                                confirmDeleteDialog.archivePath = bkRow.modelData.filePath
+                                                                confirmDeleteDialog.targetLabel = bkRow.modelData.fileName
+                                                                confirmDeleteDialog.open()
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -1221,7 +1298,7 @@ Loader {
                             Item {
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     spacing: 12
 
                                     RowLayout {
@@ -1265,62 +1342,71 @@ Loader {
                                             anchors.fill: parent
                                             anchors.margins: 10
                                             spacing: 8
-                                            RowLayout {
+                                            ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 8
                                                 TextField {
                                                     id: syncNameField
                                                     objectName: "syncNameField"
                                                     Component.onCompleted: oproControls.syncNameField = syncNameField
-                                                    Layout.preferredWidth: 210
+                                                    Layout.fillWidth: true
                                                     placeholderText: qsTr("Job name…")
                                                 }
-                                                TextField {
-                                                    id: syncSrcField
-                                                    objectName: "syncSrcField"
-                                                    Component.onCompleted: oproControls.syncSrcField = syncSrcField
+                                                GridLayout {
                                                     Layout.fillWidth: true
-                                                    placeholderText: qsTr("Source folder (e.g. ~/Work)…")
+                                                    columns: win.compact ? 1 : 2
+                                                    columnSpacing: 8
+                                                    rowSpacing: 8
+                                                    TextField {
+                                                        id: syncSrcField
+                                                        objectName: "syncSrcField"
+                                                        Component.onCompleted: oproControls.syncSrcField = syncSrcField
+                                                        Layout.fillWidth: true
+                                                        placeholderText: qsTr("Source folder (e.g. ~/Work)…")
+                                                    }
+                                                    OutlineButton {
+                                                        Layout.fillWidth: win.compact
+                                                        text: qsTr("Browse")
+                                                        onClicked: filePicker.pickDirectory("syncSrc", qsTr("Choose Source Folder"), syncSrcField.text)
+                                                    }
                                                 }
-                                                OutlineButton {
-                                                    text: qsTr("Browse")
-                                                    onClicked: filePicker.pickDirectory("syncSrc", qsTr("Choose Source Folder"), syncSrcField.text)
-                                                }
-                                            }
-                                            RowLayout {
-                                                Layout.fillWidth: true
-                                                spacing: 8
-                                                TextField {
-                                                    id: syncDstField
-                                                    objectName: "syncDstField"
-                                                    Component.onCompleted: oproControls.syncDstField = syncDstField
+                                                GridLayout {
                                                     Layout.fillWidth: true
-                                                    placeholderText: qsTr("Destination path…")
+                                                    columns: win.compact ? 1 : 2
+                                                    columnSpacing: 8
+                                                    rowSpacing: 8
+                                                    TextField {
+                                                        id: syncDstField
+                                                        objectName: "syncDstField"
+                                                        Component.onCompleted: oproControls.syncDstField = syncDstField
+                                                        Layout.fillWidth: true
+                                                        placeholderText: qsTr("Destination path…")
+                                                    }
+                                                    OutlineButton {
+                                                        Layout.fillWidth: win.compact
+                                                        text: qsTr("Browse")
+                                                        onClicked: filePicker.pickDirectory("syncDst", qsTr("Choose Destination Folder"), syncDstField.text)
+                                                    }
                                                 }
-                                                OutlineButton {
-                                                    text: qsTr("Browse")
-                                                    onClicked: filePicker.pickDirectory("syncDst", qsTr("Choose Destination Folder"), syncDstField.text)
-                                                }
-                                            }
-                                            RowLayout {
-                                                Layout.fillWidth: true
-                                                spacing: 12
-                                                CheckBox { id: syncExclChk; checked: true; text: qsTr("Exclude caches & build dirs") }
-                                                CheckBox { id: syncDelChk; checked: false; text: qsTr("Delete removed files (--delete)") }
-                                                Item { Layout.fillWidth: true }
-                                                AccentButton {
-                                                    text: qsTr("Add Sync Job")
-                                                    enabled: syncSrcField.text.trim().length > 0 && syncDstField.text.trim().length > 0
-                                                    onClicked: {
-                                                        backend.addSyncJob(
-                                                            syncNameField.text,
-                                                            syncSrcField.text,
-                                                            syncDstField.text,
-                                                            syncExclChk.checked,
-                                                            syncDelChk.checked)
-                                                        syncNameField.text = ""
-                                                        syncSrcField.text = ""
-                                                        syncDstField.text = ""
+                                                Flow {
+                                                    Layout.fillWidth: true
+                                                    spacing: 12
+                                                    CheckBox { id: syncExclChk; checked: true; text: qsTr("Exclude caches & build dirs") }
+                                                    CheckBox { id: syncDelChk; checked: false; text: qsTr("Delete removed files (--delete)") }
+                                                    AccentButton {
+                                                        text: qsTr("Add Sync Job")
+                                                        enabled: syncSrcField.text.trim().length > 0 && syncDstField.text.trim().length > 0
+                                                        onClicked: {
+                                                            backend.addSyncJob(
+                                                                syncNameField.text,
+                                                                syncSrcField.text,
+                                                                syncDstField.text,
+                                                                syncExclChk.checked,
+                                                                syncDelChk.checked)
+                                                            syncNameField.text = ""
+                                                            syncSrcField.text = ""
+                                                            syncDstField.text = ""
+                                                        }
                                                     }
                                                 }
                                             }
@@ -1348,7 +1434,7 @@ Loader {
                                                 required property var modelData
                                                 required property int index
                                                 width: syncList.width
-                                                height: 62
+                                                height: syncRowCol.implicitHeight + 16
                                                 clip: true
 
                                                 Rectangle {
@@ -1363,14 +1449,16 @@ Loader {
                                                     hoverEnabled: true
                                                 }
 
-                                                RowLayout {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: 12
-                                                    anchors.rightMargin: 12
-                                                    spacing: 10
-                                                    ColumnLayout {
+                                                ColumnLayout {
+                                                    id: syncRowCol
+                                                    anchors.left: parent.left
+                                                    anchors.right: parent.right
+                                                    anchors.top: parent.top
+                                                    anchors.margins: 8
+                                                    spacing: 6
+                                                    RowLayout {
                                                         Layout.fillWidth: true
-                                                        spacing: 2
+                                                        spacing: 8
                                                         Label {
                                                             Layout.fillWidth: true
                                                             text: syncRow.modelData.name
@@ -1381,42 +1469,49 @@ Loader {
                                                             horizontalAlignment: Text.AlignLeft
                                                             elide: Text.ElideRight
                                                         }
-                                                        Label {
-                                                            Layout.fillWidth: true
-                                                            text: syncRow.modelData.source + "  →  " + syncRow.modelData.destination
-                                                            textFormat: Text.PlainText
-                                                            font.pixelSize: 11
-                                                            color: win.mutedColor
-                                                            maximumLineCount: 1
-                                                            horizontalAlignment: Text.AlignLeft
-                                                            elide: Text.ElideRight
+                                                        PillBadge {
+                                                            labelText: syncRow.modelData.lastStatus
+                                                            badgeColor: syncRow.modelData.lastStatus === "Failed"
+                                                                ? Qt.alpha(win.dangerColor, 0.20)
+                                                                : (syncRow.modelData.lastStatus === "Synced OK"
+                                                                    ? Qt.alpha(win.okColor, 0.20)
+                                                                    : Qt.alpha(theme.foreground, 0.08))
+                                                            textColor: syncRow.modelData.lastStatus === "Failed"
+                                                                ? win.dangerColor
+                                                                : (syncRow.modelData.lastStatus === "Synced OK" ? win.okColor : win.mutedColor)
                                                         }
                                                     }
-                                                    PillBadge {
-                                                        labelText: syncRow.modelData.lastStatus
-                                                        badgeColor: syncRow.modelData.lastStatus === "Failed"
-                                                            ? Qt.alpha(win.dangerColor, 0.20)
-                                                            : (syncRow.modelData.lastStatus === "Synced OK"
-                                                                ? Qt.alpha(win.okColor, 0.20)
-                                                                : Qt.alpha(theme.foreground, 0.08))
-                                                        textColor: syncRow.modelData.lastStatus === "Failed"
-                                                            ? win.dangerColor
-                                                            : (syncRow.modelData.lastStatus === "Synced OK" ? win.okColor : win.mutedColor)
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: syncRow.modelData.source + "  →  " + syncRow.modelData.destination
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedColor
+                                                        maximumLineCount: 1
+                                                        horizontalAlignment: Text.AlignLeft
+                                                        elide: Text.ElideRight
                                                     }
-                                                    OutlineButton {
-                                                        text: qsTr("Dry Run")
-                                                        enabled: !backend.busy && backend.rsyncAvailable
-                                                        onClicked: backend.runSyncJob(syncRow.modelData.id, true)
-                                                    }
-                                                    OutlineButton {
-                                                        text: qsTr("Sync Now")
-                                                        enabled: !backend.busy && backend.rsyncAvailable
-                                                        onClicked: backend.runSyncJob(syncRow.modelData.id, false)
-                                                    }
-                                                    OutlineButton {
-                                                        text: qsTr("Delete")
-                                                        enabled: !backend.busy
-                                                        onClicked: backend.deleteSyncJob(syncRow.modelData.id)
+                                                    Flow {
+                                                        Layout.fillWidth: true
+                                                        spacing: 6
+                                                        OutlineButton {
+                                                            buttonHeight: 28
+                                                            text: qsTr("Dry Run")
+                                                            enabled: !backend.busy && backend.rsyncAvailable
+                                                            onClicked: backend.runSyncJob(syncRow.modelData.id, true)
+                                                        }
+                                                        OutlineButton {
+                                                            buttonHeight: 28
+                                                            text: qsTr("Sync Now")
+                                                            enabled: !backend.busy && backend.rsyncAvailable
+                                                            onClicked: backend.runSyncJob(syncRow.modelData.id, false)
+                                                        }
+                                                        OutlineButton {
+                                                            buttonHeight: 28
+                                                            text: qsTr("Delete")
+                                                            enabled: !backend.busy
+                                                            onClicked: backend.deleteSyncJob(syncRow.modelData.id)
+                                                        }
                                                     }
                                                 }
                                             }
@@ -1589,8 +1684,8 @@ Loader {
         anchors.centerIn: Overlay.overlay
         modal: true
         focus: true
-        implicitWidth: 680
-        implicitHeight: 460
+        implicitWidth: Math.min(680, win.width - 32)
+        implicitHeight: Math.min(460, win.height - 32)
         padding: 20
         title: qsTr("Snapshot #%1 Diff vs Live Root").arg(win.fmtInt(backend.diffSnapshotNumber, translator.language))
         Material.elevation: 0
@@ -1651,8 +1746,8 @@ Loader {
         anchors.centerIn: Overlay.overlay
         modal: true
         focus: true
-        implicitWidth: 620
-        implicitHeight: 460
+        implicitWidth: Math.min(620, win.width - 32)
+        implicitHeight: Math.min(460, win.height - 32)
         padding: 20
         title: Boolean(backend.selectedBackupManifest && backend.selectedBackupManifest.fileName)
             ? qsTr("Archive Contents — %1").arg(backend.selectedBackupManifest.fileName)

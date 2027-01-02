@@ -247,7 +247,7 @@ Item {
       "elif command -v opro-probe >/dev/null 2>&1; then exec opro-probe drawer-vitals --with-slow; fi; " +
       "t=\"$(mktemp -d)\"; trap 'rm -rf \"$t\"' EXIT; " +
       "to() { if command -v timeout >/dev/null 2>&1; then timeout 1.5s \"$@\"; else \"$@\"; fi; }; " +
-      "(if [ -x \"$HOME/.local/bin/opro-exec\" ]; then to \"$HOME/.local/bin/opro-exec\" reminder show --json 2>/dev/null; else echo '{}'; fi >\"$t/rem\" || true) & " +
+      "(exec_bin=\"$(command -v opro-exec || printf '%s' \"$HOME/.local/bin/opro-exec\")\"; if [ -x \"$exec_bin\" ]; then to \"$exec_bin\" reminder show --json 2>/dev/null; else echo '{}'; fi >\"$t/rem\" || true) & " +
       "(to nmcli -t -f NAME,TYPE,UUID,DEVICE connection show 2>/dev/null >\"$t/nm\" || true) & " +
       "(if command -v tailscale >/dev/null 2>&1; then to tailscale status --json 2>/dev/null; fi >\"$t/ts\" || true) & " +
       "(to wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null >\"$t/audio\" || true) & " +
@@ -499,6 +499,9 @@ Item {
         ])
       }
       onClearNotificationsRequested: {
+        root.liveNotifRaw = "[]"
+        root.histNotifRaw = "[]"
+        root.notificationItems = []
         Util.execArgv(["opro-shell-ipc", "notifications", "dismissAll"])
       }
       onOpenStoreRequested: {

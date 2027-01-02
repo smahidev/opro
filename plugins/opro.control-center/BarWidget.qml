@@ -6,7 +6,6 @@ import Quickshell.Services.UPower
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "../opro.bar" as OproPopup
 import "ControlCenterModel.js" as Model
 
 BarWidget {
@@ -277,7 +276,7 @@ BarWidget {
       "bash", "-c",
       "if [ -x \"$HOME/.local/bin/opro-probe\" ]; then exec \"$HOME/.local/bin/opro-probe\" control-center; " +
       "elif command -v opro-probe >/dev/null 2>&1; then exec opro-probe control-center; fi; " +
-      "exec_bin=\"$HOME/.local/bin/opro-exec\"; " +
+      "exec_bin=\"$(command -v opro-exec || printf '%s' \"$HOME/.local/bin/opro-exec\")\"; " +
       "t=\"$(mktemp -d)\"; trap 'rm -rf \"$t\"' EXIT; " +
       "to() { if command -v timeout >/dev/null 2>&1; then timeout 1.5s \"$@\"; else \"$@\"; fi; }; " +
       "(if [ -x \"$exec_bin\" ]; then to \"$exec_bin\" nightlight status 2>/dev/null; fi >\"$t/nl\" || true) & " +
@@ -842,22 +841,24 @@ BarWidget {
       }
 
       Rectangle {
-        visible: root.notificationCount > 0
+        visible: root.notificationCount > 0 && !root.dndOn
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.rightMargin: Style.space(1)
-        anchors.topMargin: Style.space(1)
-        width: Math.max(Style.space(14), badgeLabel.implicitWidth + Style.space(6))
-        height: Style.space(14)
+        anchors.rightMargin: -Style.space(1)
+        anchors.topMargin: -Style.space(1)
+        width: Math.max(Style.space(12), badgeLabel.implicitWidth + Style.space(5))
+        height: Style.space(12)
         radius: height / 2
         color: Commons.Color.urgent
         Text {
           id: badgeLabel
           anchors.centerIn: parent
+          textFormat: Text.PlainText
           text: root.notificationCount > 99 ? "99+" : String(root.notificationCount)
           color: "white"
           font.family: Style.font.family
-          font.pixelSize: Style.font.caption
+          font.pixelSize: Math.max(8, Style.font.caption - 2)
+          font.bold: true
         }
       }
 
@@ -873,7 +874,7 @@ BarWidget {
     }
   }
 
-  OproPopup.PopupCard {
+  PopupCard {
     id: popup
     anchorItem: root
     bar: root.bar
@@ -1566,7 +1567,7 @@ BarWidget {
         Repeater {
           model: [
             { icon: "\ue615", label: strings.t("cc.settings"), tip: strings.t("cc.settingsTip"), sc: root.isMacos ? "Super + ," : "Super + I", cmd: "opro-settings", panel: "" },
-            { icon: "\u{F0100}", label: strings.t("cc.screenshot"), tip: strings.t("cc.screenshotTip"), sc: "Super + Shift + S", cmd: "opro-exec capture region", panel: "" },
+            { icon: "\u{F0100}", label: strings.t("cc.screenshot"), tip: strings.t("cc.screenshotTip"), sc: "Shift + Print", cmd: "opro-exec capture region", panel: "" },
             { icon: "\uf023", label: strings.t("cc.lock"), tip: strings.t("cc.lockTip"), sc: "Super + L", cmd: "opro-exec lock", panel: "" },
             { icon: "\u{F0425}", label: strings.t("cc.power"), tip: strings.t("cc.powerTip"), sc: "Super + Esc", cmd: "", panel: "opro.power" }
           ]

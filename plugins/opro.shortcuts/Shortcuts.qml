@@ -16,6 +16,7 @@ Item {
   property string activePreset: "hybrid"
   property string activeCategory: "all"
   property string queryText: ""
+  property var customShortcuts: []
 
   readonly property string configDir: Quickshell.env("OPRO_CONFIG_DIR") || ((Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/opro")
 
@@ -24,7 +25,7 @@ Item {
     directory: Qt.resolvedUrl("i18n")
   }
 
-  readonly property var rawShortcuts: Model.getShortcuts(root.activePreset)
+  readonly property var rawShortcuts: Model.getShortcuts(root.activePreset, root.customShortcuts)
   readonly property var bundle: Model.filterShortcuts(rawShortcuts, root.activeCategory, root.queryText, function(k) { return scStrings.t(k) })
   readonly property var filteredShortcuts: bundle.items
   readonly property var counts: bundle.counts
@@ -41,7 +42,18 @@ Item {
     }
   }
 
+  FileView {
+    id: customShortcutsFile
+    path: (Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")) + "/hypr/opro-gestures.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: root.customShortcuts = Model.parseCustomShortcuts(text())
+    onLoadFailed: root.customShortcuts = []
+  }
+
   function open(_payload) {
+    customShortcutsFile.reload()
     queryText = ""
     searchInput.text = ""
     activeCategory = "all"
@@ -60,6 +72,7 @@ Item {
 
   function cycleCategory(delta) {
     const cats = ["all", "essentials", "windows", "workspaces", "capture", "suite"]
+    if (root.customShortcuts.length > 0) cats.push("custom")
     let idx = cats.indexOf(activeCategory)
     if (idx < 0) idx = 0
     activeCategory = cats[((idx + delta) % cats.length + cats.length) % cats.length]
@@ -120,6 +133,18 @@ Item {
 
       opacity: root.opened ? 1 : 0
       scale: root.opened ? 1.0 : 0.965
+      LayoutMirroring.enabled: Commons.I18n.rightToLeft
+      LayoutMirroring.childrenInherit: true
+
+      Shortcut {
+        sequence: "Escape"
+        context: Qt.WindowShortcut
+        enabled: root.opened
+        onActivated: {
+          if (searchInput.text.length > 0) searchInput.text = ""
+          else root.close()
+        }
+      }
 
       Behavior on opacity {
         NumberAnimation { duration: Style.duration(root.opened ? 170 : 110); easing.type: Easing.OutCubic }
@@ -319,14 +344,13 @@ Item {
           }
         }
 
-        // 2. Category Tabs Row
-        Row {
+        // 2. Category Tabs Flow
+        Flow {
           id: tabsRow
           anchors.top: headerBar.bottom
           anchors.topMargin: Style.space(12)
           anchors.left: parent.left
           anchors.right: parent.right
-          height: Style.space(30)
           spacing: Style.space(6)
 
           Repeater {
@@ -336,13 +360,15 @@ Item {
               { id: "windows", label: scStrings.t("sc.tabWindows"), count: root.counts.windows || 0 },
               { id: "workspaces", label: scStrings.t("sc.tabWorkspaces"), count: root.counts.workspaces || 0 },
               { id: "capture", label: scStrings.t("sc.tabCapture"), count: root.counts.capture || 0 },
-              { id: "suite", label: scStrings.t("sc.tabSuite"), count: root.counts.suite || 0 }
+              { id: "suite", label: scStrings.t("sc.tabSuite"), count: root.counts.suite || 0 },
+              { id: "custom", label: scStrings.t("sc.tabCustom"), count: root.counts.custom || 0 }
             ]
             delegate: Rectangle {
               id: tabPill
               required property var modelData
               readonly property bool selected: root.activeCategory === modelData.id
-              width: tabPillRow.implicitWidth + Style.space(20)
+              visible: modelData.id !== "custom" || root.customShortcuts.length > 0
+              width: visible ? tabPillRow.implicitWidth + Style.space(20) : 0
               height: Style.space(28)
               radius: Math.round(height / 2)
               color: selected
@@ -423,7 +449,7 @@ Item {
           model: root.filteredShortcuts
           readonly property int colCount: width >= Style.space(620) ? 2 : 1
           cellWidth: Math.floor(width / colCount)
-          cellHeight: Style.space(66)
+          cellHeight: Style.space(78)
 
           delegate: Item {
             id: scSlot
@@ -452,7 +478,7 @@ Item {
 
                 Column {
                   anchors.verticalCenter: parent.verticalCenter
-                  width: parent.width - capsRow.width - Style.space(10)
+                  width: parent.width - capsFlow.width - Style.space(10)
                   spacing: Style.space(2)
 
                   Text {
@@ -477,18 +503,47 @@ Item {
                   }
                 }
 
-                Row {
-                  id: capsRow
+                Flow {
+                  id: capsFlow
                   anchors.verticalCenter: parent.verticalCenter
-                  spacing: Style.space(4)
+                  readonly property real maxCapsW: Math.min(parent.width * 0.48, Style.space(240))
+                  readonly property real estimatedCapsW: {
+                    var list = scSlot.modelData.keyList || []
+                    var w = scSlot.modelData.inStudio ? Style.space(58) : 0
+                    for (var i = 0; i < list.length; i++) {
+                      w += Math.max(Style.space(22), String(list[i]).length * Style.space(6.5) + Style.space(12)) + Style.space(3)
+                    }
+                    return w
+                  }
+                  width: Math.min(maxCapsW, Math.max(Style.space(34), estimatedCapsW))
+                  spacing: Style.space(3)
+
+                  Rectangle {
+                    visible: !!scSlot.modelData.inStudio
+                    height: Style.space(20)
+                    width: studioChipTxt.implicitWidth + Style.space(10)
+                    radius: Style.space(6)
+                    color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.08)
+                    border.width: 1
+                    border.color: Qt.rgba(Commons.Color.popups.text.r, Commons.Color.popups.text.g, Commons.Color.popups.text.b, 0.22)
+                    Text {
+                      id: studioChipTxt
+                      anchors.centerIn: parent
+                      textFormat: Text.PlainText
+                      text: scStrings.t("sc.inStudio")
+                      color: Commons.Color.popups.muted
+                      font.family: Style.font.family
+                      font.pixelSize: Math.max(8, Style.font.caption - 2)
+                    }
+                  }
 
                   Repeater {
                     model: scSlot.modelData.keyList || []
                     delegate: Rectangle {
                       id: capBox
                       required property string modelData
-                      height: Style.space(22)
-                      width: Math.max(Style.space(22), capTxt.implicitWidth + Style.space(10))
+                      height: Style.space(20)
+                      width: Math.min(capsFlow.maxCapsW, Math.max(Style.space(22), capTxt.implicitWidth + Style.space(10)))
                       radius: Style.space(6)
                       color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.15)
                       border.width: 1
@@ -497,11 +552,14 @@ Item {
                       Text {
                         id: capTxt
                         anchors.centerIn: parent
+                        width: parent.width - Style.space(8)
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
                         textFormat: Text.PlainText
                         text: capBox.modelData
                         color: Commons.Color.popups.text
                         font.family: Style.font.family
-                        font.pixelSize: Math.max(9, Style.font.caption - 2)
+                        font.pixelSize: Math.max(8, Style.font.caption - 2)
                         font.bold: true
                       }
                     }

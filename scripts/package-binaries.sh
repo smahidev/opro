@@ -41,6 +41,7 @@ mkdir -p "$SHARE" "$STAGE/usr/bin"
 for item in bin lib shell greeter plymouth presets themes themed plugins branding; do
   [[ -d "$ROOT_DIR/$item" ]] && cp -a "$ROOT_DIR/$item" "$SHARE/$item"
 done
+find "$SHARE/bin" -maxdepth 1 -type f -exec chmod 755 {} + 2>/dev/null || true
 find "$SHARE" -name '__pycache__' -prune -exec rm -rf {} + 2>/dev/null || true
 cp "$ROOT_DIR/VERSION" "$SHARE/VERSION"
 cp "$ROOT_DIR/install.sh" "$ROOT_DIR/uninstall.sh" "$SHARE/"

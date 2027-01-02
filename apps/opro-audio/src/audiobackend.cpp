@@ -250,6 +250,7 @@ void AudioBackend::setActiveTab(const QString &tab) {
         return;
     m_activeTab = clean;
     emit navigationChanged();
+    updateMicMeterProcess();
 }
 
 void AudioBackend::setLogDrawerOpen(bool open) {
@@ -970,6 +971,7 @@ void AudioBackend::updateMicMeterProcess() {
         && m_parecAvailable
         && m_serverConnected
         && m_windowActive
+        && m_activeTab == QLatin1String("overview")
         && m_micMeterEnabled
         && !m_defaultSourceMuted;
 

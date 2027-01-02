@@ -1,12 +1,12 @@
 # Maintainer: opro contributors
 pkgname=opro-git
-pkgver=2.1.0
+pkgver=2.4.0
 pkgrel=1
 pkgdesc="Opro frosted-glass desktop suite for Arch Linux (git build)"
 arch=('x86_64')
 url="https://github.com/smahidev/opro"
 license=('MIT')
-depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-imageformats' 'qt6-5compat' 'jq' 'python')
+depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qt6-imageformats' 'qt6-5compat' 'qt6-wayland' 'jq' 'python')
 makedepends=('git' 'cmake' 'ninja' 'gcc')
 provides=('opro')
 conflicts=('opro' 'opro-bin')
@@ -20,7 +20,7 @@ pkgver() {
 
 build() {
   cd "${srcdir}/${pkgname}"
-  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-files opro-installer; do
+  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-files opro-installer opro-probe; do
     cmake -S "apps/${app_dir}" -B "apps/${app_dir}/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
     cmake --build "apps/${app_dir}/build" --parallel
   done
@@ -28,7 +28,7 @@ build() {
 
 package() {
   cd "${srcdir}/${pkgname}"
-  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-files opro-installer; do
+  for app_dir in opro-settings opro-store opro-devices opro-monitor opro-backup opro-network opro-disks opro-audio opro-files opro-installer opro-probe; do
     DESTDIR="${pkgdir}" cmake --install "apps/${app_dir}/build"
   done
   for tool in opro opro-preset opro-theme opro-theme-helper opro-exec opro-input-method opro-shell opro-shell-ipc opro-ai-quota opro-updates opro-greeter opro-plymouth; do
@@ -37,6 +37,7 @@ package() {
   install -Dm755 install.sh "${pkgdir}/usr/share/opro/install.sh"
   install -Dm755 uninstall.sh "${pkgdir}/usr/share/opro/uninstall.sh"
   install -Dm644 VERSION "${pkgdir}/usr/share/opro/VERSION"
-  cp -a lib shell greeter plymouth presets themes themed plugins branding "${pkgdir}/usr/share/opro/"
+  cp -a bin lib shell greeter plymouth presets themes themed plugins branding "${pkgdir}/usr/share/opro/"
+  find "${pkgdir}/usr/share/opro/bin" -maxdepth 1 -type f -exec chmod 755 {} + 2>/dev/null || true
   install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 }

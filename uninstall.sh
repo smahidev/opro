@@ -43,9 +43,10 @@ for pdir in "$CONFIG_DIR/plugins"; do
   done
 done
 
-# 2. Remove opro-* (and any leftover legacy pro-*) themes.
+# 2. Remove opro-* themes (flagship, ported, and any leftover legacy pro-* themes).
 for tdir in "$CONFIG_DIR/themes"; do
   for slug in opro-glass-dark opro-glass-light opro-aurora opro-aurora-light opro-sunset opro-sunset-light opro-minimal-dark opro-minimal-light opro-custom opro-custom-dark opro-custom-light \
+              anduril-bluechip catppuccin catppuccin-latte ethereal everforest flexoki-light gruvbox hackerman jade-horse kanagawa last-horizon lumon lupine matte-black miasma nord retro-82 ristretto rose-pine solitude starship tokyo-night vantablack white \
               pro-glass-dark pro-glass-light pro-minimal-dark pro-minimal-light pro-custom; do
     rm -rf "$tdir/$slug"
   done
@@ -67,23 +68,26 @@ fi
 rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/opro-auto-theme.service" \
       "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/opro-auto-theme.timer"
 rm -f "$CONFIG_DIR/opro-preset" "$CONFIG_DIR/opro-auto-theme.json" "$CONFIG_DIR/opro-nightlight.json" "$CONFIG_DIR/opro-features.json" \
+      "$CONFIG_DIR/opro-defaults.json" "$CONFIG_DIR/language" "$CONFIG_DIR/shell.json" \
       "$CONFIG_DIR/pro-preset" "$CONFIG_DIR/pro-auto-theme.json" "$CONFIG_DIR/pro-features.json" \
       "$STATE_DIR/opro-launcher-recents.json" \
       "$STATE_DIR/opro-drawer-notes.txt" \
       "$STATE_DIR/opro-clipboard-pins.json" \
       "$STATE_DIR/opro-emoji-recents.json" \
+      "$STATE_DIR/opro-reminders.json" \
       "$STATE_DIR/pro-launcher-recents.json" \
       "$STATE_DIR/pro-drawer-notes.txt" \
       "$STATE_DIR/pro-clipboard-pins.json"
+rm -rf "$STATE_DIR/monitors" "$STATE_DIR/workspace-layouts" "$STATE_DIR/toggles" "$STATE_DIR/lid" "$OPRO_STATE_DIR/current"
 rm -f "$LOCAL_BIN/opro-preset" "$LOCAL_BIN/opro" "$LOCAL_BIN/opro-theme-helper" \
-      "$LOCAL_BIN/opro-theme" "$LOCAL_BIN/opro-exec" "$LOCAL_BIN/opro-shell" "$LOCAL_BIN/opro-shell-ipc" "$LOCAL_BIN/opro-ai-quota" "$LOCAL_BIN/opro-updates" "$LOCAL_BIN/opro-greeter"
+      "$LOCAL_BIN/opro-theme" "$LOCAL_BIN/opro-exec" "$LOCAL_BIN/opro-input-method" \
+      "$LOCAL_BIN/opro-shell" "$LOCAL_BIN/opro-shell-ipc" "$LOCAL_BIN/opro-ai-quota" \
+      "$LOCAL_BIN/opro-updates" "$LOCAL_BIN/opro-greeter" "$LOCAL_BIN/opro-plymouth" "$LOCAL_BIN/opro-probe"
 rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/opro/ai-quota.json" "${XDG_CACHE_HOME:-$HOME/.cache}/opro/updates.json" "${XDG_CACHE_HOME:-$HOME/.cache}/opro/update-progress.json"
 if [[ -f "$CONFIG_DIR/hooks/post-update.d/50-opro-update" ]] && grep -q "Managed by Opro" "$CONFIG_DIR/hooks/post-update.d/50-opro-update" 2>/dev/null; then
   rm -f "$CONFIG_DIR/hooks/post-update.d/50-opro-update"
 fi
-rm -f "$OPRO_CONFIG_DIR/shell.json" "$OPRO_CONFIG_DIR/opro-preset" "$OPRO_CONFIG_DIR/opro-auto-theme.json" \
-      "$OPRO_CONFIG_DIR/opro-nightlight.json" "$OPRO_CONFIG_DIR/opro-features.json"
-rm -rf "$OPRO_CONFIG_DIR/themed" "$OPRO_STATE_DIR/current"
+rm -rf "$OPRO_CONFIG_DIR/themed"
 rmdir "$OPRO_CONFIG_DIR/themes" "$OPRO_CONFIG_DIR/plugins" "$OPRO_CONFIG_DIR" "$OPRO_STATE_DIR" 2>/dev/null || true
 rm -rf "$LOCAL_SHARE"
 
@@ -136,7 +140,8 @@ for manifest in "$REPO_DIR/apps/opro-settings/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-disks/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-audio/build/install_manifest.txt" \
                 "$REPO_DIR/apps/opro-files/build/install_manifest.txt" \
-                "$REPO_DIR/apps/opro-installer/build/install_manifest.txt"; do
+                "$REPO_DIR/apps/opro-installer/build/install_manifest.txt" \
+                "$REPO_DIR/apps/opro-probe/build/install_manifest.txt"; do
   if [[ -f "$manifest" ]]; then
     while IFS= read -r installed_path; do
       [[ -n "$installed_path" ]] && rm -f "$installed_path"
@@ -198,8 +203,13 @@ rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/opro-backup-auto.timer" \
 # 8. Stop Opro's shell host and reload the compositor config.
 pkill -f "quickshell.*${LOCAL_SHARE}/shell" >/dev/null 2>&1 || true
 pkill -f "qs -p ${LOCAL_SHARE}/shell" >/dev/null 2>&1 || true
-if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+if [[ "${OPRO_NO_LIVE_SESSION:-0}" != "1" ]] && command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
   hyprctl reload >/dev/null 2>&1 || true
+fi
+
+if [[ -f /etc/greetd/config.toml ]] && grep -qF '/usr/share/opro/greeter/launch-greeter' /etc/greetd/config.toml 2>/dev/null; then
+  echo "Note: /etc/greetd/config.toml still references the Opro login greeter."
+  echo "      Run 'opro greeter disable' before removing system packages."
 fi
 
 echo "opro uninstalled cleanly."

@@ -22,11 +22,13 @@ ApplicationWindow {
     objectName: "mainWindow"
     width: 1180
     height: 760
-    minimumWidth: 940
-    minimumHeight: 620
+    minimumWidth: 640
+    minimumHeight: 420
     visible: true
     title: qsTr("Opro Audio")
     color: theme.background
+
+    readonly property bool compact: width < 820
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -89,19 +91,22 @@ ApplicationWindow {
             // Left Sidebar
             Rectangle {
                 id: sidebar
-                Layout.preferredWidth: 256
+                Layout.preferredWidth: win.compact ? 54 : Math.min(244, Math.max(176, win.width * 0.24))
                 Layout.fillHeight: true
                 color: win.panelColor
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 14
+                    anchors.margins: win.compact ? 6 : 14
                     spacing: 10
 
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        columns: win.compact ? 1 : 3
+                        columnSpacing: 10
+                        rowSpacing: 6
                         Image {
+                            Layout.alignment: Qt.AlignHCenter
                             source: "qrc:/opro-audio.svg"
                             sourceSize.width: 28
                             sourceSize.height: 28
@@ -109,6 +114,7 @@ ApplicationWindow {
                             Layout.preferredHeight: 28
                         }
                         ColumnLayout {
+                            visible: !win.compact
                             Layout.fillWidth: true
                             spacing: 1
                             Label {
@@ -135,13 +141,16 @@ ApplicationWindow {
                             }
                         }
                         OutlineButton {
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
                             text: "?"
-                            implicitWidth: 34
-                            implicitHeight: 34
                             leftPadding: 6
                             rightPadding: 6
                             topPadding: 4
                             bottomPadding: 4
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: qsTr("Keyboard Shortcuts")
                             onClicked: helpDialog.open()
                         }
                     }
@@ -152,20 +161,26 @@ ApplicationWindow {
                         color: win.borderColor
                     }
 
-                    Repeater {
+                    ListView {
+                        id: navList
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 4
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                         model: [
-                            { key: "overview", title: qsTr("Overview"), count: -1 },
-                            { key: "apps", title: qsTr("App Mixer"), count: backend.totalPlaybackCount + backend.totalRecordingCount },
-                            { key: "devices", title: qsTr("Devices"), count: backend.sinkCount + backend.sourceCount },
-                            { key: "profiles", title: qsTr("Profiles & BT"), count: backend.cardCount },
-                            { key: "studio", title: qsTr("Studio & Engine"), count: -1 }
+                            { key: "overview", title: qsTr("Overview"), icon: "\u25eb", count: -1 },
+                            { key: "apps", title: qsTr("App Mixer"), icon: "\u266b", count: backend.totalPlaybackCount + backend.totalRecordingCount },
+                            { key: "devices", title: qsTr("Devices"), icon: "\u25c9", count: backend.sinkCount + backend.sourceCount },
+                            { key: "profiles", title: qsTr("Profiles & BT"), icon: "\u21cc", count: backend.cardCount },
+                            { key: "studio", title: qsTr("Studio & Engine"), icon: "\u2699", count: -1 }
                         ]
                         delegate: Rectangle {
                             id: navItem
                             required property var modelData
                             readonly property bool selected: backend.activeTab === modelData.key
-                            Layout.fillWidth: true
-                            implicitHeight: 40
+                            width: ListView.view.width
+                            height: 40
                             radius: Math.min(8, theme.radius)
                             color: selected
                                 ? Qt.alpha(theme.accent, theme.light ? 0.16 : 0.20)
@@ -175,12 +190,24 @@ ApplicationWindow {
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 10
-                                spacing: 8
+                                anchors.leftMargin: win.compact ? 0 : 12
+                                anchors.rightMargin: win.compact ? 0 : 10
+                                spacing: win.compact ? 0 : 8
                                 Label {
+                                    Layout.preferredWidth: win.compact ? -1 : 18
+                                    Layout.fillWidth: win.compact
+                                    text: navItem.modelData.icon
+                                    textFormat: Text.PlainText
+                                    font.pixelSize: win.compact ? 17 : 14
+                                    color: navItem.selected ? theme.accent : win.mutedColor
+                                    horizontalAlignment: Text.AlignHCenter
+                                }
+                                Label {
+                                    visible: !win.compact
                                     Layout.fillWidth: true
                                     text: navItem.modelData.title
+                                    fontSizeMode: Text.HorizontalFit
+                                    minimumPixelSize: 9
                                     textFormat: Text.PlainText
                                     font.pixelSize: 13
                                     font.weight: navItem.selected ? Font.DemiBold : Font.Normal
@@ -189,11 +216,21 @@ ApplicationWindow {
                                     elide: Text.ElideRight
                                 }
                                 PillBadge {
-                                    visible: navItem.modelData.count >= 0
+                                    visible: navItem.modelData.count >= 0 && !win.compact
                                     labelText: win.fmtInt(Math.max(0, navItem.modelData.count), translator.language)
                                     badgeColor: navItem.selected ? theme.accent : Qt.alpha(theme.foreground, 0.10)
                                     textColor: navItem.selected ? theme.accentForeground : win.mutedColor
                                 }
+                            }
+                            Rectangle {
+                                visible: win.compact && navItem.modelData.count > 0
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.margins: 6
+                                width: 6
+                                height: 6
+                                radius: 3
+                                color: theme.accent
                             }
                             MouseArea {
                                 id: navMouse
@@ -202,13 +239,14 @@ ApplicationWindow {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: backend.activeTab = navItem.modelData.key
                             }
+                            ToolTip.visible: navMouse.containsMouse && win.compact
+                            ToolTip.text: navItem.modelData.title
                         }
                     }
 
-                    Item { Layout.fillHeight: true }
-
                     // Live PipeWire Status Summary Card
                     Rectangle {
+                        visible: !win.compact
                         Layout.fillWidth: true
                         implicitHeight: sideStatusCol.implicitHeight + 20
                         radius: Math.min(8, theme.radius)
@@ -258,17 +296,27 @@ ApplicationWindow {
                         }
                     }
 
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        columns: win.compact ? 1 : 2
+                        columnSpacing: 6
+                        rowSpacing: 6
                         OutlineButton {
                             Layout.fillWidth: true
-                            text: qsTr("Refresh")
+                            leftPadding: win.compact ? 4 : 12
+                            rightPadding: win.compact ? 4 : 12
+                            text: win.compact ? "\u21bb" : qsTr("Refresh")
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: qsTr("Refresh")
                             onClicked: backend.refreshAll()
                         }
                         OutlineButton {
                             Layout.fillWidth: true
-                            text: qsTr("Live Log")
+                            leftPadding: win.compact ? 4 : 12
+                            rightPadding: win.compact ? 4 : 12
+                            text: win.compact ? "\u2630" : qsTr("Live Log")
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: qsTr("Live Log")
                             activeChoice: backend.logDrawerOpen
                             onClicked: backend.logDrawerOpen = !backend.logDrawerOpen
                         }
@@ -323,7 +371,7 @@ Loader {
 
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        Layout.margins: 20
+                                        Layout.margins: win.compact ? 10 : 20
                                         Layout.bottomMargin: 24
                                         spacing: 16
 
@@ -336,9 +384,11 @@ Loader {
                                         }
 
                                         // 4 Metric Cards
-                                        RowLayout {
+                                        GridLayout {
                                             Layout.fillWidth: true
-                                            spacing: 12
+                                            columns: win.width < 1100 ? 2 : 4
+                                            columnSpacing: 12
+                                            rowSpacing: 12
 
                                             OproCard {
                                                 Layout.fillHeight: true
@@ -462,15 +512,23 @@ Loader {
                                                 font.weight: Font.DemiBold
                                             }
 
-                                            RowLayout {
+                                            ColumnLayout {
                                                 Layout.fillWidth: true
-                                                spacing: 10
-                                                Label {
-                                                    Layout.preferredWidth: 150
-                                                    text: qsTr("Master Output")
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 13
-                                                    elide: Text.ElideRight
+                                                spacing: 6
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 10
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Master Output")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 13
+                                                        elide: Text.ElideRight
+                                                    }
+                                                    PillBadge {
+                                                        Layout.preferredWidth: 58
+                                                        labelText: win.fmtInt(backend.defaultSinkVolume, translator.language) + "%"
+                                                    }
                                                 }
                                                 Slider {
                                                     Layout.fillWidth: true
@@ -481,32 +539,40 @@ Loader {
                                                     enabled: backend.defaultSinkName.length > 0
                                                     onMoved: backend.setSinkVolume(backend.defaultSinkName, Math.round(value))
                                                 }
-                                                PillBadge {
-                                                    Layout.preferredWidth: 58
-                                                    labelText: win.fmtInt(backend.defaultSinkVolume, translator.language) + "%"
-                                                }
-                                                OutlineButton {
-                                                    text: backend.defaultSinkMuted ? qsTr("Unmute") : qsTr("Mute")
-                                                    destructive: backend.defaultSinkMuted
-                                                    enabled: backend.defaultSinkName.length > 0
-                                                    onClicked: backend.toggleDefaultSinkMute()
-                                                }
-                                                OutlineButton {
-                                                    text: qsTr("Test Chime")
-                                                    enabled: backend.defaultSinkName.length > 0
-                                                    onClicked: backend.playTestTone(backend.defaultSinkName, "stereo")
+                                                Flow {
+                                                    Layout.fillWidth: true
+                                                    spacing: 8
+                                                    OutlineButton {
+                                                        text: backend.defaultSinkMuted ? qsTr("Unmute") : qsTr("Mute")
+                                                        destructive: backend.defaultSinkMuted
+                                                        enabled: backend.defaultSinkName.length > 0
+                                                        onClicked: backend.toggleDefaultSinkMute()
+                                                    }
+                                                    OutlineButton {
+                                                        text: qsTr("Test Chime")
+                                                        enabled: backend.defaultSinkName.length > 0
+                                                        onClicked: backend.playTestTone(backend.defaultSinkName, "stereo")
+                                                    }
                                                 }
                                             }
 
-                                            RowLayout {
+                                            ColumnLayout {
                                                 Layout.fillWidth: true
-                                                spacing: 10
-                                                Label {
-                                                    Layout.preferredWidth: 150
-                                                    text: qsTr("Microphone Gain")
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 13
-                                                    elide: Text.ElideRight
+                                                spacing: 6
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 10
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Microphone Gain")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 13
+                                                        elide: Text.ElideRight
+                                                    }
+                                                    PillBadge {
+                                                        Layout.preferredWidth: 58
+                                                        labelText: win.fmtInt(backend.defaultSourceVolume, translator.language) + "%"
+                                                    }
                                                 }
                                                 Slider {
                                                     Layout.fillWidth: true
@@ -517,33 +583,45 @@ Loader {
                                                     enabled: backend.defaultSourceName.length > 0
                                                     onMoved: backend.setSourceVolume(backend.defaultSourceName, Math.round(value))
                                                 }
-                                                PillBadge {
-                                                    Layout.preferredWidth: 58
-                                                    labelText: win.fmtInt(backend.defaultSourceVolume, translator.language) + "%"
-                                                }
-                                                OutlineButton {
-                                                    text: backend.defaultSourceMuted ? qsTr("Unmute") : qsTr("Mute")
-                                                    destructive: backend.defaultSourceMuted
-                                                    enabled: backend.defaultSourceName.length > 0
-                                                    onClicked: backend.setSourceMute(backend.defaultSourceName, !backend.defaultSourceMuted)
-                                                }
-                                                OutlineButton {
-                                                    text: backend.micMeterEnabled ? qsTr("Meter On") : qsTr("Meter Off")
-                                                    enabled: backend.serverConnected && backend.defaultSourceName.length > 0
-                                                    activeChoice: backend.micMeterEnabled && enabled
-                                                    onClicked: backend.micMeterEnabled = !backend.micMeterEnabled
+                                                Flow {
+                                                    Layout.fillWidth: true
+                                                    spacing: 8
+                                                    OutlineButton {
+                                                        text: backend.defaultSourceMuted ? qsTr("Unmute") : qsTr("Mute")
+                                                        destructive: backend.defaultSourceMuted
+                                                        enabled: backend.defaultSourceName.length > 0
+                                                        onClicked: backend.setSourceMute(backend.defaultSourceName, !backend.defaultSourceMuted)
+                                                    }
+                                                    OutlineButton {
+                                                        text: backend.micMeterEnabled ? qsTr("Meter On") : qsTr("Meter Off")
+                                                        enabled: backend.serverConnected && backend.defaultSourceName.length > 0
+                                                        activeChoice: backend.micMeterEnabled && enabled
+                                                        onClicked: backend.micMeterEnabled = !backend.micMeterEnabled
+                                                    }
                                                 }
                                             }
 
-                                            RowLayout {
+                                            ColumnLayout {
                                                 Layout.fillWidth: true
-                                                spacing: 10
-                                                Label {
-                                                    Layout.preferredWidth: 150
-                                                    text: qsTr("Live Input Peak")
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    color: win.mutedColor
+                                                spacing: 6
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 10
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: qsTr("Live Input Peak")
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                    }
+                                                    Label {
+                                                        Layout.preferredWidth: 58
+                                                        text: win.fmtInt(Math.round(backend.micPeakLevel * 100), translator.language) + "%"
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 12
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignRight
+                                                    }
                                                 }
                                                 Rectangle {
                                                     Layout.fillWidth: true
@@ -558,14 +636,6 @@ Loader {
                                                             ? win.dangerColor
                                                             : (backend.micPeakLevel > 0.60 ? win.warnColor : win.okColor)
                                                     }
-                                                }
-                                                Label {
-                                                    Layout.preferredWidth: 58
-                                                    text: win.fmtInt(Math.round(backend.micPeakLevel * 100), translator.language) + "%"
-                                                    textFormat: Text.PlainText
-                                                    font.pixelSize: 12
-                                                    color: win.mutedColor
-                                                    horizontalAlignment: Text.AlignRight
                                                 }
                                             }
                                         }
@@ -632,13 +702,13 @@ Loader {
 
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        Layout.margins: 20
+                                        Layout.margins: win.compact ? 10 : 20
                                         Layout.bottomMargin: 24
                                         spacing: 14
 
-                                        RowLayout {
+                                        ColumnLayout {
                                             Layout.fillWidth: true
-                                            spacing: 10
+                                            spacing: 8
                                             ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 2
@@ -660,19 +730,23 @@ Loader {
                                                     horizontalAlignment: Text.AlignLeft
                                                 }
                                             }
-                                            CheckBox {
-                                                text: qsTr("Boost (150%)")
-                                                checked: backend.allowBoost
-                                                onToggled: backend.allowBoost = checked
-                                            }
-                                            TextField {
-                                                id: streamSearchField
-                                                objectName: "streamSearchField"
-                                                Component.onCompleted: oproControls.streamSearchField = streamSearchField
-                                                Layout.preferredWidth: 220
-                                                placeholderText: qsTr("Filter apps or titles...")
-                                                text: backend.streamFilter
-                                                onTextChanged: backend.streamFilter = text
+                                            Flow {
+                                                Layout.fillWidth: true
+                                                spacing: 10
+                                                CheckBox {
+                                                    text: qsTr("Boost (150%)")
+                                                    checked: backend.allowBoost
+                                                    onToggled: backend.allowBoost = checked
+                                                }
+                                                TextField {
+                                                    id: streamSearchField
+                                                    objectName: "streamSearchField"
+                                                    Component.onCompleted: oproControls.streamSearchField = streamSearchField
+                                                    width: Math.min(220, parent.width)
+                                                    placeholderText: qsTr("Filter apps or titles...")
+                                                    text: backend.streamFilter
+                                                    onTextChanged: backend.streamFilter = text
+                                                }
                                             }
                                         }
 
@@ -710,55 +784,60 @@ Loader {
                                                         anchors.margins: 10
                                                         spacing: 8
 
-                                                        RowLayout {
+                                                        ColumnLayout {
                                                             Layout.fillWidth: true
-                                                            spacing: 10
-                                                            ColumnLayout {
+                                                            spacing: 8
+                                                            RowLayout {
                                                                 Layout.fillWidth: true
-                                                                spacing: 2
-                                                                RowLayout {
-                                                                    spacing: 8
+                                                                spacing: 8
+                                                                ColumnLayout {
+                                                                    Layout.fillWidth: true
+                                                                    spacing: 2
+                                                                    Flow {
+                                                                        Layout.fillWidth: true
+                                                                        spacing: 6
+                                                                        Label {
+                                                                            text: pbCard.modelData.appName
+                                                                            textFormat: Text.PlainText
+                                                                            font.pixelSize: 13
+                                                                            font.weight: Font.DemiBold
+                                                                        }
+                                                                        PillBadge {
+                                                                            visible: (pbCard.modelData.sampleSpec || "").length > 0
+                                                                            labelText: pbCard.modelData.sampleSpec
+                                                                        }
+                                                                        PillBadge {
+                                                                            visible: !!pbCard.modelData.corked
+                                                                            labelText: qsTr("Paused")
+                                                                        }
+                                                                    }
                                                                     Label {
-                                                                        text: pbCard.modelData.appName
+                                                                        Layout.fillWidth: true
+                                                                        text: pbCard.modelData.mediaTitle || pbCard.modelData.binary || ""
                                                                         textFormat: Text.PlainText
-                                                                        font.pixelSize: 13
-                                                                        font.weight: Font.DemiBold
-                                                                    }
-                                                                    PillBadge {
-                                                                        visible: (pbCard.modelData.sampleSpec || "").length > 0
-                                                                        labelText: pbCard.modelData.sampleSpec
-                                                                    }
-                                                                    PillBadge {
-                                                                        visible: !!pbCard.modelData.corked
-                                                                        labelText: qsTr("Paused")
+                                                                        font.pixelSize: 12
+                                                                        color: win.mutedColor
+                                                                        elide: Text.ElideRight
+                                                                        visible: text.length > 0
                                                                     }
                                                                 }
-                                                                Label {
-                                                                    Layout.fillWidth: true
-                                                                    text: pbCard.modelData.mediaTitle || pbCard.modelData.binary || ""
-                                                                    textFormat: Text.PlainText
-                                                                    font.pixelSize: 12
-                                                                    color: win.mutedColor
-                                                                    elide: Text.ElideRight
-                                                                    visible: text.length > 0
+                                                                PillBadge {
+                                                                    Layout.preferredWidth: 54
+                                                                    labelText: win.fmtInt(pbCard.modelData.volumePercent, translator.language) + "%"
+                                                                }
+                                                                OutlineButton {
+                                                                    text: pbCard.modelData.mute ? qsTr("Unmute") : qsTr("Mute")
+                                                                    destructive: !!pbCard.modelData.mute
+                                                                    onClicked: backend.setPlaybackMute(pbCard.modelData.index, !pbCard.modelData.mute)
                                                                 }
                                                             }
                                                             Slider {
-                                                                Layout.preferredWidth: 220
+                                                                Layout.fillWidth: true
                                                                 from: 0
                                                                 to: win.maxVolSlider
                                                                 stepSize: 1
                                                                 value: pbCard.modelData.volumePercent
                                                                 onMoved: backend.setPlaybackVolume(pbCard.modelData.index, Math.round(value))
-                                                            }
-                                                            PillBadge {
-                                                                Layout.preferredWidth: 54
-                                                                labelText: win.fmtInt(pbCard.modelData.volumePercent, translator.language) + "%"
-                                                            }
-                                                            OutlineButton {
-                                                                text: pbCard.modelData.mute ? qsTr("Unmute") : qsTr("Mute")
-                                                                destructive: !!pbCard.modelData.mute
-                                                                onClicked: backend.setPlaybackMute(pbCard.modelData.index, !pbCard.modelData.mute)
                                                             }
                                                         }
 
@@ -835,44 +914,48 @@ Loader {
                                                         anchors.margins: 10
                                                         spacing: 8
 
-                                                        RowLayout {
+                                                        ColumnLayout {
                                                             Layout.fillWidth: true
-                                                            spacing: 10
-                                                            ColumnLayout {
+                                                            spacing: 8
+                                                            RowLayout {
                                                                 Layout.fillWidth: true
-                                                                spacing: 2
-                                                                Label {
-                                                                    text: recCard.modelData.appName
-                                                                    textFormat: Text.PlainText
-                                                                    font.pixelSize: 13
-                                                                    font.weight: Font.DemiBold
-                                                                }
-                                                                Label {
+                                                                spacing: 8
+                                                                ColumnLayout {
                                                                     Layout.fillWidth: true
-                                                                    text: recCard.modelData.mediaTitle || recCard.modelData.binary || ""
-                                                                    textFormat: Text.PlainText
-                                                                    font.pixelSize: 12
-                                                                    color: win.mutedColor
-                                                                    elide: Text.ElideRight
-                                                                    visible: text.length > 0
+                                                                    spacing: 2
+                                                                    Label {
+                                                                        text: recCard.modelData.appName
+                                                                        textFormat: Text.PlainText
+                                                                        font.pixelSize: 13
+                                                                        font.weight: Font.DemiBold
+                                                                    }
+                                                                    Label {
+                                                                        Layout.fillWidth: true
+                                                                        text: recCard.modelData.mediaTitle || recCard.modelData.binary || ""
+                                                                        textFormat: Text.PlainText
+                                                                        font.pixelSize: 12
+                                                                        color: win.mutedColor
+                                                                        elide: Text.ElideRight
+                                                                        visible: text.length > 0
+                                                                    }
+                                                                }
+                                                                PillBadge {
+                                                                    Layout.preferredWidth: 54
+                                                                    labelText: win.fmtInt(recCard.modelData.volumePercent, translator.language) + "%"
+                                                                }
+                                                                OutlineButton {
+                                                                    text: recCard.modelData.mute ? qsTr("Unmute") : qsTr("Mute")
+                                                                    destructive: !!recCard.modelData.mute
+                                                                    onClicked: backend.setRecordingMute(recCard.modelData.index, !recCard.modelData.mute)
                                                                 }
                                                             }
                                                             Slider {
-                                                                Layout.preferredWidth: 220
+                                                                Layout.fillWidth: true
                                                                 from: 0
                                                                 to: win.maxVolSlider
                                                                 stepSize: 1
                                                                 value: recCard.modelData.volumePercent
                                                                 onMoved: backend.setRecordingVolume(recCard.modelData.index, Math.round(value))
-                                                            }
-                                                            PillBadge {
-                                                                Layout.preferredWidth: 54
-                                                                labelText: win.fmtInt(recCard.modelData.volumePercent, translator.language) + "%"
-                                                            }
-                                                            OutlineButton {
-                                                                text: recCard.modelData.mute ? qsTr("Unmute") : qsTr("Mute")
-                                                                destructive: !!recCard.modelData.mute
-                                                                onClicked: backend.setRecordingMute(recCard.modelData.index, !recCard.modelData.mute)
                                                             }
                                                         }
 
@@ -939,13 +1022,13 @@ Loader {
 
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        Layout.margins: 20
+                                        Layout.margins: win.compact ? 10 : 20
                                         Layout.bottomMargin: 24
                                         spacing: 14
 
-                                        RowLayout {
+                                        ColumnLayout {
                                             Layout.fillWidth: true
-                                            spacing: 10
+                                            spacing: 8
                                             ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 2
@@ -1039,6 +1122,11 @@ Loader {
                                                                     elide: Text.ElideRight
                                                                 }
                                                             }
+                                                        }
+
+                                                        Flow {
+                                                            Layout.fillWidth: true
+                                                            spacing: 8
                                                             OutlineButton {
                                                                 visible: !sinkCard.modelData.isDefault
                                                                 text: qsTr("Set Default")
@@ -1054,9 +1142,9 @@ Loader {
                                                             }
                                                         }
 
-                                                        RowLayout {
+                                                        ColumnLayout {
                                                             Layout.fillWidth: true
-                                                            spacing: 10
+                                                            spacing: 6
                                                             Slider {
                                                                 Layout.fillWidth: true
                                                                 from: 0
@@ -1065,14 +1153,19 @@ Loader {
                                                                 value: sinkCard.modelData.volumePercent
                                                                 onMoved: backend.setSinkVolume(sinkCard.modelData.name, Math.round(value))
                                                             }
-                                                            PillBadge {
-                                                                Layout.preferredWidth: 54
-                                                                labelText: win.fmtInt(sinkCard.modelData.volumePercent, translator.language) + "%"
-                                                            }
-                                                            OutlineButton {
-                                                                text: sinkCard.modelData.mute ? qsTr("Unmute") : qsTr("Mute")
-                                                                destructive: !!sinkCard.modelData.mute
-                                                                onClicked: backend.setSinkMute(sinkCard.modelData.name, !sinkCard.modelData.mute)
+                                                            RowLayout {
+                                                                Layout.fillWidth: true
+                                                                spacing: 8
+                                                                PillBadge {
+                                                                    Layout.preferredWidth: 54
+                                                                    labelText: win.fmtInt(sinkCard.modelData.volumePercent, translator.language) + "%"
+                                                                }
+                                                                Item { Layout.fillWidth: true }
+                                                                OutlineButton {
+                                                                    text: sinkCard.modelData.mute ? qsTr("Unmute") : qsTr("Mute")
+                                                                    destructive: !!sinkCard.modelData.mute
+                                                                    onClicked: backend.setSinkMute(sinkCard.modelData.name, !sinkCard.modelData.mute)
+                                                                }
                                                             }
                                                         }
 
@@ -1162,6 +1255,11 @@ Loader {
                                                                     elide: Text.ElideRight
                                                                 }
                                                             }
+                                                        }
+
+                                                        Flow {
+                                                            Layout.fillWidth: true
+                                                            spacing: 8
                                                             OutlineButton {
                                                                 visible: !srcCard.modelData.isDefault
                                                                 text: qsTr("Set Default")
@@ -1169,9 +1267,9 @@ Loader {
                                                             }
                                                         }
 
-                                                        RowLayout {
+                                                        ColumnLayout {
                                                             Layout.fillWidth: true
-                                                            spacing: 10
+                                                            spacing: 6
                                                             Slider {
                                                                 Layout.fillWidth: true
                                                                 from: 0
@@ -1180,14 +1278,19 @@ Loader {
                                                                 value: srcCard.modelData.volumePercent
                                                                 onMoved: backend.setSourceVolume(srcCard.modelData.name, Math.round(value))
                                                             }
-                                                            PillBadge {
-                                                                Layout.preferredWidth: 54
-                                                                labelText: win.fmtInt(srcCard.modelData.volumePercent, translator.language) + "%"
-                                                            }
-                                                            OutlineButton {
-                                                                text: srcCard.modelData.mute ? qsTr("Unmute") : qsTr("Mute")
-                                                                destructive: !!srcCard.modelData.mute
-                                                                onClicked: backend.setSourceMute(srcCard.modelData.name, !srcCard.modelData.mute)
+                                                            RowLayout {
+                                                                Layout.fillWidth: true
+                                                                spacing: 8
+                                                                PillBadge {
+                                                                    Layout.preferredWidth: 54
+                                                                    labelText: win.fmtInt(srcCard.modelData.volumePercent, translator.language) + "%"
+                                                                }
+                                                                Item { Layout.fillWidth: true }
+                                                                OutlineButton {
+                                                                    text: srcCard.modelData.mute ? qsTr("Unmute") : qsTr("Mute")
+                                                                    destructive: !!srcCard.modelData.mute
+                                                                    onClicked: backend.setSourceMute(srcCard.modelData.name, !srcCard.modelData.mute)
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -1219,7 +1322,7 @@ Loader {
 
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        Layout.margins: 20
+                                        Layout.margins: win.compact ? 10 : 20
                                         Layout.bottomMargin: 24
                                         spacing: 14
 
@@ -1345,35 +1448,43 @@ Loader {
                                                     spacing: 6
                                                     Repeater {
                                                         model: hwCard.modelData.ports || []
-                                                        delegate: RowLayout {
+                                                        delegate: ColumnLayout {
                                                             required property var modelData
                                                             Layout.fillWidth: true
-                                                            spacing: 8
-                                                            Label {
+                                                            spacing: 6
+                                                            RowLayout {
                                                                 Layout.fillWidth: true
-                                                                text: qsTr("Latency Offset (%1)").arg(modelData.description)
-                                                                textFormat: Text.PlainText
-                                                                font.pixelSize: 12
-                                                                color: win.mutedColor
-                                                                elide: Text.ElideRight
+                                                                spacing: 8
+                                                                Label {
+                                                                    Layout.fillWidth: true
+                                                                    text: qsTr("Latency Offset (%1)").arg(modelData.description)
+                                                                    textFormat: Text.PlainText
+                                                                    font.pixelSize: 12
+                                                                    color: win.mutedColor
+                                                                    elide: Text.ElideRight
+                                                                }
+                                                                PillBadge {
+                                                                    labelText: qsTr("%1 ms").arg(win.fmtInt(modelData.latencyOffsetMs, translator.language))
+                                                                }
                                                             }
-                                                            PillBadge {
-                                                                labelText: qsTr("%1 ms").arg(win.fmtInt(modelData.latencyOffsetMs, translator.language))
-                                                            }
-                                                            OutlineButton {
-                                                                buttonHeight: 28
-                                                                text: "-10 ms"
-                                                                onClicked: backend.setCardPortLatencyOffset(hwCard.modelData.name, modelData.name, Math.max(-500, modelData.latencyOffsetMs - 10))
-                                                            }
-                                                            OutlineButton {
-                                                                buttonHeight: 28
-                                                                text: "+10 ms"
-                                                                onClicked: backend.setCardPortLatencyOffset(hwCard.modelData.name, modelData.name, Math.min(1000, modelData.latencyOffsetMs + 10))
-                                                            }
-                                                            OutlineButton {
-                                                                buttonHeight: 28
-                                                                text: qsTr("Reset")
-                                                                onClicked: backend.setCardPortLatencyOffset(hwCard.modelData.name, modelData.name, 0)
+                                                            Flow {
+                                                                Layout.fillWidth: true
+                                                                spacing: 6
+                                                                OutlineButton {
+                                                                    buttonHeight: 28
+                                                                    text: "-10 ms"
+                                                                    onClicked: backend.setCardPortLatencyOffset(hwCard.modelData.name, modelData.name, Math.max(-500, modelData.latencyOffsetMs - 10))
+                                                                }
+                                                                OutlineButton {
+                                                                    buttonHeight: 28
+                                                                    text: "+10 ms"
+                                                                    onClicked: backend.setCardPortLatencyOffset(hwCard.modelData.name, modelData.name, Math.min(1000, modelData.latencyOffsetMs + 10))
+                                                                }
+                                                                OutlineButton {
+                                                                    buttonHeight: 28
+                                                                    text: qsTr("Reset")
+                                                                    onClicked: backend.setCardPortLatencyOffset(hwCard.modelData.name, modelData.name, 0)
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -1413,7 +1524,7 @@ Loader {
 
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        Layout.margins: 20
+                                        Layout.margins: win.compact ? 10 : 20
                                         Layout.bottomMargin: 24
                                         spacing: 14
 
@@ -1526,19 +1637,22 @@ Loader {
                                         }
 
                                         OproCard {
-                                            RowLayout {
+                                            ColumnLayout {
                                                 Layout.fillWidth: true
-                                                spacing: 12
+                                                spacing: 10
                                                 ColumnLayout {
                                                     Layout.fillWidth: true
                                                     spacing: 2
                                                     Label {
+                                                        Layout.fillWidth: true
                                                         text: qsTr("DSP Equalizer & Microphone Noise Suppression")
                                                         textFormat: Text.PlainText
                                                         font.pixelSize: 14
                                                         font.weight: Font.DemiBold
+                                                        wrapMode: Text.Wrap
                                                     }
                                                     Label {
+                                                        Layout.fillWidth: true
                                                         text: backend.easyeffectsAvailable
                                                             ? qsTr("EasyEffects is installed for multiband EQ, compressor, and RNNoise DSP.")
                                                             : qsTr("Install EasyEffects from Opro Store for parametric EQ, compressor, and noise suppression.")
@@ -1556,19 +1670,22 @@ Loader {
                                         }
 
                                         OproCard {
-                                            RowLayout {
+                                            ColumnLayout {
                                                 Layout.fillWidth: true
-                                                spacing: 12
+                                                spacing: 10
                                                 ColumnLayout {
                                                     Layout.fillWidth: true
                                                     spacing: 2
                                                     Label {
+                                                        Layout.fillWidth: true
                                                         text: qsTr("Reset User Audio Stack")
                                                         textFormat: Text.PlainText
                                                         font.pixelSize: 14
                                                         font.weight: Font.DemiBold
+                                                        wrapMode: Text.Wrap
                                                     }
                                                     Label {
+                                                        Layout.fillWidth: true
                                                         text: qsTr("Restart pipewire, pipewire-pulse, and wireplumber user services if Bluetooth or audio devices stall.")
                                                         textFormat: Text.PlainText
                                                         font.pixelSize: 12

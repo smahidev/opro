@@ -6,7 +6,7 @@
 Refined bars, living dock, themes, studio overlays, and 10 native Qt 6 / C++ system applications designed for a cohesive experience from <strong>Windows</strong> and <strong>macOS</strong>.</p>
 
 <p>
-  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.3.10-5e9eff?style=for-the-badge&logo=github" alt="Release v2.3.10" /></a>
+  <a href="https://github.com/smahidev/opro/releases/latest"><img src="https://img.shields.io/badge/Release-v2.4.0-5e9eff?style=for-the-badge&logo=github" alt="Release v2.4.0" /></a>
   <a href="https://github.com/smahidev/opro/actions/workflows/ci.yml"><img src="https://github.com/smahidev/opro/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
 </p>
 
@@ -16,7 +16,7 @@ Refined bars, living dock, themes, studio overlays, and 10 native Qt 6 / C++ sys
   <img src="https://img.shields.io/badge/Qt%206%20%2F%20C%2B%2B-10%20Native%20Apps-ff8c61?style=for-the-badge" alt="10 Native Apps" />
   <img src="https://img.shields.io/badge/Themes-32%20Total-8b85ff?style=for-the-badge" alt="32 Total Themes" />
   <img src="https://img.shields.io/badge/License-MIT-64748b?style=for-the-badge" alt="MIT License" />
-  <img src="https://img.shields.io/badge/Version-v2.3.10-5e9eff?style=for-the-badge" alt="v2.3.10" />
+  <img src="https://img.shields.io/badge/Version-v2.4.0-5e9eff?style=for-the-badge" alt="v2.4.0" />
 </p>
 
 <p>
@@ -175,7 +175,7 @@ In **Opro Settings -> Appearance & Themes** and the fullscreen **Frosted Theme G
 
 You can also generate live `opro-custom` overlays from any hex color, extract an accent directly from your current wallpaper (**Match Wallpaper Accent**), run **Follow-Current Auto Day/Night Theme** (`opro auto-theme enable`, switching only between Light and Dark of your current theme), and schedule **Automatic Day/Night Light** color warmth via `opro nightlight enable` (backed by native `hyprsunset`).
 
-Opro also unifies desktop branding (`Opro 2.3.10`) in **About** (`fastfetch` via `~/.config/fastfetch/config.jsonc`) and the optional **Plymouth Boot Splash** (`plymouth/opro/`, managed with `opro boot-splash`), preserving custom user configs.
+Opro also unifies desktop branding (`Opro 2.4.0`) in **About** (`fastfetch` via `~/.config/fastfetch/config.jsonc`) and the optional **Plymouth Boot Splash** (`plymouth/opro/`, managed with `opro boot-splash`), preserving custom user configs.
 
 ---
 
@@ -195,7 +195,7 @@ All `opro.*` plugins are validated JSON manifests and configured via clean `~/.c
 | `opro.clock` | Morphing Dynamic Island | Live recording / reminder / MPRIS equalizer capsule + frosted calendar popup, cached live Open-Meteo weather (`°C`/`°F`), quick reminders (`+15m`/`+30m`/`+1h`), and DND |
 | `opro.control-center` | Unified Control Center | Live MPRIS Now Playing card, UPower battery, Wi-Fi / Bluetooth / VPN drawers, live UFW state, audio mixer shortcut & power profiles |
 | `opro.tray` | System Tray | Frosted-glass SNI tray with HiDPI symbolic icon tinting, Nerd Font fallback, and nested submenu drill-down |
-| `opro.ai-quota` | AI Quota & Installer | Auto-detects 8 AI CLIs (Antigravity, Claude, Codex, Gemini, OpenCode, Copilot, Cursor, Aider) with real vector brand logos, shows quota/usage windows, and 1-click installs missing tools |
+| `opro.ai-quota` | AI Quota & Installer | Auto-detects 8 AI CLIs (Antigravity, Claude, Codex, Gemini, OpenCode, Copilot, Cursor, Aider), lets you choose one installed provider for the bar from its closed-state dropdown, shows quota/usage windows, and 1-click installs missing tools |
 | `opro.updates` | Unified Updates | Merges System Packages (Arch/AUR, Fedora/dnf/rpm-ostree, Debian/Ubuntu/apt, openSUSE/zypper, Flatpak, Snap) with Opro Suite releases in one bar widget |
 
 ### Dock & Workspace Overlays (7)
@@ -208,7 +208,7 @@ All `opro.*` plugins are validated JSON manifests and configured via clean `~/.c
 | `opro.overview` | `Super + Tab` | Mission Control workspace & window grid with instant text filtering and cross-workspace movement |
 | `opro.drawer` | `Super + N` | Right-edge frosted Notification Center, Focus 25m timer, system sparkline, 6-pill live Opro Suite status strip, scratchpad & reminders |
 | `opro.snap` | `Super + Z` | 6-layout visual window snapping HUD (`50/50`, `70/30`, `3-Col`, `Quadrants`, `Stage`, `Max/Tile`) |
-| `opro.clipboard` | `Super + Ctrl + V` / `Shift + V` | Visual clipboard history with pinned clips, image previews, live hex color swatches, and type filters |
+| `opro.clipboard` | `Super + Shift + V` | Visual clipboard history with pinned clips, image previews, live hex color swatches, and type filters |
 
 ### Capture, Gallery & Personalization (6)
 
@@ -216,8 +216,8 @@ All `opro.*` plugins are validated JSON manifests and configured via clean `~/.c
 |---|---|---|
 | `opro.image-picker` | `Super + Ctrl + T` / `Ctrl + Space` | Fullscreen frosted Theme & Wallpaper Studio with miniature desktop mockups, palette strips, resolution badges (`5K`/`4K`/`QHD`), and custom theme deletion |
 | `opro.capture` | `Super + Shift + S` | 7-mode Screenshot & Screen-Recording Studio HUD (Region, Window, Screen, Recording + Audio/Mic/Webcam, OCR, QR, Color Picker) |
-| `opro.emojis` | `Super + .` / `Ctrl + E` | Categorized Unicode emoji, arrows, math, and technical symbols studio with persistent recents and direct insert or copy |
-| `opro.shortcuts` | `Super + /` / `Super + K` | Preset-aware searchable visual shortcuts cheatsheet with keycap badges and click-to-run actions |
+| `opro.emojis` | `Super + .` | Categorized Unicode emoji, arrows, math, and technical symbols studio with persistent recents and direct insert or copy |
+| `opro.shortcuts` | `Super + K` | Preset-aware searchable guide to Opro's configured keyboard bindings, one primary shortcut per action, including custom bindings from Opro Settings |
 | `opro.desktop-menu` | Desktop right-click | Clamped `WlrLayer.Bottom` context menu for wallpapers, themes, capture, terminal, files, displays, settings, shortcuts, and lock |
 | `opro.desktop-widgets` | Settings toggle / IPC | Optional `WlrLayer.Bottom` frosted wallpaper widgets for clock & date, cached live weather, CPU/RAM vitals, and quick note preview (zero idle overhead when off) |
 
@@ -354,33 +354,62 @@ opro uninstall [--yes] [--restore-backup]         # Cleanly remove opro from any
 
 ## Keyboard Shortcuts
 
-Presets bind consistent ergonomics inside `presets/*/hypr-preset.lua`:
+Presets bind consistent ergonomics inside `presets/*/hypr-standalone.lua`:
 
 | Shortcut | Action |
 |---|---|
 | `Super + Space` | Open **Opro Launcher** (Apps, Files, Windows, Math, Commands, Web) |
-| `Super + Alt + Space` | Open **Opro Launcher** |
-| `Alt + Tab` / `Alt + Shift + Tab` | Live Visual Window Switcher Carousel |
+| `Super + Return` | Open Terminal |
+| `Super + Shift + B` | Open Browser |
+| `Super + Shift + Alt + B` | Open Private Browser Window |
+| `Super + C` / `Super + V` | Copy / Paste (forwards `Ctrl+Shift+C`/`V` in terminals) |
+| `Alt + Tab` | Cycle forward through the Live Visual Window Switcher |
+| `Alt + Shift + Tab` | Cycle backward through the Live Visual Window Switcher |
 | `Super + Tab` | Mission Control Workspace & Window Overview |
+| `Super + 1–0` | Switch to workspace 1–10 on the focused monitor |
+| `Super + Shift + 1–0` | Move focused window to workspace 1–10 and follow |
+| `Super + Shift + Alt + 1–0` | Move focused window to workspace 1–10 without following |
 | `Super + N` | Notifications & Widgets Drawer |
+| `Super + Shift + ,` | Dismiss all notifications |
+| `Super + Ctrl + Alt + ,` | Toggle Do Not Disturb |
 | `Super + Z` | Snap Layouts HUD |
-| `Super + Esc` | Power & Session HUD |
-| `Super + Ctrl + V` / `Super + Shift + V` | Visual Clipboard Manager |
+| `Super + Esc` / `XF86PowerOff` | Power & Session HUD |
+| `Super + Shift + V` | Visual Clipboard Manager |
 | `Super + Shift + S` | Capture & Screen-Recording Studio |
-| `Super + /` / `Super + K` | Visual Keyboard Shortcuts Cheatsheet |
-| `Super + .` / `Super + Ctrl + E` | Emoji & Symbol Studio |
-| `Super + Ctrl + T` / `Super + Ctrl + Space` | Frosted Themes / Wallpapers Gallery |
+| `Print` | Capture a full-screen screenshot |
+| `Shift + Print` | Select a region to capture |
+| `Ctrl + Print` | Select a window-sized area to capture |
+| `4` / `5` / `6` / `7` *(Capture Studio)* | Start/stop recording · OCR text · scan QR · pick screen color |
+| `Super + K` | Visual Keyboard Shortcuts Cheatsheet |
+| `Super + .` | Emoji & Symbol Studio |
+| `Super + Ctrl + T` | Frosted Themes Gallery |
+| `Super + Ctrl + Space` | Frosted Wallpapers Gallery |
 | `Super + I` *(Hybrid/Win)* · `Super + ,` *(macOS)* | Open **Opro Settings** |
 | `Super + E` | Open **Opro Files** |
 | `Super + L` | Lock Screen |
 | `Super + Alt + L` | Cycle Workspace Layout (`Tile` / `Float` / `Scroll`) |
-| `Super + Backspace` / `Super + Shift + Backspace` / `Super + Ctrl + Backspace` | Toggle Window Transparency · Window Gaps · Single-Window Square Aspect |
-| `Super + S` / `Super + Alt + S` | Toggle Scratchpad · Move Window to Scratchpad |
-| `Super + \`` / `Super + Shift + \`` | Toggle Quake Console · Move Window to Quake Console |
-| `Super + Alt + I` / `Super + Alt + Shift + I` | Cycle Input Method / Keyboard Layout (forward / back) |
-| `Super + T` / `Super + M` / `Super + Q` | Toggle Floating · Minimize to Dock · Close Window |
-| `Super + Up` *(Windows 11 preset)* | Maximize Active Window |
+| `Super + Backspace` | Toggle focused-window transparency |
+| `Super + Shift + Backspace` | Toggle window gaps and borders |
+| `Super + Ctrl + Backspace` | Toggle focused-window square aspect |
+| `Super + S` | Toggle Scratchpad |
+| `Super + Alt + S` | Move focused window to Scratchpad |
+| `Super + \`` | Toggle Quake Console |
+| `Super + Shift + \`` | Move focused window to Quake Console |
+| `Super + Alt + I` | Cycle input method / keyboard layout forward |
+| `Super + Alt + Shift + I` | Cycle input method / keyboard layout backward |
+| `Super + T` | Toggle focused window floating / tiled |
+| `Super + J` | Toggle split orientation |
+| `Super + F` | Toggle fullscreen |
+| `Super + Alt + F` *(Hybrid/macOS)* · `Super + Up` *(Windows 11)* | Maximize active window |
+| `Super + Shift + ←/→/↑/↓` | Swap focused window in direction |
+| `Super + M` | Minimize focused window |
+| `Super + Q` | Close focused window |
 | `Ctrl + Shift + Esc` | Open **Opro Monitor** |
+| `Super + Ctrl + A` | Open **Opro Audio** |
+| `Super + Ctrl + B` | Open **Opro Devices** (Bluetooth) |
+| `Super + Ctrl + D` | Open **Opro Settings** (Displays) |
+| `Super + Ctrl + N` | Open **Opro Network** |
+| `Super + Ctrl + H` | Open **Opro Devices** |
 | Desktop right-click | Open Frosted Desktop Context Menu |
 | Touchpad 3-finger Up / Down | Overview / **Opro Launcher** *(customizable in Opro Settings)* |
 | Touchpad 4-finger Up | Notifications & Widgets Drawer *(customizable in Opro Settings)* |
@@ -444,9 +473,9 @@ done
 Build reproducible release archives (`.tar.gz`, `opro-bin`, `.deb`, `.rpm`) with verified `SHA256SUMS`:
 
 ```bash
-bash scripts/package-release.sh v2.3.10 dist
-bash scripts/package-deb.sh v2.3.10 dist
-bash scripts/package-rpm.sh v2.3.10 dist
+bash scripts/package-release.sh v2.4.0 dist
+bash scripts/package-deb.sh v2.4.0 dist
+bash scripts/package-rpm.sh v2.4.0 dist
 ```
 
 Or build an Arch Linux package using [packaging/PKGBUILD](packaging/PKGBUILD).

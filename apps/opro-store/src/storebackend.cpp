@@ -123,6 +123,7 @@ StoreBackend::StoreBackend(QObject *parent) : StoreBackend(true, parent) {}
 
 StoreBackend::StoreBackend(bool autoLoad, QObject *parent) : QObject(parent), m_deps(defaultDependencies()) {
     m_deps.autoLoadOnStart = autoLoad;
+    m_deps.probeSourcesOnStart = autoLoad;
     init();
 }
 
@@ -332,7 +333,8 @@ void StoreBackend::init() {
     });
 
     m_curatedApps = buildCuratedCatalog();
-    refreshSources();
+    if (m_deps.probeSourcesOnStart)
+        refreshSources();
     if (m_deps.autoLoadOnStart) {
         refreshInstalled();
         checkUpdates();

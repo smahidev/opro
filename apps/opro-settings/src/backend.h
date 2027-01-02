@@ -379,6 +379,7 @@ public:
     Q_INVOKABLE void importProfile(const QString &archivePath);
 
     Q_INVOKABLE void loadMonitorsFromJson(const QByteArray &json);
+    void setDemoMonitors(bool demo) { m_demoMonitors = demo; }
     Q_INVOKABLE void selectMonitor(const QString &name);
     Q_INVOKABLE QVariantList snapDraftLayout(const QVariantList &draftItems) const;
     Q_INVOKABLE void applyMonitorMode(const QString &name, const QString &mode);
@@ -605,6 +606,7 @@ private:
     QString m_firewallState = QStringLiteral("missing");
 
     bool m_busy = false;
+    bool m_demoMonitors = false;
     QString m_statusMessage;
     QString m_errorMessage;
 };

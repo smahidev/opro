@@ -79,8 +79,6 @@ int main(int argc, char *argv[]) {
     StoreBackend backend(false);
     if (offlineMode)
         backend.setOfflineMode(true);
-    if (!initialQuery.isEmpty())
-        backend.search(initialQuery, "all");
 
     PortalFilePicker filePicker;
     QQmlApplicationEngine engine;
@@ -96,7 +94,11 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
-    QTimer::singleShot(30, &backend, &StoreBackend::refreshAll);
+    QTimer::singleShot(30, &backend, [&backend, initialQuery]() {
+        backend.refreshAll();
+        if (!initialQuery.isEmpty())
+            backend.search(initialQuery, "all");
+    });
 
     // Offscreen verification harness for UI snapshots.
     if (const QString shot = qEnvironmentVariable("OPRO_LOOK_SCREENSHOT"); !shot.isEmpty()) {

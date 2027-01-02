@@ -25,11 +25,13 @@ ApplicationWindow {
     objectName: "mainWindow"
     width: 1180
     height: 760
-    minimumWidth: 960
-    minimumHeight: 620
+    minimumWidth: 640
+    minimumHeight: 420
     visible: true
     title: qsTr("Opro Monitor")
     color: theme.background
+
+    readonly property bool compact: width < 820
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -148,10 +150,11 @@ ApplicationWindow {
         property real maxValue: 100.0
         property int maxSamples: 60
 
-        onValuesChanged: canvas.requestPaint()
-        onSecondaryValuesChanged: canvas.requestPaint()
-        onPrimaryColorChanged: canvas.requestPaint()
-        onSecondaryColorChanged: canvas.requestPaint()
+        onValuesChanged: if (pg.visible) canvas.requestPaint()
+        onSecondaryValuesChanged: if (pg.visible) canvas.requestPaint()
+        onPrimaryColorChanged: if (pg.visible) canvas.requestPaint()
+        onSecondaryColorChanged: if (pg.visible) canvas.requestPaint()
+        onVisibleChanged: if (pg.visible) canvas.requestPaint()
 
         Rectangle {
             anchors.fill: parent
@@ -274,19 +277,22 @@ ApplicationWindow {
             // Left Navigation & Live Mini Telemetry Sidebar
             Rectangle {
                 id: sidebar
-                Layout.preferredWidth: 252
+                Layout.preferredWidth: win.compact ? 54 : Math.min(244, Math.max(176, win.width * 0.24))
                 Layout.fillHeight: true
                 color: win.panelColor
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 14
+                    anchors.margins: win.compact ? 6 : 14
                     spacing: 10
 
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        columns: win.compact ? 1 : 3
+                        columnSpacing: 10
+                        rowSpacing: 6
                         Image {
+                            Layout.alignment: Qt.AlignHCenter
                             source: "qrc:/opro-monitor.svg"
                             sourceSize.width: 28
                             sourceSize.height: 28
@@ -294,6 +300,7 @@ ApplicationWindow {
                             Layout.preferredHeight: 28
                         }
                         ColumnLayout {
+                            visible: !win.compact
                             Layout.fillWidth: true
                             spacing: 1
                             Label {
@@ -318,13 +325,16 @@ ApplicationWindow {
                         OutlineButton {
                             id: helpButton
                             objectName: "helpButton"
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
                             text: "?"
-                            implicitWidth: 34
-                            implicitHeight: 34
                             leftPadding: 6
                             rightPadding: 6
                             topPadding: 4
                             bottomPadding: 4
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: qsTr("Keyboard Shortcuts")
                             onClicked: helpDialog.open()
                         }
                     }
@@ -335,21 +345,27 @@ ApplicationWindow {
                         color: win.borderColor
                     }
 
-                    Repeater {
+                    ListView {
+                        id: navList
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 4
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                         model: [
-                            { key: "performance", title: qsTr("Performance"), shortcutHint: "1", count: -1, warn: false },
-                            { key: "processes", title: qsTr("Processes"), shortcutHint: "2", count: backend.totalProcessCount, warn: false },
-                            { key: "services", title: qsTr("Services"), shortcutHint: "3", count: backend.failedServiceCount > 0 ? backend.failedServiceCount : backend.totalServiceCount, warn: backend.failedServiceCount > 0 },
-                            { key: "ports", title: qsTr("Ports & Net"), shortcutHint: "4", count: backend.totalPortCount, warn: false },
-                            { key: "startup", title: qsTr("Boot Units"), shortcutHint: "5", count: backend.totalStartupCount, warn: false }
+                            { key: "performance", title: qsTr("Performance"), icon: "\u25d4", shortcutHint: "1", count: -1, warn: false },
+                            { key: "processes", title: qsTr("Processes"), icon: "\u2630", shortcutHint: "2", count: backend.totalProcessCount, warn: false },
+                            { key: "services", title: qsTr("Services"), icon: "\u2699", shortcutHint: "3", count: backend.failedServiceCount > 0 ? backend.failedServiceCount : backend.totalServiceCount, warn: backend.failedServiceCount > 0 },
+                            { key: "ports", title: qsTr("Ports & Net"), icon: "\u21cc", shortcutHint: "4", count: backend.totalPortCount, warn: false },
+                            { key: "startup", title: qsTr("Boot Units"), icon: "\u25b6", shortcutHint: "5", count: backend.totalStartupCount, warn: false }
                         ]
                         delegate: Rectangle {
                             id: navItem
                             required property var modelData
                             readonly property bool selected: backend.activeTab === modelData.key
                             objectName: "nav_" + modelData.key
-                            Layout.fillWidth: true
-                            implicitHeight: 40
+                            width: ListView.view.width
+                            height: 40
                             radius: Math.min(8, theme.radius)
                             color: selected
                                 ? Qt.alpha(theme.accent, theme.light ? 0.16 : 0.20)
@@ -359,12 +375,24 @@ ApplicationWindow {
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 10
-                                spacing: 8
+                                anchors.leftMargin: win.compact ? 0 : 12
+                                anchors.rightMargin: win.compact ? 0 : 10
+                                spacing: win.compact ? 0 : 8
                                 Label {
+                                    Layout.preferredWidth: win.compact ? -1 : 18
+                                    Layout.fillWidth: win.compact
+                                    text: navItem.modelData.icon
+                                    textFormat: Text.PlainText
+                                    font.pixelSize: win.compact ? 17 : 14
+                                    color: navItem.selected ? theme.accent : win.mutedColor
+                                    horizontalAlignment: Text.AlignHCenter
+                                }
+                                Label {
+                                    visible: !win.compact
                                     Layout.fillWidth: true
                                     text: navItem.modelData.title
+                                    fontSizeMode: Text.HorizontalFit
+                                    minimumPixelSize: 9
                                     textFormat: Text.PlainText
                                     font.pixelSize: 13
                                     font.weight: navItem.selected ? Font.DemiBold : Font.Normal
@@ -373,7 +401,7 @@ ApplicationWindow {
                                     elide: Text.ElideRight
                                 }
                                 PillBadge {
-                                    visible: navItem.modelData.count > 0
+                                    visible: navItem.modelData.count > 0 && !win.compact
                                     labelText: win.fmtInt(Math.max(0, navItem.modelData.count), translator.language)
                                     badgeColor: navItem.modelData.warn
                                         ? Qt.alpha(win.dangerColor, 0.24)
@@ -383,6 +411,16 @@ ApplicationWindow {
                                         : (navItem.selected ? theme.accentForeground : win.mutedColor)
                                 }
                             }
+                            Rectangle {
+                                visible: win.compact && navItem.modelData.count > 0
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.margins: 6
+                                width: 6
+                                height: 6
+                                radius: 3
+                                color: navItem.modelData.warn ? win.dangerColor : theme.accent
+                            }
                             MouseArea {
                                 id: navMouse
                                 anchors.fill: parent
@@ -390,13 +428,14 @@ ApplicationWindow {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: backend.activeTab = navItem.modelData.key
                             }
+                            ToolTip.visible: navMouse.containsMouse && win.compact
+                            ToolTip.text: navItem.modelData.title
                         }
                     }
 
-                    Item { Layout.fillHeight: true }
-
                     // Live Sidebar Quick Meters
                     Rectangle {
+                        visible: !win.compact
                         Layout.fillWidth: true
                         implicitHeight: miniMetersCol.implicitHeight + 20
                         radius: Math.min(8, theme.radius)
@@ -488,6 +527,7 @@ ApplicationWindow {
                         spacing: 6
                         ComboBox {
                             id: intervalCombo
+                            visible: !win.compact
                             Layout.fillWidth: true
                             model: [
                                 { ms: 1000, label: qsTr("1s rate") },
@@ -513,22 +553,37 @@ ApplicationWindow {
                         }
                         OutlineButton {
                             objectName: "pauseButton"
-                            text: backend.paused ? qsTr("Resume") : qsTr("Pause")
+                            Layout.fillWidth: win.compact
+                            leftPadding: win.compact ? 4 : 12
+                            rightPadding: win.compact ? 4 : 12
+                            text: win.compact ? (backend.paused ? "\u25b6" : "||") : (backend.paused ? qsTr("Resume") : qsTr("Pause"))
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: backend.paused ? qsTr("Resume") : qsTr("Pause")
                             onClicked: backend.togglePaused()
                         }
                     }
 
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        columns: win.compact ? 1 : 2
+                        columnSpacing: 6
+                        rowSpacing: 6
                         OutlineButton {
                             Layout.fillWidth: true
-                            text: qsTr("Refresh")
+                            leftPadding: win.compact ? 4 : 12
+                            rightPadding: win.compact ? 4 : 12
+                            text: win.compact ? "\u21bb" : qsTr("Refresh")
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: qsTr("Refresh")
                             onClicked: backend.refreshNow()
                         }
                         OutlineButton {
                             Layout.fillWidth: true
-                            text: qsTr("Snapshot")
+                            leftPadding: win.compact ? 4 : 12
+                            rightPadding: win.compact ? 4 : 12
+                            text: win.compact ? "\u25a8" : qsTr("Snapshot")
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: qsTr("Snapshot")
                             onClicked: filePicker.pickSaveFile("exportSnapshot", qsTr("Save Monitor Snapshot"), "", "opro-monitor-snapshot.txt")
                         }
                     }
@@ -585,9 +640,9 @@ Loader {
 
                                     ColumnLayout {
                                         id: perfCol
-                                        width: parent.width - 36
-                                        x: 18
-                                        y: 18
+                                        width: parent.width - (win.compact ? 20 : 36)
+                                        x: win.compact ? 10 : 18
+                                        y: win.compact ? 10 : 18
                                         spacing: 14
 
                                         // Top Header Row
@@ -627,7 +682,7 @@ Loader {
                                         // 4 Summary KPI Cards
                                         GridLayout {
                                             Layout.fillWidth: true
-                                            columns: 4
+                                            columns: win.width < 1100 ? 2 : 4
                                             columnSpacing: 10
                                             rowSpacing: 10
 
@@ -796,7 +851,7 @@ Loader {
                                         // Dual Graph Grid (CPU & Memory, Network & Disk)
                                         GridLayout {
                                             Layout.fillWidth: true
-                                            columns: 2
+                                            columns: win.compact ? 1 : 2
                                             columnSpacing: 12
                                             rowSpacing: 12
 
@@ -842,7 +897,7 @@ Loader {
                                                     }
                                                     GridLayout {
                                                         Layout.fillWidth: true
-                                                        columns: 4
+                                                        columns: win.compact ? 2 : 4
                                                         columnSpacing: 6
                                                         rowSpacing: 6
                                                         Repeater {
@@ -1046,8 +1101,9 @@ Loader {
                                                 anchors.fill: parent
                                                 anchors.margins: 12
                                                 spacing: 8
-                                                RowLayout {
+                                                ColumnLayout {
                                                     Layout.fillWidth: true
+                                                    spacing: 2
                                                     Label {
                                                         Layout.fillWidth: true
                                                         text: qsTr("GPU & Thermal Sensors")
@@ -1057,6 +1113,7 @@ Loader {
                                                         horizontalAlignment: Text.AlignLeft
                                                     }
                                                     Label {
+                                                        Layout.fillWidth: true
                                                         visible: backend.gpuAvailable
                                                         text: backend.gpuMaxFreqMhz > 0
                                                             ? qsTr("%1 · %2% · %3 / %4 MHz")
@@ -1068,6 +1125,7 @@ Loader {
                                                         textFormat: Text.PlainText
                                                         font.pixelSize: 12
                                                         color: theme.accent
+                                                        wrapMode: Text.Wrap
                                                     }
                                                 }
                                                 Flow {
@@ -1114,7 +1172,7 @@ Loader {
                             Item {
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     spacing: 12
 
                                     RowLayout {
@@ -1146,7 +1204,7 @@ Loader {
                                         }
                                     }
 
-                                    RowLayout {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 8
                                         TextField {
@@ -1158,33 +1216,37 @@ Loader {
                                             text: backend.processFilter
                                             onTextChanged: backend.processFilter = text
                                         }
-                                        OutlineButton {
-                                            text: backend.onlyMyProcesses ? qsTr("My Tasks") : qsTr("All Users")
-                                            onClicked: backend.onlyMyProcesses = !backend.onlyMyProcesses
-                                        }
-                                        ComboBox {
-                                            implicitWidth: 165
-                                            model: [
-                                                { key: "cpu", label: qsTr("Sort: CPU %") },
-                                                { key: "memory", label: qsTr("Sort: Memory") },
-                                                { key: "pid", label: qsTr("Sort: PID") },
-                                                { key: "name", label: qsTr("Sort: Name") }
-                                            ]
-                                            textRole: "label"
-                                            currentIndex: {
-                                                if (backend.processSortBy === "memory") return 1
-                                                if (backend.processSortBy === "pid") return 2
-                                                if (backend.processSortBy === "name") return 3
-                                                return 0
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            OutlineButton {
+                                                text: backend.onlyMyProcesses ? qsTr("My Tasks") : qsTr("All Users")
+                                                onClicked: backend.onlyMyProcesses = !backend.onlyMyProcesses
                                             }
-                                            onActivated: function(idx) { backend.processSortBy = model[idx].key }
-                                        }
-                                        OutlineButton {
-                                            text: backend.processSortDesc ? "↓" : "↑"
-                                            implicitWidth: 38
-                                            leftPadding: 6
-                                            rightPadding: 6
-                                            onClicked: backend.processSortDesc = !backend.processSortDesc
+                                            ComboBox {
+                                                implicitWidth: 165
+                                                model: [
+                                                    { key: "cpu", label: qsTr("Sort: CPU %") },
+                                                    { key: "memory", label: qsTr("Sort: Memory") },
+                                                    { key: "pid", label: qsTr("Sort: PID") },
+                                                    { key: "name", label: qsTr("Sort: Name") }
+                                                ]
+                                                textRole: "label"
+                                                currentIndex: {
+                                                    if (backend.processSortBy === "memory") return 1
+                                                    if (backend.processSortBy === "pid") return 2
+                                                    if (backend.processSortBy === "name") return 3
+                                                    return 0
+                                                }
+                                                onActivated: function(idx) { backend.processSortBy = model[idx].key }
+                                            }
+                                            OutlineButton {
+                                                text: backend.processSortDesc ? "↓" : "↑"
+                                                implicitWidth: 38
+                                                leftPadding: 6
+                                                rightPadding: 6
+                                                onClicked: backend.processSortDesc = !backend.processSortDesc
+                                            }
                                         }
                                     }
 
@@ -1211,9 +1273,9 @@ Loader {
                                                     anchors.fill: parent
                                                     anchors.leftMargin: 12
                                                     anchors.rightMargin: 12
-                                                    spacing: 10
+                                                    spacing: win.compact ? 6 : 10
                                                     Label {
-                                                        Layout.preferredWidth: 68
+                                                        Layout.preferredWidth: win.compact ? 46 : 68
                                                         text: qsTr("PID")
                                                         textFormat: Text.PlainText
                                                         font.pixelSize: 11
@@ -1231,6 +1293,7 @@ Loader {
                                                         horizontalAlignment: Text.AlignLeft
                                                     }
                                                     Label {
+                                                        visible: !win.compact
                                                         Layout.preferredWidth: 96
                                                         text: qsTr("User")
                                                         textFormat: Text.PlainText
@@ -1240,7 +1303,7 @@ Loader {
                                                         horizontalAlignment: Text.AlignLeft
                                                     }
                                                     Label {
-                                                        Layout.preferredWidth: 72
+                                                        Layout.preferredWidth: win.compact ? 58 : 72
                                                         text: qsTr("CPU %")
                                                         textFormat: Text.PlainText
                                                         font.pixelSize: 11
@@ -1249,7 +1312,7 @@ Loader {
                                                         horizontalAlignment: Text.AlignLeft
                                                     }
                                                     Label {
-                                                        Layout.preferredWidth: 96
+                                                        Layout.preferredWidth: win.compact ? 78 : 96
                                                         text: qsTr("Memory")
                                                         textFormat: Text.PlainText
                                                         font.pixelSize: 11
@@ -1258,6 +1321,7 @@ Loader {
                                                         horizontalAlignment: Text.AlignLeft
                                                     }
                                                     Label {
+                                                        visible: !win.compact
                                                         Layout.preferredWidth: 48
                                                         text: qsTr("Nice")
                                                         textFormat: Text.PlainText
@@ -1300,9 +1364,9 @@ Loader {
                                                         anchors.fill: parent
                                                         anchors.leftMargin: 12
                                                         anchors.rightMargin: 12
-                                                        spacing: 10
+                                                        spacing: win.compact ? 6 : 10
                                                         Label {
-                                                            Layout.preferredWidth: 68
+                                                            Layout.preferredWidth: win.compact ? 46 : 68
                                                             text: String(procRow.modelData.pid)
                                                             textFormat: Text.PlainText
                                                             font.pixelSize: 12
@@ -1334,6 +1398,7 @@ Loader {
                                                             }
                                                         }
                                                         Label {
+                                                            visible: !win.compact
                                                             Layout.preferredWidth: 96
                                                             text: procRow.modelData.user
                                                             textFormat: Text.PlainText
@@ -1343,7 +1408,7 @@ Loader {
                                                             elide: Text.ElideRight
                                                         }
                                                         Label {
-                                                            Layout.preferredWidth: 72
+                                                            Layout.preferredWidth: win.compact ? 58 : 72
                                                             text: win.fmtNum(procRow.modelData.cpuPercent, 1, translator.language) + "%"
                                                             textFormat: Text.PlainText
                                                             font.pixelSize: 12
@@ -1352,13 +1417,14 @@ Loader {
                                                             horizontalAlignment: Text.AlignLeft
                                                         }
                                                         Label {
-                                                            Layout.preferredWidth: 96
+                                                            Layout.preferredWidth: win.compact ? 78 : 96
                                                             text: win.fmtBytes(procRow.modelData.memBytes, translator.language)
                                                             textFormat: Text.PlainText
                                                             font.pixelSize: 12
                                                             horizontalAlignment: Text.AlignLeft
                                                         }
                                                         Label {
+                                                            visible: !win.compact
                                                             Layout.preferredWidth: 48
                                                             text: String(procRow.modelData.nice)
                                                             textFormat: Text.PlainText
@@ -1384,7 +1450,8 @@ Loader {
                                     }
 
                                     // Bottom Process Action Bar
-                                    RowLayout {
+                                    ColumnLayout {
+                                        id: procActionBar
                                         Layout.fillWidth: true
                                         spacing: 8
                                         readonly property bool hasSel: backend.selectedProcess && backend.selectedProcess.pid > 0
@@ -1392,7 +1459,7 @@ Loader {
 
                                         Label {
                                             Layout.fillWidth: true
-                                            text: parent.hasSel
+                                            text: procActionBar.hasSel
                                                 ? qsTr("Selected: %1 (PID %2 · %3)")
                                                     .arg(backend.selectedProcess.name)
                                                     .arg(String(backend.selectedProcess.pid))
@@ -1402,22 +1469,26 @@ Loader {
                                             font.pixelSize: 12
                                             color: win.mutedColor
                                             horizontalAlignment: Text.AlignLeft
-                                            elide: Text.ElideRight
+                                            wrapMode: Text.Wrap
                                         }
-                                        OutlineButton {
-                                            enabled: parent.hasSel
-                                            text: qsTr("Inspect & Nice")
-                                            onClicked: processDialog.open()
-                                        }
-                                        OutlineButton {
-                                            enabled: parent.canSignal && !backend.actionBusy
-                                            text: qsTr("End (TERM)")
-                                            onClicked: win.openSignalConfirm(backend.selectedProcess.pid, backend.selectedProcess.name, false)
-                                        }
-                                        AccentButton {
-                                            enabled: parent.canSignal && !backend.actionBusy
-                                            text: qsTr("Kill (KILL)")
-                                            onClicked: win.openSignalConfirm(backend.selectedProcess.pid, backend.selectedProcess.name, true)
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            OutlineButton {
+                                                enabled: procActionBar.hasSel
+                                                text: qsTr("Inspect & Nice")
+                                                onClicked: processDialog.open()
+                                            }
+                                            OutlineButton {
+                                                enabled: procActionBar.canSignal && !backend.actionBusy
+                                                text: qsTr("End (TERM)")
+                                                onClicked: win.openSignalConfirm(backend.selectedProcess.pid, backend.selectedProcess.name, false)
+                                            }
+                                            AccentButton {
+                                                enabled: procActionBar.canSignal && !backend.actionBusy
+                                                text: qsTr("Kill (KILL)")
+                                                onClicked: win.openSignalConfirm(backend.selectedProcess.pid, backend.selectedProcess.name, true)
+                                            }
                                         }
                                     }
                                 }
@@ -1439,7 +1510,7 @@ Loader {
                             Item {
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     spacing: 12
 
                                     RowLayout {
@@ -1477,7 +1548,7 @@ Loader {
                                         }
                                     }
 
-                                    RowLayout {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 8
                                         TextField {
@@ -1489,33 +1560,37 @@ Loader {
                                             text: backend.serviceFilter
                                             onTextChanged: backend.serviceFilter = text
                                         }
-                                        ComboBox {
-                                            implicitWidth: 155
-                                            model: [
-                                                { key: "all", label: qsTr("All Scopes") },
-                                                { key: "user", label: qsTr("User Scope") },
-                                                { key: "system", label: qsTr("System Scope") }
-                                            ]
-                                            textRole: "label"
-                                            currentIndex: backend.serviceScope === "user" ? 1 : (backend.serviceScope === "system" ? 2 : 0)
-                                            onActivated: function(idx) { backend.serviceScope = model[idx].key }
-                                        }
-                                        ComboBox {
-                                            implicitWidth: 145
-                                            model: [
-                                                { key: "all", label: qsTr("All States") },
-                                                { key: "active", label: qsTr("Active") },
-                                                { key: "failed", label: qsTr("Failed") },
-                                                { key: "inactive", label: qsTr("Inactive") }
-                                            ]
-                                            textRole: "label"
-                                            currentIndex: {
-                                                if (backend.serviceStateFilter === "active") return 1
-                                                if (backend.serviceStateFilter === "failed") return 2
-                                                if (backend.serviceStateFilter === "inactive") return 3
-                                                return 0
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            ComboBox {
+                                                implicitWidth: 155
+                                                model: [
+                                                    { key: "all", label: qsTr("All Scopes") },
+                                                    { key: "user", label: qsTr("User Scope") },
+                                                    { key: "system", label: qsTr("System Scope") }
+                                                ]
+                                                textRole: "label"
+                                                currentIndex: backend.serviceScope === "user" ? 1 : (backend.serviceScope === "system" ? 2 : 0)
+                                                onActivated: function(idx) { backend.serviceScope = model[idx].key }
                                             }
-                                            onActivated: function(idx) { backend.serviceStateFilter = model[idx].key }
+                                            ComboBox {
+                                                implicitWidth: 145
+                                                model: [
+                                                    { key: "all", label: qsTr("All States") },
+                                                    { key: "active", label: qsTr("Active") },
+                                                    { key: "failed", label: qsTr("Failed") },
+                                                    { key: "inactive", label: qsTr("Inactive") }
+                                                ]
+                                                textRole: "label"
+                                                currentIndex: {
+                                                    if (backend.serviceStateFilter === "active") return 1
+                                                    if (backend.serviceStateFilter === "failed") return 2
+                                                    if (backend.serviceStateFilter === "inactive") return 3
+                                                    return 0
+                                                }
+                                                onActivated: function(idx) { backend.serviceStateFilter = model[idx].key }
+                                            }
                                         }
                                     }
 
@@ -1561,7 +1636,7 @@ Loader {
                                                 readonly property bool isSel: backend.selectedServiceUnit === modelData.unit
                                                     && backend.selectedServiceScope === modelData.scope
                                                 width: serviceList.width
-                                                height: 54
+                                                height: svcRowCol.implicitHeight + 16
 
                                                 Rectangle {
                                                     anchors.fill: parent
@@ -1579,72 +1654,76 @@ Loader {
                                                     onClicked: backend.selectService(svcRow.modelData.unit, svcRow.modelData.scope)
                                                 }
 
-                                                RowLayout {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: 12
-                                                    anchors.rightMargin: 12
-                                                    spacing: 10
-
-                                                    ColumnLayout {
+                                                ColumnLayout {
+                                                    id: svcRowCol
+                                                    anchors.left: parent.left
+                                                    anchors.right: parent.right
+                                                    anchors.top: parent.top
+                                                    anchors.margins: 8
+                                                    spacing: 6
+                                                    Flow {
                                                         Layout.fillWidth: true
-                                                        spacing: 2
-                                                        RowLayout {
-                                                            Layout.fillWidth: true
-                                                            spacing: 8
-                                                            Label {
-                                                                text: svcRow.modelData.unit
-                                                                textFormat: Text.PlainText
-                                                                font.pixelSize: 13
-                                                                font.weight: Font.Medium
-                                                                horizontalAlignment: Text.AlignLeft
-                                                            }
-                                                            PillBadge {
-                                                                labelText: svcRow.modelData.scope
-                                                            }
-                                                            PillBadge {
-                                                                labelText: svcRow.modelData.active + " (" + svcRow.modelData.sub + ")"
-                                                                badgeColor: svcRow.modelData.isFailed
-                                                                    ? Qt.alpha(win.dangerColor, 0.22)
-                                                                    : (svcRow.modelData.active === "active"
-                                                                        ? Qt.alpha(win.okColor, 0.18)
-                                                                        : Qt.alpha(theme.foreground, 0.08))
-                                                                textColor: svcRow.modelData.isFailed
-                                                                    ? win.dangerColor
-                                                                    : (svcRow.modelData.active === "active" ? win.okColor : win.mutedColor)
-                                                            }
-                                                        }
+                                                        spacing: 6
                                                         Label {
-                                                            Layout.fillWidth: true
-                                                            text: svcRow.modelData.description
+                                                            text: svcRow.modelData.unit
                                                             textFormat: Text.PlainText
-                                                            font.pixelSize: 11
-                                                            color: win.mutedColor
+                                                            font.pixelSize: 13
+                                                            font.weight: Font.Medium
                                                             horizontalAlignment: Text.AlignLeft
-                                                            elide: Text.ElideRight
+                                                        }
+                                                        PillBadge {
+                                                            labelText: svcRow.modelData.scope
+                                                        }
+                                                        PillBadge {
+                                                            labelText: svcRow.modelData.active + " (" + svcRow.modelData.sub + ")"
+                                                            badgeColor: svcRow.modelData.isFailed
+                                                                ? Qt.alpha(win.dangerColor, 0.22)
+                                                                : (svcRow.modelData.active === "active"
+                                                                    ? Qt.alpha(win.okColor, 0.18)
+                                                                    : Qt.alpha(theme.foreground, 0.08))
+                                                            textColor: svcRow.modelData.isFailed
+                                                                ? win.dangerColor
+                                                                : (svcRow.modelData.active === "active" ? win.okColor : win.mutedColor)
                                                         }
                                                     }
-
-                                                    OutlineButton {
-                                                        text: qsTr("Logs")
-                                                        onClicked: {
-                                                            backend.selectService(svcRow.modelData.unit, svcRow.modelData.scope)
-                                                            journalDialog.open()
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: svcRow.modelData.description
+                                                        textFormat: Text.PlainText
+                                                        font.pixelSize: 11
+                                                        color: win.mutedColor
+                                                        horizontalAlignment: Text.AlignLeft
+                                                        elide: Text.ElideRight
+                                                    }
+                                                    Flow {
+                                                        Layout.fillWidth: true
+                                                        spacing: 6
+                                                        OutlineButton {
+                                                            buttonHeight: 28
+                                                            text: qsTr("Logs")
+                                                            onClicked: {
+                                                                backend.selectService(svcRow.modelData.unit, svcRow.modelData.scope)
+                                                                journalDialog.open()
+                                                            }
                                                         }
-                                                    }
-                                                    OutlineButton {
-                                                        enabled: !backend.actionBusy && svcRow.modelData.active !== "active"
-                                                        text: qsTr("Start")
-                                                        onClicked: backend.controlService(svcRow.modelData.unit, svcRow.modelData.scope, "start")
-                                                    }
-                                                    OutlineButton {
-                                                        enabled: !backend.actionBusy && svcRow.modelData.active === "active"
-                                                        text: qsTr("Stop")
-                                                        onClicked: backend.controlService(svcRow.modelData.unit, svcRow.modelData.scope, "stop")
-                                                    }
-                                                    OutlineButton {
-                                                        enabled: !backend.actionBusy
-                                                        text: qsTr("Restart")
-                                                        onClicked: backend.controlService(svcRow.modelData.unit, svcRow.modelData.scope, "restart")
+                                                        OutlineButton {
+                                                            buttonHeight: 28
+                                                            enabled: !backend.actionBusy && svcRow.modelData.active !== "active"
+                                                            text: qsTr("Start")
+                                                            onClicked: backend.controlService(svcRow.modelData.unit, svcRow.modelData.scope, "start")
+                                                        }
+                                                        OutlineButton {
+                                                            buttonHeight: 28
+                                                            enabled: !backend.actionBusy && svcRow.modelData.active === "active"
+                                                            text: qsTr("Stop")
+                                                            onClicked: backend.controlService(svcRow.modelData.unit, svcRow.modelData.scope, "stop")
+                                                        }
+                                                        OutlineButton {
+                                                            buttonHeight: 28
+                                                            enabled: !backend.actionBusy
+                                                            text: qsTr("Restart")
+                                                            onClicked: backend.controlService(svcRow.modelData.unit, svcRow.modelData.scope, "restart")
+                                                        }
                                                     }
                                                 }
                                             }
@@ -1679,12 +1758,12 @@ Loader {
                             Item {
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     spacing: 12
 
-                                    RowLayout {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 10
+                                        spacing: 8
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: 2
@@ -1706,19 +1785,23 @@ Loader {
                                                 elide: Text.ElideRight
                                             }
                                         }
-                                        PillBadge {
-                                            visible: backend.netInterface.length > 0
-                                            labelText: backend.netInterface + " ↓" + win.fmtRate(backend.netRxBps, translator.language)
-                                                + " ↑" + win.fmtRate(backend.netTxBps, translator.language)
-                                            badgeColor: Qt.alpha(win.secondarySeriesColor, 0.16)
-                                            textColor: win.secondarySeriesColor
-                                        }
-                                        PillBadge {
-                                            labelText: qsTr("%Ln sockets", "", backend.filteredPortCount)
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            PillBadge {
+                                                visible: backend.netInterface.length > 0
+                                                labelText: backend.netInterface + " ↓" + win.fmtRate(backend.netRxBps, translator.language)
+                                                    + " ↑" + win.fmtRate(backend.netTxBps, translator.language)
+                                                badgeColor: Qt.alpha(win.secondarySeriesColor, 0.16)
+                                                textColor: win.secondarySeriesColor
+                                            }
+                                            PillBadge {
+                                                labelText: qsTr("%Ln sockets", "", backend.filteredPortCount)
+                                            }
                                         }
                                     }
 
-                                    RowLayout {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 8
                                         TextField {
@@ -1730,16 +1813,20 @@ Loader {
                                             text: backend.portFilter
                                             onTextChanged: backend.portFilter = text
                                         }
-                                        ComboBox {
-                                            implicitWidth: 168
-                                            model: [
-                                                { key: "all", label: qsTr("All Protocols") },
-                                                { key: "tcp", label: qsTr("TCP Only") },
-                                                { key: "udp", label: qsTr("UDP Only") }
-                                            ]
-                                            textRole: "label"
-                                            currentIndex: backend.portProtoFilter === "tcp" ? 1 : (backend.portProtoFilter === "udp" ? 2 : 0)
-                                            onActivated: function(idx) { backend.portProtoFilter = model[idx].key }
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            ComboBox {
+                                                implicitWidth: 168
+                                                model: [
+                                                    { key: "all", label: qsTr("All Protocols") },
+                                                    { key: "tcp", label: qsTr("TCP Only") },
+                                                    { key: "udp", label: qsTr("UDP Only") }
+                                                ]
+                                                textRole: "label"
+                                                currentIndex: backend.portProtoFilter === "tcp" ? 1 : (backend.portProtoFilter === "udp" ? 2 : 0)
+                                                onActivated: function(idx) { backend.portProtoFilter = model[idx].key }
+                                            }
                                         }
                                     }
 
@@ -1783,9 +1870,9 @@ Loader {
                                                     anchors.fill: parent
                                                     anchors.leftMargin: 12
                                                     anchors.rightMargin: 12
-                                                    spacing: 10
+                                                    spacing: win.compact ? 6 : 10
                                                     Label {
-                                                        Layout.preferredWidth: 70
+                                                        Layout.preferredWidth: win.compact ? 50 : 70
                                                         text: qsTr("Proto")
                                                         textFormat: Text.PlainText
                                                         font.pixelSize: 11
@@ -1794,6 +1881,7 @@ Loader {
                                                         horizontalAlignment: Text.AlignLeft
                                                     }
                                                     Label {
+                                                        visible: !win.compact
                                                         Layout.preferredWidth: 88
                                                         text: qsTr("State")
                                                         textFormat: Text.PlainText
@@ -1803,7 +1891,7 @@ Loader {
                                                         horizontalAlignment: Text.AlignLeft
                                                     }
                                                     Label {
-                                                        Layout.preferredWidth: 84
+                                                        Layout.preferredWidth: win.compact ? 60 : 84
                                                         text: qsTr("Port")
                                                         textFormat: Text.PlainText
                                                         font.pixelSize: 11
@@ -1821,7 +1909,7 @@ Loader {
                                                         horizontalAlignment: Text.AlignLeft
                                                     }
                                                     Label {
-                                                        Layout.preferredWidth: 200
+                                                        Layout.preferredWidth: win.compact ? 174 : 200
                                                         text: qsTr("Process")
                                                         textFormat: Text.PlainText
                                                         font.pixelSize: 11
@@ -1862,9 +1950,9 @@ Loader {
                                                         anchors.fill: parent
                                                         anchors.leftMargin: 12
                                                         anchors.rightMargin: 12
-                                                        spacing: 10
+                                                        spacing: win.compact ? 6 : 10
                                                         PillBadge {
-                                                            Layout.preferredWidth: 70
+                                                            Layout.preferredWidth: win.compact ? 50 : 70
                                                             labelText: portRow.modelData.proto.toUpperCase()
                                                             badgeColor: portRow.modelData.proto.indexOf("tcp") === 0
                                                                 ? Qt.alpha(theme.accent, 0.16)
@@ -1874,6 +1962,7 @@ Loader {
                                                                 : win.secondarySeriesColor
                                                         }
                                                         Label {
+                                                            visible: !win.compact
                                                             Layout.preferredWidth: 88
                                                             text: portRow.modelData.state
                                                             textFormat: Text.PlainText
@@ -1882,7 +1971,7 @@ Loader {
                                                             horizontalAlignment: Text.AlignLeft
                                                         }
                                                         Label {
-                                                            Layout.preferredWidth: 84
+                                                            Layout.preferredWidth: win.compact ? 60 : 84
                                                             text: portRow.modelData.portText
                                                             textFormat: Text.PlainText
                                                             font.pixelSize: 13
@@ -1898,7 +1987,7 @@ Loader {
                                                             elide: Text.ElideRight
                                                         }
                                                         Label {
-                                                            Layout.preferredWidth: 128
+                                                            Layout.preferredWidth: win.compact ? 110 : 128
                                                             text: portRow.modelData.process.length > 0
                                                                 ? portRow.modelData.process + " (" + portRow.modelData.pid + ")"
                                                                 : qsTr("root / hidden")
@@ -1910,6 +1999,7 @@ Loader {
                                                         }
                                                         OutlineButton {
                                                             visible: portRow.modelData.pid > 0
+                                                            buttonHeight: 28
                                                             text: qsTr("Task")
                                                             onClicked: {
                                                                 backend.selectedPid = portRow.modelData.pid
@@ -1948,12 +2038,12 @@ Loader {
                             Item {
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     spacing: 12
 
-                                    RowLayout {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 10
+                                        spacing: 8
                                         ColumnLayout {
                                             Layout.fillWidth: true
                                             spacing: 2
@@ -1975,16 +2065,20 @@ Loader {
                                                 elide: Text.ElideRight
                                             }
                                         }
-                                        OutlineButton {
-                                            text: qsTr("Login Apps")
-                                            onClicked: backend.openLoginStartupApps()
-                                        }
-                                        PillBadge {
-                                            labelText: qsTr("%Ln unit files", "", backend.filteredStartupCount)
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            OutlineButton {
+                                                text: qsTr("Login Apps")
+                                                onClicked: backend.openLoginStartupApps()
+                                            }
+                                            PillBadge {
+                                                labelText: qsTr("%Ln unit files", "", backend.filteredStartupCount)
+                                            }
                                         }
                                     }
 
-                                    RowLayout {
+                                    ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 8
                                         TextField {
@@ -1996,27 +2090,31 @@ Loader {
                                             text: backend.startupFilter
                                             onTextChanged: backend.startupFilter = text
                                         }
-                                        ComboBox {
-                                            implicitWidth: 155
-                                            model: [
-                                                { key: "all", label: qsTr("All Scopes") },
-                                                { key: "user", label: qsTr("User Scope") },
-                                                { key: "system", label: qsTr("System Scope") }
-                                            ]
-                                            textRole: "label"
-                                            currentIndex: backend.startupScope === "user" ? 1 : (backend.startupScope === "system" ? 2 : 0)
-                                            onActivated: function(idx) { backend.startupScope = model[idx].key }
-                                        }
-                                        ComboBox {
-                                            implicitWidth: 145
-                                            model: [
-                                                { key: "all", label: qsTr("All States") },
-                                                { key: "enabled", label: qsTr("Enabled") },
-                                                { key: "disabled", label: qsTr("Disabled") }
-                                            ]
-                                            textRole: "label"
-                                            currentIndex: backend.startupStateFilter === "enabled" ? 1 : (backend.startupStateFilter === "disabled" ? 2 : 0)
-                                            onActivated: function(idx) { backend.startupStateFilter = model[idx].key }
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            ComboBox {
+                                                implicitWidth: 155
+                                                model: [
+                                                    { key: "all", label: qsTr("All Scopes") },
+                                                    { key: "user", label: qsTr("User Scope") },
+                                                    { key: "system", label: qsTr("System Scope") }
+                                                ]
+                                                textRole: "label"
+                                                currentIndex: backend.startupScope === "user" ? 1 : (backend.startupScope === "system" ? 2 : 0)
+                                                onActivated: function(idx) { backend.startupScope = model[idx].key }
+                                            }
+                                            ComboBox {
+                                                implicitWidth: 145
+                                                model: [
+                                                    { key: "all", label: qsTr("All States") },
+                                                    { key: "enabled", label: qsTr("Enabled") },
+                                                    { key: "disabled", label: qsTr("Disabled") }
+                                                ]
+                                                textRole: "label"
+                                                currentIndex: backend.startupStateFilter === "enabled" ? 1 : (backend.startupStateFilter === "disabled" ? 2 : 0)
+                                                onActivated: function(idx) { backend.startupStateFilter = model[idx].key }
+                                            }
                                         }
                                     }
 
@@ -2041,7 +2139,8 @@ Loader {
                                                 required property var modelData
                                                 required property int index
                                                 width: startupList.width
-                                                height: 48
+                                                height: stRowCol.implicitHeight + 16
+                                                clip: true
 
                                                 Rectangle {
                                                     anchors.fill: parent
@@ -2055,11 +2154,13 @@ Loader {
                                                     hoverEnabled: true
                                                 }
 
-                                                RowLayout {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: 12
-                                                    anchors.rightMargin: 12
-                                                    spacing: 10
+                                                ColumnLayout {
+                                                    id: stRowCol
+                                                    anchors.left: parent.left
+                                                    anchors.right: parent.right
+                                                    anchors.top: parent.top
+                                                    anchors.margins: 8
+                                                    spacing: 6
                                                     Label {
                                                         Layout.fillWidth: true
                                                         text: stRow.modelData.unit
@@ -2069,28 +2170,33 @@ Loader {
                                                         horizontalAlignment: Text.AlignLeft
                                                         elide: Text.ElideRight
                                                     }
-                                                    PillBadge {
-                                                        labelText: stRow.modelData.scope
-                                                    }
-                                                    PillBadge {
-                                                        labelText: stRow.modelData.state
-                                                        badgeColor: stRow.modelData.enabled
-                                                            ? Qt.alpha(win.okColor, 0.18)
-                                                            : Qt.alpha(theme.foreground, 0.08)
-                                                        textColor: stRow.modelData.enabled ? win.okColor : win.mutedColor
-                                                    }
-                                                    OutlineButton {
-                                                        readonly property bool isTemplate: stRow.modelData.unit.indexOf("@.") >= 0
-                                                        enabled: !backend.actionBusy && stRow.modelData.toggleable && !isTemplate
-                                                        text: isTemplate
-                                                            ? qsTr("Template")
-                                                            : (stRow.modelData.toggleable
-                                                                ? (stRow.modelData.enabled ? qsTr("Disable") : qsTr("Enable"))
-                                                                : stRow.modelData.state)
-                                                        onClicked: backend.setStartupEnabled(
-                                                            stRow.modelData.unit,
-                                                            stRow.modelData.scope,
-                                                            !stRow.modelData.enabled)
+                                                    Flow {
+                                                        Layout.fillWidth: true
+                                                        spacing: 6
+                                                        PillBadge {
+                                                            labelText: stRow.modelData.scope
+                                                        }
+                                                        PillBadge {
+                                                            labelText: stRow.modelData.state
+                                                            badgeColor: stRow.modelData.enabled
+                                                                ? Qt.alpha(win.okColor, 0.18)
+                                                                : Qt.alpha(theme.foreground, 0.08)
+                                                            textColor: stRow.modelData.enabled ? win.okColor : win.mutedColor
+                                                        }
+                                                        OutlineButton {
+                                                            buttonHeight: 28
+                                                            readonly property bool isTemplate: stRow.modelData.unit.indexOf("@.") >= 0
+                                                            enabled: !backend.actionBusy && stRow.modelData.toggleable && !isTemplate
+                                                            text: isTemplate
+                                                                ? qsTr("Template")
+                                                                : (stRow.modelData.toggleable
+                                                                    ? (stRow.modelData.enabled ? qsTr("Disable") : qsTr("Enable"))
+                                                                    : stRow.modelData.state)
+                                                            onClicked: backend.setStartupEnabled(
+                                                                stRow.modelData.unit,
+                                                                stRow.modelData.scope,
+                                                                !stRow.modelData.enabled)
+                                                        }
                                                     }
                                                 }
                                             }
@@ -2122,7 +2228,7 @@ Loader {
         anchors.centerIn: Overlay.overlay
         modal: true
         focus: true
-        implicitWidth: 560
+        implicitWidth: Math.min(560, win.width - 32)
         padding: 20
         title: qsTr("Process Inspector")
         Material.elevation: 0
@@ -2360,8 +2466,8 @@ Loader {
         anchors.centerIn: Overlay.overlay
         modal: true
         focus: true
-        implicitWidth: 740
-        implicitHeight: 500
+        implicitWidth: Math.min(740, win.width - 32)
+        implicitHeight: Math.min(500, win.height - 32)
         padding: 20
         title: backend.selectedServiceUnit.length > 0
             ? qsTr("Journal Logs — %1").arg(backend.selectedServiceUnit)

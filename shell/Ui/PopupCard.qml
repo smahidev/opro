@@ -152,6 +152,14 @@ PopupWindow {
     border.color: root.borderColor
     radius: Style.cornerRadius
 
+    Shortcut {
+      sequence: "Escape"
+      context: Qt.WindowShortcut
+      enabled: root.open && root.triggerMode === "click"
+      onActivated: root.close()
+    }
+    Keys.onEscapePressed: if (root.open && root.triggerMode === "click") root.close()
+
     property real shown: root.open ? 1 : 0
     Behavior on shown {
       id: showing

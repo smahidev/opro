@@ -5,7 +5,6 @@ import Quickshell.Services.Mpris
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "../opro.bar" as OproPopup
 import "CalendarModel.js" as Cal
 import "WeatherModel.js" as Weather
 
@@ -248,7 +247,7 @@ BarWidget {
     command: [
       "bash", "-c",
       "rec=0; (pgrep -x gpu-screen-recorder >/dev/null 2>&1 || pgrep -x wf-recorder >/dev/null 2>&1) && rec=1; " +
-      "rem_raw=$(if [ -x \"$HOME/.local/bin/opro-exec\" ]; then \"$HOME/.local/bin/opro-exec\" reminder show --json 2>/dev/null; fi); " +
+      "rem_raw=$(exec_bin=\"$(command -v opro-exec || printf '%s' \"$HOME/.local/bin/opro-exec\")\"; if [ -x \"$exec_bin\" ]; then \"$exec_bin\" reminder show --json 2>/dev/null; fi); " +
       "rem=$(printf '%s' \"$rem_raw\" | jq -r 'if .active and (.reminders|length)>0 then (.reminders[0].remainingSeconds | if . >= 3600 then ((./3600|floor|tostring)+\"h\") elif . >= 60 then (((./60|ceil))|tostring)+\"m\" else (tostring+\"s\") end) else \"\" end' 2>/dev/null || true); " +
       "printf 'rec=%s\\nrem=%s\\n' \"$rec\" \"$rem\""
     ]
@@ -266,10 +265,17 @@ BarWidget {
     }
   }
 
+  readonly property bool isPrimaryScreen: {
+    var win = root.QsWindow ? root.QsWindow.window : null
+    var scr = win ? win.screen : null
+    var screens = Quickshell.screens || []
+    return !scr || screens.length === 0 || scr === screens[0]
+  }
+
   Timer {
     id: activityTimer
     interval: 10000
-    running: root.isHybrid
+    running: root.isHybrid && root.isPrimaryScreen
     repeat: true
     onTriggered: if (!activityProc.running) activityProc.running = true
   }
@@ -432,7 +438,7 @@ BarWidget {
           anchors.fill: parent
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(recChip, strings.t("clock.recordingTip"), "Alt + Print")
+          onEntered: if (root.bar && typeof root.bar.showTooltip === "function") root.bar.showTooltip(recChip, strings.t("clock.recordingTip"), "Super + Shift + S")
           onExited: if (root.bar && typeof root.bar.hideTooltip === "function") root.bar.hideTooltip(recChip)
           onClicked: if (root.bar) root.bar.run("opro-exec capture record")
         }
@@ -634,7 +640,7 @@ BarWidget {
   }
 
   // Frosted-glass Calendar PopupCard matching opro.control-center
-  OproPopup.PopupCard {
+  PopupCard {
     id: popup
     anchorItem: root
     bar: root.bar

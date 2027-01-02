@@ -4,7 +4,6 @@ import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "../opro.bar" as OproPopup
 import "UpdatesModel.js" as Model
 
 BarWidget {
@@ -382,7 +381,7 @@ BarWidget {
     }
   }
 
-  OproPopup.PopupCard {
+  PopupCard {
     id: popup
     anchorItem: root
     bar: root.bar

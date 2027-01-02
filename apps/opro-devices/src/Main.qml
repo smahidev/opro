@@ -21,11 +21,13 @@ ApplicationWindow {
     id: win
     width: 1160
     height: 760
-    minimumWidth: 840
-    minimumHeight: 560
+    minimumWidth: 640
+    minimumHeight: 420
     visible: true
     title: qsTr("Opro Devices")
     color: theme.background
+
+    readonly property bool compact: width < 820
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -302,22 +304,24 @@ ApplicationWindow {
 
             // Left Hardware Categories Sidebar
             Rectangle {
-                Layout.preferredWidth: 252
+                Layout.preferredWidth: win.compact ? 54 : Math.min(244, Math.max(176, win.width * 0.24))
                 Layout.fillHeight: true
                 color: win.sidebarColor
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 14
+                    anchors.margins: win.compact ? 6 : 14
                     spacing: 8
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: win.compact ? 0 : 10
 
                         Rectangle {
-                            Layout.preferredWidth: 36
-                            Layout.preferredHeight: 36
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: win.compact ? 34 : 36
+                            Layout.preferredHeight: win.compact ? 34 : 36
+                            Layout.fillWidth: win.compact
                             radius: win.smallRadius
                             color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.18)
                             border.width: 1
@@ -332,6 +336,7 @@ ApplicationWindow {
                         }
 
                         ColumnLayout {
+                            visible: !win.compact
                             Layout.fillWidth: true
                             spacing: 1
                             Label {
@@ -358,7 +363,13 @@ ApplicationWindow {
                         color: Qt.rgba(win.hairlineColor.r, win.hairlineColor.g, win.hairlineColor.b, 0.35)
                     }
 
-                    Repeater {
+                    ListView {
+                        id: navList
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 4
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                         model: {
                             const _l = translator.language
                             return [
@@ -374,10 +385,11 @@ ApplicationWindow {
                         }
 
                         delegate: Rectangle {
+                            id: navItem
                             required property var modelData
                             readonly property bool active: win.section === modelData.idx
-                            Layout.fillWidth: true
-                            implicitHeight: 38
+                            width: ListView.view.width
+                            height: 38
                             radius: win.smallRadius
                             color: active
                                 ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, theme.light ? 0.16 : 0.22)
@@ -387,25 +399,31 @@ ApplicationWindow {
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                spacing: 8
+                                anchors.leftMargin: win.compact ? 0 : 10
+                                anchors.rightMargin: win.compact ? 0 : 10
+                                spacing: win.compact ? 0 : 8
 
                                 Label {
+                                    Layout.preferredWidth: win.compact ? -1 : 18
+                                    Layout.fillWidth: win.compact
                                     text: modelData.icon
-                                    font.pixelSize: 14
+                                    font.pixelSize: win.compact ? 17 : 14
                                     color: active ? theme.accent : win.mutedText
+                                    horizontalAlignment: Text.AlignHCenter
                                 }
                                 Label {
+                                    visible: !win.compact
                                     Layout.fillWidth: true
                                     text: modelData.title
                                     font.pixelSize: 13
                                     font.bold: active
+                                    fontSizeMode: Text.HorizontalFit
+                                    minimumPixelSize: 9
                                     elide: Text.ElideRight
                                     horizontalAlignment: Text.AlignLeft
                                 }
                                 Rectangle {
-                                    visible: modelData.count > 0
+                                    visible: modelData.count > 0 && !win.compact
                                     implicitWidth: Math.max(20, navCntLbl.implicitWidth + 10)
                                     implicitHeight: 18
                                     radius: 9
@@ -422,11 +440,22 @@ ApplicationWindow {
                                     }
                                 }
                                 Label {
+                                    visible: !win.compact
                                     text: modelData.key
                                     font.pixelSize: 10
                                     color: win.mutedText
                                     opacity: 0.7
                                 }
+                            }
+                            Rectangle {
+                                visible: win.compact && navItem.modelData.count > 0
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.margins: 5
+                                width: 6
+                                height: 6
+                                radius: 3
+                                color: theme.accent
                             }
 
                             MouseArea {
@@ -436,22 +465,29 @@ ApplicationWindow {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: win.section = modelData.idx
                             }
+                            ToolTip.visible: navMouse.containsMouse && win.compact
+                            ToolTip.text: navItem.modelData.title
                         }
                     }
 
-                    Item { Layout.fillHeight: true }
-
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        columns: win.compact ? 1 : 2
+                        columnSpacing: 6
+                        rowSpacing: 6
 
                         OutlineButton {
                             Layout.fillWidth: true
-                            text: qsTr("Export Report")
+                            leftPadding: win.compact ? 4 : 12
+                            rightPadding: win.compact ? 4 : 12
+                            text: win.compact ? "\u2193" : qsTr("Export Report")
+                            ToolTip.visible: hovered && win.compact
+                            ToolTip.text: qsTr("Export Report")
                             onClicked: filePicker.pickSaveFile("exportReport", qsTr("Save Hardware Report"), "", "opro-hardware-report.md")
                         }
                         OutlineButton {
-                            Layout.preferredWidth: 40
+                            Layout.fillWidth: win.compact
+                            Layout.preferredWidth: win.compact ? -1 : 40
                             leftPadding: 6
                             rightPadding: 6
                             text: "?"
@@ -463,7 +499,11 @@ ApplicationWindow {
 
                     OutlineButton {
                         Layout.fillWidth: true
-                        text: qsTr("Refresh") + " (R)"
+                        leftPadding: win.compact ? 4 : 12
+                        rightPadding: win.compact ? 4 : 12
+                        text: win.compact ? "\u21bb" : (qsTr("Refresh") + " (R)")
+                        ToolTip.visible: hovered && win.compact
+                        ToolTip.text: qsTr("Refresh") + " (R)"
                         onClicked: backend.refreshAll()
                     }
                 }
@@ -484,7 +524,7 @@ ApplicationWindow {
                 // Filter & Status Bar
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: topBarCol.implicitHeight + 20
+                    implicitHeight: topBarCol.implicitHeight + 28
                     color: win.surfaceColor
 
                     ColumnLayout {
@@ -560,7 +600,7 @@ Loader {
                                 Flickable {
                                     id: overviewFlick
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     clip: true
                                     contentWidth: width
                                     contentHeight: overviewCol.implicitHeight + 16
@@ -761,7 +801,7 @@ Loader {
                                 ColumnLayout {
                                     id: serialCol
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     spacing: 12
 
                                     readonly property var activePorts: {
@@ -808,11 +848,11 @@ Loader {
                                         border.width: 1
                                         border.color: Qt.rgba((theme.colors.yellow || theme.accent).r, (theme.colors.yellow || theme.accent).g, (theme.colors.yellow || theme.accent).b, 0.48)
 
-                                        RowLayout {
+                                        ColumnLayout {
                                             id: uucpRow
                                             anchors.fill: parent
                                             anchors.margins: 8
-                                            spacing: 10
+                                            spacing: 8
                                             Label {
                                                 Layout.fillWidth: true
                                                 text: qsTr("Serial devices require membership in the uucp group or per-port ACL permission.")
@@ -821,6 +861,7 @@ Loader {
                                                 horizontalAlignment: Text.AlignLeft
                                             }
                                             AccentButton {
+                                                Layout.fillWidth: win.compact
                                                 text: qsTr("Grant Serial Access (uucp)")
                                                 onClicked: backend.grantUucpGroup()
                                             }
@@ -954,7 +995,7 @@ Loader {
                                             spacing: 8
 
                                             // Port + Baud + Frame + Ending + Connect Row
-                                            RowLayout {
+                                            Flow {
                                                 Layout.fillWidth: true
                                                 spacing: 8
 
@@ -965,8 +1006,8 @@ Loader {
                                                 }
 
                                                 Rectangle {
-                                                    Layout.preferredWidth: 168
-                                                    implicitHeight: 30
+                                                    width: win.compact ? 150 : 168
+                                                    height: 30
                                                     radius: win.smallRadius
                                                     color: win.surfaceColor
                                                     border.width: 1
@@ -985,7 +1026,7 @@ Loader {
 
                                                 ComboBox {
                                                     id: baudCombo
-                                                    Layout.preferredWidth: 124
+                                                    width: 124
                                                     model: [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]
                                                     currentIndex: 4
                                                     onActivated: serialMonitor.baudRate = model[currentIndex]
@@ -993,7 +1034,7 @@ Loader {
 
                                                 ComboBox {
                                                     id: frameCombo
-                                                    Layout.preferredWidth: 96
+                                                    width: 96
                                                     model: ["8N1", "8E1", "8O1", "7E1", "8N2"]
                                                     currentIndex: 0
                                                     onActivated: serialMonitor.frameFormat = model[currentIndex]
@@ -1001,7 +1042,7 @@ Loader {
 
                                                 ComboBox {
                                                     id: endingCombo
-                                                    Layout.preferredWidth: 102
+                                                    width: 102
                                                     model: ["LF", "CRLF", "CR", "None"]
                                                     currentIndex: 0
                                                     onActivated: {
@@ -1009,8 +1050,6 @@ Loader {
                                                         serialMonitor.lineEnding = vals[currentIndex]
                                                     }
                                                 }
-
-                                                Item { Layout.fillWidth: true }
 
                                                 AccentButton {
                                                     visible: !serialMonitor.connected
@@ -1027,7 +1066,7 @@ Loader {
                                             }
 
                                             // Display + Modem Control Row
-                                            RowLayout {
+                                            Flow {
                                                 Layout.fillWidth: true
                                                 spacing: 6
 
@@ -1058,8 +1097,6 @@ Loader {
                                                     enabled: serialMonitor.connected
                                                     onClicked: serialMonitor.pulseReset()
                                                 }
-
-                                                Item { Layout.fillWidth: true }
 
                                                 Label {
                                                     text: "\u2066RX " + Number(serialMonitor.rxBytes).toLocaleString(Qt.locale(), 'f', 0)
@@ -1114,7 +1151,7 @@ Loader {
                                                 }
                                             }
 
-                                            RowLayout {
+                                            ColumnLayout {
                                                 Layout.fillWidth: true
                                                 spacing: 8
 
@@ -1129,17 +1166,19 @@ Loader {
                                                     horizontalAlignment: Text.AlignLeft
                                                     onAccepted: win.sendSerialPayload()
                                                 }
-
-                                                FilterChip {
-                                                    text: "Hex TX"
-                                                    selected: win.sendHexMode
-                                                    onClicked: win.sendHexMode = !win.sendHexMode
-                                                }
-
-                                                AccentButton {
-                                                    enabled: serialMonitor.connected
-                                                    text: qsTr("Send")
-                                                    onClicked: win.sendSerialPayload()
+                                                Flow {
+                                                    Layout.fillWidth: true
+                                                    spacing: 8
+                                                    FilterChip {
+                                                        text: "Hex TX"
+                                                        selected: win.sendHexMode
+                                                        onClicked: win.sendHexMode = !win.sendHexMode
+                                                    }
+                                                    AccentButton {
+                                                        enabled: serialMonitor.connected
+                                                        text: qsTr("Send")
+                                                        onClicked: win.sendSerialPayload()
+                                                    }
                                                 }
                                             }
                                         }
@@ -1162,7 +1201,7 @@ Loader {
                                 ColumnLayout {
                                     id: usbCol
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     spacing: 12
 
                                     readonly property var activeUsb: {
@@ -1194,7 +1233,7 @@ Loader {
                                             delegate: Rectangle {
                                                 required property var modelData
                                                 width: ListView.view.width
-                                                implicitHeight: uRow.implicitHeight + 18
+                                                implicitHeight: uRow.implicitHeight + 20
                                                 radius: win.cardRadius
                                                 color: win.surfaceColor
                                                 border.width: 1
@@ -1284,7 +1323,7 @@ Loader {
                                 Flickable {
                                     id: storageFlick
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     clip: true
                                     contentWidth: width
                                     contentHeight: storageCol.implicitHeight + 16
@@ -1371,7 +1410,7 @@ Loader {
                                                     delegate: Rectangle {
                                                         required property var modelData
                                                         Layout.fillWidth: true
-                                                        implicitHeight: pRow.implicitHeight + 14
+                                                        implicitHeight: pRow.implicitHeight + 16
                                                         radius: win.smallRadius
                                                         color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.03)
                                                         border.width: 1
@@ -1471,7 +1510,7 @@ Loader {
                                 ColumnLayout {
                                     id: pciCol
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     spacing: 12
 
                                     readonly property var activePci: {
@@ -1521,7 +1560,7 @@ Loader {
                                             delegate: Rectangle {
                                                 required property var modelData
                                                 width: ListView.view.width
-                                                implicitHeight: pciRow.implicitHeight + 18
+                                                implicitHeight: pciRow.implicitHeight + 20
                                                 radius: win.cardRadius
                                                 color: win.surfaceColor
                                                 border.width: 1
@@ -1606,7 +1645,7 @@ Loader {
                                 Flickable {
                                     id: mediaFlick
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     clip: true
                                     contentWidth: width
                                     contentHeight: mediaCol.implicitHeight + 16
@@ -1774,7 +1813,7 @@ Loader {
                                 Flickable {
                                     id: netFlick
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     clip: true
                                     contentWidth: width
                                     contentHeight: netCol.implicitHeight + 16
@@ -2061,7 +2100,7 @@ Loader {
                                 Flickable {
                                     id: fwFlick
                                     anchors.fill: parent
-                                    anchors.margins: 18
+                                    anchors.margins: win.compact ? 10 : 18
                                     clip: true
                                     contentWidth: width
                                     contentHeight: fwCol.implicitHeight + 16
@@ -2235,7 +2274,7 @@ Loader {
 
         contentItem: ColumnLayout {
             id: detailContent
-            implicitWidth: 520
+            implicitWidth: Math.min(520, win.width - 32)
             spacing: 12
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true

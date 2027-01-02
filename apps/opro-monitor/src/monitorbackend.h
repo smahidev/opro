@@ -117,6 +117,7 @@ public:
         QString passwdPath;
         QString currentUser;
         bool autoStartTimer = true;
+        bool sampleOnStart = true;
         AsyncCommandRunner runAsync;
     };
 
@@ -385,6 +386,7 @@ private:
     DiskSample m_prevDisk;
     bool m_hasPrevNet = false;
     NetSample m_prevNet;
+    bool m_hasInitialProcSample = false;
     QHash<QString, quint64> m_prevProcTicks; // key: "pid:starttime"
 
     QHash<int, QString> m_uidMap;

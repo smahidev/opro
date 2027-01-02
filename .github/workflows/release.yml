@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag label (e.g. v1.16.0)"
+        description: "Release tag label (e.g. v2.4.0)"
         required: false
-        default: "v1.16.0"
+        default: ""
 
 jobs:
   build-binaries:
@@ -24,7 +24,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build and package opro-bin
         run: |
-          TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.16.0' }}"
+          DEFAULT_TAG="v$(tr -d '[:space:]' < VERSION)"
+          TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || '' }}"
+          TAG_NAME="${TAG_NAME:-$DEFAULT_TAG}"
           bash scripts/package-binaries.sh "$TAG_NAME" dist
       - uses: actions/upload-artifact@v4
         with:
@@ -42,7 +44,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build and package .deb
         run: |
-          TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v2.3.0' }}"
+          DEFAULT_TAG="v$(tr -d '[:space:]' < VERSION)"
+          TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || '' }}"
+          TAG_NAME="${TAG_NAME:-$DEFAULT_TAG}"
           bash scripts/package-deb.sh "$TAG_NAME" dist
       - uses: actions/upload-artifact@v4
         with:
@@ -61,7 +65,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build and package .rpm
         run: |
-          TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v2.3.0' }}"
+          DEFAULT_TAG="v$(tr -d '[:space:]' < VERSION)"
+          TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || '' }}"
+          TAG_NAME="${TAG_NAME:-$DEFAULT_TAG}"
           bash scripts/package-rpm.sh "$TAG_NAME" dist
       - uses: actions/upload-artifact@v4
         with:
@@ -79,7 +85,9 @@ jobs:
 
       - name: Validate scripts, JSON, manifests & i18n parity
         run: |
-          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc bin/opro-greeter bin/opro-plymouth greeter/launch-greeter greeter/session scripts/package-release.sh scripts/package-binaries.sh scripts/package-deb.sh scripts/package-rpm.sh scripts/get-opro.sh packaging/PKGBUILD
+          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc bin/opro-greeter bin/opro-plymouth greeter/launch-greeter greeter/session plugins/opro.clipboard/*.sh plugins/opro.lock/poster.sh scripts/package-release.sh scripts/package-binaries.sh scripts/package-deb.sh scripts/package-rpm.sh scripts/get-opro.sh packaging/PKGBUILD
+          python3 -m py_compile bin/opro-theme-helper bin/opro-input-method bin/opro-ai-quota bin/opro-updates plugins/opro.image-picker/scan-themes.py plugins/opro.image-picker/list-images.py greeter/greetd-login
+          for f in bin/*; do if [ -f "$f" ]; then test -x "$f" || exit 1; fi; done
           jq empty presets/*/shell.json plugins/*/manifest.json plugins/*/i18n/*.json apps/*/src/i18n/*.json
           python3 - <<'PY'
           import json, pathlib, re
@@ -119,7 +127,9 @@ jobs:
 
       - name: Package release tarball and SHA256SUMS
         run: |
-          TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.16.0' }}"
+          DEFAULT_TAG="v$(tr -d '[:space:]' < VERSION)"
+          TAG_NAME="${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || '' }}"
+          TAG_NAME="${TAG_NAME:-$DEFAULT_TAG}"
           bash scripts/package-release.sh "$TAG_NAME" dist
           (cd dist && sha256sum opro-*.tar.gz opro-apps_*.deb opro-apps-*.rpm > SHA256SUMS && sha256sum -c SHA256SUMS)
 

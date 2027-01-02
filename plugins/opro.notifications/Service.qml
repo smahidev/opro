@@ -19,7 +19,7 @@ Item {
   property var liveToasts: []
   property var historyItems: []
   property var refs: ({})
-  property var expiryMap: ({})
+  property bool persistDirty: false
 
   readonly property string stateBaseDir: {
     var envDir = Quickshell.env("OPRO_STATE_DIR")
@@ -29,7 +29,7 @@ Item {
     return (Quickshell.env("HOME") || "") + "/.local/state/opro"
   }
   readonly property string notifDir: stateBaseDir + "/notifications"
-  readonly property string barPosition: (shell && shell.bar && shell.bar.position) ? String(shell.bar.position) : "top"
+  readonly property string barPosition: (shell && shell.json && shell.json.bar && shell.json.bar.position) ? String(shell.json.bar.position) : "top"
   readonly property bool barAtBottom: barPosition === "bottom"
 
   Translations {
@@ -37,19 +37,12 @@ Item {
     directory: Qt.resolvedUrl("i18n")
   }
 
-  function atomicWrite(fileName, jsonText) {
-    var path = root.notifDir + "/" + fileName
-    var tmp = root.notifDir + "/." + fileName + ".tmp"
-    writeProc.command = [
-      "bash", "-c",
-      "mkdir -p \"$1\" && printf '%s\\n' \"$2\" > \"$3\" && mv -f \"$3\" \"$4\"",
-      "bash", root.notifDir, jsonText, tmp, path
-    ]
-    writeProc.running = false
-    writeProc.running = true
-  }
-
   function persistState() {
+    if (persistProc.running) {
+      root.persistDirty = true
+      return
+    }
+    root.persistDirty = false
     var liveJson = JSON.stringify(root.liveToasts.map(function(t) {
       return {
         key: t.key, originalId: t.originalId, app: t.app,
@@ -67,12 +60,15 @@ Item {
       "printf '%s\\n' \"$4\" > \"$1/.quiet.json.tmp\" && mv -f \"$1/.quiet.json.tmp\" \"$1/quiet.json\"",
       "bash", root.notifDir, liveJson, histJson, quietJson
     ]
-    persistProc.running = false
     persistProc.running = true
   }
 
-  Process { id: writeProc }
-  Process { id: persistProc }
+  Process {
+    id: persistProc
+    onExited: {
+      if (root.persistDirty) root.persistState()
+    }
+  }
 
   FileView {
     id: quietFile

@@ -33,6 +33,8 @@
   "aq.allInstalled": "جميع مزودي الذكاء الاصطناعي المدعومين مثبّتون.",
   "aq.barEmpty": "AI",
   "aq.barCount": "%1 AI",
+  "aq.providerPickerTitle": "اختر المزوّد المعروض في الشريط",
+  "aq.selectionSaveFailed": "تعذّر حفظ اختيار مزوّد الذكاء الاصطناعي في الشريط.",
   "aq.win5h": "نافذة 5س",
   "aq.win7d": "أسبوعي",
   "aq.winDaily": "يومي",

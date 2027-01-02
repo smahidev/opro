@@ -77,10 +77,10 @@ cmd_terminal() {
   esac
 }
 
-browser_desktop_binary() {
+browser_desktop_argv() {
   local desktop_id="${1%.desktop}.desktop"
-  local data_dir entry line exec_line
-  local -a data_dirs parts
+  local data_dir entry line exec_line=""
+  local -a data_dirs
   IFS=: read -ra data_dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
   for data_dir in "${data_dirs[@]}"; do
     entry="$data_dir/applications/$desktop_id"
@@ -94,22 +94,65 @@ browser_desktop_binary() {
     done < "$entry"
     break
   done
-  [[ -n "${exec_line:-}" ]] || return 1
+  [[ -n "$exec_line" ]] || return 1
+  if command -v python3 >/dev/null 2>&1; then
+    python3 - "$exec_line" <<'PY'
+import re, shlex, sys
+line = sys.argv[1].replace("%%", "\x00")
+try:
+    tokens = shlex.split(line)
+except ValueError:
+    sys.exit(1)
+out = []
+for tok in tokens:
+    if tok in ("env", "/usr/bin/env") and not out:
+        continue
+    if not out and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tok):
+        continue
+    if re.fullmatch(r"%[fFuUdDnNickvm]", tok):
+        continue
+    tok = re.sub(r"%[fFuUdDnNickvm]", "", tok).replace("\x00", "%")
+    if tok:
+        out.append(tok)
+if not out:
+    sys.exit(1)
+for tok in out:
+    print(tok)
+PY
+    return $?
+  fi
   exec_line="$(printf '%s' "$exec_line" | sed -E 's/ %[fFuUdDnNickvm]//g; s/%%/%/g')"
+  local -a parts
   read -ra parts <<<"$exec_line"
-  local tok
+  local tok started=false
   for tok in "${parts[@]}"; do
-    case "$tok" in
-      env|/usr/bin/env|*=*) continue ;;
-      *)
-        tok="${tok#\"}"; tok="${tok%\"}"
-        [[ -n "$tok" ]] || continue
-        printf '%s\n' "$tok"
-        return 0
-        ;;
-    esac
+    if [[ "$started" != true ]]; then
+      case "$tok" in
+        env|/usr/bin/env|*=*) continue ;;
+      esac
+      started=true
+    fi
+    tok="${tok#\"}"; tok="${tok%\"}"
+    [[ -n "$tok" ]] && printf '%s\n' "$tok"
   done
-  return 1
+  [[ "$started" == true ]]
+}
+
+browser_is_wrapper() {
+  case "$(basename "${1:-}")" in
+    flatpak|snap|firejail) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+browser_desktop_binary() {
+  local first=""
+  first="$(browser_desktop_argv "$1" 2>/dev/null | head -n 1 || true)"
+  [[ -n "$first" ]] || return 1
+  if browser_is_wrapper "$first"; then
+    return 1
+  fi
+  printf '%s\n' "$first"
 }
 
 browser_candidates_for() {
@@ -205,6 +248,19 @@ cmd_browser() {
     fi
   done
 
+  local -a desktop_argv=()
+  if [[ -n "$configured_browser" ]]; then
+    while IFS= read -r arg; do
+      desktop_argv+=("$arg")
+    done < <(browser_desktop_argv "$configured_browser" 2>/dev/null || true)
+    if (( ${#desktop_argv[@]} > 0 )) && browser_is_wrapper "${desktop_argv[0]}"; then
+      if [[ "$private" == true ]]; then
+        desktop_argv+=("$(browser_private_flag "${desktop_argv[*]}")")
+      fi
+      exec "${desktop_argv[@]}" "${launch_args[@]}"
+    fi
+  fi
+
   if target="$(browser_find_binary "$configured_browser" 2>/dev/null)" && [[ -n "$target" ]]; then
     if [[ "$private" == true ]]; then
       launch_args=("$(browser_private_flag "$target")" "${launch_args[@]}")
@@ -212,13 +268,10 @@ cmd_browser() {
     exec "$target" "${launch_args[@]}"
   fi
 
-  # A configured desktop entry that has no discoverable binary can still be
-  # launched through gtk-launch (for example a Flatpak browser).
-  if [[ -n "$configured_browser" ]] && command -v gtk-launch >/dev/null 2>&1 \
-    && browser_desktop_binary "${configured_browser%.desktop}" >/dev/null 2>&1; then
-    if [[ "$private" == true ]]; then
-      launch_args=("$(browser_private_flag "$configured_browser")" "${launch_args[@]}")
-    fi
+  # A configured desktop entry without a direct binary can still be launched
+  # via gtk-launch for non-private URLs without passing browser CLI flags.
+  if [[ -n "$configured_browser" && "$private" != true ]] && command -v gtk-launch >/dev/null 2>&1 \
+    && browser_desktop_argv "${configured_browser%.desktop}" >/dev/null 2>&1; then
     exec gtk-launch "${configured_browser%.desktop}" "${launch_args[@]}"
   fi
 
@@ -263,7 +316,9 @@ cmd_app_launch() {
   local desktop_file dir data_home data_dirs
   data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
   data_dirs="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-  for dir in "$data_home/applications" ${data_dirs//:/ }; do
+  local -a dir_list
+  IFS=: read -ra dir_list <<<"$data_dirs"
+  for dir in "$data_home/applications" "${dir_list[@]}"; do
     desktop_file="$dir/$app_id.desktop"
     if [[ -f "$desktop_file" ]] && command -v gio >/dev/null 2>&1; then
       exec gio launch "$desktop_file"
@@ -287,6 +342,7 @@ cmd_default() {
   local defaults_file="$cfg_dir/opro-defaults.json" tmp
   mkdir -p -- "$cfg_dir"
   tmp="$(mktemp "${defaults_file}.XXXXXX")"
+  trap 'rm -f -- "${tmp:-}"' RETURN
   if [[ -s "$defaults_file" ]]; then
     jq --arg kind "$kind" --arg name "$name" '.[$kind] = $name' "$defaults_file" > "$tmp"
   else
@@ -294,6 +350,8 @@ cmd_default() {
   fi
   chmod 0644 "$tmp"
   mv -f -- "$tmp" "$defaults_file"
+  tmp=""
+  trap - RETURN
   if [[ "$kind" == "browser" ]] && command -v xdg-settings >/dev/null 2>&1; then
     local desktop_id="${name%.desktop}.desktop"
     xdg-settings set default-web-browser "$desktop_id" >/dev/null 2>&1 || true
@@ -349,11 +407,28 @@ cmd_capture() {
       local file=""
       if [[ "$output_mode" == "copy" ]]; then
         file="$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/opro-screenshot.XXXXXX.png")"
+        trap 'rm -f -- "${file:-}"' EXIT
       else
         mkdir -p "$out_dir"
         file="$out_dir/opro-$(date +%Y%m%d-%H%M%S).png"
       fi
-      if [[ "$kind" == "region" || "$kind" == "window" || "$kind" == "windows" ]]; then
+      if [[ "$kind" == "window" || "$kind" == "windows" ]]; then
+        command -v slurp >/dev/null 2>&1 || { rm -f -- "$file"; echo "opro-exec: slurp not installed" >&2; exit 1; }
+        local rects=""
+        if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+          local active_ws_ids
+          active_ws_ids="$(hyprctl -j monitors 2>/dev/null | jq -c '[.[].activeWorkspace.id, .[].specialWorkspace.id | select(. != null and . != 0)]' 2>/dev/null || echo '[]')"
+          rects="$(hyprctl -j clients 2>/dev/null | jq -r --argjson ws "$active_ws_ids" '
+            .[] | select(.mapped == true and .hidden != true and (.workspace.id as $id | $ws | index($id) != null)) |
+            "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"
+          ' 2>/dev/null || true)"
+        fi
+        if [[ -n "$rects" ]]; then
+          grim -g "$(printf '%s\n' "$rects" | slurp -r)" "$file"
+        else
+          grim -g "$(slurp)" "$file"
+        fi
+      elif [[ "$kind" == "region" ]]; then
         command -v slurp >/dev/null 2>&1 || { rm -f -- "$file"; echo "opro-exec: slurp not installed" >&2; exit 1; }
         grim -g "$(slurp)" "$file"
       else
@@ -363,6 +438,7 @@ cmd_capture() {
         command -v wl-copy >/dev/null 2>&1 || { rm -f -- "$file"; echo "opro-exec: wl-copy not installed" >&2; exit 1; }
         wl-copy --type image/png < "$file"
         rm -f -- "$file"
+        trap - EXIT
         cmd_notify "Screenshot copied" || true
         return 0
       fi
@@ -606,6 +682,7 @@ cmd_monitor() {
     internal)
       name="${1:-}"; local state="${2:-}"
       [[ -n "$name" && ( "$state" == "on" || "$state" == "off" ) ]] || { echo "Usage: opro-exec monitor internal <name> <on|off>" >&2; exit 2; }
+      [[ "$name" =~ ^[A-Za-z0-9_.:-]{1,128}$ ]] || { echo "opro-exec: invalid monitor name" >&2; exit 2; }
       if [[ "$state" == "off" ]]; then
         hyprctl eval "hl.monitor({ output = \"$name\", disabled = true })"
       else
@@ -619,6 +696,7 @@ cmd_monitor() {
     mirror)
       local source="${1:-}" target="${2:-}" state="${3:-}"
       [[ -n "$source" && -n "$target" && ( "$state" == "on" || "$state" == "off" ) ]] || { echo "Usage: opro-exec monitor mirror <source> <target> <on|off>" >&2; exit 2; }
+      [[ "$source" =~ ^[A-Za-z0-9_.:-]{1,128}$ && "$target" =~ ^[A-Za-z0-9_.:-]{1,128}$ ]] || { echo "opro-exec: invalid monitor name" >&2; exit 2; }
       if [[ "$state" == "on" ]]; then
         row="$(monitor_details "$source")" || exit $?
         IFS=$'\t' read -r width height rate x y scale transform <<< "$row"
@@ -666,6 +744,7 @@ cmd_minimize() {
   command -v hyprctl >/dev/null 2>&1 || exit 0
   local addr="${1:-}"
   if [[ -n "$addr" ]]; then
+    [[ "$addr" =~ ^(0x)?[0-9a-fA-F]+$ ]] || { echo "opro-exec: invalid window address" >&2; exit 2; }
     [[ "$addr" == 0x* ]] || addr="0x$addr"
     exec hyprctl dispatch "hl.dsp.window.move({ workspace = \"special:minimized\", follow = false, window = \"address:$addr\" })"
   else
@@ -823,10 +902,11 @@ cmd_dock() {
   [[ -f "$shell_json" ]] && command -v jq >/dev/null 2>&1 || exit 0
   local tmp
   tmp="$(mktemp "${shell_json}.XXXXXX")"
+  trap 'rm -f -- "${tmp:-}"' RETURN
   case "$sub" in
     unpin)
       local id="${1:-}"
-      [[ -n "$id" ]] || { rm -f "$tmp"; exit 1; }
+      [[ -n "$id" ]] || exit 1
       jq --arg id "$id" '.dock.pinned = ((.dock.pinned // []) | map(select(. != $id)))' "$shell_json" > "$tmp"
       ;;
     pinned)
@@ -837,13 +917,14 @@ cmd_dock() {
       jq --argjson pins "$pins_json" '.dock.pinned = $pins' "$shell_json" > "$tmp"
       ;;
     *)
-      rm -f "$tmp"
       echo "Usage: opro-exec dock <unpin <id>|pinned [ids...]>" >&2
       exit 1
       ;;
   esac
   chmod 0644 "$tmp"
   mv "$tmp" "$shell_json"
+  tmp=""
+  trap - RETURN
   local ipc=""
   if ipc="$(find_shell_ipc)"; then
     "$ipc" -q shell reloadPlugins || true
@@ -915,7 +996,7 @@ except Exception:
 items.append({"id": sys.argv[2], "title": sys.argv[3], "fireAt": int(sys.argv[4])})
 p.write_text(json.dumps(items), encoding="utf-8")
 PY
-      setsid -f bash -c 'exec -a opro-reminder-timer sleep "$1" && command -v notify-send >/dev/null 2>&1 && notify-send "Reminder" "$2"' _ "$secs" "$title" >/dev/null 2>&1
+      setsid -f bash -c '(exec -a opro-reminder-timer sleep "$1") && command -v notify-send >/dev/null 2>&1 && notify-send "Reminder" "$2"' _ "$secs" "$title" >/dev/null 2>&1
       cmd_notify "Reminder set" "In ${mins} min: ${title}" || true
       ;;
   esac
@@ -958,8 +1039,8 @@ cmd_window_gaps() {
     rm -f "$flag" "$saved"
   else
     local gi go bs rd
-    gi="$(hyprctl -j getoption general:gaps_in 2>/dev/null | jq -r '(.css // .int // 6 | tostring) | split(" ")[0]' 2>/dev/null || echo 6)"
-    go="$(hyprctl -j getoption general:gaps_out 2>/dev/null | jq -r '(.css // .int // 10 | tostring) | split(" ")[0]' 2>/dev/null || echo 10)"
+    gi="$(hyprctl -j getoption general:gaps_in 2>/dev/null | jq -r '(.css // .custom // .int // 6 | tostring) | split(" ")[0]' 2>/dev/null || echo 6)"
+    go="$(hyprctl -j getoption general:gaps_out 2>/dev/null | jq -r '(.css // .custom // .int // 10 | tostring) | split(" ")[0]' 2>/dev/null || echo 10)"
     bs="$(hyprctl -j getoption general:border_size 2>/dev/null | jq -r '.int // 1' 2>/dev/null || echo 1)"
     rd="$(hyprctl -j getoption decoration:rounding 2>/dev/null | jq -r '.int // 12' 2>/dev/null || echo 12)"
     [[ "$gi" =~ ^[0-9]+$ ]] || gi=6
@@ -1042,11 +1123,81 @@ cmd_lid() {
       pos="$(jq -r '((.x // 0)|tostring) + "x" + ((.y // 0)|tostring)' "$state_file" 2>/dev/null || true)"
       scale="$(jq -r '.scale // 1' "$state_file" 2>/dev/null || true)"
       transform="$(jq -r '.transform // 0' "$state_file" 2>/dev/null || true)"
-      hyprctl eval "hl.monitor({ output = \"$name\", disabled = false, mirror = \"\", mode = \"$mode\", position = \"$pos\", scale = ${scale:-1}, transform = ${transform:-0} })" >/dev/null 2>&1 || true
+      monitor_apply "$name" "$mode" "$pos" "${scale:-1}" "${transform:-0}" >/dev/null 2>&1 || true
     fi
     rm -f "$state_file"
   fi
   hyprctl dispatch 'hl.dsp.dpms({ action = "on" })' >/dev/null 2>&1 || true
+}
+
+cmd_osd_show() {
+  local payload="$1" ipc=""
+  if ipc="$(find_shell_ipc 2>/dev/null)"; then
+    "$ipc" -q osd show "$payload" >/dev/null 2>&1 || true
+  fi
+}
+
+cmd_osd_volume() {
+  local action="${1:-up}"
+  command -v wpctl >/dev/null 2>&1 || exit 0
+  case "$action" in
+    up) wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+ ;;
+    down) wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- ;;
+    mute) wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle ;;
+    mic-mute)
+      wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
+      local mline muted=false msg="Microphone On"
+      mline="$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null || true)"
+      [[ "$mline" == *"[MUTED]"* ]] && muted=true && msg="Microphone Muted"
+      cmd_osd_show "$(jq -cn --arg m "$msg" --argjson muted "$muted" '{icon:(if $muted then "microphone-sensitivity-muted" else "audio-input-microphone" end), message:$m, value:(if $muted then 0 else 100 end), max:100}')"
+      return 0
+      ;;
+    *) echo "Usage: opro-exec osd-volume <up|down|mute|mic-mute>" >&2; exit 2 ;;
+  esac
+  local line pct=0 muted=false
+  line="$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null || true)"
+  [[ "$line" == *"[MUTED]"* ]] && muted=true
+  if [[ "$line" =~ ([0-9]+(\.[0-9]+)?) ]]; then
+    pct="$(awk -v v="${BASH_REMATCH[1]}" 'BEGIN { printf "%d", (v * 100) + 0.5 }')"
+  fi
+  cmd_osd_show "$(jq -cn --argjson v "$pct" --argjson muted "$muted" '{icon:(if $muted or $v==0 then "audio-volume-muted" else "audio-volume-high" end), message:(if $muted then "Muted" else "Volume" end), value:$v, max:100, audioSink:true}')"
+}
+
+cmd_osd_brightness() {
+  local action="${1:-up}"
+  command -v brightnessctl >/dev/null 2>&1 || exit 0
+  case "$action" in
+    up) brightnessctl -e4 -n2 set 5%+ >/dev/null ;;
+    down) brightnessctl -e4 -n2 set 5%- >/dev/null ;;
+    *) echo "Usage: opro-exec osd-brightness <up|down>" >&2; exit 2 ;;
+  esac
+  local pct=0 cur max
+  cur="$(brightnessctl get 2>/dev/null || echo 0)"
+  max="$(brightnessctl max 2>/dev/null || echo 100)"
+  if [[ "$cur" =~ ^[0-9]+$ && "$max" =~ ^[0-9]+$ && "$max" -gt 0 ]]; then
+    pct=$(( (cur * 100 + max / 2) / max ))
+  fi
+  cmd_osd_show "$(jq -cn --argjson v "$pct" '{icon:"display-brightness", message:"Brightness", value:$v, max:100}')"
+}
+
+cmd_osd_media() {
+  local action="${1:-play-pause}"
+  command -v playerctl >/dev/null 2>&1 || exit 0
+  local icon="media-playback-start" msg="Play / Pause"
+  case "$action" in
+    next) playerctl next >/dev/null 2>&1 || true; icon="media-skip-forward"; msg="Next Track" ;;
+    prev|previous) playerctl previous >/dev/null 2>&1 || true; icon="media-skip-backward"; msg="Previous Track" ;;
+    play-pause|pause|play)
+      playerctl play-pause >/dev/null 2>&1 || true
+      local st
+      st="$(playerctl status 2>/dev/null || true)"
+      if [[ "$st" == "Paused" ]]; then icon="media-playback-pause"; msg="Paused"
+      elif [[ "$st" == "Playing" ]]; then icon="media-playback-start"; msg="Playing"
+      fi
+      ;;
+    *) echo "Usage: opro-exec osd-media <next|prev|play-pause>" >&2; exit 2 ;;
+  esac
+  cmd_osd_show "$(jq -cn --arg i "$icon" --arg m "$msg" '{icon:$i, message:$m, value:"", max:100}')"
 }
 
 cmd_input_method() {
@@ -1091,8 +1242,11 @@ case "$ACTION" in
   window-square-aspect) cmd_window_square_aspect "$@" ;;
   lid) cmd_lid "$@" ;;
   input-method) cmd_input_method "$@" ;;
+  osd-volume) cmd_osd_volume "$@" ;;
+  osd-brightness) cmd_osd_brightness "$@" ;;
+  osd-media) cmd_osd_media "$@" ;;
   -h|--help|"")
-    echo "Usage: opro-exec <terminal|app-launch|browser|files|lock|notify|capture|layout-toggle|layout-current|monitor|system|minimize|about|nightlight|idle|dnd|dock|reminder|window-transparency|window-gaps|window-square-aspect|lid|input-method> [args...]"
+    echo "Usage: opro-exec <terminal|app-launch|browser|files|lock|notify|capture|layout-toggle|layout-current|monitor|system|minimize|about|nightlight|idle|dnd|dock|reminder|window-transparency|window-gaps|window-square-aspect|lid|input-method|osd-volume|osd-brightness|osd-media> [args...]"
     exit 0
     ;;
   *)

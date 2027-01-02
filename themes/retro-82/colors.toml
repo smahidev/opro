@@ -2,7 +2,7 @@ mode = "dark"
 
 accent = "#faa968"
 selection = "#134e5a"
-muted = "#2a6b78"
+muted = "#338392"
 
 background = "#05182e"
 dark_background = "#031222"
@@ -29,3 +29,4 @@ bright_green = "#028391"
 bright_cyan = "#8cbfb8"
 bright_blue = "#faa968"
 bright_magenta = "#3f8f8a"
+icon_mark = "#faa968"

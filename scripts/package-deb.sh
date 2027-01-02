@@ -51,11 +51,11 @@ Section: utils
 Priority: optional
 Architecture: ${DEB_ARCH}
 Maintainer: Opro Contributors <dev.smahi@gmail.com>
-Depends: libqt6core6t64 | libqt6core6, libqt6gui6t64 | libqt6gui6, libqt6qml6, libqt6quick6, libqt6quickcontrols2-6, libqt6svg6, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, jq, python3, curl
+Depends: libqt6core6t64 | libqt6core6, libqt6gui6t64 | libqt6gui6, libqt6dbus6t64 | libqt6dbus6, libqt6network6t64 | libqt6network6, libqt6qml6, libqt6quick6, libqt6quickcontrols2-6, libqt6svg6, qt6-wayland, qt6-image-formats-plugins, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, jq, python3, curl
 Homepage: https://github.com/smahidev/opro
 Description: Opro frosted-glass Qt 6 desktop utility suite and themes
  Includes Opro Settings, Store, Devices, Monitor, Backup, Network, Disks,
- Audio, and Opro Setup/Updater along with 8 dark/light frosted themes.
+ Audio, Files, and Opro Setup/Updater along with 32 themes (8 flagship + 24 ports).
 EOF
 
 dpkg-deb --build --root-owner-group "$STAGE" "$OUT_DIR/$PKG_NAME"

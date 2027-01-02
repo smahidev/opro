@@ -51,7 +51,7 @@ class InstallerBackend : public QObject {
     Q_PROPERTY(bool restoreBackupOnUninstall READ restoreBackupOnUninstall WRITE setRestoreBackupOnUninstall NOTIFY stateChanged)
 
     Q_PROPERTY(QStringList missingPackages READ missingPackages NOTIFY stateChanged)
-    Q_PROPERTY(QVariantList availablePresets READ availablePresets CONSTANT)
+    Q_PROPERTY(QVariantList availablePresets READ availablePresets NOTIFY stateChanged)
     Q_PROPERTY(QVariantList availableThemes READ availableThemes CONSTANT)
     Q_PROPERTY(QVariantList availableLanguages READ availableLanguages CONSTANT)
     Q_PROPERTY(QString selectedLanguage READ selectedLanguage WRITE setSelectedLanguage NOTIFY stateChanged)
@@ -278,6 +278,7 @@ private:
     QString m_selectedPreset = QStringLiteral("hybrid");
     QString m_selectedTheme = QStringLiteral("opro-glass-dark");
     QString m_selectedLanguage = QStringLiteral("en");
+    bool m_demoMode = false;
     bool m_languageUserPicked = false;
     QString m_appliedLanguage;
     QString m_appliedPreset;

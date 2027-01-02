@@ -9,11 +9,15 @@ ApplicationWindow {
     objectName: "mainWindow"
     width: 980
     height: 670
-    minimumWidth: 880
-    minimumHeight: 580
+    minimumWidth: 640
+    minimumHeight: 420
     visible: true
     title: backend.aiInstallMode ? qsTr("Opro AI Installer") : (backend.systemUpdateMode ? qsTr("Opro Updater") : qsTr("Opro Setup"))
     color: theme.background
+    LayoutMirroring.enabled: translator.language === "ar"
+    LayoutMirroring.childrenInherit: true
+
+    readonly property bool compact: width < 820
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -95,7 +99,7 @@ ApplicationWindow {
         // Left frosted stepper rail
         Rectangle {
             Layout.fillHeight: true
-            Layout.preferredWidth: 236
+            Layout.preferredWidth: win.compact ? 148 : Math.min(236, Math.max(168, win.width * 0.24))
             color: win.panelColor
 
             Rectangle {
@@ -108,7 +112,7 @@ ApplicationWindow {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 20
+                anchors.margins: win.compact ? 8 : 20
                 spacing: 14
 
                 RowLayout {
@@ -116,8 +120,8 @@ ApplicationWindow {
                     spacing: 12
 
                     Rectangle {
-                        width: 40
-                        height: 40
+                        Layout.preferredWidth: 40
+                        Layout.preferredHeight: 40
                         radius: 11
                         color: Qt.alpha(theme.accent, 0.16)
                         border.width: 1
@@ -136,109 +140,127 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 1
                         Text {
+                            Layout.fillWidth: true
                             text: backend.aiInstallMode ? qsTr("Opro AI Installer") : (backend.systemUpdateMode ? qsTr("Opro Updater") : qsTr("Opro Setup"))
                             color: theme.foreground
                             font.pixelSize: 16
                             font.weight: Font.DemiBold
+                            elide: Text.ElideRight
                         }
                         Text {
+                            Layout.fillWidth: true
                             text: qsTr("Version %1").arg(backend.suiteVersion)
                             color: win.mutedColor
                             font.pixelSize: 11
+                            elide: Text.ElideRight
                         }
                     }
                 }
 
                 Rectangle {
                     Layout.fillWidth: true
-                    height: 1
+                    Layout.preferredHeight: 1
                     color: win.borderColor
                 }
 
-                Repeater {
-                    model: backend.aiInstallMode
-                        ? [
-                            { idx: 2, num: 1, title: qsTr("Install") },
-                            { idx: 3, num: 2, title: qsTr("Complete") }
-                          ]
-                        : (backend.maintenanceMode
-                        ? [
-                            { idx: 2, num: 1, title: qsTr("Uninstall") },
-                            { idx: 3, num: 2, title: qsTr("Complete") }
-                          ]
-                        : (backend.isUpdateFlow
-                            ? [
-                                { idx: 0, num: 1, title: qsTr("Update Check") },
-                                { idx: 2, num: 2, title: qsTr("Update") },
-                                { idx: 3, num: 3, title: qsTr("Complete") }
-                              ]
-                            : [
-                                { idx: 0, num: 1, title: qsTr("Welcome & Check") },
-                                { idx: 1, num: 2, title: qsTr("Layout & Theme") },
-                                { idx: 2, num: 3, title: qsTr("Install") },
-                                { idx: 3, num: 4, title: qsTr("Complete") }
-                              ]))
+                ScrollView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    contentWidth: availableWidth
+                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
-                    delegate: Rectangle {
-                        required property var modelData
-                        readonly property bool active: backend.step === modelData.idx
-                        readonly property bool done: backend.step > modelData.idx
-                        Layout.fillWidth: true
-                        height: 42
-                        radius: 10
-                        color: active ? Qt.alpha(theme.accent, 0.16) : (stepMouse.containsMouse && !backend.busy ? Qt.alpha(theme.foreground, 0.05) : "transparent")
-                        border.width: active ? 1 : 0
-                        border.color: Qt.alpha(theme.accent, 0.42)
+                    ColumnLayout {
+                        width: parent.width
+                        spacing: 8
 
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            spacing: 10
+                        Repeater {
+                            model: backend.aiInstallMode
+                                ? [
+                                    { idx: 2, num: 1, title: qsTr("Install") },
+                                    { idx: 3, num: 2, title: qsTr("Complete") }
+                                  ]
+                                : (backend.maintenanceMode
+                                ? [
+                                    { idx: 2, num: 1, title: qsTr("Uninstall") },
+                                    { idx: 3, num: 2, title: qsTr("Complete") }
+                                  ]
+                                : (backend.isUpdateFlow
+                                    ? [
+                                        { idx: 0, num: 1, title: qsTr("Update Check") },
+                                        { idx: 2, num: 2, title: qsTr("Update") },
+                                        { idx: 3, num: 3, title: qsTr("Complete") }
+                                      ]
+                                    : [
+                                        { idx: 0, num: 1, title: qsTr("Welcome & Check") },
+                                        { idx: 1, num: 2, title: qsTr("Layout & Theme") },
+                                        { idx: 2, num: 3, title: qsTr("Install") },
+                                        { idx: 3, num: 4, title: qsTr("Complete") }
+                                      ]))
 
-                            Rectangle {
-                                width: 22
-                                height: 22
-                                radius: 11
-                                color: active ? theme.accent : (done ? Qt.alpha(win.okColor, 0.22) : Qt.alpha(theme.foreground, 0.09))
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: done ? "✓" : String(modelData.num)
-                                    color: active ? theme.accentForeground : (done ? win.okColor : win.mutedColor)
-                                    font.pixelSize: 11
-                                    font.weight: Font.Bold
-                                }
-                            }
-
-                            Text {
+                            delegate: Rectangle {
+                                required property var modelData
+                                readonly property bool active: backend.step === modelData.idx
+                                readonly property bool done: backend.step > modelData.idx
                                 Layout.fillWidth: true
-                                text: modelData.title
-                                color: active ? theme.foreground : (done ? theme.foreground : win.mutedColor)
-                                font.pixelSize: 13
-                                font.weight: active ? Font.DemiBold : Font.Normal
-                                elide: Text.ElideRight
-                            }
-                        }
+                                Layout.preferredHeight: 42
+                                radius: 10
+                                color: active ? Qt.alpha(theme.accent, 0.16) : (stepMouse.containsMouse && !backend.busy ? Qt.alpha(theme.foreground, 0.05) : "transparent")
+                                border.width: active ? 1 : 0
+                                border.color: Qt.alpha(theme.accent, 0.42)
 
-                        MouseArea {
-                            id: stepMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: backend.busy ? Qt.ArrowCursor : Qt.PointingHandCursor
-                            enabled: !backend.busy
-                            onClicked: {
-                                if (modelData.idx < 2)
-                                    backend.maintenanceMode = false
-                                backend.step = modelData.idx
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 10
+                                    anchors.rightMargin: 10
+                                    spacing: 10
+
+                                    Rectangle {
+                                        Layout.preferredWidth: 22
+                                        Layout.preferredHeight: 22
+                                        radius: 11
+                                        color: active ? theme.accent : (done ? Qt.alpha(win.okColor, 0.22) : Qt.alpha(theme.foreground, 0.09))
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: done ? "✓" : String(modelData.num)
+                                            color: active ? theme.accentForeground : (done ? win.okColor : win.mutedColor)
+                                            font.pixelSize: 11
+                                            font.weight: Font.Bold
+                                        }
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: modelData.title
+                                        color: active ? theme.foreground : (done ? theme.foreground : win.mutedColor)
+                                        font.pixelSize: 13
+                                        font.weight: active ? Font.DemiBold : Font.Normal
+                                        fontSizeMode: Text.HorizontalFit
+                                        minimumPixelSize: 9
+                                        elide: Text.ElideRight
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: stepMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: backend.busy ? Qt.ArrowCursor : Qt.PointingHandCursor
+                                    enabled: !backend.busy
+                                    onClicked: {
+                                        if (modelData.idx < 2)
+                                            backend.maintenanceMode = false
+                                        backend.step = modelData.idx
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
-                Item { Layout.fillHeight: true }
-
                 OproCard {
+                    visible: win.height >= 480
                     cardPadding: 10
                     cardSpacing: 4
                     surfaceColor: Qt.alpha(theme.foreground, 0.03)
@@ -280,6 +302,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
+                contentWidth: availableWidth
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
                 Item {
@@ -291,7 +314,7 @@ ApplicationWindow {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.top: parent.top
-                        anchors.margins: 24
+                        anchors.margins: win.compact ? 12 : 24
                         spacing: 14
 
                         // STEP 0 — Fresh Install Welcome OR Installed Update Check
@@ -352,7 +375,7 @@ ApplicationWindow {
                                     surfaceColor: Qt.alpha(backend.hasUpdateAvailable ? theme.accent : win.okColor, 0.09)
                                     borderColor: Qt.alpha(backend.hasUpdateAvailable ? theme.accent : win.okColor, 0.36)
 
-                                    RowLayout {
+                                    Flow {
                                         Layout.fillWidth: true
                                         spacing: 10
                                         Text {
@@ -370,7 +393,6 @@ ApplicationWindow {
                                             badgeColor: Qt.alpha(backend.hasUpdateAvailable ? theme.accent : win.okColor, 0.22)
                                             textColor: backend.hasUpdateAvailable ? theme.accent : win.okColor
                                         }
-                                        Item { Layout.fillWidth: true }
                                     }
 
                                     Text {
@@ -394,7 +416,7 @@ ApplicationWindow {
 
                                 GridLayout {
                                     Layout.fillWidth: true
-                                    columns: 2
+                                    columns: win.compact ? 1 : 2
                                     columnSpacing: 20
                                     rowSpacing: 12
 
@@ -424,7 +446,7 @@ ApplicationWindow {
                                     }
                                 }
 
-                                RowLayout {
+                                Flow {
                                     Layout.fillWidth: true
                                     spacing: 8
 
@@ -443,7 +465,6 @@ ApplicationWindow {
                                         badgeColor: Qt.alpha(backend.hasQuickshell ? win.okColor : win.warnColor, 0.2)
                                         textColor: backend.hasQuickshell ? win.okColor : win.warnColor
                                     }
-                                    Item { Layout.fillWidth: true }
                                 }
                             }
 
@@ -455,7 +476,7 @@ ApplicationWindow {
                                 surfaceColor: Qt.alpha(theme.accent, 0.08)
                                 borderColor: Qt.alpha(theme.accent, 0.34)
 
-                                RowLayout {
+                                Flow {
                                     Layout.fillWidth: true
                                     spacing: 8
                                     Text {
@@ -469,7 +490,6 @@ ApplicationWindow {
                                         badgeColor: Qt.alpha(theme.accent, 0.22)
                                         textColor: theme.accent
                                     }
-                                    Item { Layout.fillWidth: true }
                                 }
                                 Text {
                                     text: backend.setupSummary
@@ -488,9 +508,9 @@ ApplicationWindow {
                                 surfaceColor: win.cardColor
                                 borderColor: win.borderColor
 
-                                RowLayout {
+                                ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: 8
+                                    spacing: 6
 
                                     Text {
                                         text: qsTr("Language")
@@ -499,9 +519,8 @@ ApplicationWindow {
                                         font.weight: Font.DemiBold
                                     }
 
-                                    Item { Layout.fillWidth: true }
-
                                     Flow {
+                                        Layout.fillWidth: true
                                         spacing: 6
                                         Repeater {
                                             model: backend.availableLanguages
@@ -582,10 +601,12 @@ ApplicationWindow {
                             }
 
                             // Preset cards with mini layout previews
-                            RowLayout {
+                            GridLayout {
                                 visible: backend.selectedMode !== "apps-only"
                                 Layout.fillWidth: true
-                                spacing: 12
+                                columns: win.compact ? 1 : 3
+                                columnSpacing: 12
+                                rowSpacing: 10
 
                                 Repeater {
                                     model: backend.availablePresets
@@ -664,7 +685,7 @@ ApplicationWindow {
                             // 8 Flagship themes 2-column grid
                             GridLayout {
                                 Layout.fillWidth: true
-                                columns: 2
+                                columns: win.compact ? 1 : 2
                                 columnSpacing: 8
                                 rowSpacing: 8
 
@@ -687,8 +708,8 @@ ApplicationWindow {
                                             spacing: 10
 
                                             Rectangle {
-                                                width: 34
-                                                height: 24
+                                                Layout.preferredWidth: 34
+                                                Layout.preferredHeight: 24
                                                 radius: 6
                                                 color: modelData.bg
                                                 border.width: 1
@@ -787,7 +808,7 @@ ApplicationWindow {
                                 GridLayout {
                                     visible: !backend.maintenanceMode
                                     Layout.fillWidth: true
-                                    columns: 2
+                                    columns: win.compact ? 1 : 2
                                     columnSpacing: 20
                                     rowSpacing: 10
 
@@ -874,7 +895,7 @@ ApplicationWindow {
                                 // Smooth animated rounded progress bar
                                 Rectangle {
                                     Layout.fillWidth: true
-                                    height: 10
+                                    Layout.preferredHeight: 10
                                     radius: 5
                                     color: Qt.alpha(theme.foreground, 0.10)
                                     clip: true
@@ -924,8 +945,8 @@ ApplicationWindow {
                                             spacing: 10
 
                                             Rectangle {
-                                                width: 18
-                                                height: 18
+                                                Layout.preferredWidth: 18
+                                                Layout.preferredHeight: 18
                                                 radius: 9
                                                 color: st === "done" ? Qt.alpha(win.okColor, 0.20)
                                                      : (st === "active" ? Qt.alpha(theme.accent, 0.22)
@@ -957,7 +978,7 @@ ApplicationWindow {
                                                 color: win.mutedColor
                                                 font.pixelSize: 11
                                                 elide: Text.ElideRight
-                                                Layout.maximumWidth: 320
+                                                Layout.maximumWidth: win.compact ? 120 : 320
                                             }
                                         }
                                     }
@@ -1090,8 +1111,8 @@ ApplicationWindow {
                             spacing: 16
 
                             Rectangle {
-                                width: 58
-                                height: 58
+                                Layout.preferredWidth: 58
+                                Layout.preferredHeight: 58
                                 radius: 29
                                 color: Qt.alpha(win.okColor, 0.16)
                                 border.width: 1
@@ -1146,9 +1167,11 @@ ApplicationWindow {
                                     font.weight: Font.DemiBold
                                 }
 
-                                RowLayout {
+                                GridLayout {
                                     Layout.fillWidth: true
-                                    spacing: 12
+                                    columns: win.compact ? 1 : 3
+                                    columnSpacing: 12
+                                    rowSpacing: 8
 
                                     ColumnLayout {
                                         Layout.fillWidth: true
@@ -1221,11 +1244,13 @@ ApplicationWindow {
                                 border.width: 1
                                 border.color: Qt.alpha(backend.lastAction === "install" ? theme.accent : win.warnColor, 0.42)
 
-                                RowLayout {
+                                GridLayout {
                                     id: rebootRow
                                     anchors.fill: parent
                                     anchors.margins: 12
-                                    spacing: 12
+                                    columns: win.compact ? 1 : 2
+                                    columnSpacing: 12
+                                    rowSpacing: 8
 
                                     Text {
                                         Layout.fillWidth: true
@@ -1284,9 +1309,9 @@ ApplicationWindow {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 24
-                    anchors.rightMargin: 24
-                    spacing: 12
+                    anchors.leftMargin: win.compact ? 12 : 24
+                    anchors.rightMargin: win.compact ? 12 : 24
+                    spacing: win.compact ? 6 : 12
 
                     OproOutlineButton {
                         visible: backend.step > 0 && backend.step < 3 && !(backend.step === 2 && (backend.isUpdateFlow || backend.aiInstallMode))
@@ -1402,8 +1427,8 @@ ApplicationWindow {
                 spacing: 12
 
                 Rectangle {
-                    width: 38
-                    height: 38
+                    Layout.preferredWidth: 38
+                    Layout.preferredHeight: 38
                     radius: 10
                     color: Qt.alpha(backend.authPromptError ? win.dangerColor : theme.accent, 0.18)
                     border.width: 1

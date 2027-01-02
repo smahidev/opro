@@ -8,11 +8,15 @@ ApplicationWindow {
     id: win
     width: 1180
     height: 760
-    minimumWidth: 820
-    minimumHeight: 540
+    minimumWidth: 640
+    minimumHeight: 420
     visible: true
     title: qsTr("Opro Files")
     color: theme.background
+    LayoutMirroring.enabled: translator.language === "ar"
+    LayoutMirroring.childrenInherit: true
+
+    readonly property bool compact: width < 820
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -83,6 +87,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+V"; enabled: !win.typing && backend.hasClipboard; onActivated: backend.pasteHere() }
     Shortcut { sequence: "F2"; enabled: !win.typing && backend.selectedPath !== ""; onActivated: win.startRename(backend.selectedPath, backend.selectedItem.name || "") }
     Shortcut { sequence: "Delete"; enabled: !win.typing && backend.selectedPath !== ""; onActivated: backend.trashItem(backend.selectedPath) }
+    Shortcut { sequence: "Ctrl+Shift+T"; enabled: !win.dialogOpen; onActivated: backend.openInTerminal(backend.currentPath) }
     Shortcut { sequence: "F5"; onActivated: backend.refresh() }
 
     RowLayout {
@@ -91,7 +96,7 @@ ApplicationWindow {
 
         // Left Sidebar
         Rectangle {
-            Layout.preferredWidth: 224
+            Layout.preferredWidth: win.compact ? 148 : Math.min(224, Math.max(168, win.width * 0.24))
             Layout.fillHeight: true
             color: win.sidebarColor
             border.width: 0
@@ -106,7 +111,7 @@ ApplicationWindow {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 14
+                anchors.margins: win.compact ? 8 : 14
                 spacing: 12
 
                 RowLayout {
@@ -119,17 +124,22 @@ ApplicationWindow {
                         fillMode: Image.PreserveAspectFit
                     }
                     ColumnLayout {
+                        Layout.fillWidth: true
                         spacing: 0
                         Text {
+                            Layout.fillWidth: true
                             text: qsTr("Opro Files")
                             color: theme.foreground
                             font.pixelSize: 15
                             font.bold: true
+                            elide: Text.ElideRight
                         }
                         Text {
+                            Layout.fillWidth: true
                             text: backend.demoMode ? qsTr("Demo preview") : qsTr("Quick Look ready")
                             color: win.mutedText
                             font.pixelSize: 11
+                            elide: Text.ElideRight
                         }
                     }
                 }
@@ -265,10 +275,12 @@ ApplicationWindow {
                             }
                             Text {
                                 visible: backend.bookmarks.length === 0
+                                Layout.fillWidth: true
+                                Layout.leftMargin: 8
                                 text: qsTr("No pinned folders yet")
                                 color: win.mutedText
                                 font.pixelSize: 11
-                                Layout.leftMargin: 8
+                                wrapMode: Text.WordWrap
                             }
                         }
 
@@ -349,7 +361,7 @@ ApplicationWindow {
             // Top Toolbar
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 56
+                Layout.preferredHeight: win.width < 1000 ? 94 : 56
                 color: win.surfaceColor
                 Rectangle {
                     anchors.bottom: parent.bottom
@@ -359,161 +371,214 @@ ApplicationWindow {
                     color: win.hairlineColor
                 }
 
-                RowLayout {
+                ColumnLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 12
                     anchors.rightMargin: 12
-                    spacing: 6
+                    anchors.topMargin: win.width < 1000 ? 7 : 0
+                    anchors.bottomMargin: win.width < 1000 ? 7 : 0
+                    spacing: 4
 
-                    OproOutlineButton {
-                        text: "‹"
-                        enabled: backend.canGoBack
-                        implicitWidth: 34
-                        onClicked: backend.goBack()
-                    }
-                    OproOutlineButton {
-                        text: "›"
-                        enabled: backend.canGoForward
-                        implicitWidth: 34
-                        onClicked: backend.goForward()
-                    }
-                    OproOutlineButton {
-                        text: "↑"
-                        enabled: backend.canGoUp
-                        implicitWidth: 34
-                        onClicked: backend.goUp()
-                    }
-
-                    // Breadcrumb / Path Edit Bar
-                    Rectangle {
+                    RowLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 34
-                        radius: 8
-                        color: Qt.alpha(theme.background, 0.65)
-                        border.width: 1
-                        border.color: win.editingPath ? theme.accent : win.hairlineColor
+                        Layout.fillHeight: win.width >= 1000
+                        spacing: 6
 
-                        RowLayout {
-                            visible: !win.editingPath
-                            anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 8
-                            spacing: 2
+                        OproOutlineButton {
+                            text: "‹"
+                            enabled: backend.canGoBack
+                            implicitWidth: 34
+                            onClicked: backend.goBack()
+                        }
+                        OproOutlineButton {
+                            text: "›"
+                            enabled: backend.canGoForward
+                            implicitWidth: 34
+                            onClicked: backend.goForward()
+                        }
+                        OproOutlineButton {
+                            text: "↑"
+                            enabled: backend.canGoUp
+                            implicitWidth: 34
+                            onClicked: backend.goUp()
+                        }
 
-                            Flickable {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                Layout.rightMargin: 8
-                                contentWidth: crumbRow.implicitWidth
-                                clip: true
-                                onContentWidthChanged: {
-                                    if (contentWidth > width) contentX = contentWidth - width
-                                }
-                                Row {
-                                    id: crumbRow
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    spacing: 2
-                                    Repeater {
-                                        model: backend.breadcrumbs
-                                        delegate: Row {
-                                            spacing: 2
-                                            Text {
-                                                visible: index > 1
-                                                text: "›"
-                                                color: win.mutedText
-                                                font.pixelSize: 13
-                                                anchors.verticalCenter: parent.verticalCenter
-                                            }
-                                            Rectangle {
-                                                width: crumbText.implicitWidth + 12
-                                                height: 24
-                                                radius: 6
-                                                color: crumbMouse.containsMouse ? Qt.alpha(theme.foreground, 0.08) : "transparent"
+                        // Breadcrumb / Path Edit Bar
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 96
+                            Layout.preferredHeight: 34
+                            radius: 8
+                            color: Qt.alpha(theme.background, 0.65)
+                            border.width: 1
+                            border.color: win.editingPath ? theme.accent : win.hairlineColor
+
+                            RowLayout {
+                                visible: !win.editingPath
+                                anchors.fill: parent
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 8
+                                spacing: 2
+
+                                Flickable {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    Layout.rightMargin: 8
+                                    contentWidth: crumbRow.implicitWidth
+                                    clip: true
+                                    onContentWidthChanged: {
+                                        if (contentWidth > width) contentX = contentWidth - width
+                                    }
+                                    Row {
+                                        id: crumbRow
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 2
+                                        Repeater {
+                                            model: backend.breadcrumbs
+                                            delegate: Row {
+                                                spacing: 2
                                                 Text {
-                                                    id: crumbText
-                                                    anchors.centerIn: parent
-                                                    text: modelData.name
-                                                    color: index === backend.breadcrumbs.length - 1 ? theme.foreground : win.mutedText
-                                                    font.pixelSize: 12
-                                                    font.bold: index === backend.breadcrumbs.length - 1
+                                                    visible: index > 1
+                                                    text: "›"
+                                                    color: win.mutedText
+                                                    font.pixelSize: 13
+                                                    anchors.verticalCenter: parent.verticalCenter
                                                 }
-                                                MouseArea {
-                                                    id: crumbMouse
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: backend.navigate(modelData.path)
+                                                Rectangle {
+                                                    width: crumbText.implicitWidth + 12
+                                                    height: 24
+                                                    radius: 6
+                                                    color: crumbMouse.containsMouse ? Qt.alpha(theme.foreground, 0.08) : "transparent"
+                                                    Text {
+                                                        id: crumbText
+                                                        anchors.centerIn: parent
+                                                        text: modelData.name
+                                                        color: index === backend.breadcrumbs.length - 1 ? theme.foreground : win.mutedText
+                                                        font.pixelSize: 12
+                                                        font.bold: index === backend.breadcrumbs.length - 1
+                                                    }
+                                                    MouseArea {
+                                                        id: crumbMouse
+                                                        anchors.fill: parent
+                                                        hoverEnabled: true
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: backend.navigate(modelData.path)
+                                                    }
                                                 }
                                             }
                                         }
                                     }
                                 }
-                            }
-                            Text {
-                                text: "✎"
-                                color: win.mutedText
-                                font.pixelSize: 12
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        win.editingPath = true
-                                        pathField.text = backend.currentPath
-                                        pathField.forceActiveFocus()
-                                        pathField.selectAll()
+                                Text {
+                                    text: "✎"
+                                    color: win.mutedText
+                                    font.pixelSize: 12
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            win.editingPath = true
+                                            pathField.text = backend.currentPath
+                                            pathField.forceActiveFocus()
+                                            pathField.selectAll()
+                                        }
                                     }
+                                }
+                            }
+
+                            TextField {
+                                id: pathField
+                                visible: win.editingPath
+                                anchors.fill: parent
+                                font.pixelSize: 12
+                                leftPadding: 10
+                                rightPadding: 10
+                                background: Item {}
+                                onAccepted: {
+                                    win.editingPath = false
+                                    backend.navigate(text)
+                                }
+                                onActiveFocusChanged: {
+                                    if (!activeFocus) win.editingPath = false
                                 }
                             }
                         }
 
                         TextField {
-                            id: pathField
-                            visible: win.editingPath
-                            anchors.fill: parent
+                            id: searchField
+                            Layout.preferredWidth: win.width < 1000 ? 112 : 144
+                            Layout.minimumWidth: 96
+                            Layout.preferredHeight: 34
+                            placeholderText: qsTr("Search…")
                             font.pixelSize: 12
-                            leftPadding: 10
-                            rightPadding: 10
-                            background: Item {}
-                            onAccepted: {
-                                win.editingPath = false
-                                backend.navigate(text)
-                            }
-                            onActiveFocusChanged: {
-                                if (!activeFocus) win.editingPath = false
-                            }
+                            text: backend.searchQuery
+                            onTextChanged: backend.setSearchQuery(text)
+                        }
+
+                        OproOutlineButton {
+                            visible: win.width >= 1000
+                            text: backend.viewMode === "list" ? qsTr("Grid") : qsTr("List")
+                            onClicked: backend.setViewMode(backend.viewMode === "list" ? "grid" : "list")
+                        }
+                        OproOutlineButton {
+                            visible: win.width >= 1000
+                            text: backend.showHidden ? qsTr("Hidden: On") : qsTr("Hidden")
+                            onClicked: backend.setShowHidden(!backend.showHidden)
+                        }
+                        OproOutlineButton {
+                            visible: win.width >= 1000
+                            text: qsTr("Quick Look")
+                            enabled: backend.selectedPath !== ""
+                            onClicked: backend.toggleQuickLook()
+                        }
+                        OproAccentButton {
+                            visible: win.width >= 1000
+                            text: qsTr("+ Folder")
+                            onClicked: win.startNewFolder()
+                        }
+                        OproOutlineButton {
+                            visible: win.width >= 1000
+                            text: qsTr("Terminal")
+                            onClicked: backend.openInTerminal(backend.currentPath)
                         }
                     }
 
-                    TextField {
-                        id: searchField
-                        Layout.preferredWidth: 144
-                        Layout.preferredHeight: 34
-                        placeholderText: qsTr("Search…")
-                        font.pixelSize: 12
-                        text: backend.searchQuery
-                        onTextChanged: backend.setSearchQuery(text)
-                    }
+                    RowLayout {
+                        visible: win.width < 1000
+                        Layout.fillWidth: true
+                        spacing: 6
 
-                    OproOutlineButton {
-                        text: backend.viewMode === "list" ? qsTr("Grid") : qsTr("List")
-                        onClicked: backend.setViewMode(backend.viewMode === "list" ? "grid" : "list")
-                    }
-                    OproOutlineButton {
-                        text: backend.showHidden ? qsTr("Hidden: On") : qsTr("Hidden")
-                        onClicked: backend.setShowHidden(!backend.showHidden)
-                    }
-                    OproOutlineButton {
-                        text: qsTr("Quick Look")
-                        enabled: backend.selectedPath !== ""
-                        onClicked: backend.toggleQuickLook()
-                    }
-                    OproAccentButton {
-                        text: qsTr("+ Folder")
-                        onClicked: win.startNewFolder()
-                    }
-                    OproOutlineButton {
-                        text: qsTr("Terminal")
-                        onClicked: backend.openInTerminal(backend.currentPath)
+                        OproOutlineButton {
+                            Layout.fillWidth: true
+                            text: backend.viewMode === "list" ? qsTr("Grid") : qsTr("List")
+                            onClicked: backend.setViewMode(backend.viewMode === "list" ? "grid" : "list")
+                        }
+                        OproOutlineButton {
+                            Layout.fillWidth: true
+                            text: backend.showHidden ? qsTr("Hidden: On") : qsTr("Hidden")
+                            onClicked: backend.setShowHidden(!backend.showHidden)
+                        }
+                        OproOutlineButton {
+                            Layout.fillWidth: true
+                            text: qsTr("Quick Look")
+                            enabled: backend.selectedPath !== ""
+                            onClicked: backend.toggleQuickLook()
+                        }
+                        OproAccentButton {
+                            Layout.fillWidth: true
+                            text: qsTr("+ Folder")
+                            onClicked: win.startNewFolder()
+                        }
+                        OproOutlineButton {
+                            Layout.fillWidth: win.width >= 760
+                            Layout.preferredWidth: win.width >= 760 ? -1 : 36
+                            leftPadding: win.width >= 760 ? 12 : 6
+                            rightPadding: win.width >= 760 ? 12 : 6
+                            text: win.width >= 760 ? qsTr("Terminal") : ">_"
+                            ToolTip.visible: hovered && win.width < 760
+                            ToolTip.text: qsTr("Terminal") + " (Ctrl+Shift+T)"
+                            onClicked: backend.openInTerminal(backend.currentPath)
+                        }
                     }
                 }
             }
@@ -548,7 +613,7 @@ ApplicationWindow {
                     anchors.fill: parent
                     anchors.leftMargin: 18
                     anchors.rightMargin: 18
-                    spacing: 10
+                    spacing: win.compact ? 6 : 10
                     Text {
                         text: qsTr("Name") + (backend.sortBy === "name" ? (backend.sortAscending ? " ↑" : " ↓") : "")
                         color: win.mutedText; font.pixelSize: 11; font.bold: true
@@ -556,6 +621,7 @@ ApplicationWindow {
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: backend.setSortBy("name") }
                     }
                     Text {
+                        visible: !win.compact
                         text: qsTr("Type") + (backend.sortBy === "type" ? (backend.sortAscending ? " ↑" : " ↓") : "")
                         color: win.mutedText; font.pixelSize: 11; font.bold: true
                         Layout.preferredWidth: 96
@@ -564,10 +630,11 @@ ApplicationWindow {
                     Text {
                         text: qsTr("Size") + (backend.sortBy === "size" ? (backend.sortAscending ? " ↑" : " ↓") : "")
                         color: win.mutedText; font.pixelSize: 11; font.bold: true
-                        Layout.preferredWidth: 86; horizontalAlignment: Text.AlignRight
+                        Layout.preferredWidth: win.compact ? 72 : 86; horizontalAlignment: Text.AlignRight
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: backend.setSortBy("size") }
                     }
                     Text {
+                        visible: !win.compact
                         text: qsTr("Modified") + (backend.sortBy === "modified" ? (backend.sortAscending ? " ↑" : " ↓") : "")
                         color: win.mutedText; font.pixelSize: 11; font.bold: true
                         Layout.preferredWidth: 112; horizontalAlignment: Text.AlignRight
@@ -611,7 +678,7 @@ ApplicationWindow {
                             anchors.fill: parent
                             anchors.leftMargin: 10
                             anchors.rightMargin: 10
-                            spacing: 10
+                            spacing: win.compact ? 6 : 10
                             Text {
                                 text: modelData.glyph
                                 font.pixelSize: 15
@@ -627,6 +694,7 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                             }
                             Text {
+                                visible: !win.compact
                                 text: modelData.isDir ? qsTr("Folder") : (modelData.extension || qsTr("File"))
                                 color: win.mutedText
                                 font.pixelSize: 11
@@ -637,10 +705,11 @@ ApplicationWindow {
                                 text: modelData.sizeText
                                 color: win.mutedText
                                 font.pixelSize: 12
-                                Layout.preferredWidth: 86
+                                Layout.preferredWidth: win.compact ? 72 : 86
                                 horizontalAlignment: Text.AlignRight
                             }
                             Text {
+                                visible: !win.compact
                                 text: modelData.modifiedText
                                 color: win.mutedText
                                 font.pixelSize: 12
@@ -701,7 +770,7 @@ ApplicationWindow {
                                         visible: modelData.thumbnailUrl !== ""
                                         source: modelData.thumbnailUrl
                                         fillMode: Image.PreserveAspectCrop
-                                        asynchronous: false
+                                        asynchronous: true
                                         sourceSize.width: 128
                                         sourceSize.height: 96
                                     }
@@ -782,6 +851,7 @@ ApplicationWindow {
                         }
                     }
                     Text {
+                        visible: !win.compact
                         text: qsTr("Space: Quick Look  •  Ctrl+L: Path  •  Ctrl+H: Hidden")
                         color: win.mutedText
                         font.pixelSize: 11
@@ -894,7 +964,7 @@ ApplicationWindow {
                         visible: backend.quickLookData.kind === "image"
                         source: backend.quickLookData.imageUrl || ""
                         fillMode: Image.PreserveAspectFit
-                        asynchronous: false
+                        asynchronous: true
                     }
 
                     // Text / Code Preview

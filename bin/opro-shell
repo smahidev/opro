@@ -56,10 +56,27 @@ cmd_status() {
   fi
 }
 
+cmd_restart() {
+  cmd_stop
+  local i
+  for i in $(seq 1 30); do
+    if ! pgrep -f "qs -p ${SHELL_DIR}" >/dev/null 2>&1 && ! pgrep -f "quickshell.*${SHELL_DIR}" >/dev/null 2>&1; then
+      break
+    fi
+    sleep 0.1
+  done
+  if pgrep -f "qs -p ${SHELL_DIR}" >/dev/null 2>&1 || pgrep -f "quickshell.*${SHELL_DIR}" >/dev/null 2>&1; then
+    pkill -9 -f "qs -p ${SHELL_DIR}" >/dev/null 2>&1 || true
+    pkill -9 -f "quickshell.*${SHELL_DIR}" >/dev/null 2>&1 || true
+    sleep 0.1
+  fi
+  cmd_start
+}
+
 case "${1:-start}" in
   start) cmd_start ;;
   stop) cmd_stop ;;
-  restart) cmd_stop; sleep 0.3; cmd_start ;;
+  restart) cmd_restart ;;
   status) cmd_status ;;
   -h|--help) echo "Usage: opro-shell [start|stop|restart|status]" ;;
   *) echo "opro-shell: unknown command '$1'" >&2; exit 1 ;;

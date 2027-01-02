@@ -31,9 +31,15 @@ fi
 export OPRO_GREETER_KB_LAYOUTS
 export OPRO_GREETER_KB_VARIANTS="${OPRO_GREETER_KB_VARIANTS:-}"
 
-export XDG_CACHE_HOME="${XDG_RUNTIME_DIR:-/tmp}/cache"
-export XDG_STATE_HOME="${XDG_RUNTIME_DIR:-/tmp}/state"
-export XDG_DATA_HOME="${XDG_RUNTIME_DIR:-/tmp}/data"
+if [[ -n "${XDG_RUNTIME_DIR:-}" && -d "${XDG_RUNTIME_DIR}" ]]; then
+  _greeter_xdg_base="$XDG_RUNTIME_DIR"
+else
+  _greeter_xdg_base="$(mktemp -d -t opro-greeter.XXXXXX)"
+  chmod 700 "$_greeter_xdg_base"
+fi
+export XDG_CACHE_HOME="${_greeter_xdg_base}/cache"
+export XDG_STATE_HOME="${_greeter_xdg_base}/state"
+export XDG_DATA_HOME="${_greeter_xdg_base}/data"
 mkdir -p "$XDG_CACHE_HOME" "$XDG_STATE_HOME" "$XDG_DATA_HOME"
 
 GREETER_CFG="/usr/share/opro/greeter/greeter.lua"

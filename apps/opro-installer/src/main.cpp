@@ -83,9 +83,10 @@ int main(int argc, char *argv[]) {
         else if (args[i] == QLatin1String("--install-ai") && i + 1 < args.size())
             aiInstallProvider = args[++i].trimmed();
     }
-    const bool deferProbe = !demoMode && !demoUpdateMode && aiInstallProvider.isEmpty()
+    const bool needProbe = !demoMode && !demoUpdateMode;
+    const bool deferProbe = needProbe && aiInstallProvider.isEmpty()
         && !systemUpdateFlag && !args.contains(QStringLiteral("--uninstall"));
-    deps.autoProbe = !deferProbe;
+    deps.autoProbe = needProbe && !deferProbe;
 
     InstallerBackend backend(deps, nullptr);
     if (demoUpdateMode)

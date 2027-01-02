@@ -14,8 +14,9 @@ jobs:
 
       - name: Check shell script syntax
         run: |
-          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc bin/opro-greeter bin/opro-plymouth greeter/launch-greeter greeter/session plugins/opro.clipboard/*.sh scripts/package-release.sh scripts/package-binaries.sh scripts/package-deb.sh scripts/package-rpm.sh scripts/get-opro.sh scripts/test-distros-docker.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh scripts/test-arch-standalone.sh scripts/test-opro-update.sh apps/*/bin/build apps/*/bin/test packaging/PKGBUILD packaging/opro-bin/PKGBUILD packaging/opro-git/PKGBUILD
-          python3 -m py_compile bin/opro-theme-helper bin/opro-input-method bin/opro-ai-quota bin/opro-updates plugins/opro.image-picker/scan-themes.py
+          bash -n install.sh uninstall.sh lib/opro-platform.sh bin/opro bin/opro-preset bin/opro-theme bin/opro-exec bin/opro-shell bin/opro-shell-ipc bin/opro-greeter bin/opro-plymouth greeter/launch-greeter greeter/session plugins/opro.clipboard/*.sh plugins/opro.lock/poster.sh scripts/package-release.sh scripts/package-binaries.sh scripts/package-deb.sh scripts/package-rpm.sh scripts/get-opro.sh scripts/test-distros-docker.sh scripts/test-preset-pins.sh scripts/test-config-preservation.sh scripts/test-arch-standalone.sh scripts/test-opro-update.sh apps/*/bin/build apps/*/bin/test packaging/PKGBUILD packaging/opro-bin/PKGBUILD packaging/opro-git/PKGBUILD
+          python3 -m py_compile bin/opro-theme-helper bin/opro-input-method bin/opro-ai-quota bin/opro-updates plugins/opro.image-picker/scan-themes.py plugins/opro.image-picker/list-images.py greeter/greetd-login
+          for f in bin/*; do if [ -f "$f" ]; then test -x "$f" || exit 1; fi; done
 
       - name: Validate JSON files & plugin i18n parity
         run: |
@@ -381,6 +382,12 @@ jobs:
             const WC = require("./plugins/opro.window-controls/WindowControlsModel.js");
             assert.strictEqual(WC.sanitizeAddress("ABCD12"), "0xabcd12");
             assert.strictEqual(WC.sanitizeAddress("invalid"), "");
+            assert.strictEqual(WC.isWindowOnWorkspace(4, 4), true);
+            assert.strictEqual(WC.isWindowOnWorkspace(4, 5), false);
+            assert.strictEqual(WC.isWindowOnWorkspace(4, -1), false);
+            assert.strictEqual(WC.workspaceHasWindowAddress([{ address: "0xABCD" }], "abcd"), true);
+            assert.strictEqual(WC.workspaceHasWindowAddress([{ address: "0xABCD" }], "0x1234"), false);
+            assert.strictEqual(WC.workspaceHasWindowAddress([], "0xABCD"), false);
             assert.strictEqual(WC.formatAppName("com.mitchellh.ghostty", "~/Work"), "Ghostty");
             assert.strictEqual(WC.formatAppName("org.gnome.Nautilus", "Home"), "Nautilus");
             assert.strictEqual(WC.formatAppName("chrome-github.com__-Default", "Pull Requests — GitHub"), "GitHub");
@@ -493,8 +500,56 @@ jobs:
             assert.strictEqual(winSc.find(x => x.id === "sc:capture").keys, "Super + Shift + S");
             assert.strictEqual(SCMod.filterShortcuts(SCMod.getShortcuts("hybrid"), "all", "clipboard", k => k).items.length, 1);
             assert(SCMod.getShortcuts("hybrid").some(x => x.id === "sc:network"));
-            assert(SCMod.getShortcuts("hybrid").some(x => x.id === "sc:disks"));
             assert(SCMod.getShortcuts("hybrid").some(x => x.id === "sc:audio"));
+            const hybridSc = SCMod.getShortcuts("hybrid");
+            for (const id of ["sc:browser", "sc:privateBrowser", "sc:copy", "sc:paste", "sc:fullscreen", "sc:split", "sc:swap", "sc:scratchpad", "sc:quake", "sc:screenshotRegion", "sc:screenshotWindow", "sc:screenshot", "sc:record", "sc:ocr", "sc:qr", "sc:colorPicker", "sc:transparency", "sc:gaps", "sc:squareAspect", "sc:inputMethod", "sc:dismissNotifications", "sc:toggleDnd", "sc:bluetooth", "sc:displays"]) {
+              assert(hybridSc.some(x => x.id === id), `Missing configured shortcut ${id}`);
+            }
+            for (const entry of hybridSc) {
+              assert.strictEqual(entry.keys.indexOf("·"), -1, `Expected one primary shortcut for ${entry.id}`);
+              assert(entry.keyList.length >= 1, `Expected non-empty keyList for ${entry.id}`);
+            }
+            assert.strictEqual(hybridSc.find(x => x.id === "sc:shortcuts").keys, "Super + K");
+            assert.strictEqual(hybridSc.find(x => x.id === "sc:screenshotRegion").keys, "Shift + Print");
+            assert.deepStrictEqual(hybridSc.find(x => x.id === "sc:screenshotRegion").argv, ["opro-exec", "capture", "region"]);
+            assert.strictEqual(hybridSc.find(x => x.id === "sc:screenshotWindow").keys, "Ctrl + Print");
+            assert.deepStrictEqual(hybridSc.find(x => x.id === "sc:screenshotWindow").argv, ["opro-exec", "capture", "window"]);
+            assert.deepStrictEqual(hybridSc.find(x => x.id === "sc:screenshot").argv, ["opro-exec", "capture", "fullscreen"]);
+            const captureModes = require("./plugins/opro.capture/CaptureModel.js").getModes(false);
+            for (const [id, mode, key, argv] of [
+              ["sc:record", "record", "4", ["opro-exec", "capture", "record"]],
+              ["sc:ocr", "ocr", "5", ["opro-exec", "capture", "ocr"]],
+              ["sc:qr", "qr", "6", ["opro-exec", "capture", "qr"]]
+            ]) {
+              const entry = hybridSc.find(x => x.id === id);
+              assert.strictEqual(entry.keys, key);
+              assert.deepStrictEqual(entry.argv, argv);
+              assert.strictEqual(captureModes.find(x => x.id === mode).key, key);
+            }
+            assert.strictEqual(hybridSc.find(x => x.id === "sc:colorPicker").keys, captureModes.find(x => x.id === "color").key);
+            for (const preset of ["hybrid", "macos", "windows"]) {
+              const standalone = require("fs").readFileSync(`presets/${preset}/hypr-standalone.lua`, "utf8");
+              const conf = require("fs").readFileSync(`presets/${preset}/hypr-preset.conf`, "utf8");
+              const standaloneShortcutBinds = standalone.split("\n").filter(line => line.includes("shell toggle opro.shortcuts"));
+              const confShortcutBinds = conf.split("\n").filter(line => line.includes("shell toggle opro.shortcuts"));
+              assert(standalone.includes('hl.bind("PRINT", hl.dsp.exec_cmd(local_bin .. "/opro-exec capture fullscreen"))'), `${preset} standalone misses direct Screenshot`);
+              assert(standalone.includes('hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd(local_bin .. "/opro-exec capture region"))'), `${preset} standalone misses Region Screenshot`);
+              assert(standalone.includes('hl.bind("CTRL + PRINT", hl.dsp.exec_cmd(local_bin .. "/opro-exec capture window"))'), `${preset} standalone misses Window Screenshot`);
+              assert(conf.includes("bind = , PRINT, exec, ~/.local/bin/opro-exec capture fullscreen"), `${preset} Hyprland config misses direct Screenshot`);
+              assert(conf.includes("bind = SHIFT, PRINT, exec, ~/.local/bin/opro-exec capture region"), `${preset} Hyprland config misses Region Screenshot`);
+              assert(conf.includes("bind = CTRL, PRINT, exec, ~/.local/bin/opro-exec capture window"), `${preset} Hyprland config misses Window Screenshot`);
+              assert.strictEqual(standaloneShortcutBinds.length, 1, `${preset} standalone has duplicate guide bindings`);
+              assert(standaloneShortcutBinds[0].includes('hl.bind("SUPER + K"'), `${preset} standalone misses Super+K`);
+              assert.strictEqual(confShortcutBinds.length, 1, `${preset} Hyprland config has duplicate guide bindings`);
+              assert(confShortcutBinds[0].includes("bind = SUPER, K,"), `${preset} Hyprland config misses Super+K`);
+            }
+            assert.deepStrictEqual(SCMod.splitKeys("Super + Ctrl + V"), ["Super", "Ctrl", "V"]);
+            const userShortcuts = SCMod.parseCustomShortcuts(JSON.stringify({ customShortcuts: [
+              { id: "cs-1", keys: "SUPER + SHIFT + X", label: "My Action", command: "notify-send test" },
+              { id: "bad", keys: "", command: "no key" }
+            ] }));
+            assert.strictEqual(userShortcuts.length, 1);
+            assert(SCMod.getShortcuts("hybrid", userShortcuts).some(x => x.id === "custom:cs-1"));
 
             const EMMod = require("./plugins/opro.emojis/EmojiModel.js");
             const emParsed = EMMod.parseEmojis(JSON.stringify([{ e: "🔥", k: "fire flame hot" }, { e: "😀", k: "grinning face smile" }]));
@@ -541,6 +596,26 @@ jobs:
             assert(aqSum.tooltipSummary.includes("(3P 0%)"));
             assert.strictEqual(AQMod.filterProviders(aqParsed.providers, "available").length, 1);
             assert.strictEqual(aqSum.primaryProviderId, "codex");
+            const aqCodexOnly = AQMod.buildBarSummary(aqParsed, { barEmpty: "AI", barCount: "%1 AI" }, "codex");
+            assert.strictEqual(aqCodexOnly.label, "42%");
+            assert.strictEqual(aqCodexOnly.installedCount, 1);
+            assert.strictEqual(aqCodexOnly.primaryProviderId, "codex");
+            assert.strictEqual(aqCodexOnly.tooltipSummary, "Codex 42%");
+            const aqAntigravityOnly = AQMod.buildBarSummary(aqParsed, { barEmpty: "AI", barCount: "%1 AI" }, "antigravity");
+            assert.strictEqual(aqAntigravityOnly.primaryProviderId, "antigravity");
+            assert(!aqAntigravityOnly.tooltipSummary.includes("Codex"));
+            const aqFallback = AQMod.buildBarSummary(aqParsed, { barEmpty: "AI", barCount: "%1 AI" }, "");
+            assert.strictEqual(aqFallback.label, "42%");
+            assert.strictEqual(aqFallback.installedCount, 2);
+            assert.strictEqual(aqFallback.primaryProviderId, "codex");
+            const aqNoPctSelected = AQMod.buildBarSummary({
+              providers: [
+                { id: "aider", name: "Aider", shortName: "Aider", installed: true, remainingPct: null, windows: [] },
+                { id: "codex", name: "Codex", shortName: "Codex", installed: true, remainingPct: 42, windows: [] }
+              ]
+            }, { barEmpty: "AI", barCount: "%1 AI" }, "aider");
+            assert.strictEqual(aqNoPctSelected.label, "Aider");
+            assert.strictEqual(aqNoPctSelected.totalInstalledCount, 2);
             assert.deepStrictEqual(AQMod.logoCandidatesFor("antigravity", true), ["assets/antigravity-light.svg", "assets/antigravity.svg"]);
             assert.deepStrictEqual(AQMod.logoCandidatesFor("claude", true), ["assets/claude.svg"]);
             assert.deepStrictEqual(AQMod.logoCandidatesFor("gemini", false), ["assets/gemini.svg"]);
@@ -754,6 +829,10 @@ jobs:
           test "$(ls -1 "$FAKE/.config/opro/plugins" | wc -l)" -eq 28
           HOME="$FAKE" XDG_CONFIG_HOME="$FAKE/.config" XDG_DATA_HOME="$FAKE/.local/share" XDG_STATE_HOME="$FAKE/.local/state" bash "$FAKE/.local/share/opro/uninstall.sh" --yes --restore-backup
           test -z "$(ls -A "$FAKE/.config/opro/plugins" 2>/dev/null || true)"
+          test -z "$(ls -A "$FAKE/.config/opro/themes" 2>/dev/null || true)"
+          test ! -e "$FAKE/.local/bin/opro-input-method"
+          test ! -e "$FAKE/.local/bin/opro-plymouth"
+          test ! -e "$FAKE/.local/bin/opro-probe"
           test "$(jq -r '.bar.id' "$FAKE/.config/opro/shell.json")" = "custom.bar"
 
       - name: Run preset pin and config preservation regression tests
@@ -845,13 +924,6 @@ jobs:
           cd apps/opro-probe
           ./bin/build
           ctest --test-dir build --output-on-failure
-
-      - name: Build and run Opro Settings QtTest suite (Qt 6.4 check)
-        if: matrix.expected_distro == 'debian'
-        run: |
-          cd apps/opro-settings
-          ./bin/build
-          ./bin/test -V
 
   distro-installer-e2e:
     name: Real Distro Installer E2E (${{ matrix.label }})

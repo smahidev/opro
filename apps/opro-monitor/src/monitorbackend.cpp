@@ -81,7 +81,8 @@ MonitorBackend::MonitorBackend(const Dependencies &deps, QObject *parent)
 
     // Baseline sample so first delta computes accurately; take an immediate warmup
     // delta sample 220ms after startup so graphs and process CPU% populate at launch.
-    sampleSystemTelemetry(true);
+    if (m_deps.sampleOnStart)
+        sampleSystemTelemetry(true);
 
     if (m_deps.autoStartTimer) {
         QTimer::singleShot(220, this, [this]() {
@@ -122,7 +123,9 @@ void MonitorBackend::setActiveTab(const QString &tab) {
     m_activeTab = tab;
     emit navigationChanged();
 
-    if (tab == QLatin1String("services") && m_allServices.isEmpty() && !m_servicesBusy)
+    if (tab == QLatin1String("performance") || tab == QLatin1String("processes"))
+        sampleSystemTelemetry(false);
+    else if (tab == QLatin1String("services") && m_allServices.isEmpty() && !m_servicesBusy)
         refreshServices();
     else if (tab == QLatin1String("ports") && m_allPorts.isEmpty() && !m_portsBusy)
         refreshPorts();
@@ -900,6 +903,14 @@ void MonitorBackend::sampleSystemTelemetry(bool recordHistory) {
         appendHistory(m_netTxHistory, m_netTxBps);
     }
 
+    const bool needProcs = !m_hasInitialProcSample
+        || m_activeTab == QLatin1String("performance")
+        || m_activeTab == QLatin1String("processes");
+    if (!needProcs) {
+        emit telemetryChanged();
+        return;
+    }
+
     const qint64 pageSize = static_cast<qint64>(sysconf(_SC_PAGESIZE));
     const QList<ProcProcessRaw> rawProcs = scanProcesses(m_deps.procPath, m_uidMap, m_deps.currentUser, pageSize);
     QHash<QString, quint64> nextTicks;
@@ -939,6 +950,7 @@ void MonitorBackend::sampleSystemTelemetry(bool recordHistory) {
     }
     m_prevProcTicks = nextTicks;
     m_allProcesses = allProcs;
+    m_hasInitialProcSample = true;
 
     emit telemetryChanged();
     rebuildFilteredProcesses();

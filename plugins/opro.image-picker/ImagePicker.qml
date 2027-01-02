@@ -466,10 +466,6 @@ Item {
         }
       }
 
-      onSelectedItemChanged: {
-        if (root.opened && root.mode === "themes") introPrepareTimer.restart()
-      }
-
       onModeSwitchRequested: function(nextMode) {
         if (nextMode === "themes") root.openThemes()
         else if (nextMode === "backgrounds") root.openBackgrounds()

@@ -13,9 +13,11 @@ poster="$cache_dir/$key.jpg"
 
 if [[ ! -s "$poster" ]]; then
   tmp="$poster.tmp.$$.jpg"
-  if ! ffmpeg -nostdin -v error -ss 1 -i "$source_path" -frames:v 1 -vf 'scale=min(1600\,iw):-2' -q:v 3 -y "$tmp"; then
-    rm -f -- "$tmp"
-    exit 1
+  if ! ffmpeg -nostdin -v error -ss 1 -i "$source_path" -frames:v 1 -vf 'scale=min(1600\,iw):-2' -q:v 3 -y "$tmp" || [[ ! -s "$tmp" ]]; then
+    if ! ffmpeg -nostdin -v error -ss 0 -i "$source_path" -frames:v 1 -vf 'scale=min(1600\,iw):-2' -q:v 3 -y "$tmp" || [[ ! -s "$tmp" ]]; then
+      rm -f -- "$tmp"
+      exit 1
+    fi
   fi
   mv -f -- "$tmp" "$poster"
 fi

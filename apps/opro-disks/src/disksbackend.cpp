@@ -967,7 +967,8 @@ void DisksBackend::refreshAll() {
         queryLsblk();
     queryDf();
     queryCacheInsights();
-    scanDirectory(m_analyzerPath);
+    if (!m_analyzerScanning)
+        scanDirectory(m_analyzerPath);
 }
 
 void DisksBackend::queryLsblk() {

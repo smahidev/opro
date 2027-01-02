@@ -1580,11 +1580,13 @@ void Backend::refresh() {
             emit stateChanged();
         }
     });
-    queryAsync("hyprctl", {"monitors", "all", "-j"}, [this](bool ok, const QString &out) {
-        if (!ok || out.isEmpty())
-            return;
-        loadMonitorsFromJson(out.toUtf8());
-    });
+    if (!m_demoMonitors) {
+        queryAsync("hyprctl", {"monitors", "all", "-j"}, [this](bool ok, const QString &out) {
+            if (!ok || out.isEmpty())
+                return;
+            loadMonitorsFromJson(out.toUtf8());
+        });
+    }
     queryAsync("opro-exec", {"nightlight", "status"}, [this](bool ok, const QString &out) {
         if (!ok || out.isEmpty())
             return;
@@ -2395,7 +2397,7 @@ void Backend::setNightLightSchedule(bool scheduled, int startHour, int endHour, 
             .arg(m_nightLightStartHour, 2, 10, QChar('0'))
             .arg(m_nightLightTemperature);
         if (!writeTextAtomic(sunsetConf, confBody.toUtf8(), &err)
-            || !writeTextAtomic(sunsetLua, QByteArrayLiteral("-- Managed by Opro Night Light Schedule\nif o and o.launch_on_start then o.launch_on_start(\"hyprsunset\") else hl.on(\"hyprland.start\", function() hl.exec_cmd(\"hyprsunset\") end) end\n"), &err)) {
+            || !writeTextAtomic(sunsetLua, QByteArrayLiteral("-- Managed by Opro Night Light Schedule\nhl.on(\"hyprland.start\", function() hl.exec_cmd(\"hyprsunset\") end)\n"), &err)) {
             setError(err);
             return;
         }
