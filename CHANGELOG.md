@@ -2,6 +2,13 @@
 
 All notable changes to **opro** (formerly `omarchy-pro`) are documented in this file.
 
+## [2.4.7] - 2027-01-02
+
+### Fixed
+- **Deferred shell restart during GUI updates (`install.sh`, `bin/opro`, `bin/opro-updates`, `opro-installer`):** Honor `OPRO_DEFER_SHELL_RESTART=1` in `install.sh` and release-update sub-installs to eliminate mid-update `qs` termination and double restarts, and emit/handle `@@OPRO_SHELL_RESTART_NEEDED` for both release and local-repo updates.
+- **Detached `opro-shell` lifecycle (`bin/opro-shell`, `plugins/opro.updates/BarWidget.qml`):** Launch `qs` in its own session (`setsid -f`), add `restart --detached`, and auto-detach `opro-shell restart` when invoked from inside `qs` so even upgrades from older releases survive shell exit.
+- **Atomic shell/plugin directory sync (`install.sh`):** Swap `plugins/opro.*` and `$LOCAL_SHARE/shell` via dot-prefixed staging directories (`atomic_sync_dir`) so the running shell never sees missing or half-copied files mid-update.
+
 ## [2.4.6] - 2027-01-02
 
 ### Fixed

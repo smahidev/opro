@@ -1,6 +1,6 @@
 # Maintainer: opro contributors
 pkgname=opro-git
-pkgver=2.4.6
+pkgver=2.4.7
 pkgrel=1
 pkgdesc="Opro frosted-glass desktop suite for Arch Linux (git build)"
 arch=('x86_64')
